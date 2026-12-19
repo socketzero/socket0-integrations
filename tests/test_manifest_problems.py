@@ -115,16 +115,12 @@ def test_duplicate_operation_id_is_refused(tmp_path):
     refused(tmp_path, VALID + twin, "is defined twice")
 
 
-def test_escaped_backtick_is_refused(tmp_path):
-    refused(tmp_path, VALID.replace("Lists the things of the account.", "'Lists \\\\` <img src=x> ` things.'"), "backtick")
+def test_escaped_backtick_does_not_hide_html(tmp_path):
+    refused(tmp_path, VALID.replace("Lists the things of the account.", r"Lists \` <img src=x> ` things."), "raw HTML")
 
 
-def test_unbalanced_backtick_is_refused(tmp_path):
-    refused(tmp_path, VALID.replace("Lists the things of the account.", "'Lists ` things.'"), "backtick")
-
-
-def test_double_backtick_is_refused(tmp_path):
-    refused(tmp_path, VALID.replace("Lists the things of the account.", "'Lists `` <b> `` things.'"), "backtick")
+def test_html_inside_a_code_span_passes(tmp_path):
+    assert problems_of(tmp_path, VALID.replace("Lists the things of the account.", "Lists `` <b> `` and `<id>` things.")) == []
 
 
 def test_script_link_is_refused(tmp_path):
@@ -137,3 +133,16 @@ def test_reference_link_definition_is_refused(tmp_path):
 
 def test_https_link_passes(tmp_path):
     assert problems_of(tmp_path, VALID.replace("Lists the things of the account.", "Lists [things](https://example.com/things).")) == []
+
+
+def test_reference_link_with_escaped_label_is_refused(tmp_path):
+    text = VALID.replace("        Lists things.\n", "        Lists [things][a\\]b].\n\n          [a\\]b]: javascript:alert(1)\n")
+    refused(tmp_path, text, "links must start with https://")
+
+
+def test_autolink_with_other_scheme_is_refused(tmp_path):
+    refused(tmp_path, VALID.replace("        Lists things.\n", "        Lists <data:text/html,x>.\n"), "links must start with https://")
+
+
+def test_html_block_is_refused(tmp_path):
+    refused(tmp_path, VALID.replace("        Lists things.\n", "        <div>\n        things\n        </div>\n"), "raw HTML")
