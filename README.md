@@ -1,0 +1,60 @@
+# Socket0 integrations
+
+The public catalog of [Socket0](https://socket0.com) integrations. One YAML manifest describes one provider:
+the upstream API, the credential it accepts, the operations a caller may use and the scopes they group into.
+
+```
+integrations/<provider-name>/manifest.yaml
+schema/manifest.schema.yaml
+```
+
+## What a manifest holds
+
+| Part | Answers |
+|------|---------|
+| `vendor` | Whose API is this? Several providers may share one vendor. |
+| `provider` | Which door into that API: its name, `auth-type` and what the credential is. |
+| `version.config-schema` | What a connection stores. `base-url` is fixed here (`const` or `enum`): it is the only place a sealed secret may be sent. |
+| `version.scopes` | Named groups of operations that a key or a connection can be limited to. |
+| `version.operations` | Every operation, with a `title`, a `description` for AI clients, optional `documentation` for people and its `input-schema`. |
+| `version.filters`, `caller-forward` | How the edge shapes the outbound call. |
+
+## Format rules
+
+These are checked on every pull request, and a pull request that fails cannot merge.
+
+- **YAML only, written as a tree.** No `{}` and no `[]` anywhere. An empty list or map is left out.
+- **One canonical format.** `python -m manifest_tools.format` writes it; the check fails on any other spelling.
+- **Text with line breaks is Markdown in a literal block (`|`).** Folded text (`>`) is refused. No raw HTML,
+  no images, no email addresses, headings from `##`, lines up to 120 characters. Put placeholders such as
+  `<id>` in backticks.
+- **Every operation is documented and scoped.** It has a title and a description, belongs to at least one
+  scope, and a scope whose id ends in `.read` holds only read-only operations.
+- **The base address is fixed.** A plain `https` address under `const` or `enum`, nothing else.
+
+## Check locally
+
+```sh
+pip install -r requirements.txt
+python -m manifest_tools.format   # rewrite manifests in the canonical format
+python -m manifest_tools.check    # the same check the pull request runs
+python -m pytest -q               # the checks' own tests
+```
+
+Or install the hooks once with `pre-commit install`.
+
+## Example
+
+```yaml
+scopes:
+  - id: invoices.read
+    title: Read invoices
+    description: |
+      Invoices that sellers reported with your tax number.
+
+      Does **not** include receipts you issued yourself.
+    operations:
+      - tools/call:list_invoices_as_buyer
+```
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.

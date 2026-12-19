@@ -1,0 +1,83 @@
+vendor:
+  name: gmail
+  description: |
+    Gmail, Google's email service. Named for the product rather than the company because a provider name
+    must sit under its vendor name (providerNamePrefixed) and the provider is gmail; its API is served
+    from gmail.googleapis.com and authorized through Google's OAuth 2.0 server at accounts.google.com.
+
+provider:
+  name: gmail
+  auth-type: oauth2
+  description: |
+    The Gmail API authenticated with an OAuth2 access token obtained by the authorization-code dance
+    against the tenant's own Google OAuth client. The access token lives about an hour and is renewed
+    with a refresh token, which Google issues only because the authorization request carries
+    access_type=offline. Calls are made as `/gmail/v1/users/me/<resource>`, for example
+    /gmail/v1/users/me/messages.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://gmail.googleapis.com
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      access-token:
+        type: string
+        title: Access token
+        description: |
+          Written by the authorization dance, never typed. Edge scope, because the relay presents it on every
+          call; it lives about an hour, which is why refresh-token exists below.
+        x-sealed: true
+        x-scope: edge
+        x-source: oauth
+      refresh-token:
+        type: string
+        title: Refresh token
+        description: |
+          Broker scope: never compiled into a bundle. The shard fetches it sealed over
+          protocol/broker-material for one grant and never caches it. Google expires it after 7 days while the
+          OAuth consent screen is External and in Testing status.
+        x-sealed: true
+        x-scope: broker
+        x-source: oauth
+      expires-at:
+        type: integer
+        title: Access token expiry
+        description: |
+          UNIX SECONDS. Not secret and not sealed: the relay reads it before touching any cryptography to
+          decide whether this call is relayed, relayed-and-renewed-after, or held while the grant runs.
+        x-sealed: false
+        x-scope: edge
+        x-source: oauth
+  filters:
+    - type: set
+      in: header
+      name: authorization
+      value: Bearer ${ref.access-token}
+  caller-forward:
+    query:
+      - format
+      - includeSpamTrash
+      - labelIds
+      - maxResults
+      - metadataHeaders
+      - pageToken
+      - q
+  authorization-url: https://accounts.google.com/o/oauth2/v2/auth
+  token-url: https://oauth2.googleapis.com/token
+  token-auth-method: client_secret_post
+  default-scopes:
+    - https://www.googleapis.com/auth/gmail.modify
+  authorize-params:
+    access_type: offline
+    prompt: consent
+  docs: https://developers.google.com/workspace/gmail/api/reference/rest

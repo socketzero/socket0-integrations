@@ -1,0 +1,1122 @@
+vendor:
+  name: portaldasfinancas-gov-pt
+  description: Read-only MCP access to the Portuguese tax portal, through Socket0's own integration service.
+
+provider:
+  name: portaldasfinancas-gov-pt
+  auth-type: basic
+  description: |
+    The portal login and password, sealed separately. The edge composes them into a basic header for the
+    integration service.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - username
+      - password
+    properties:
+      base-url:
+        type: string
+        title: Integration URL
+        const: https://integration-portaldasfinancas-gov-pt.socket0.com
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+        description: The address of Socket0's integration service. Fixed by the catalog, not by the tenant.
+      username:
+        type: string
+        title: NIF or sub-user (123456789/2)
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+        description: |
+          A sub-user with only the profiles you need is safest, for example 123456789/2. Create it in the
+          portal under Gestão de Utilizadores. Areas that have no sub-user profile may need the main login.
+      password:
+        type: string
+        title: Portal password
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 2
+        description: The password of that login. Accounts that ask for an SMS code are not supported yet.
+  api-type: mcp
+  docs: https://www.portaldasfinancas.gov.pt
+  scopes:
+    - id: receipts.read
+      title: Read receipts (recibos verdes)
+      description: Receipts the taxpayer issued or received, one receipt and its PDF.
+      operations:
+        - tools/call:list_receipts
+        - tools/call:list_receipts_received
+        - tools/call:get_receipt
+        - tools/call:get_receipt_pdf
+    - id: invoices.read
+      title: Read invoices (e-Fatura)
+      description: Invoices that sellers reported with the taxpayer's number.
+      operations:
+        - tools/call:list_invoices_as_buyer
+    - id: tax-position.read
+      title: Read payments, refunds and balances
+      description: Payments due, refunds, VAT balances, installment plans and financial movements.
+      operations:
+        - tools/call:list_payments_due
+        - tools/call:list_refunds
+        - tools/call:get_vat_balances
+        - tools/call:list_installment_plans
+        - tools/call:list_financial_movements
+    - id: registration.read
+      title: Read registration and personal data
+      description: Taxpayer identification, activity, contacts, relations, bank accounts and access authorisations.
+      operations:
+        - tools/call:list_activity_declarations
+        - tools/call:get_contact_details
+        - tools/call:list_data_access_authorisations
+        - tools/call:get_taxpayer_identification
+        - tools/call:get_activity_registration
+        - tools/call:list_taxpayer_relations
+        - tools/call:list_bank_accounts
+    - id: irs.read
+      title: Read IRS (personal income tax)
+      description: IRS situation, returns, declarations and deduction expenses.
+      operations:
+        - tools/call:get_irs_situation
+        - tools/call:list_irs_declarations
+        - tools/call:list_irs_returns
+        - tools/call:get_irs_deduction_expenses
+        - tools/call:get_simplified_regime_expenses
+    - id: vat.read
+      title: Read VAT (IVA)
+      description: VAT situation, returns, declarations and refund requests.
+      operations:
+        - tools/call:get_vat_situation
+        - tools/call:list_vat_declarations
+        - tools/call:list_vat_returns
+        - tools/call:list_vat_refunds
+    - id: company.read
+      title: Read company and annual returns
+      description: Corporate tax (IRC), IES, withholding and other annual returns.
+      operations:
+        - tools/call:list_corporate_tax_returns
+        - tools/call:list_ies_returns
+        - tools/call:list_withholding_returns
+        - tools/call:list_accessory_returns
+        - tools/call:list_other_annual_returns
+    - id: property.read
+      title: Read property
+      description: Properties, IMI exemptions and AIMI declarations.
+      operations:
+        - tools/call:list_properties
+        - tools/call:list_imi_exemptions
+        - tools/call:list_aimi_declarations
+    - id: rent.read
+      title: Read rent
+      description: Rent contracts, rent receipts and rent income declarations.
+      operations:
+        - tools/call:list_rent_contracts
+        - tools/call:list_rent_receipts
+        - tools/call:list_rent_income_declarations
+    - id: vehicles.read
+      title: Read vehicles and IUC
+      description: Vehicles, the IUC situation and IUC documents.
+      operations:
+        - tools/call:list_vehicles
+        - tools/call:get_iuc_situation
+        - tools/call:list_iuc_documents
+    - id: disputes.read
+      title: Read debts, inspections and disputes
+      description: Enforcement cases, voluntary collection debts, inspections, regularisations and litigation.
+      operations:
+        - tools/call:list_enforcement_cases
+        - tools/call:list_voluntary_collection_debts
+        - tools/call:list_inspection_actions
+        - tools/call:list_regularisation_declarations
+        - tools/call:list_litigation_cases
+    - id: public.read
+      title: Read public registers
+      description: Document validation and the list of certified software. Not about the taxpayer.
+      operations:
+        - tools/call:validate_document
+        - tools/call:list_certified_software
+    - id: session.manage
+      title: Manage the portal sign-in
+      description: |
+        Allow one more portal sign-in after the portal refused one.
+
+        Not read-only: it lets the service try the password again.
+      operations:
+        - tools/call:retry_login
+  operations:
+    - id: tools/call:list_receipts
+      title: List recibos verdes
+      read-only: true
+      description: |
+        List the recibos verdes issued between two dates (at most 500; compare `returned` with `total`).
+        Read-only.
+      input-schema:
+        type: object
+        properties:
+          from:
+            type: string
+            pattern: ^\d{4}-\d{2}-\d{2}$
+          to:
+            type: string
+            pattern: ^\d{4}-\d{2}-\d{2}$
+        required:
+          - from
+          - to
+        additionalProperties: false
+    - id: tools/call:list_receipts_received
+      title: List recibos received
+      read-only: true
+      description: |
+        List the documents issued TO the signed-in taxpayer between two dates, with the issuer's name and
+        NIF (at most 500; compare `returned` with `total`). Read-only.
+      input-schema:
+        type: object
+        properties:
+          from:
+            type: string
+            pattern: ^\d{4}-\d{2}-\d{2}$
+          to:
+            type: string
+            pattern: ^\d{4}-\d{2}-\d{2}$
+        required:
+          - from
+          - to
+        additionalProperties: false
+    - id: tools/call:get_receipt
+      title: Get one recibo in full
+      read-only: true
+      description: |
+        One document in full: parties, dates, status, lines, payments, VAT, tax amounts, withholding,
+        totals. Give its `number` and `issued` date exactly as list_receipts or list_receipts_received
+        return them; `role` is `issuer` (default) for a document you issued, `buyer` for one issued to you.
+        If two issuers share a number the answer is `ambiguous`: repeat with `issuerNif`. Read-only.
+      input-schema:
+        type: object
+        properties:
+          number:
+            type: string
+            minLength: 1
+            maxLength: 100
+          issued:
+            type: string
+            pattern: ^\d{4}-\d{2}-\d{2}$
+          role:
+            default: issuer
+            type: string
+            enum:
+              - issuer
+              - buyer
+          issuerNif:
+            type: string
+            pattern: ^\d{9}$
+        required:
+          - number
+          - issued
+        additionalProperties: false
+    - id: tools/call:get_receipt_pdf
+      title: Get the PDF of one recibo
+      read-only: true
+      description: |
+        The PDF of one document, as a file (an embedded resource) next to a short text. Give its `number`
+        and `issued` date exactly as the list tools return them; `role` is `issuer` (default) or `buyer`; if
+        two issuers share a number the answer is `ambiguous`: repeat with `issuerNif`. Documents of the old
+        model are not supported yet. At most 5 MB. Read-only.
+      input-schema:
+        type: object
+        properties:
+          number:
+            type: string
+            minLength: 1
+            maxLength: 100
+          issued:
+            type: string
+            pattern: ^\d{4}-\d{2}-\d{2}$
+          role:
+            default: issuer
+            type: string
+            enum:
+              - issuer
+              - buyer
+          issuerNif:
+            type: string
+            pattern: ^\d{9}$
+        required:
+          - number
+          - issued
+        additionalProperties: false
+    - id: tools/call:list_payments_due
+      title: List payments due
+      read-only: true
+      description: |
+        List the payments missing and the payments still within their term, from the tax situation pages.
+        For a payment within its term, `paymentDetails` is the text of the portal's payment cell, which
+        holds the Multibanco data as the portal wrote it (never seen with a real row). Each list has a
+        total, the rows (at most 500) and a note when it was cut. Rows are unproven against a real account:
+        the answer says so. Read-only.
+      input-schema:
+        type: object
+        additionalProperties: false
+    - id: tools/call:list_refunds
+      title: List refunds and IRS assessments
+      read-only: true
+      description: |
+        List the refunds and the IRS assessments awaiting confirmation, from the tax situation pages. Each
+        list has a total, the rows (at most 500) and a note when it was cut. Rows are unproven against a
+        real account: the answer says so. Read-only.
+      input-schema:
+        type: object
+        additionalProperties: false
+    - id: tools/call:get_vat_balances
+      title: Get VAT balances
+      read-only: true
+      description: |
+        Get the VAT balances by year or period from the tax situation pages, with the portal's message when
+        it sends one. The list has a total and the rows (at most 500). Rows are unproven against a real
+        account: the answer says so. Read-only.
+      input-schema:
+        type: object
+        additionalProperties: false
+    - id: tools/call:list_installment_plans
+      title: List payment plans in instalments
+      read-only: true
+      description: |
+        List the payment plans in instalments (planos prestacionais) from the plans page: number, status,
+        date, base document and tax. The answer has a total, the rows (at most 500) and a note when it was
+        cut. Rows are unproven against a real account: the answer says so. Read-only.
+      input-schema:
+        type: object
+        additionalProperties: false
+    - id: tools/call:list_activity_declarations
+      title: List declarations of start, change and end of activity
+      read-only: true
+      description: |
+        List the declarations of start, change and end of activity from the activity page: document number,
+        date received, type, status and other information, as the portal wrote them. The answer has a total,
+        the rows (at most 500) and a note when it was cut. Read-only.
+      input-schema:
+        type: object
+        additionalProperties: false
+    - id: tools/call:get_contact_details
+      title: Get contact details
+      read-only: true
+      description: |
+        Get the taxpayer's contact details from the portal's personal data page: the email address and the
+        phone number, each with its state (for example confirmed) and whether the taxpayer wants emails or
+        SMS, as the portal wrote them. Read-only.
+      input-schema:
+        type: object
+        additionalProperties: false
+    - id: tools/call:list_data_access_authorisations
+      title: List data-access authorisations
+      read-only: true
+      description: |
+        List the authorisations to see the taxpayer's data in the portal: those he gave to third parties
+        (given) and those third parties gave him (received). Each has the other party's name and NIF, the
+        themes it covers, its status and its dates, as the portal wrote them. Rows are unproven against a
+        real account: the answer says so. Read-only.
+      input-schema:
+        type: object
+        additionalProperties: false
+    - id: tools/call:get_taxpayer_identification
+      title: Get taxpayer identification
+      read-only: true
+      description: |
+        Get the taxpayer's general identification data from the portal's tax situation pages: who the
+        taxpayer is, birthplace, other data, addresses, contacts and the non-habitual-resident block, as
+        titled blocks of label and value pairs. Field and column names are in English; values are the
+        portal's own words in Portuguese; a name the tool does not know is passed as the portal wrote it and
+        listed in `untranslated`. Read-only.
+      input-schema:
+        type: object
+        additionalProperties: false
+    - id: tools/call:get_activity_registration
+      title: Get activity registration
+      read-only: true
+      description: |
+        Get the taxpayer's registered activity from the portal's tax situation pages: general activity data,
+        accounting, customs operator, VAT and IRS activity blocks as label and value pairs, and the tables
+        of activity codes and VAT group companies. Field and column names are in English; values are the
+        portal's own words in Portuguese; a name the tool does not know is passed as the portal wrote it and
+        listed in `untranslated`. Read-only.
+      input-schema:
+        type: object
+        additionalProperties: false
+    - id: tools/call:list_taxpayer_relations
+      title: List taxpayer relations
+      read-only: true
+      description: |
+        List the taxpayer's registered relations with other taxpayers (type of relation, tax number, name,
+        start date) from the portal's tax situation pages. Field and column names are in English; values are
+        the portal's own words in Portuguese; a name the tool does not know is passed as the portal wrote it
+        and listed in `untranslated`. Read-only.
+      input-schema:
+        type: object
+        additionalProperties: false
+    - id: tools/call:list_bank_accounts
+      title: List bank accounts
+      read-only: true
+      description: |
+        List the bank accounts (IBAN) registered for the taxpayer at the tax authority: description, IBAN,
+        SWIFT/BIC, currency and state, from the portal's tax situation pages. Field and column names are in
+        English; values are the portal's own words in Portuguese; a name the tool does not know is passed as
+        the portal wrote it and listed in `untranslated`. Read-only.
+      input-schema:
+        type: object
+        additionalProperties: false
+    - id: tools/call:list_vehicles
+      title: List vehicles
+      read-only: true
+      description: |
+        List the motor vehicles registered to the taxpayer from the portal's tax situation pages: plate,
+        registration date, make, model and owner or lessee. The detail screen of a vehicle is never opened.
+        Field and column names are in English; values are the portal's own words in Portuguese; a name the
+        tool does not know is passed as the portal wrote it and listed in `untranslated`. Read-only.
+      input-schema:
+        type: object
+        additionalProperties: false
+    - id: tools/call:get_irs_situation
+      title: Get IRS situation
+      read-only: true
+      description: |
+        Get the taxpayer's IRS (personal income tax) situation for the current tax year from the portal's
+        tax situation pages: the current declaration and collection notes as label and value pairs, the
+        Model 3 declarations and assessments of the year, and the other years. Detail screens are never
+        opened. Field and column names are in English; values are the portal's own words in Portuguese; a
+        name the tool does not know is passed as the portal wrote it and listed in `untranslated`.
+        Read-only.
+      input-schema:
+        type: object
+        additionalProperties: false
+    - id: tools/call:list_irs_declarations
+      title: List IRS declarations
+      read-only: true
+      description: |
+        List the taxpayer's IRS declarations and assessments of every tax year from the portal's tax
+        situation pages: year, declaration, whether current, state, assessment and date of state. Field and
+        column names are in English; values are the portal's own words in Portuguese; a name the tool does
+        not know is passed as the portal wrote it and listed in `untranslated`. Says which declaration of a
+        year is the current one; use list_irs_returns for the amount, the date to pay by, or one year only.
+        Read-only.
+      input-schema:
+        type: object
+        additionalProperties: false
+    - id: tools/call:get_vat_situation
+      title: Get VAT situation
+      read-only: true
+      description: |
+        Get the taxpayer's VAT situation for the current year from the portal's tax situation pages: the
+        table of taxation periods with their declarations, and the table of other years. Detail screens are
+        never opened. Field and column names are in English; values are the portal's own words in
+        Portuguese; a name the tool does not know is passed as the portal wrote it and listed in
+        `untranslated`. Read-only.
+      input-schema:
+        type: object
+        additionalProperties: false
+    - id: tools/call:list_vat_declarations
+      title: List VAT declarations
+      read-only: true
+      description: |
+        List the VAT declarations the taxpayer has submitted, from the portal's tax situation pages:
+        declaration, whether current, period, state, submission date and amount. Field and column names are
+        in English; values are the portal's own words in Portuguese; a name the tool does not know is passed
+        as the portal wrote it and listed in `untranslated`. Covers every year at once and has the amount;
+        use list_vat_returns for one year with the portal's period codes. Read-only.
+      input-schema:
+        type: object
+        additionalProperties: false
+    - id: tools/call:get_iuc_situation
+      title: Get IUC situation
+      read-only: true
+      description: |
+        Get the taxpayer's IUC (vehicle tax) situation for the current year from the portal's tax situation
+        pages: the collection notes as label and value pairs, the year's collection documents, and the other
+        years. Field and column names are in English; values are the portal's own words in Portuguese; a
+        name the tool does not know is passed as the portal wrote it and listed in `untranslated`.
+        Read-only.
+      input-schema:
+        type: object
+        additionalProperties: false
+    - id: tools/call:list_iuc_documents
+      title: List IUC collection documents
+      read-only: true
+      description: |
+        List the taxpayer's IUC (vehicle tax) collection documents from the portal's tax situation pages:
+        document, type, number of vehicles, amount issued, issue date and state. Field and column names are
+        in English; values are the portal's own words in Portuguese; a name the tool does not know is passed
+        as the portal wrote it and listed in `untranslated`. Read-only.
+      input-schema:
+        type: object
+        additionalProperties: false
+    - id: tools/call:list_enforcement_cases
+      title: List enforcement cases
+      read-only: true
+      description: |
+        List the enforcement cases (processos executivos) from the debts app: case number, main case number,
+        status, amount due, type of liability and instalment plan, as the portal wrote them. The answer has
+        a total, the rows (at most 500) and a note when it was cut. Rows are unproven against a real
+        account: the answer says so. Read-only.
+      input-schema:
+        type: object
+        additionalProperties: false
+    - id: tools/call:list_voluntary_collection_debts
+      title: List debts in voluntary collection
+      read-only: true
+      description: |
+        List the debts in voluntary collection (dividas em cobranca voluntaria): document, payment
+        reference, tax, last day to pay and total amount, as the portal wrote them. The answer has a total,
+        the rows (at most 500) and a note when it was cut. Rows are unproven against a real account: the
+        answer says so. Read-only.
+      input-schema:
+        type: object
+        additionalProperties: false
+    - id: tools/call:list_inspection_actions
+      title: List tax inspection actions
+      read-only: true
+      description: |
+        List the tax inspection actions (acoes de inspecao) from the inspection app: number, area, status
+        and date of the status, as the portal wrote them. The answer has a total, the rows (at most 500) and
+        a note when it was cut. Rows are unproven against a real account: the answer says so. Read-only.
+      input-schema:
+        type: object
+        additionalProperties: false
+    - id: tools/call:list_properties
+      title: List properties
+      read-only: true
+      description: |
+        List the properties registered to the taxpayer (patrimonio predial): parish, type, section, article,
+        fraction, share, year of registration, the initial and current value in cents, as the portal wrote
+        them, and the portal's property identifier (propertyId). Documents (cadernetas) are never listed.
+        The answer has a total, the items (at most 500) and a note when it was cut. Items are unproven
+        against a real account: the answer says so. Read-only.
+      input-schema:
+        type: object
+        additionalProperties: false
+    - id: tools/call:list_imi_exemptions
+      title: List IMI exemption requests
+      read-only: true
+      description: |
+        List the taxpayer's requests for exemption from IMI (municipal property tax): reference, status,
+        reason, request date, property and, when the portal sends them, the update, fact and residence-start
+        dates, as the portal wrote them. Without input it asks the portal for each of the five statuses in
+        turn and returns all together; `status` (pending, cancelled, refusal-proposed, granted or refused)
+        asks for that one only. The answer has a total, the items (at most 500) and a note when it was cut.
+        Items are unproven against a real account: the answer says so. Read-only.
+      input-schema:
+        type: object
+        properties:
+          status:
+            type: string
+            enum:
+              - pending
+              - cancelled
+              - refusal-proposed
+              - granted
+              - refused
+        additionalProperties: false
+    - id: tools/call:list_vat_returns
+      title: List VAT returns
+      read-only: true
+      description: |
+        List the taxpayer's periodic VAT returns (IVA, declaracao periodica) received in one year: number,
+        period as the portal wrote it (for example 2603T for a quarter, 2606 for a month), status and the
+        date received. `year` (2000 to 2100) defaults to the current year. The answer has the year, a total,
+        the returns (at most 500) and a note when the portal says there are more. Use this one for the VAT
+        returns of one year in English fields; use list_vat_declarations for every year at once on one page,
+        with the amount, as the portal's tax situation page shows them (Portuguese labels). Read-only.
+      input-schema:
+        type: object
+        properties:
+          year:
+            type: integer
+            minimum: 2000
+            maximum: 2100
+        additionalProperties: false
+    - id: tools/call:list_vat_refunds
+      title: List VAT refund requests
+      read-only: true
+      description: |
+        List the taxpayer's VAT refund requests (reembolsos de IVA) of one year: period, regime, status, the
+        date of the status and, when the item has them, the request date, the amount requested and the
+        amount granted (requestDate, amountRequested, amountGranted), as the portal wrote them; these three
+        were never seen with a real value. `year` (2000 to 2100) defaults to the current year. The answer
+        has the year, a total, the items (at most 500) and a note when the portal says there are more. Items
+        are unproven against a real account: the answer says so. Read-only.
+      input-schema:
+        type: object
+        properties:
+          year:
+            type: integer
+            minimum: 2000
+            maximum: 2100
+        additionalProperties: false
+    - id: tools/call:list_irs_returns
+      title: List IRS returns
+      read-only: true
+      description: |
+        List the taxpayer's IRS (personal income tax) returns from the portal's IRS app: year, type (for
+        example 1. D.PRAZO), identification, status, the dates received and of the status, the amount as the
+        portal wrote it (Portuguese format), the assessment number, the date to pay by and the Multibanco
+        payment reference (`paymentReference`) when there is one. The reference is as the portal wrote it;
+        the Multibanco entity is not in this list: it is on the portal's payment document. `year` (2000 to
+        2100) is optional: without it all years are listed. The answer has the counts and the returns (at
+        most 500). Internal ids, tax numbers and links are never returned. Use this one for English fields,
+        the amount and the date to pay by, or to filter by year; use list_irs_declarations for the tax
+        situation page's view of the same years, which says which declaration is current (Portuguese
+        labels). Read-only.
+      input-schema:
+        type: object
+        properties:
+          year:
+            type: integer
+            minimum: 2000
+            maximum: 2100
+        additionalProperties: false
+    - id: tools/call:get_irs_deduction_expenses
+      title: Get IRS deduction expenses
+      read-only: true
+      description: |
+        Get the taxpayer's expenses that count as IRS deductions to the tax due (despesas para deducoes a
+        coleta) for one year from the portal's IRS app: the sectors (general family expenses, health,
+        education, housing and so on), each with its total and its lines as label and value (a line may
+        carry the heading of its table as `group`, and `subtotal: true` when it is a table total, not an
+        expense). `year` (2000 to 2100) is optional: without it the portal shows its latest year. Sector
+        names are in English (a title the tool does not know is named as the portal wrote it and listed in
+        `untranslated`); titles, line texts and amounts are the portal's own, in Portuguese, and the sector
+        codes are the portal's. The detail pages are never opened. Read-only.
+      input-schema:
+        type: object
+        properties:
+          year:
+            type: integer
+            minimum: 2000
+            maximum: 2100
+        additionalProperties: false
+    - id: tools/call:get_simplified_regime_expenses
+      title: Get simplified regime expenses
+      read-only: true
+      description: |
+        Get the expenses linked to the taxpayer's business or professional activity under the IRS simplified
+        regime (despesas afetas a atividade) for one year from the portal's IRS app: the sectors (staff,
+        rents, property values, other goods and services), each with its total and its lines as label and
+        value (a line may carry the heading of its table as `group`, and `subtotal: true` when it is a table
+        total, not an expense). `year` (2000 to 2100) is optional: without it the portal shows its latest
+        year. Sector names are in English (a title the tool does not know is named as the portal wrote it
+        and listed in `untranslated`); titles, line texts and amounts are the portal's own, in Portuguese,
+        and the sector codes are the portal's. The detail pages are never opened. Read-only.
+      input-schema:
+        type: object
+        properties:
+          year:
+            type: integer
+            minimum: 2000
+            maximum: 2100
+        additionalProperties: false
+    - id: tools/call:list_rent_contracts
+      title: List rent contracts
+      read-only: true
+      description: |
+        List the taxpayer's rent contracts (arrendamento): number, the contract's own reference text,
+        landlord, tenant, start, end and change dates (the date alone), the rent in euros as the portal sent
+        it, the status text and code, and the portal's property identifier (propertyId). Without input it
+        asks for each role in turn (landlord, tenant, authorised, spouse) and returns all together, each
+        contract with the role it was listed under; `role` asks for that one only. The answer has a total,
+        the contracts (at most 500) and a note when it was cut. Read-only.
+      input-schema:
+        type: object
+        properties:
+          role:
+            type: string
+            enum:
+              - landlord
+              - tenant
+              - authorised
+              - spouse
+        additionalProperties: false
+    - id: tools/call:list_rent_receipts
+      title: List rent receipts
+      read-only: true
+      description: |
+        List the taxpayer's rent receipts (recibos de renda): contract and receipt numbers, reference text,
+        landlord, tenant, the period, the amount, the amount received and the amount withheld in euros as
+        the portal sent them, the received date, the status text and code, and the property's address,
+        floor, postal code, locality, municipality, parish, type, article and fraction. Without input it
+        asks for each role in turn (issuer, landlord, tenant, authorised) and returns all together, each
+        receipt with the role it was listed under; `role` asks for that one only. The answer has a total,
+        the receipts (at most 500) and a note when it was cut. Read-only.
+      input-schema:
+        type: object
+        properties:
+          role:
+            type: string
+            enum:
+              - issuer
+              - landlord
+              - tenant
+              - authorised
+        additionalProperties: false
+    - id: tools/call:list_regularisation_declarations
+      title: List regularisation declarations
+      read-only: true
+      description: |
+        List the taxpayer's regularisation declarations (declaracoes de regularizacao, the DC annexes): tax,
+        year, period, the corrected declaration's id, the delivery date as the portal wrote it and the
+        action texts the portal offers for each. Takes no input. The answer has a total, the declarations
+        (at most 500) and a note when it was cut. Declarations are unproven against a real account: the
+        answer says so. Read-only.
+      input-schema:
+        type: object
+        additionalProperties: false
+    - id: tools/call:validate_document
+      title: Validate a tax document
+      read-only: true
+      description: |
+        Check on the portal's public validation page whether a document (a certificate or proof the tax
+        authority issued) exists for a taxpayer number (`nif`, 9 digits) and its 12-character validation
+        code (`code`, letters or digits). Needs no portal login and never signs in. The answer says whether
+        a document was found; a found document is reported without any details (its details page was never
+        seen by this tool). Neither the number nor the code is repeated in the answer. Read-only.
+      input-schema:
+        type: object
+        properties:
+          nif:
+            type: string
+            pattern: ^\d{9}$
+          code:
+            type: string
+            pattern: ^[A-Za-z0-9]{12}$
+        required:
+          - nif
+          - code
+        additionalProperties: false
+    - id: tools/call:list_litigation_cases
+      title: List tax litigation cases
+      read-only: true
+      description: |
+        List the taxpayer's tax litigation cases (contencioso) from the litigation app, judicial and
+        administrative: for each kind asked (both when `kind` is omitted), the cases where the taxpayer is
+        the author (`asAuthor`) and the cases the taxpayer represents (`asRepresentative`, which also carry
+        the `nif`): type, case number, date opened, subject and status, as the portal wrote them. Optional
+        filters: `year` (the year of the case, 2000 to 2100; all years when omitted) and `status`
+        (`pending`, `decided` or `archived`; any when omitted). Each list has a total, the rows (at most
+        500) and a note when it was cut. Rows are unproven against a real account: the answer says so. Never
+        opens a case's detail. Read-only.
+      input-schema:
+        type: object
+        properties:
+          kind:
+            type: string
+            enum:
+              - judicial
+              - administrative
+          year:
+            type: integer
+            minimum: 2000
+            maximum: 2100
+          status:
+            type: string
+            enum:
+              - pending
+              - decided
+              - archived
+        additionalProperties: false
+    - id: tools/call:list_withholding_returns
+      title: List monthly remuneration returns (DMR)
+      read-only: true
+      description: |
+        List the taxpayer's monthly remuneration returns (DMR, declaracao mensal de remuneracoes) of one
+        year, or of one month of it: for each, the id, year, month, submission date, status code and status,
+        the date of the status, and whether the proof and the payment document are available (the documents
+        themselves are not fetched). `year` is 2013 to 2100; `month` (1 to 12) is optional. This covers the
+        DMR only, not the other withholding returns. An account that is not an employer answers an empty
+        list. The answer has a total, the returns (at most 500) and a note when the portal holds more than
+        it sent. Returns are unproven against a real account: the answer says so. Read-only.
+      input-schema:
+        type: object
+        properties:
+          year:
+            type: integer
+            minimum: 2013
+            maximum: 2100
+          month:
+            type: integer
+            minimum: 1
+            maximum: 12
+        required:
+          - year
+        additionalProperties: false
+    - id: tools/call:list_corporate_tax_returns
+      title: List corporate tax returns (Modelo 22)
+      read-only: true
+      description: |
+        List the company's corporate income tax returns (IRC, Modelo 22) of one year and its tax-loss
+        balances (saldos de prejuizos fiscais) of that year. Returns: year, status, receivedOn,
+        hasPaymentDocument (whether a payment document exists; it is not fetched) and type. Loss balances:
+        year and balance, as the portal wrote them, with the portal's own total as portalTotal when it gives
+        one. `year` (2000 to 2100) defaults to last year, whose return is filed this year. For the current
+        year the portal gives no loss balances: lossBalances is then null and lossBalancesNote says so. Each
+        list has a total, the rows (at most 500) and, when the portal says so, a notice with its own warning
+        text. An account that is not a company answers empty lists. Rows are unproven against a real
+        account: the answer says so. Read-only.
+      input-schema:
+        type: object
+        properties:
+          year:
+            type: integer
+            minimum: 2000
+            maximum: 2100
+        additionalProperties: false
+    - id: tools/call:list_ies_returns
+      title: List IES annual returns
+      read-only: true
+      description: |
+        List the IES (Informacao Empresarial Simplificada, the annual company accounts and tax declaration)
+        returns the taxpayer filed for one year: for each, declarationId, declaration (what it is),
+        receivedOn, annexes and status. Individuals without organised accounting normally have none, so an
+        empty list is the usual answer for them. `year` (2000 to 2100) defaults to last year. The answer has
+        a total, the returns (at most 500) and, for a row in a shape this tool does not know, its own fields
+        under unknownRows with a warning. Rows are unproven against a real account: the answer says so. The
+        links to the declaration, proof or changes are never followed or returned. Read-only.
+      input-schema:
+        type: object
+        properties:
+          year:
+            type: integer
+            minimum: 2000
+            maximum: 2100
+        additionalProperties: false
+    - id: tools/call:list_aimi_declarations
+      title: List AIMI declarations (additional IMI)
+      read-only: true
+      description: |
+        List the taxpayer's AIMI declarations. AIMI (Adicional ao IMI) is the additional property tax on
+        high-value housing property; these are its optional declarations, in three groups:
+        undividedInheritance (heranca indivisa), heirsConfirmation (confirmacao de herdeiros) and
+        jointTaxation (married couples and civil partners taxed jointly). Most taxpayers have none, so the
+        groups are usually empty. Each group has a total, the rows (at most 500: declarationId, year, name,
+        status, receivedOn as the portal wrote them) and a warning for rows in a shape the tool does not
+        know; otherGroups counts groups the portal sent that this tool does not know. Rows are unproven
+        against a real account: the answer says so. Read-only.
+      input-schema:
+        type: object
+        additionalProperties: false
+    - id: tools/call:list_financial_movements
+      title: List financial movements (payment and refund documents)
+      read-only: true
+      description: |
+        List the payment and refund documents the tax authority holds for the taxpayer (Portal das Financas,
+        Movimentos Financeiros), the newest 100, with the summary of the account. Optional filters: `year`
+        (this year or one of the four before it; omitted = every year), `tax` (the portal's two-digit code;
+        main ones: 01 IRS, 02 IRC, 03 IS, 13 IVA, 54 IMI, 55 IMT, 56 IUC, 08 Retencao na Fonte, 16 Coimas,
+        30 Adicional ao IMI; omitted = every tax) and `kind` (`payments` or `refunds`; omitted = both).
+        Documents: total, returned, rows (documentId as `<year> <number>`, kind, periodFrom and periodTo as
+        yyyy-mm-dd, tax and taxCode, amount and settledOrCancelledAmount as numbers in euro), unknownRows
+        for rows in a shape the tool does not know, and mayBeCut when exactly 100 came back (the portal
+        shows at most 100). Summary: payments (amount assessed, settled and balance by type) and
+        collectionDocuments (amount issued, settled and balance by type). Active proceedings (processos
+        ativos): caseNumber, origin, openedOn, amountDue; rows are unproven against a real account, the
+        answer says so. If the summary or the proceedings cannot be read, the documents are still returned
+        with a note saying what is missing. It never opens a document or issues a second copy. Read-only.
+      input-schema:
+        type: object
+        properties:
+          year:
+            type: integer
+            minimum: -9007199254740991
+            maximum: 9007199254740991
+          tax:
+            type: string
+            enum:
+              - '10'
+              - '11'
+              - '12'
+              - '13'
+              - '14'
+              - '15'
+              - '16'
+              - '17'
+              - '18'
+              - '19'
+              - '20'
+              - '22'
+              - '23'
+              - '24'
+              - '25'
+              - '27'
+              - '28'
+              - '29'
+              - '30'
+              - '32'
+              - '38'
+              - '40'
+              - '53'
+              - '54'
+              - '55'
+              - '56'
+              - '01'
+              - '02'
+              - '03'
+              - '07'
+              - 08
+              - 09
+          kind:
+            type: string
+            enum:
+              - payments
+              - refunds
+        additionalProperties: false
+    - id: tools/call:list_accessory_returns
+      title: List annual information returns
+      read-only: true
+      description: |
+        List the annual information returns (declaracoes de obrigacoes acessorias) the taxpayer filed, one
+        form per call: `form` is required, one of Modelo 14, 19, 24, 31, 33, 35, 36, 49 (named by number).
+        Optional `year` (2002 up to last year) and `status` (a code of the portal's own list: 0 Iniciada, 1
+        Em Preenchimento, Z Com Pre-Preenchimento, 2 Submetida, 3 Certa, 4 Errada, 5 Em Validacao Central, P
+        Pre Submetida, 6 Errada Local, 7 Certa Local, 8 Rejeitada) narrow it; left out, every year and
+        status. Individuals without a business usually have none, so an empty list is the usual answer. For
+        each return: declarationId, year, quarter (when there is one), receivedOn, statusCode, status and
+        statusDate. The answer has a total, the returns (at most 500) and, for a row in a shape this tool
+        does not know, its own fields under unknownRows with a warning. Rows are unproven against a real
+        account: the answer says so. Read-only; a return's detail is never opened.
+      input-schema:
+        type: object
+        properties:
+          form:
+            type: string
+            enum:
+              - '14'
+              - '19'
+              - '24'
+              - '31'
+              - '33'
+              - '35'
+              - '36'
+              - '49'
+          year:
+            type: integer
+            minimum: 2002
+            maximum: 9007199254740991
+          status:
+            type: string
+            enum:
+              - '0'
+              - '1'
+              - '2'
+              - '3'
+              - '4'
+              - '5'
+              - '6'
+              - '7'
+              - '8'
+              - Z
+              - P
+        required:
+          - form
+        additionalProperties: false
+    - id: tools/call:list_certified_software
+      title: List certified invoicing programs
+      read-only: true
+      description: |
+        List the tax authority's certified invoicing programs (programas de faturacao certificados): for
+        each, certificateNumber, program, version, producer, statusCode, status (certified, revoked or
+        deactivated) and statusDate, sorted by certificate number. Use `query` (2 to 80 characters, matched
+        here against the program and producer names, ignoring case and accents) to find a program or its
+        producer; `status` (certified, revoked or deactivated) narrows the list; `limit` (1 to 200, default
+        50) caps the rows. The answer has total (what the portal sent), matched (after the query), returned,
+        unknown (rows in a shape this tool does not know, left out) and, when more matched than were
+        returned, cut true with a note. It is the same public list for every taxpayer and does not depend on
+        the taxpayer. Read-only.
+      input-schema:
+        type: object
+        properties:
+          status:
+            type: string
+            enum:
+              - certified
+              - revoked
+              - deactivated
+          query:
+            type: string
+            minLength: 2
+            maxLength: 80
+          limit:
+            type: integer
+            minimum: 1
+            maximum: 200
+        additionalProperties: false
+    - id: tools/call:list_rent_income_declarations
+      title: List annual rent income communications (Modelo 44)
+      read-only: true
+      description: |
+        List the annual communications of rents received (Modelo 44, comunicacao anual de rendas recebidas)
+        the taxpayer filed, the yearly return of a landlord who does not issue electronic rent receipts.
+        Optional `year` (2015 up to last year) and `status` (a code of the portal's own list: 0 Iniciada, 1
+        Em Preenchimento, Z Com Pre-Preenchimento, 2 Submetida, 3 Certa, 4 Errada, 5 Em Validacao Central, P
+        Pre Submetida, 6 Errada Local, 7 Certa Local, 8 Rejeitada) narrow it; left out, every year and
+        status. An empty list is a normal answer. For each return: id, year, submittedOn, statusCode, status
+        and statusOn (the fields the portal's list carries). The answer has a total, the returns (at most
+        500) and a note when the portal holds more than it sent; a row in a shape this tool does not know
+        comes back under unknownRows with a warning. Returns are unproven against a real account: the answer
+        says so. Read-only; a return's detail is never opened.
+      input-schema:
+        type: object
+        properties:
+          year:
+            type: integer
+            minimum: 2015
+            maximum: 9007199254740991
+          status:
+            type: string
+            enum:
+              - '0'
+              - '1'
+              - '2'
+              - '3'
+              - '4'
+              - '5'
+              - '6'
+              - '7'
+              - '8'
+              - Z
+              - P
+        additionalProperties: false
+    - id: tools/call:list_other_annual_returns
+      title: List other annual returns (Modelos 4, 13, 29, 30, 38, 47)
+      read-only: true
+      description: |
+        List the returns the taxpayer filed of one of these forms, one form per call: `form` is required,
+        one of 04, 13, 29, 30, 38, 47 (Modelo 4, 13, 29, 30, 38, 47, named by number only). Optional `year`
+        (2002 up to this year) and `status` (a code of the portal's own list: 0 Iniciada, 1 Em
+        Preenchimento, Z Com Pre-Preenchimento, 2 Submetida, 3 Certa, 4 Errada, 5 Em Validacao Central, P
+        Pre Submetida, 6 Errada Local, 7 Certa Local, 8 Rejeitada) narrow it; left out, every year and
+        status. An empty list is a normal answer. Modelos 14, 19, 24, 31, 33, 35, 36 and 49 are in
+        list_accessory_returns, the monthly remuneration return in list_withholding_returns and Modelo 44 in
+        list_rent_income_declarations. For each return: id, year, submittedOn, statusCode, status and
+        statusOn (the fields the portal's list carries; a month when it sends one). The answer has a total,
+        the returns (at most 500) and a note when the portal holds more than it sent; a row in a shape this
+        tool does not know comes back under unknownRows with a warning. Returns are unproven against a real
+        account: the answer says so. Read-only; a return's detail is never opened.
+      input-schema:
+        type: object
+        properties:
+          form:
+            type: string
+            enum:
+              - '13'
+              - '29'
+              - '30'
+              - '38'
+              - '47'
+              - '04'
+          year:
+            type: integer
+            minimum: 2002
+            maximum: 9007199254740991
+          status:
+            type: string
+            enum:
+              - '0'
+              - '1'
+              - '2'
+              - '3'
+              - '4'
+              - '5'
+              - '6'
+              - '7'
+              - '8'
+              - Z
+              - P
+        required:
+          - form
+        additionalProperties: false
+    - id: tools/call:list_invoices_as_buyer
+      title: List e-Fatura invoices as buyer
+      read-only: true
+      description: |
+        List the invoices that sellers reported to the tax authority with the taxpayer's number (e-Fatura,
+        as buyer) for a date range of at most a year: `from` and `to` (YYYY-MM-DD, required; `to` not after
+        today, `from` not more than two years back, at most 366 days apart). Optional filters: `type` (FT,
+        VD, ND, NC, RV, FS, FR, FI), `state` (P pending, R registered, B benefit granted, N benefit not
+        granted, A cancelled by the seller, O duplicate, C cancelled after a later communication, E
+        registered after a later communication) and `sector` (C01 to C15 and C99, the seller's sector). The
+        portal returns at most 300 invoices per call: when it cuts the list the answer says so (`cut`), so
+        narrow the dates or add a filter. For each invoice: documentId, sellerTaxNumber, sellerName, number,
+        atcud, typeCode and type, issuedOn, total, vat, taxableBase, stateCode and state, sectorCode and
+        sector when there is one, reportedBySeller, reportedByBuyer, foreign and, when present,
+        foreignSellerTaxNumber, countryCode and professionalUse. The answer has the dates, a total, the rows
+        and, for a row in a shape this tool does not know, its own fields (never a taxpayer number) under
+        unknownRows with a warning. The portal allows only a few lists a minute: over that the answer is
+        portal-rate-limited, wait a minute. It never classifies, confirms or changes an invoice. Read-only.
+      input-schema:
+        type: object
+        properties:
+          from:
+            type: string
+          to:
+            type: string
+          type:
+            type: string
+            enum:
+              - FT
+              - VD
+              - ND
+              - NC
+              - RV
+              - FS
+              - FR
+              - FI
+          state:
+            type: string
+            enum:
+              - P
+              - R
+              - B
+              - N
+              - A
+              - O
+              - C
+              - E
+          sector:
+            type: string
+            enum:
+              - C01
+              - C02
+              - C03
+              - C04
+              - C05
+              - C06
+              - C07
+              - C08
+              - C09
+              - C10
+              - C11
+              - C12
+              - C13
+              - C14
+              - C15
+              - C99
+        required:
+          - from
+          - to
+        additionalProperties: false
+    - id: tools/call:retry_login
+      title: Allow one more portal login
+      read-only: false
+      description: |
+        Allow one more portal login after the portal refused one. Use only after the user fixed the
+        password.
+      input-schema:
+        type: object
+        additionalProperties: false
+  caller-forward:
+    headers:
+      - mcp-method
+      - mcp-name
+      - mcp-protocol-version

@@ -1,0 +1,81 @@
+vendor:
+  name: hubspot
+  description: |
+    HubSpot, the CRM and marketing platform. One host, api.hubapi.com, serves several distinct
+    credential kinds, which is why the vendor carries more than one provider.
+
+provider:
+  name: hubspot-oauth
+  auth-type: oauth2
+  description: |
+    The HubSpot CRM API authenticated with an OAuth2 access token obtained by the authorization-code
+    dance. The access token expires in 30 minutes and is renewed with a refresh token, which is what
+    makes this the first definition that exercises a renewal at all.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.hubapi.com
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      access-token:
+        type: string
+        title: Access token
+        description: |
+          Written by the authorization dance, never typed. Edge scope, because the relay presents it on every
+          call; it lives about 30 minutes, which is why refresh-token exists below.
+        x-sealed: true
+        x-scope: edge
+        x-source: oauth
+      refresh-token:
+        type: string
+        title: Refresh token
+        description: |
+          Broker scope: never compiled into a bundle. The shard fetches it sealed over
+          protocol/broker-material for one grant and never caches it - a refresh token is the artifact that
+          mints access tokens indefinitely, and an isolate holding one would hold a standing capability rather
+          than a credential with an expiry.
+        x-sealed: true
+        x-scope: broker
+        x-source: oauth
+      expires-at:
+        type: integer
+        title: Access token expiry
+        description: |
+          UNIX SECONDS. Not secret and not sealed: the relay reads it before touching any cryptography to
+          decide whether this call is relayed, relayed-and-renewed-after, or held while the grant runs.
+        x-sealed: false
+        x-scope: edge
+        x-source: oauth
+  filters:
+    - type: set
+      in: header
+      name: authorization
+      value: Bearer ${ref.access-token}
+  caller-forward:
+    query:
+      - limit
+      - after
+      - archived
+      - properties
+      - propertiesWithHistory
+      - associations
+      - idProperty
+  authorization-url: https://app.hubspot.com/oauth/authorize
+  token-url: https://api.hubapi.com/oauth/v1/token
+  token-auth-method: client_secret_post
+  default-scopes:
+    - oauth
+    - crm.objects.contacts.read
+    - crm.objects.companies.read
+    - crm.objects.deals.read
+  docs: https://developers.hubspot.com/docs/api/oauth-quickstart-guide

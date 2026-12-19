@@ -1,0 +1,110 @@
+"""Each rule of the hard check, proven on a small manifest: the valid one passes, every broken variant is refused."""
+
+from tests.manifest_text import VALID, problems_of
+
+
+def refused(tmp_path, text, words):
+    problems = problems_of(tmp_path, text)
+    assert any(words in problem for problem in problems), problems
+
+
+def test_valid_manifest_passes(tmp_path):
+    assert problems_of(tmp_path, VALID) == []
+
+
+def test_flow_list_is_refused(tmp_path):
+    refused(tmp_path, VALID.replace("      operations:\n        - tools/call:list_things\n", "      operations: [tools/call:list_things]\n"), "written with []")
+
+
+def test_flow_map_is_refused(tmp_path):
+    refused(tmp_path, VALID.replace("  name: example\n  description: An example vendor.", "  {name: example, description: An example vendor.}"), "written with {}")
+
+
+def test_empty_list_is_refused(tmp_path):
+    refused(tmp_path, VALID.replace("  api-type: mcp\n", "  api-type: mcp\n  filters: []\n"), "leave the key out when empty")
+
+
+def test_folded_text_is_refused(tmp_path):
+    refused(tmp_path, VALID.replace("      description: |\n", "      description: >-\n"), "folded text")
+
+
+def test_quoted_text_with_line_breaks_is_refused(tmp_path):
+    refused(tmp_path, VALID.replace("description: An example vendor.", 'description: "An example\\nvendor."'), "not a literal block")
+
+
+def test_anchor_is_refused(tmp_path):
+    refused(tmp_path, VALID.replace("  name: example\n  description: An example vendor.", "  name: &n example\n  description: An example vendor."), "anchors and aliases")
+
+
+def test_repeated_key_is_refused(tmp_path):
+    refused(tmp_path, VALID.replace("  docs: https://example.com/docs\n", "  docs: https://example.com/docs\n  docs: https://example.com/other\n"), "appears twice")
+
+
+def test_unknown_key_is_refused(tmp_path):
+    refused(tmp_path, VALID.replace("      read-only: true\n", "      read-only: true\n      danger: true\n"), "Additional properties")
+
+
+def test_operation_without_description_is_refused(tmp_path):
+    refused(tmp_path, VALID.replace("      description: Lists the things of the account.\n", ""), "'description' is a required property")
+
+
+def test_folder_must_match_provider_name(tmp_path):
+    assert any("must match" in p for p in problems_of(tmp_path, VALID, folder="other"))
+
+
+def test_free_base_address_is_refused(tmp_path):
+    refused(tmp_path, VALID.replace("        const: https://api.example.com\n", ""), "needs 'const'")
+
+
+def test_plain_http_base_address_is_refused(tmp_path):
+    refused(tmp_path, VALID.replace("https://api.example.com", "http://api.example.com"), "plain https address")
+
+
+def test_base_address_with_credentials_is_refused(tmp_path):
+    refused(tmp_path, VALID.replace("https://api.example.com", "https://user:pw@api.example.com"), "plain https address")
+
+
+def test_operation_outside_every_scope_is_refused(tmp_path):
+    extra = "    - id: tools/call:delete_thing\n      title: Delete a thing\n      read-only: false\n      description: Deletes one thing.\n"
+    refused(tmp_path, VALID + extra, "is in no scope")
+
+
+def test_scope_naming_a_missing_operation_is_refused(tmp_path):
+    refused(tmp_path, VALID.replace("        - tools/call:list_things\n", "        - tools/call:list_things\n        - tools/call:nothing\n"), "is not an operation")
+
+
+def test_write_operation_in_a_read_scope_is_refused(tmp_path):
+    refused(tmp_path, VALID.replace("read-only: true", "read-only: false"), "which is not read-only")
+
+
+def test_operations_without_scopes_are_refused(tmp_path):
+    start, end = VALID.index("  scopes:"), VALID.index("\n  operations:") + 1
+    refused(tmp_path, VALID[:start] + VALID[end:], "must group them into scopes")
+
+
+def test_raw_html_is_refused(tmp_path):
+    refused(tmp_path, VALID.replace("Lists the things of the account.", "Lists <b>things</b>."), "raw HTML")
+
+
+def test_placeholder_in_backticks_passes(tmp_path):
+    assert problems_of(tmp_path, VALID.replace("Lists the things of the account.", "Lists things at `/things/<id>`.")) == []
+
+
+def test_image_is_refused(tmp_path):
+    refused(tmp_path, VALID.replace("Lists the things of the account.", "'Lists ![x](https://example.com/x.png).'"), "images are not allowed")
+
+
+def test_email_is_refused(tmp_path):
+    refused(tmp_path, VALID.replace("Lists the things of the account.", "Ask someone@example.com."), "email address")
+
+
+def test_level_one_heading_is_refused(tmp_path):
+    refused(tmp_path, VALID.replace("        Lists things.\n", "        # Things\n"), "headings start at level 2")
+
+
+def test_long_line_is_refused(tmp_path):
+    refused(tmp_path, VALID.replace("Lists the things of the account.", "word " * 30), "longer than 120")
+
+
+def test_unformatted_file_is_refused(tmp_path):
+    refused(tmp_path, VALID.replace("  name: example\n  description: An example vendor.", "  name:   example\n  description: An example vendor."), "canonical format")
