@@ -108,3 +108,32 @@ def test_long_line_is_refused(tmp_path):
 
 def test_unformatted_file_is_refused(tmp_path):
     refused(tmp_path, VALID.replace("  name: example\n  description: An example vendor.", "  name:   example\n  description: An example vendor."), "canonical format")
+
+
+def test_duplicate_operation_id_is_refused(tmp_path):
+    twin = "    - id: tools/call:list_things\n      title: Delete things\n      read-only: false\n      description: Deletes things.\n"
+    refused(tmp_path, VALID + twin, "is defined twice")
+
+
+def test_escaped_backtick_is_refused(tmp_path):
+    refused(tmp_path, VALID.replace("Lists the things of the account.", "'Lists \\\\` <img src=x> ` things.'"), "backtick")
+
+
+def test_unbalanced_backtick_is_refused(tmp_path):
+    refused(tmp_path, VALID.replace("Lists the things of the account.", "'Lists ` things.'"), "backtick")
+
+
+def test_double_backtick_is_refused(tmp_path):
+    refused(tmp_path, VALID.replace("Lists the things of the account.", "'Lists `` <b> `` things.'"), "backtick")
+
+
+def test_script_link_is_refused(tmp_path):
+    refused(tmp_path, VALID.replace("Lists the things of the account.", "'Lists [things](javascript:alert(1)).'"), "links must start with https://")
+
+
+def test_reference_link_definition_is_refused(tmp_path):
+    refused(tmp_path, VALID.replace("        Lists things.\n", "        [x]: javascript:alert(1)\n"), "links must start with https://")
+
+
+def test_https_link_passes(tmp_path):
+    assert problems_of(tmp_path, VALID.replace("Lists the things of the account.", "Lists [things](https://example.com/things).")) == []

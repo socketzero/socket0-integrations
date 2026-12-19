@@ -5,11 +5,17 @@ import re
 MAX_LINE = 120
 CODE_SPAN = re.compile(r"`[^`\n]*`")
 HTML_TAG = re.compile(r"<[A-Za-z/!]")
+LINK_TARGET = re.compile(r"\]\(\s*([^)\s]*)")
+LINK_DEFINITION = re.compile(r"^\s*\[[^\]]*\]:\s*(\S*)")
 EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+\.[A-Za-z]{2,}")
 
 
 def markdown_problems(path: str, value: str) -> list[str]:
-    """Returns the problems of one text value. Code spans and fenced blocks may hold anything except an email."""
+    """Returns the problems of one text value.
+
+    The rules are stricter than Markdown itself on purpose: a code span is one pair of single backticks on one line,
+    so this check and any renderer agree on what is code and what is prose. A renderer must still escape HTML.
+    """
     problems: list[str] = []
     in_fence = False
     for number, line in enumerate(value.split("\n"), start=1):
@@ -23,7 +29,13 @@ def markdown_problems(path: str, value: str) -> list[str]:
             continue
         if in_fence:
             continue
+        if "\\`" in line or "``" in line or line.count("`") % 2:
+            problems.append(f"{at}: backticks must come in single, unescaped pairs on one line")
+            continue
         prose = CODE_SPAN.sub("", line)
+        targets = LINK_TARGET.findall(prose) + LINK_DEFINITION.findall(prose)
+        if any(not target.startswith("https://") for target in targets):
+            problems.append(f"{at}: links must start with https://")
         if HTML_TAG.search(prose):
             problems.append(f"{at}: raw HTML or an unquoted <placeholder>; put placeholders in `backticks`")
         if "![" in prose:
