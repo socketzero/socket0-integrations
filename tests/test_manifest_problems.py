@@ -120,7 +120,23 @@ def test_escaped_backtick_does_not_hide_html(tmp_path):
 
 
 def test_html_inside_a_code_span_passes(tmp_path):
-    assert problems_of(tmp_path, VALID.replace("Lists the things of the account.", "Lists `` <b> `` and `<id>` things.")) == []
+    assert problems_of(tmp_path, VALID.replace("Lists the things of the account.", "Lists `<id>` things.")) == []
+
+
+def test_double_backtick_span_is_refused(tmp_path):
+    refused(tmp_path, VALID.replace("Lists the things of the account.", "Lists `` <b> `` things."), "single backticks")
+
+
+def test_indented_code_block_is_refused(tmp_path):
+    refused(tmp_path, VALID.replace("        Lists things.\n", "        Lists things.\n\n            <script>x</script>\n"), "indented code")
+
+
+def test_unclosed_fence_is_refused(tmp_path):
+    refused(tmp_path, VALID.replace("        Does **not** change them.\n", "        ```\n        <script>x</script>\n"), "not closed")
+
+
+def test_closed_fence_passes(tmp_path):
+    assert problems_of(tmp_path, VALID.replace("        Does **not** change them.\n", "        ```json\n        {\"a\": \"<b>\"}\n        ```\n")) == []
 
 
 def test_script_link_is_refused(tmp_path):
