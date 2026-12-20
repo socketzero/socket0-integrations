@@ -40,3 +40,1257 @@ version:
       value: ${ref.api-key}
   docs: https://developers.abyssale.com/api-reference/
   x-maturity: alpha
+  scopes:
+    - id: asset-generation.write
+      title: Change asset generation
+      description: Create, change and delete operations on asset generation.
+      operations:
+        - POST /banner-builder/{designId}/generate
+        - POST /async/banner-builder/{designId}/generate
+        - POST /async/banner-builder/{designId}/generate-multipage-pdf
+    - id: asset-generation.read
+      title: Read asset generation
+      description: Read-only operations on asset generation.
+      operations:
+        - GET /generation-request/{generationRequestId}
+    - id: asset-jobs.write
+      title: Change asset jobs
+      description: Create, change and delete operations on asset jobs.
+      operations:
+        - POST /images/remove-background
+        - POST /images/text-to-image
+        - POST /images/upscale
+    - id: asset-jobs.read
+      title: Read asset jobs
+      description: Read-only operations on asset jobs.
+      operations:
+        - GET /asset-jobs/{jobId}
+        - GET /ai-models
+    - id: authentication.write
+      title: Change authentication
+      description: Create, change and delete operations on authentication.
+      operations:
+        - POST /auth
+    - id: credits.read
+      title: Read credits
+      description: Read-only operations on credits.
+      operations:
+        - GET /credits
+    - id: design-import.write
+      title: Change design import
+      description: Create, change and delete operations on design import.
+      operations:
+        - POST /designs/import/json
+        - PUT /designs/import/json/{importId}
+    - id: design-import.read
+      title: Read design import
+      description: Read-only operations on design import.
+      operations:
+        - GET /designs/import/json
+        - GET /designs/import/json/{importId}
+        - GET /designs/{designId}/as-import
+    - id: designs.write
+      title: Change designs
+      description: Create, change and delete operations on designs.
+      operations:
+        - DELETE /designs/{designId}
+        - PUT /designs/{designId}/name
+        - PUT /designs/{designId}/project
+        - POST /designs/{designId}/formats
+        - POST /designs/{designId}/edits
+        - POST /designs/{designId}/drafts/{draftId}/commit
+    - id: designs.read
+      title: Read designs
+      description: Read-only operations on designs.
+      operations:
+        - GET /designs
+        - GET /designs/{designId}
+        - GET /designs/{designId}/formats/{formatSpecifier}
+        - GET /design-jobs/{jobId}
+    - id: dynamic-images.write
+      title: Change dynamic images
+      description: Create, change and delete operations on dynamic images.
+      operations:
+        - POST /designs/{designId}/dynamic-image-url
+    - id: exports.write
+      title: Change exports
+      description: Create, change and delete operations on exports.
+      operations:
+        - POST /async/banners/export
+    - id: files.read
+      title: Read files
+      description: Read-only operations on files.
+      operations:
+        - GET /banners/{bannerId}
+    - id: fonts.read
+      title: Read fonts
+      description: Read-only operations on fonts.
+      operations:
+        - GET /fonts
+    - id: projects.write
+      title: Change projects
+      description: Create, change and delete operations on projects.
+      operations:
+        - POST /projects
+    - id: projects.read
+      title: Read projects
+      description: Read-only operations on projects.
+      operations:
+        - GET /projects
+    - id: webhooks.write
+      title: Change webhooks
+      description: Create, change and delete operations on webhooks.
+      operations:
+        - POST /signing-secret/rotate
+        - POST /signing-secret/revoke
+    - id: webhooks.read
+      title: Read webhooks
+      description: Read-only operations on webhooks.
+      operations:
+        - GET /signing-secret
+    - id: workspace-templates.write
+      title: Change workspace templates
+      description: Create, change and delete operations on workspace templates.
+      operations:
+        - POST /workspace-templates/{companyTemplateId}/use
+    - id: workspace-templates.read
+      title: Read workspace templates
+      description: Read-only operations on workspace templates.
+      operations:
+        - GET /workspace-templates
+        - GET /workspace-template-categories
+        - GET /design-duplication-requests/{duplicateRequestId}
+  operations:
+    - id: POST /auth
+      title: Verify an API key
+      read-only: false
+      description: |
+        Check that an API key is usable, and find out which workspace it belongs to.
+
+        This is the endpoint to call when you want to confirm a key works — it runs the whole authentication path and
+        answers 200 only if **all** of the following hold:
+
+        the key exists, - it is still active (a revoked key answers 401), - and, **for a workspace key**, the plan
+        includes API access (401 api_access_denied otherwise).
+
+        The plan check is skipped for a **user-scoped** key, which therefore answers 200 here whatever the plan. That
+        is not a loophole: a user key is confined to the plugin surface, so a 200 from this endpoint means "this key
+        is live", not "this key can generate". If you need to know whether a key can drive the API, call a real
+        endpoint with it.
+
+        Every failure is a **401**, whether the key is unknown, revoked, or on a plan without API access. This
+        endpoint does not answer 403.
+
+        The response carries the workspace name, so a caller holding several keys can tell which one it has.
+        Integration platforms use it to label a connection.
+
+        Do not use GET /ready to test a key.** It is a service health check and is exempt from authentication, so it
+        answers 200 regardless of the key you send — including one that has been revoked.
+
+        Takes no request body. It is a POST for historical reasons; live integrations depend on the current shape, so
+        it will not be changed.
+    - id: GET /designs
+      title: List and search designs
+      read-only: true
+      description: |
+        Retrieve the designs available in your Abyssale workspace. Each design defines the visual layout, available
+        formats (dimensions), and configurable elements (text, images, shapes, etc.) that can be overridden during
+        image generation.
+
+        Filter by design type, project, format (orientation, size, format) or date (updated_since, created_since),
+        search by words (query) or exact phrases (name, project), sort, and page. Every one of these is optional:
+        without them the answer is unchanged — every design, ordered by name, as a bare array. The number of matches
+        is in the X-Total-Count header.
+
+        A design lives in a **project**. Organisation-level master designs are *workspace templates*, live in a
+        **category**, and are listed by GET /workspace-templates instead — they never appear here.
+      input-schema:
+        type: object
+        properties:
+          project_id:
+            type: string
+            description: Unique identifier (UUID) of a project. Filter designs by project.
+          type:
+            type: array
+            items:
+              type: string
+            description: |
+              Filter designs by type — one, or several comma-separated (type=printer,printer_multipage). An unknown value is
+              **ignored** (and with no known value left, the full unfiltered list is returned) — this never answers 400
+              (long-standing behavior existing integrations rely on).
+          orientation:
+            type: string
+            description: Only designs with at least one format of this shape. An unknown value answers 400 unknown_enum_value.
+          size:
+            type: array
+            items:
+              type: string
+            description: |
+              Only designs with at least one format of this size — x , one or several comma-separated (at most 10), in the
+              design's own unit: pixels for screen designs, mm or inches for print (210x297 is an A4, 8.5x11 a US Letter). A
+              value that is not x answers 400 wrong_type.
+          format:
+            type: array
+            items:
+              type: string
+            description: |
+              Only designs with a format of this name — the format id that generation takes as template_format_name. One or
+              several, comma-separated (at most 10).
+          updated_since:
+            type: string
+            description: |
+              Only designs last saved in the editor at or after this moment: an ISO 8601 date (midnight UTC) or date-time
+              (UTC when it has no offset). Anything else answers 400 wrong_type.
+          created_since:
+            type: string
+            description: Only designs created at or after this moment, in the same format as updated_since.
+          query:
+            type: string
+            description: |
+              Words to find, in any order. Every word must appear in the design name **or** the project name, ignoring case
+              and accents. Words are split on spaces and on - _ / ·, so black friday matches Black-Friday – Story. At most 8
+              words; more answers 400 out_of_range.
+          name:
+            type: string
+            description: One exact phrase that must appear in the design name (case- and accent-insensitive).
+          project:
+            type: string
+            description: |
+              One exact phrase that must appear in the project name. Several projects can match; use project_id for exactly
+              one.
+          sort:
+            type: string
+            description: |
+              updated is the last time the design was saved in the editor (renaming or moving a design does not count);
+              created is its creation. An unknown value answers 400 unknown_enum_value.
+          order:
+            type: string
+            description: |
+              Defaults to asc (A to Z) for name and desc (newest first) for updated and created. An unknown value answers
+              400 unknown_enum_value.
+          page:
+            type: integer
+            description: |
+              based page number. Sending page or per_page turns paging on; without either, the listing returns every match,
+              as it always has. Below 1 answers 400 out_of_range.
+          per_page:
+            type: integer
+            description: Items per page when paging (see page). Values above 100 are treated as 100; below 1 answers 400 out_of_range.
+    - id: GET /designs/{designId}
+      title: Get design details
+      read-only: true
+      description: |
+        Retrieve the full specification of a design: its formats (dimensions and preview URLs), all configurable
+        elements with their properties, and any template variables defined in text layers. Use this endpoint to
+        discover what data to send in a generation request.
+
+        For printer designs, each format additionally carries its print settings read-only: dpi (integer render DPI
+        computed at import time, capped at 300), and bleed_size / safe_size (floats in the design's unit). **All three
+        are always present on a printer format** — a design with no stored print settings, or with a zone disabled,
+        reports the values the renderer itself uses: dpi: 300 and bleed_size / safe_size of 0, where 0 means the zone
+        is off. Read them unconditionally; there is no need to test for the keys.
+
+        For animated designs, the response additionally carries the animation model: a top-level animation object
+        (duration — timeline length in seconds; screenshot_at_s — the HTML5 backup-screenshot moment, null when never
+        set), a per-element animation object (start_at_s, end_at_s, tweens id, type, keyframes with raw keyframe
+        objects) on elements that carry timing or tweens, and video/audio media attributes (video_url/audio_url,
+        video_duration, video_muted/audio_muted, max_volume) in the standard attribute shape.
+
+        Multipage print designs (printer_multipage) return a different shape.** A multipage design has no formats —
+        each page is one format row — so the response carries pages and elements_per_page **instead of** formats,
+        elements and variables. A client coded against formats will not work on a multipage design, and because a
+        dynamic image is minted per format, a multipage design has no dynamic_image_url anywhere in the response (it
+        is a static-only feature in any case).
+
+        pages items are DesignPage objects, not formats: id (page_1 … page_N), width, height, unit and preview_url —
+        no format uid. elements_per_page is an **object keyed by page id** (not an array), each value being that
+        page's element list.
+
+        The…
+      input-schema:
+        type: object
+        properties:
+          designId:
+            type: string
+            description: |
+              Unique identifier (UUID) of the design. A value that is not a UUID does not match the route and answers 404
+              with id: endpoint_not_found.
+          i:
+            type: string
+            description: |
+              Pass advanced to receive the design's **full** layer set and property set — notably group layers, which are
+              omitted from the default response. Any other value (or none) returns the default shape.
+        required:
+          - designId
+    - id: DELETE /designs/{designId}
+      title: Delete a design
+      read-only: false
+      description: |
+        Delete one design from your workspace. Once deleted, it no longer appears in GET /designs, and every endpoint
+        that takes its id — reads, generation, rename, move — answers 404 template_not_found. Files already generated
+        from it are not affected.
+
+        There is no restore**, through the API or in the app.
+
+        Any design that GET /designs lists can be deleted. Anything else answers 404 template_not_found, the same as
+        an id that never existed: a design that is already deleted, one in a deleted project, a workspace template, or
+        another workspace's design.
+      input-schema:
+        type: object
+        properties:
+          designId:
+            type: string
+            description: |
+              Unique identifier (UUID) of the design. A value that is not a UUID does not match the route and answers 404
+              with id: endpoint_not_found.
+        required:
+          - designId
+    - id: PUT /designs/{designId}/name
+      title: Rename a design
+      read-only: false
+      description: |
+        Change the name of one design. The name is trimmed, then must be 1 to 100 characters. Sending the name the
+        design already has succeeds and changes nothing.
+
+        Design names need not be unique: two designs, in the same project or not, can share one.
+
+        Any design that GET /designs lists can be renamed. Anything else answers 404 template_not_found (see DELETE
+        /designs/designId).
+      input-schema:
+        type: object
+        properties:
+          designId:
+            type: string
+            description: |
+              Unique identifier (UUID) of the design. A value that is not a UUID does not match the route and answers 404
+              with id: endpoint_not_found.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - designId
+    - id: PUT /designs/{designId}/project
+      title: Move a design to another project
+      read-only: false
+      description: |
+        Move one design to another project of your workspace. List the projects, and their ids, with GET /projects.
+
+        Moving a design resets its approval status**, since that approval was given within the project it leaves.
+        Moving a design to the project it is already in changes nothing, approval status included.
+
+        Any design that GET /designs lists can be moved. Anything else answers 404 template_not_found (see DELETE
+        /designs/designId). A destination that is not a project of your workspace, or a deleted one, answers 400
+        project_not_found.
+      input-schema:
+        type: object
+        properties:
+          designId:
+            type: string
+            description: |
+              Unique identifier (UUID) of the design. A value that is not a UUID does not match the route and answers 404
+              with id: endpoint_not_found.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - designId
+    - id: POST /designs/{designId}/formats
+      title: Add formats to a design
+      read-only: false
+      description: |
+        Lay out new formats of a design from one of its existing formats, as "Add new formats" does in the editor, and
+        save them in the design as a new version. Every existing format is kept unchanged.
+
+        Asynchronous.** The request answers 202 with a job; poll it with GET /design-jobs/jobId (every 2 to 5 seconds)
+        until status is COMPLETED or FAILED, or pass a callback_url to receive the ADD_FORMATS webhook when the job
+        ends. A job is COMPLETED once the new formats are in the design **and their previews are rendered** (each
+        added format then has its preview_url): a few seconds more for most designs, up to a few minutes for a print
+        design. Previews that could not be rendered never fail the job: it is COMPLETED with a
+        preview_generation_failed warning.
+
+        Two modes:**
+
+        mode What lays the formats out Cost Usual duration ------------ auto (default) Abyssale's auto format rules
+        free a few seconds ai an AI layout of the source format 10 AI credits per request, whatever the number of
+        formats up to 3 minutes
+
+        An AI request is refused with 402 insufficient_credits when the workspace does not have the 10 AI credits;
+        auto is always available.
+
+        Formats.** 1 to 19 per request, and a design holds at most 20 formats: past that, 400 too_many_formats. unit
+        defaults to the design's unit and must be that unit (a design's formats all share one). name defaults to
+        widthxheight, the unit appended outside px (210x297mm), a decimal point written - (8-5x11in). A name is
+        lowercase letters, digits, - and _, starting with a letter or digit (default is reserved), as in the editor.
+        Names are compared case-insensitively: they must be unique within the request and not already exist in the
+        design. network tags a format with the network it is for, as the editor's format catalogue does.
+
+        Designs in approval.** In a project that approves designs, a design whose status is not work in progress
+        (NONE) takes no format (409 design_in_approval), as the editor does not open it: set it back to work in
+        progress in the…
+      input-schema:
+        type: object
+        properties:
+          designId:
+            type: string
+            description: |
+              Unique identifier (UUID) of the design. A value that is not a UUID does not match the route and answers 404
+              with id: endpoint_not_found.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - designId
+    - id: POST /designs/{designId}/edits
+      title: Edit layers of a design
+      read-only: false
+      description: |
+        Change layers of a design by name, with the properties and values a generation takes, as the editor would: a
+        text's box grows to hold its new text around the point it is anchored by (its alignment and rotation; the font
+        size never changes), a button resizes to its label, an image keeps its box. Every edit applies to the layer of
+        that name in each format edited.
+
+        Operations.** The edits are operations, an ordered list (1 to 50) of set (op, layer, properties?, layout?,
+        reference_format?), add and remove. Each sees the design as the previous ones left it: add a layer, then set
+        it. As in the editor every format has the same layers, so an add or a remove applies to **every** format,
+        whatever formats. - add op, type, name?, properties?, after? before?, layout?, reference_format?: type is
+        text, button, image, logo, shape, qrcode, illustration or rating. The layer is the editor's default one of its
+        type (name absent: _ , the first free n, returned in the draft's operations), on top or right above after /
+        below before, never in a group. It is made in the reference format (reference_format, else the first of
+        layout, else the design's first format), at its layout box there or the editor's default one, with its
+        properties applied there; the other formats get it adapted as the editor adapts a layer to a new format, or at
+        their own layout box (x, y, width, height in px). Formats are named as in formats, any case; one the design
+        does not have is a 404 format_not_found. - remove op, layer: the layer leaves every format; a group takes its
+        layers with it.
+
+        Font size across formats.** A font_size is the layer's size in one format, and every other format edited keeps
+        its own proportion to it, as the editor adapts a format: a text at 50 in a square and 14 in a banner, set to
+        64, is 64 and 18. That format is the set's reference_format (any case), else the first format edited that has
+        the layer. A shrink allowance (range(min,max)) is kept in each format. To give one format an exact…
+      input-schema:
+        type: object
+        properties:
+          designId:
+            type: string
+            description: |
+              Unique identifier (UUID) of the design. A value that is not a UUID does not match the route and answers 404
+              with id: endpoint_not_found.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - designId
+    - id: POST /designs/{designId}/drafts/{draftId}/commit
+      title: Commit a draft of edits
+      read-only: false
+      description: |
+        Save a draft of POST /designs/designId/edits as a new version of the design: its edits merged, the last value
+        of each property winning, written at once, then the edited formats' previews rendered. Answers 202 with the
+        job; poll it with GET /design-jobs/jobId, or pass a callback_url for the EDIT_LAYERS webhook. A failed job (an
+        edit the design refuses, a design saved since the draft's base_version) leaves the draft open to edits; a
+        completed one ends it. Free.
+      input-schema:
+        type: object
+        properties:
+          designId:
+            type: string
+            description: |
+              Unique identifier (UUID) of the design. A value that is not a UUID does not match the route and answers 404
+              with id: endpoint_not_found.
+          draftId:
+            type: string
+            description: The draft's id (draft_id of POST /designs/designId/edits).
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - designId
+          - draftId
+    - id: GET /designs/{designId}/formats/{formatSpecifier}
+      title: Get format details
+      read-only: true
+      description: |
+        Retrieve detailed information for a specific format within a design, including dimensions, unit, preview URL,
+        dynamic image URL, element layout, and variables. Useful for inspecting a single format before generating or
+        building dynamic image URLs.
+
+        For printer designs the response additionally carries the format's print settings read-only: dpi (integer
+        render DPI computed at import time, capped at 300), and bleed_size / safe_size (floats in the design's unit, 0
+        when the zone is off). All three are always present on a printer format; a design with no stored print
+        settings reports the renderer's own defaults (dpi: 300, zones 0).
+
+        For animated designs the response additionally carries the design's animation object (duration,
+        screenshot_at_s — seconds), per-element animation timing/tween data, and video/audio media attributes — the
+        same read surface as GET /designs/designId.
+
+        This endpoint is always the advanced view.** Unlike GET /designs/designId, it needs no i=advanced parameter:
+        it always returns the full property set and always injects the format's group layers, flattened to this single
+        format (layout, the group block, and the computed hidden / locked are plain values, not keyed by format name).
+        A group that does not exist in the requested format is not emitted.
+
+        Multipage print designs (printer_multipage):** a multipage design is one document — it has **no formats**, and
+        its pages are not addressable through this endpoint. Any formatSpecifier yields 404 with id: format_not_found.
+        Read the whole document with GET /designs/designId or export it with GET /designs/designId/as-import.
+      input-schema:
+        type: object
+        properties:
+          designId:
+            type: string
+            description: |
+              Unique identifier (UUID) of the design. A value that is not a UUID does not match the route and answers 404
+              with id: endpoint_not_found.
+          formatSpecifier:
+            type: string
+            description: |
+              Format name or UID. Prefer the UID — it survives a rename.
+
+              Not applicable to printer_multipage designs: they have no formats, so every value here answers 404 with id:
+              format_not_found. See the endpoint description.
+        required:
+          - designId
+          - formatSpecifier
+    - id: POST /designs/{designId}/dynamic-image-url
+      title: Create a dynamic image URL
+      read-only: false
+      description: |
+        Creates a dynamic image URL for a given design (static designs only). Only one dynamic image is allowed per
+        design — subsequent calls return the existing dynamic image (200 instead of 201). enable_rate_limit limits
+        each visitor to 5 generations per 24 h, counted from a hash of IP + User-Agent; requests answered from cache
+        do not count against it. enable_production_mode switches from test mode (variants saved to the workspace, 10
+        req/s per image) to production mode (built for scale: no per-image throttle, variants not saved). Production
+        mode is not unlimited — the global 10 requests/second ceiling, your workspace credits and your bandwidth all
+        still apply, and bandwidth is measured on every delivery including cache hits. A non-static design answers 400
+        template_not_static, and a design that is not in the CREATED status answers 400 template_not_active.
+      input-schema:
+        type: object
+        properties:
+          designId:
+            type: string
+            description: |
+              Unique identifier (UUID) of the design. A value that is not a UUID does not match the route and answers 404
+              with id: endpoint_not_found.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - designId
+    - id: GET /banners/{bannerId}
+      title: Get generated file
+      read-only: true
+      description: |
+        Retrieve the metadata and download URLs for a previously generated file (image, video, GIF, HTML5 banner, or
+        PDF). Returns both the S3 storage URL and a CDN-hosted URL suitable for embedding directly in websites or
+        emails.
+      input-schema:
+        type: object
+        properties:
+          bannerId:
+            type: string
+            description: Unique identifier (UUID) of the file
+        required:
+          - bannerId
+    - id: POST /banner-builder/{designId}/generate
+      title: Generate an image (synchronous)
+      read-only: false
+      description: |
+        Synchronously generate a single image from a design. Send your dynamic data (text, images, colors) as element
+        overrides in the request body and receive the generated file URL immediately in the response.
+
+        static designs only.** An animated, printer or printer_multipage design answers 400 with id:
+        template_not_static — use asynchronous generation instead. This is a property of the endpoint, not of your
+        plan: a video or a print PDF cannot be produced inside a synchronous request, so there is no combination of
+        parameters that makes this work.
+
+        Best for: real-time image generation, single-asset workflows, or when you need the result inline without
+        polling. The rendering budget is hard-capped at **10 seconds**: the call returns the finished file within that
+        window or fails with 500 internal_server_error (typical renders take tens of milliseconds).
+
+        For bulk generation across multiple formats, use the asynchronous endpoint instead.
+
+        AI features and the 10-second cap.** text_to_image is **not accepted here** — an AI generation takes far
+        longer than the budget, so the field exists only on the asynchronous endpoint and sending it answers 400
+        invalid_payload. Background removal (remove_bg) *is* accepted but is **deprecated on this endpoint**: it adds
+        an AI round-trip before the render, so a large or slow source image can push the call past the cap and fail
+        with 500 internal_server_error rather than returning your asset. Existing integrations keep working; new ones
+        should remove backgrounds asynchronously. auto_focus is unaffected and fully supported here — it runs on
+        Abyssale's own detection model and is fast enough that it does not put the budget at risk.
+
+        All body fields are optional** — omit elements to render the design's saved default content. A
+        template_format_name that does not exist on the design answers 404 with id: format_not_found (the format is
+        addressed as a resource, so this is a 404 by contract, not a 400).
+      input-schema:
+        type: object
+        properties:
+          designId:
+            type: string
+            description: |
+              Unique identifier (UUID) of the design. A value that is not a UUID does not match the route and answers 404
+              with id: endpoint_not_found.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - designId
+    - id: POST /async/banner-builder/{designId}/generate
+      title: Generate multiple formats (asynchronous)
+      read-only: false
+      description: |
+        Asynchronously generate multiple formats of an image, video, GIF, HTML5 banner, or PDF in a single API call.
+        Ideal for bulk banner production, multi-channel marketing campaigns, and programmatic ad creative generation
+        at scale.
+
+        Specify one or more format IDs to generate, or omit the list to generate all formats defined in the design.
+        Batches are queued and worker-driven, with no hard completion bound — most complete within a couple of
+        minutes; rely on the webhook or polling, never a fixed wait. Provide a callback_url to receive a webhook
+        notification when generation is complete, or poll GET /generation-request/generationRequestId for status.
+
+        You can find available formats and elements by calling GET /designs/designId.
+
+        This is where AI image work belongs.** Having no completion bound, this endpoint is the only one that accepts
+        text_to_image (AI generation and inpainting), and it is the recommended home for remove_bg too — both add an
+        AI round-trip that the synchronous endpoint's 10-second cap cannot absorb.
+
+        All body fields are optional** — omit elements to render the design's saved default content, and omit
+        template_format_names to generate every format. A template_format_names entry that does not exist on the
+        design answers 404 with id: format_not_found (the format is addressed as a resource, so this is a 404 by
+        contract, not a 400).
+      input-schema:
+        type: object
+        properties:
+          designId:
+            type: string
+            description: |
+              Unique identifier (UUID) of the design. A value that is not a UUID does not match the route and answers 404
+              with id: endpoint_not_found.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - designId
+    - id: GET /signing-secret
+      title: Get the webhook signing secret
+      read-only: true
+      description: |
+        Retrieve the workspace's webhook signing secret, creating it on the first call and returning the same value on
+        every call after that.
+
+        One secret covers every webhook in the workspace — dashboard subscriptions and per-job callback_url deliveries
+        alike. Fetch it once at setup and store it with your other credentials.
+
+        Use it to verify the X-Abyssale-Signature header on incoming deliveries; the header format and ready-made
+        verification snippets are in the **Webhooks** section of the introduction. Keep it server-side: a signature
+        computed in a browser is a secret you have published.
+
+        A workspace with no secret receives **unsigned** deliveries; the secret coming into existence is what turns
+        signing on. This endpoint is the normal way to create it, but rotate and revoke mint one too if none exists.
+    - id: POST /signing-secret/rotate
+      title: Rotate the webhook signing secret
+      read-only: false
+      description: |
+        Issue a new signing secret and keep the previous one valid for **24 hours**.
+
+        During that window every delivery carries **two** v1 hashes — one per secret — so a receiver holding either
+        value still verifies. That is what lets you deploy the new secret on your own schedule instead of coordinating
+        a cutover.
+
+        Keep accepting the old secret for a few minutes after you switch: retries already in flight were signed before
+        you deployed.
+
+        Takes no request body. If the workspace has no secret yet, one is created and immediately rotated, so the
+        response always carries a usable value.
+
+        Calling this twice in a row is refused.** A second rotate while the previous secret is still inside its
+        24-hour window would demote the secret the first rotate minted and drop the one your receiver is still
+        verifying with — the outage the window exists to prevent. You get 409 previous_secret_still_active, and
+        nothing changes. Either wait for the window to close (previous_secret_expires_at_ts from the first response
+        tells you when), call POST /signing-secret/revoke to end the overlap now and rotate immediately after, or
+        repeat the call with ?force=true if you really do mean to rotate twice and accept that anything signed with
+        the oldest secret stops verifying.
+      input-schema:
+        type: object
+        properties:
+          force:
+            type: boolean
+            description: |
+              Rotate even though the previous secret is still valid, revoking it. Only needed to override the 409 above; a
+              first rotate never needs it.
+    - id: POST /signing-secret/revoke
+      title: End the rotation overlap early
+      read-only: false
+      description: |
+        Invalidate the **previous** secret, ending the 24-hour overlap early. The current secret is untouched. Signing
+        applies the change within **60 seconds** — deliveries already in flight may still carry a signature from the
+        revoked secret for up to a minute.
+
+        Use it after a rotation prompted by a leak rather than by routine hygiene. Note what it does and does not
+        achieve for webhooks: **you** are the verifier, so a forged request stops being accepted the moment you deploy
+        a receiver that no longer trusts the old secret — that does not wait on us. This endpoint closes the window on
+        our side, which matters because we keep signing with the old secret until it lapses.
+
+        Deliberately abrupt: within a minute, anything still signed with the old secret stops verifying, so a receiver
+        you have not yet redeployed will start rejecting deliveries.
+
+        Takes no request body, and is safe to call when there is no overlap to end. Like rotate, it **mints a secret
+        if the workspace has none** — so calling it on a workspace that never enabled signing turns signing on.
+    - id: GET /fonts
+      title: List and search fonts
+      read-only: true
+      description: |
+        Retrieve the fonts available in your Abyssale workspace, including Google Fonts and any custom fonts you have
+        uploaded, ordered by name. Use a font's id to override the font on text or button elements in a generation
+        request.
+
+        Search by name, filter by category, weight and style, and page — all optional: without them every font is
+        returned, as a bare array. The number of matches is in the X-Total-Count header.
+      input-schema:
+        type: object
+        properties:
+          type:
+            type: string
+            description: |
+              Filter fonts by type. Omit to return both Google and custom fonts. An unknown value is **ignored** and the
+              full unfiltered list is returned — this never answers 400 (long-standing behavior existing integrations rely
+              on).
+          name:
+            type: string
+            description: |
+              Text in the font name, matched ignoring case, accents, spaces, hyphens and underscores (OpenSans finds Open
+              Sans). Exact names come first, then names starting with the text, then the rest — alphabetically within each.
+          category:
+            type: string
+            description: |
+              Only Google fonts of this category. Custom fonts have no category, so they never match. An unknown value
+              answers 400 unknown_enum_value.
+          weight:
+            type: integer
+            description: |
+              Only fonts available in this weight (700 is bold): upright, or italic with style=italic. Any other value
+              answers 400 out_of_range.
+          style:
+            type: string
+            description: |
+              Only fonts with a variant in this style. With weight, that weight in that style (weight=700&style=italic keeps
+              fonts that have 700-italic). Apply an italic variant at generation with text markup: … , or … . An unknown
+              value answers 400 unknown_enum_value.
+          page:
+            type: integer
+            description: |
+              based page number. Sending page or per_page turns paging on; without either, the listing returns every match,
+              as it always has. Below 1 answers 400 out_of_range.
+          per_page:
+            type: integer
+            description: Items per page when paging (see page). Values above 100 are treated as 100; below 1 answers 400 out_of_range.
+    - id: GET /credits
+      title: Get remaining credits
+      read-only: true
+      description: Remaining generation and AI credits for the caller's workspace, for the current billing period.
+    - id: POST /images/remove-background
+      title: Remove an image's background (asynchronous)
+      read-only: false
+      description: |
+        Remove the background of one image, with an AI model. The work runs in the background: this call answers
+        **202** with a job_id in milliseconds, before anything is processed. Follow the job by polling GET /asset-
+        jobs/jobId, or pass a callback_url to receive the ASSET_JOB_FINALIZED webhook when it ends.
+
+        Spends AI credits**, not generation credits, and only once the job completes; the cost is on the finished job
+        (credits.ai_credits). Before anything is queued, the workspace's AI credit balance is checked against the
+        price of this call (402 insufficient_credits otherwise). That check is not a reservation: a job can still end
+        FAILED with insufficient_credits if the balance runs out before it runs.
+
+        Models.** Omit model to use the workspace's default for background removal (set in the workspace settings,
+        otherwise Abyssale's default). GET /ai-models?operation=images_remove_background lists the models the
+        workspace can use and which one is the default. A model disabled in the workspace settings answers 400
+        ai_model_disabled.
+
+        At most a few jobs per workspace run at once** (pending or processing, every kind of asset job together). Past
+        that, a new one answers 429 too_many_asset_jobs: wait for one to finish, then retry. This endpoint has no per-
+        minute budget of its own — that cap is what bounds it.
+
+        Never retried for you, and do not retry blindly.** Every 202 is a new job, charged on its own. A 503
+        (asset_jobs_disabled, ai_service_unavailable) means no job was created and nothing was charged.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /images/text-to-image
+      title: Generate an image from a prompt (asynchronous)
+      read-only: false
+      description: |
+        Generate **one image** from a text prompt, with an AI model, optionally guided by reference images. The work
+        runs in the background: this call answers **202** with a job_id in milliseconds, before anything is generated.
+        Follow the job by polling GET /asset-jobs/jobId, or pass a callback_url to receive the ASSET_JOB_FINALIZED
+        webhook when it ends. One image per job: the finished job has exactly one entry in outputs.
+
+        Spends AI credits**, not generation credits, and only once the job completes; the cost is on the finished job
+        (credits.ai_credits). The price depends on the model and on what you ask for (aspect_ratio, quality, reference
+        images). Before anything is queued, the workspace's AI credit balance is checked against the price of this
+        exact call (402 insufficient_credits otherwise). That check is not a reservation: a job can still end FAILED
+        with insufficient_credits if the balance runs out before it runs.
+
+        Models.** Omit model to use the workspace's default for image generation (set in the workspace settings,
+        otherwise Abyssale's default). A model disabled in the workspace settings answers 400 ai_model_disabled.
+
+        aspect_ratio and quality depend on the model.** Each model accepts its own values — a ratio such as 16:9 for
+        some, a size such as landscape_16_9 or 1536x1024 for others — and some models take no quality at all. GET /ai-
+        models?operation=images_text_to_image lists, per model, the accepted values and the default. Omit either one
+        to get the model's default. A value the model does not accept, or a quality sent to a model that takes none,
+        answers 400 unknown_enum_value before anything is queued or charged, with the accepted values in
+        errors.expected (an empty list when the model takes no such parameter).
+
+        Prompt.** At least 3 words and at most 4 000 characters.
+
+        Reference images** (reference_image_urls) guide the generation — a product to stage, a style to follow. They
+        are downloaded when the job runs; one that cannot be read fails the job with…
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /images/upscale
+      title: Upscale an image (asynchronous)
+      read-only: false
+      description: |
+        Upscale **one image** by a factor (its width and height are each multiplied by upscale_factor), with an AI
+        model. The work runs in the background: this call answers **202** with a job_id in milliseconds, before
+        anything is processed. Follow the job by polling GET /asset-jobs/jobId, or pass a callback_url to receive the
+        ASSET_JOB_FINALIZED webhook when it ends. The finished job has exactly one entry in outputs, a WebP image
+        (image/webp).
+
+        Spends AI credits**, not generation credits, and only once the job completes. **The price depends on the
+        output size** — width × height × upscale_factor², in megapixels, for most models — so it is known only once
+        the image has been read: it is on the finished job (credits.ai_credits). Before anything is queued, only a
+        non-empty AI credit balance is checked (402 insufficient_credits otherwise); the exact price is checked when
+        the job runs, and a balance that does not cover it ends the job FAILED with insufficient_credits, without
+        charging anything.
+
+        Image size.** The image must be at least 128 × 128 px; a larger one than 3 840 px on its longest side is
+        scaled down to it first. Each model caps the size of the result; an image too small, or a result over the
+        model's cap, ends the job FAILED with invalid_input_asset and a message saying why — use a smaller factor or a
+        smaller image.
+
+        Models.** Omit model to use the workspace's default for upscale (set in the workspace settings, otherwise
+        Abyssale's default). A model disabled in the workspace settings answers 400 ai_model_disabled.
+
+        upscale_factor depends on the model.** GET /ai-models?operation=images_upscale lists, per model, the accepted
+        factors and the default. Omit it to get the model's default. A factor the model does not accept answers 400
+        unknown_enum_value before anything is queued, with the accepted values in errors.expected.
+
+        At most a few jobs per workspace run at once** (pending or processing, every kind of asset job together). Past
+        that, a new one answers 429…
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /asset-jobs/{jobId}
+      title: Poll an asset job
+      read-only: true
+      description: |
+        The status of an asset job started on this API (today: POST /images/remove-background, POST /images/text-to-
+        image, POST /images/upscale) and, once it is COMPLETED, its outputs and what it cost.
+
+        Always 200** — branch on status, not on the HTTP status: PENDING (queued), PROCESSING, then COMPLETED or
+        FAILED, which are final. A failed job is still a 200, with error saying why. Poll every couple of seconds
+        until the status is final; most jobs finish within seconds, but none is bounded, so never rely on a fixed
+        wait.
+
+        Visible to the whole workspace**: any API key of the workspace can read a job started with another one. A job
+        of another workspace answers 404 asset_job_not_found, exactly like one that does not exist. Jobs started from
+        Abyssale's AI assistant integrations are not listed on this API.
+
+        Kept 7 days**: a job can be polled for 7 days after it finished (finalized_at), then answers 404
+        asset_job_not_found. Each outputs.url is a signed link valid 7 days from the response that carried it:
+        download the file to keep it.
+      input-schema:
+        type: object
+        properties:
+          jobId:
+            type: string
+            description: The job_id returned when the job was started.
+        required:
+          - jobId
+    - id: GET /ai-models
+      title: List AI models
+      read-only: true
+      description: |
+        The AI models the workspace can use for each AI action, and the one used when the request names none — so you
+        can offer a choice, or pass model knowingly. Without operation, every action is listed, each with its own
+        default_model and models ("operations": ...); with operation, that action alone. Models disabled in the
+        workspace settings are left out; default_model is resolved exactly as the action resolves it, and is null when
+        every model is disabled.
+
+        For images_text_to_image, each model also lists the aspect_ratios and qualities it accepts, with the default
+        used when the request omits one. They differ from model to model (a ratio such as 16:9 for some, a size such
+        as landscape_16_9 or 1536x1024 for others), and a model that takes no quality has no qualities.
+
+        For images_upscale, each model lists the upscale_factors it accepts, with its default.
+
+        No prices.** A price is the cost of one call with its inputs, not a property of a model. What a job actually
+        cost is on the finished job (credits.ai_credits).
+      input-schema:
+        type: object
+        properties:
+          operation:
+            type: string
+            description: |
+              The AI action to list models for. Omit it to list every action. Any other value answers 400
+              unknown_enum_value.
+    - id: POST /async/banners/export
+      title: Export generated assets as a ZIP archive (asynchronous)
+      read-only: false
+      description: |
+        Asynchronously package a set of previously generated assets — any output type (JPEG, PNG, WEBP, AVIF, PDF,
+        MP4, GIF, HTML5 bundle) — into a single ZIP archive for download. Provide a callback_url to receive a webhook
+        notification when the export is ready, containing the archive URL.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /async/banner-builder/{designId}/generate-multipage-pdf
+      title: Generate a multi-page PDF (asynchronous)
+      read-only: false
+      description: |
+        Asynchronously generate a multi-page print-ready PDF from a printer_multipage design. Each page is defined by
+        a pages dictionary entry, allowing different element overrides per page — ideal for brochures, catalogs, and
+        variable data printing.
+
+        Provide a callback_url to receive a webhook when the PDF is ready, or poll GET /generation-
+        request/generationRequestId for status.
+
+        You can find available formats and elements by calling GET /designs/designId.
+      input-schema:
+        type: object
+        properties:
+          designId:
+            type: string
+            description: |
+              Unique identifier (UUID) of the design. A value that is not a UUID does not match the route and answers 404
+              with id: endpoint_not_found.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - designId
+    - id: GET /generation-request/{generationRequestId}
+      title: Poll async generation request status
+      read-only: true
+      description: |
+        Poll the status of an asynchronous generation request. Use this endpoint to track the progress of a batch
+        generation operation started with the async generate endpoint. The result is available for 7 days after
+        generation.
+      input-schema:
+        type: object
+        properties:
+          generationRequestId:
+            type: string
+            description: Unique identifier (UUID) of the generation request
+        required:
+          - generationRequestId
+    - id: GET /projects
+      title: List and search projects
+      read-only: true
+      description: |
+        Retrieve the projects in your workspace, ordered by name. Projects group designs into logical collections.
+        Only designs that belong to a project are accessible via the API.
+
+        Filter by name and page with page / per_page — both optional: without them every project is returned, as a
+        bare array. The number of matches is in the X-Total-Count header. Pass a project's id as project_id to GET
+        /designs to list its designs.
+      input-schema:
+        type: object
+        properties:
+          name:
+            type: string
+            description: One exact phrase that must appear in the project name (case- and accent-insensitive).
+          page:
+            type: integer
+            description: |
+              based page number. Sending page or per_page turns paging on; without either, the listing returns every match,
+              as it always has. Below 1 answers 400 out_of_range.
+          per_page:
+            type: integer
+            description: Items per page when paging (see page). Values above 100 are treated as 100; below 1 answers 400 out_of_range.
+    - id: POST /projects
+      title: Create a project
+      read-only: false
+      description: |
+        Create a new project to organize your designs. Assign designs to this project in the Abyssale editor to make
+        them accessible via the API.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /workspace-templates
+      title: List all workspace templates
+      read-only: true
+      description: |
+        Retrieve the organisation-level master designs shared across your workspace.
+
+        A workspace template lives in a **category** (category_id), not a project — it belongs to the organisation
+        until you duplicate it into a project with POST /workspace-templates/companyTemplateId/use. Designs, which do
+        live in a project, are listed by GET /designs; the two listings never overlap.
+
+        Items have the same shape as a design, except the grouping fields are named category_id / category_name.
+      input-schema:
+        type: object
+        properties:
+          category_id:
+            type: string
+            description: |
+              Unique identifier (UUID) of a workspace category. List the available ids with GET /workspace-template-
+              categories. Categories are optional, so this filter only ever returns categorised templates — omit it to
+              include those at the workspace root.
+          type:
+            type: string
+            description: |
+              Filter workspace templates by one of these types: static, animated, printer, printer_multipage. An unknown
+              value is **ignored** and the full unfiltered list is returned — this never answers 400 (long-standing behavior
+              existing integrations rely on).
+    - id: GET /workspace-template-categories
+      title: List workspace template categories
+      read-only: true
+      description: |
+        The categories that group your workspace templates. Use an id from here as the category_id filter on GET
+        /workspace-templates.
+
+        This is the workspace-template counterpart of GET /projects, which groups designs.
+    - id: POST /workspace-templates/{companyTemplateId}/use
+      title: Duplicate a workspace template into a project
+      read-only: false
+      description: |
+        Copy a shared workspace template into one of your projects, creating an editable design instance. The
+        duplication is asynchronous — use the returned duplication_request_id to poll for completion via GET /design-
+        duplication-requests/duplicateRequestId.
+      input-schema:
+        type: object
+        properties:
+          companyTemplateId:
+            type: string
+            description: Unique identifier (UUID) of the workspace template to duplicate
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - companyTemplateId
+    - id: GET /design-duplication-requests/{duplicateRequestId}
+      title: Poll template duplication request status
+      read-only: true
+      description: |
+        Poll the status of a template duplication request. Use this endpoint to track the progress of an asynchronous
+        duplication operation.
+      input-schema:
+        type: object
+        properties:
+          duplicateRequestId:
+            type: string
+            description: Unique identifier (UUID) of the duplication request
+        required:
+          - duplicateRequestId
+    - id: GET /design-jobs/{jobId}
+      title: Poll a design job
+      read-only: true
+      description: |
+        The state of a job POST /designs/designId/formats started: PENDING → PROCESSING → COMPLETED or FAILED. Poll
+        every 2 to 5 seconds until finalized_at_ts is set. Jobs are kept 7 days.
+
+        A FAILED job left the design unchanged; error.code says why:
+
+        error.code Meaning ------ layout_refused The design could not be laid out in these formats.
+        not_enough_ai_credits The AI credits ran out between the request and the layout. design_changed The design was
+        saved by someone else while the job ran; ask again. design_in_approval The design was sent for approval while
+        the job waited: set it back to work in progress, then ask again. design_not_found The design was deleted while
+        the job waited. too_many_formats Formats were added to the design while the job waited (another job, the
+        editor): these would take it past 20. internal_error Unexpected; ask again, or contact support if it persists.
+      input-schema:
+        type: object
+        properties:
+          jobId:
+            type: string
+            description: The job_id returned by POST /designs/designId/formats.
+        required:
+          - jobId
+    - id: GET /designs/import/json
+      title: List imports
+      read-only: true
+      description: |
+        Alpha.** This API is in Alpha. The contract may change without notice and imports created with it are not
+        guaranteed to remain compatible. It is not covered by deprecation policy.
+
+        List this company's JSON template imports, newest first.
+
+        Use this to recover an import whose id you no longer have. Because the flow is POST → upload → PUT, a client
+        that loses the id between those steps leaves behind an import it cannot otherwise resume or inspect; listing
+        is how you find it again.
+
+        Rows are summaries. The unbounded warnings array and the error object are served by GET
+        /designs/import/json/importId — a row carries warning_count instead, and a links.status pointing at that
+        endpoint.
+
+        status filters on the **effective** status, matching what the item endpoint reports: an import whose presigned
+        upload window has closed counts as FAILED, not WAITING_FOR_VALIDATION.
+
+        Lists JSON imports exclusively — imports created through other channels are not returned.
+
+        No cursor.** Results are capped by limit; narrow with created_after / created_before to reach imports beyond
+        the cap.
+      input-schema:
+        type: object
+        properties:
+          status:
+            type: string
+            description: Return only imports whose effective status matches.
+          created_after:
+            type: integer
+            description: Unix timestamp (seconds). Return imports created at or after this moment.
+          created_before:
+            type: integer
+            description: Unix timestamp (seconds). Return imports created at or before this moment.
+          limit:
+            type: integer
+            description: Maximum number of imports to return.
+    - id: POST /designs/import/json
+      title: Create a design from JSON
+      read-only: false
+      description: |
+        Alpha.** This API is in Alpha. The contract may change without notice and imports created with it are not
+        guaranteed to remain compatible. It is not covered by deprecation policy.
+
+        Submit a template structure as JSON. Returns an import ID, a links block, and a flat uploads array of
+        presigned S3 POSTs — one for every asset given as a bare filename: image/logo src, video/audio src on animated
+        designs, and a qrcode layer's icon_src. When every asset is a public URL or a data URI, the import is returned
+        already in QUEUED with an empty uploads — no PUT call is needed.
+
+        The payload carries no preview image: design thumbnails are generated by the backend after import (every
+        format is rendered and the first visual becomes the thumbnail; the import reports PROCESSING while previews
+        render).
+
+        Dry run:** pass ?validate_only=true to validate the payload without creating an import. Runs the full schema
+        and all payload-only structural validators (conflicting filename sources, data-URI validity and decoded-size
+        caps, TIFF type constraints, video/audio extensions, animated keyframes, qrcode icons, illustration file
+        names). Excluded: unknown_font, project_not_found and unreachable_src. Returns 204 No Content on success.
+
+        Plan entitlement.** A design type your plan does not include is refused here rather than at generation time,
+        so a workspace never ends up owning a design it cannot render:
+
+        type Requires Available from --------- static — any plan animated MP4 **Pro** printer, printer_multipage
+        Printable PDF **Suite**
+
+        These are the same entitlements that gate *generating* the corresponding assets, so a plan that can render an
+        animated design can also import one. See abyssale.com/pricing.
+
+        A workspace without the feature gets 429 feature_not_in_plan. The check also applies to ?validate_only=true,
+        so a dry run never returns 204 for a design the real call refuses.
+      input-schema:
+        type: object
+        properties:
+          validate_only:
+            type: boolean
+            description: |
+              When true, runs schema and cross-field validation and returns 204 No Content without creating an import row or
+              generating presigned URLs.
+          strict:
+            type: boolean
+            description: |
+              When true, a text layer that cannot fit its box even at min_font_size fails the import instead of importing
+              with a text_fit_failed warning.
+
+              It never changes this response.** Text fitting is measured while the design is built, long after this call has
+              answered, so strict cannot produce a 400. The…
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /designs/import/json/{importId}
+      title: Get import status
+      read-only: true
+      description: |
+        Alpha.** This API is in Alpha. The contract may change without notice and imports created with it are not
+        guaranteed to remain compatible. It is not covered by deprecation policy.
+
+        Poll the status of a JSON template import. Scoped to the caller's company.
+
+        Returns next_check_after_ms (suggested delay before the next poll, null on terminal states), a stable append-
+        only warnings array, and a structured error object when status is FAILED.
+
+        Expired upload windows.** An import that reaches WAITING_FOR_VALIDATION and is never validated before its
+        presigned upload window closes is reported as terminal: status: "FAILED", next_check_after_ms: null, no
+        validate link, and error: path: "uploads", code: "missing_assets", .... This is derived at read time from the
+        import's creation timestamp — the GET performs no write, so the import keeps its original state. A poller
+        should therefore always drive off terminal states rather than waiting indefinitely.
+
+        Stuck imports.** An import that stays in processing too long is also reported as terminal, derived the same
+        way (no write). While it is still being built, it becomes status: "FAILED" with error: path: "result", code:
+        "import_failed", ... once it has been processing for more than 60 minutes since validation. Once the design
+        exists and only its previews are rendering, it becomes status: "DONE" with its result and a
+        preview_generation_failed warning after 30 minutes. next_check_after_ms is therefore never non-null forever.
+      input-schema:
+        type: object
+        properties:
+          importId:
+            type: string
+            description: Import UUID returned by the POST endpoint.
+        required:
+          - importId
+    - id: PUT /designs/import/json/{importId}
+      title: Validate an import and queue it
+      read-only: false
+      description: |
+        Alpha.** This API is in Alpha. The contract may change without notice and imports created with it are not
+        guaranteed to remain compatible. It is not covered by deprecation policy.
+
+        Call this after every entry of uploads has been POSTed to S3. The edge API performs a pre-flight HEAD on every
+        expected key. If any are missing, it returns 422 missing_assets with the list of unfulfilled targets.
+
+        On success, the import status transitions to QUEUED and backend processing picks it up. PUT is idempotent on
+        QUEUED rows. PUT on a PROCESSING, DONE, or FAILED row returns 409 template_import_already_processed.
+      input-schema:
+        type: object
+        properties:
+          importId:
+            type: string
+            description: Import UUID returned by the POST endpoint.
+        required:
+          - importId
+    - id: GET /designs/{designId}/as-import
+      title: Export a design as an import payload
+      read-only: true
+      description: |
+        Alpha.** The contract may change without notice and imports created with it are not guaranteed to remain
+        compatible. Not covered by the deprecation policy.
+
+        Return an existing design — any type, printer_multipage included — serialized into the exact shape POST
+        /designs/import/json accepts. Useful as a worked example for an agent, or as a round-trip regression test (as-
+        import → POST → as-import should diff empty).
+
+        src values are Abyssale-hosted URLs, so no asset needs re-uploading. The response is validated against the
+        import schema before it is returned: a design holding anything the schema cannot express answers 400
+        not_round_trippable with structured details.
+
+        Stored state the contract has no field for is dropped and named in warnings**, never folded into a field that
+        means something else — a re-import reproduces the design minus what was reported, never different artwork.
+
+        Values outside the import bounds are clipped and warned about rather than failing the export. What cannot
+        degrade fails instead: a gradient on a print design anywhere but a shape or button background_color, a
+        printer_multipage whose pages disagree on their unit (each page's geometry is expressed in its own unit, so
+        one ruler cannot describe them), an animated format outside the 2560×1440 box, and an export left with no
+        layers.
+
+        Rate limit:** shares the write budget with POST /designs/import/json — 60 requests/minute and 1 200/hour
+        across both, so a round trip costs two calls and 1 200/hour is 600 export–edit–import cycles. See Rate limits.
+      input-schema:
+        type: object
+        properties:
+          designId:
+            type: string
+            description: |
+              Unique identifier (UUID) of the design. A value that is not a UUID does not match the route and answers 404
+              with id: endpoint_not_found.
+        required:
+          - designId
+  x-operations-source: https://developers.abyssale.com/api.yaml
