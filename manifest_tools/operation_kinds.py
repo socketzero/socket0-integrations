@@ -8,7 +8,9 @@ import re
 ACTION_WORDS = {"run", "save", "callback", "connect", "disconnect", "execute", "trigger", "start", "stop", "cancel",
                 "send", "revoke", "rotate", "reset", "approve", "reject", "publish", "unpublish", "archive", "restore",
                 "delete", "remove", "create", "update", "refresh", "login", "logout", "authorize", "subscribe",
-                "unsubscribe", "enable", "disable", "activate", "deactivate", "purge", "invite", "import"}
+                "unsubscribe", "enable", "disable", "activate", "deactivate", "purge", "invite", "import", "resend", "retry",
+                "kill", "terminate", "submit", "generate"}
+PUSH_INPUT = re.compile(r"(destination|callback|webhook|redirect|notify|notification|target|post)[-_]?(url|uri)", re.IGNORECASE)
 CREDENTIAL_SEGMENT = re.compile(r"(api[-_]?)?(keys?|tokens?|secrets?|credentials?|passwords?)", re.IGNORECASE)
 
 
@@ -24,7 +26,24 @@ def changes_state(operation_id: str) -> bool:
         return False
     words = {w.lower() for s in fixed_segments(operation_id) for w in re.split(r"[-_.]", s)}
     words |= {w.lower() for s in fixed_segments(operation_id) for w in re.findall(r"[A-Z]?[a-z]+", s)}
-    return bool(words & ACTION_WORDS)
+    return any(names_action(word) for word in words)
+
+
+def names_action(word: str) -> bool:
+    """An action word, or one glued to more text (stopall, resendwebhook); a plain plural (runs, updates) is a list."""
+    for action in ACTION_WORDS:
+        if word == action:
+            return True
+        if word.startswith(action) and word not in (action + "s", action + "es", action + "d", action + "ed"):
+            if len(word) - len(action) >= 3:
+                return True
+    return False
+
+
+def pushes_data(operation: dict) -> bool:
+    """True when the call takes an address the vendor will send data to, such as destination_url or callback_url."""
+    properties = ((operation.get("input-schema") or {}).get("properties") or {})
+    return any(PUSH_INPUT.fullmatch(str(name)) for name in properties)
 
 
 def returns_credentials(operation_id: str) -> bool:
