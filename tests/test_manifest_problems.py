@@ -306,3 +306,11 @@ def test_operation_id_with_dot_segment_is_refused(tmp_path):
 
 def test_http_operation_id_passes(tmp_path):
     assert problems_of(tmp_path, VALID.replace("tools/call:list_things", "GET /things/{id}")) == []
+
+
+def test_operation_id_with_path_parameter_dot_segment_is_refused(tmp_path):
+    refused(tmp_path, VALID.replace("tools/call:list_things", "GET /a/..;x/admin"), "does not match")
+
+
+def test_operation_id_with_trailing_newline_is_refused(tmp_path):
+    refused(tmp_path, VALID.replace("  operations:\n    - id: tools/call:list_things\n", '  operations:\n    - id: "tools/call:list_things\\n"\n'), "line breaks")

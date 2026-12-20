@@ -12,7 +12,7 @@ from importers.nango.naming import slug
 from importers.openapi.plain_text import plain_text
 
 METHODS = ("get", "head", "post", "put", "patch", "delete")
-SAFE_PATH = re.compile(r"(?!.*//)(?!.*/\.\.?(/|$))/[A-Za-z0-9._~{}/:@$,;=+!*-]*")
+SAFE_PATH = re.compile(r"(?!.*//)(?!.*/\.\.?(/|$))/[A-Za-z0-9._~{}/:@$,=+!*-]*")
 SAFE_NAME = re.compile(r"[A-Za-z0-9_.\-\[\]]{1,64}")
 JSON_TYPES = {"string", "integer", "number", "boolean", "array", "object"}
 
