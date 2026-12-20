@@ -51,9 +51,15 @@ def pushes_data(operation: dict) -> bool:
     return any(PUSH_INPUT.fullmatch(str(name)) for name in properties)
 
 
+SECRET_BEARING = {"integrations", "integration", "idps", "idp", "identity-providers", "identityproviders",
+                  "webhooks", "webhook", "oauth-clients", "oauth-apps", "oauthclients", "oauthapps"}
+
+
 def returns_credentials(operation_id: str) -> bool:
-    """True when a path segment names keys, tokens, secrets, credentials or passwords."""
-    return any(CREDENTIAL_SEGMENT.fullmatch(s) for s in fixed_segments(operation_id))
+    """True when a path segment names keys, tokens, secrets or passwords, or a resource whose body usually carries
+    one (integration keys, identity-provider client secrets, webhook signing secrets, OAuth client secrets)."""
+    segments = fixed_segments(operation_id)
+    return any(CREDENTIAL_SEGMENT.fullmatch(s) or s.lower() in SECRET_BEARING for s in segments)
 
 
 def controls_access(operation_id: str) -> bool:
