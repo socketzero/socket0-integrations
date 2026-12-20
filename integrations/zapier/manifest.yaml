@@ -57,3 +57,195 @@ version:
     response_mode: query
   docs: https://docs.zapier.com/powered-by-zapier/introduction
   x-maturity: alpha
+  scopes:
+    - id: action-runs.read
+      title: Read action runs
+      description: Read-only operations on action runs.
+      operations:
+        - GET /actions/v2/runs/{run_id}
+    - id: stored-actions.write
+      title: Change stored actions
+      description: Create, change and delete operations on stored actions.
+      operations:
+        - POST /actions/v1/stored-actions
+        - PATCH /actions/v1/stored-actions/{stored_action_id}
+        - DELETE /actions/v1/stored-actions/{stored_action_id}
+        - POST /actions/v1/stored-actions/{stored_action_id}/run
+    - id: stored-actions.read
+      title: Read stored actions
+      description: Read-only operations on stored actions.
+      operations:
+        - GET /actions/v1/stored-actions
+        - GET /actions/v1/stored-actions/{stored_action_id}
+        - GET /actions/v1/stored-actions/{stored_action_id}/runs/{run_id}
+  operations:
+    - id: GET /actions/v1/stored-actions
+      title: List stored actions
+      read-only: true
+      description: Stored Actions endpoints handle the creation, execution, updates, and deletions of single created actions.
+    - id: POST /actions/v1/stored-actions
+      title: Create a stored action
+      read-only: false
+      description: |
+        Create Stored Action
+
+        Creates a new stored action entry that can then be executed from a simpler call to /stored-actions with just
+        the stored action id.
+
+        This will not execute a StoredAction.
+
+        This is an async process and will only respond with the id of the stored action and other meta data, and it is
+        the callers responsibility to poll GET /stored-actions/stored_action_id/runs/run_id with the run id returned
+        from POST /stored-actions/stored_action_id/run to fetch the results after executing a stored action.
+
+        The triple (selected_api, action_type, action_key) is required to create a stored action. Only core actions
+        are supported; external and custom (App Extension) actions cannot be created as stored actions via this
+        endpoint.
+
+        Note on connection_id:** Other Zapier APIs may expose the same identifier under the field name
+        authentication_id. The value is the same UUID — pass it here under the connection_id key.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /actions/v1/stored-actions/{stored_action_id}
+      title: Get a stored action
+      read-only: true
+      description: Stored Actions endpoints handle the creation, execution, updates, and deletions of single created actions.
+      input-schema:
+        type: object
+        properties:
+          stored_action_id:
+            type: string
+        required:
+          - stored_action_id
+    - id: PATCH /actions/v1/stored-actions/{stored_action_id}
+      title: Update a stored action
+      read-only: false
+      description: Stored Actions endpoints handle the creation, execution, updates, and deletions of single created actions.
+      input-schema:
+        type: object
+        properties:
+          stored_action_id:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - stored_action_id
+    - id: DELETE /actions/v1/stored-actions/{stored_action_id}
+      title: Delete a stored action
+      read-only: false
+      description: Stored Actions endpoints handle the creation, execution, updates, and deletions of single created actions.
+      input-schema:
+        type: object
+        properties:
+          stored_action_id:
+            type: string
+        required:
+          - stored_action_id
+    - id: POST /actions/v1/stored-actions/{stored_action_id}/run
+      title: Run a stored action
+      read-only: false
+      description: |
+        Execute Stored Action
+
+        Executes an action on behalf of a user, this is an async process.
+
+        Requires the id from a stored action
+
+        Responds with the unique id for this run of the stored action. In order to fetch results you will need to poll
+        the GET /stored-actions/stored_action_id/runs/run_id endpoint with that run id.
+
+        Billing**
+
+        The Actions API offers support for directly billing users for Stored Action Runs, and this functionality is
+        currently _opt-in_. To do this, you must provide a billing claim on the JWT used to authenticate. This claim
+        must be a JSON string, and any values provided will override the default configuration shown below. The
+        simplest approach is therefore to set is_billable to true, and successful Stored Action Runs will be charged
+        to a user at a rate of one task.
+
+        json billing: "is_billable": false, "origin": "actions_api", "usage_type": "action_run", "description": "an
+        action was run via Actions API", "exemption_reason": null, "exemption_details": null
+
+        Rate Limits**
+
+        Rate limiting is applied when Gargoyle flag edge_actions_api_rate_limiting_global is active. Requests are rate
+        limited by default unless the JWT explicitly sets rate_limit.exempt to true.
+
+        json rate_limit: "exempt": true
+
+        Non-exempted requests are limited to 200 per 5 minutes by default. To set a custom limit, include
+        limit_override (1–1000 requests per 5 minutes):
+
+        json rate_limit: "exempt": false, "limit_override": 500
+      input-schema:
+        type: object
+        properties:
+          stored_action_id:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - stored_action_id
+    - id: GET /actions/v1/stored-actions/{stored_action_id}/runs/{run_id}
+      title: Get stored action run results
+      read-only: true
+      description: |
+        Fetch Stored Action Run
+
+        Requires the id returned from a call to /stored-actions/stored_action_id/run to execute the stored action.
+
+        The status code returned by this call does NOT denote the status of the action in an external system, but the
+        status of the action processing from Zapier.
+
+        Results are stored for seven days after the action was initially executed.
+      input-schema:
+        type: object
+        properties:
+          run_id:
+            type: string
+          stored_action_id:
+            type: string
+        required:
+          - run_id
+          - stored_action_id
+    - id: GET /actions/v2/runs/{run_id}
+      title: Read an Action run
+      read-only: true
+      description: |
+        Read an Action run by the id returned when it was started.
+
+        The status code does NOT denote the status of the action in an external system, but the status of the action
+        processing from Zapier.
+
+        Results are stored for seven days after the action was initially executed.
+
+        Waiting for a run to finish**
+
+        Pass wait_seconds to hold the request until the run finishes or the wait runs out, instead of polling. A wait
+        is your budget, not a deadline for the run: when it runs out you get the same 202 as any other read, the run
+        keeps going, and you can read again with the same id. A read can answer before the wait is over, so treat a
+        202 as "read again", not as "the wait ended". If a 202 comes back well before your wait is over, wait about a
+        second, or for Retry-After when the response has one, before you read again.
+
+        Rate Limits**
+
+        Reads are limited under the actions_api_results bucket. When rate limiting applies, response headers report
+        the limit and what remains in the current window. A 429 carries Retry-After.
+      input-schema:
+        type: object
+        properties:
+          run_id:
+            type: string
+          wait_seconds:
+            type: integer
+            description: |
+              How long to wait for the run to finish, in seconds. Values above 30 are treated as 30. 0 or absent answers at
+              once.
+        required:
+          - run_id
+  x-operations-source: https://docs.zapier.com/api-reference/specs/actions.yaml
