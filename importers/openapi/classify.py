@@ -10,13 +10,13 @@ import yaml
 
 from manifest_tools.canonical_yaml import canonical
 from manifest_tools.manifest_files import INTEGRATIONS
-from manifest_tools.operation_kinds import changes_state, returns_credentials
+from manifest_tools.operation_kinds import changes_state, pushes_data, returns_credentials
 
 
 def reclassify(version: dict) -> int:
     """Changes version in place; returns how many operations moved."""
     operations = version.get("operations") or []
-    flipped = {o["id"] for o in operations if o.get("read-only") and changes_state(o["id"])}
+    flipped = {o["id"] for o in operations if o.get("read-only") and (changes_state(o["id"]) or pushes_data(o))}
     for operation in operations:
         if operation["id"] in flipped:
             operation["read-only"] = False
