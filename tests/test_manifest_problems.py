@@ -331,3 +331,16 @@ def test_credentials_in_a_plain_read_scope_are_refused(tmp_path):
 def test_credentials_in_a_credentials_read_scope_pass(tmp_path):
     text = http(VALID, "GET /workspaces/{id}/tokens").replace("id: things.read", "id: things-credentials.read")
     assert problems_of(tmp_path, text) == []
+
+
+def test_action_glued_to_a_word_is_refused_but_a_plural_list_passes(tmp_path):
+    refused(tmp_path, http(VALID, "GET /collections/stopall"), "changes state")
+    assert problems_of(tmp_path / "b", http(VALID, "GET /runs")) == []
+
+
+def test_read_with_destination_url_input_is_refused(tmp_path):
+    text = http(VALID, "GET /recordings/{id}/summary").replace(
+        "      description: Lists the things of the account.\n",
+        "      description: Lists the things of the account.\n      input-schema:\n        type: object\n"
+        "        properties:\n          destination_url:\n            type: string\n")
+    refused(tmp_path, text, "sends data")
