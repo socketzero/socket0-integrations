@@ -61,3 +61,17 @@ def test_unsafe_paths_and_parameter_names_are_left_out():
     }}
     operations, _, _ = build_operations(spec, "https://api.example.com", 500)
     assert [o["id"] for o in operations] == ["GET /c"] and "input-schema" not in operations[0]
+
+
+def test_reclassify_moves_state_changing_gets_and_credentials():
+    from importers.openapi.classify import reclassify
+    version = {
+        "operations": [{"id": "GET /a/run-sync", "read-only": True}, {"id": "GET /a/tokens", "read-only": True},
+                       {"id": "GET /a", "read-only": True}],
+        "scopes": [{"id": "a.read", "title": "Read a", "description": "x",
+                    "operations": ["GET /a/run-sync", "GET /a/tokens", "GET /a"]}],
+    }
+    assert reclassify(version) == 2
+    scopes = {s["id"]: s["operations"] for s in version["scopes"]}
+    assert scopes == {"a.read": ["GET /a"], "a.write": ["GET /a/run-sync"], "a-credentials.read": ["GET /a/tokens"]}
+    assert version["operations"][0]["read-only"] is False

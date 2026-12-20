@@ -9,6 +9,7 @@ import sys
 
 import yaml
 
+from importers.openapi.classify import reclassify
 from importers.openapi.operations import build_operations
 from importers.openapi.spec_loader import load_spec
 from manifest_tools.canonical_yaml import canonical
@@ -38,6 +39,7 @@ def main() -> int:
     for key in ("scopes", "operations", "x-operations-source"):
         version.pop(key, None)
     version["scopes"], version["operations"], version["x-operations-source"] = scopes, operations, args.spec
+    reclassify(version)
     path.write_text(canonical(manifest), encoding="utf-8")
     problems = manifest_problems(path)
     print(f"{args.provider}: {len(operations)} operations, {len(scopes)} scopes, {left_out} left out, {len(problems)} problems")
