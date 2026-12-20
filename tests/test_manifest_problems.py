@@ -314,3 +314,20 @@ def test_operation_id_with_path_parameter_dot_segment_is_refused(tmp_path):
 
 def test_operation_id_with_trailing_newline_is_refused(tmp_path):
     refused(tmp_path, VALID.replace("  operations:\n    - id: tools/call:list_things\n", '  operations:\n    - id: "tools/call:list_things\\n"\n'), "line breaks")
+
+
+def http(text, op_id):
+    return text.replace("tools/call:list_things", op_id)
+
+
+def test_get_that_changes_state_marked_read_only_is_refused(tmp_path):
+    refused(tmp_path, http(VALID, "GET /actors/{id}/run-sync"), "changes state")
+
+
+def test_credentials_in_a_plain_read_scope_are_refused(tmp_path):
+    refused(tmp_path, http(VALID, "GET /workspaces/{id}/tokens"), "returns credentials")
+
+
+def test_credentials_in_a_credentials_read_scope_pass(tmp_path):
+    text = http(VALID, "GET /workspaces/{id}/tokens").replace("id: things.read", "id: things-credentials.read")
+    assert problems_of(tmp_path, text) == []
