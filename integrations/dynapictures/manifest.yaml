@@ -40,3 +40,629 @@ version:
       value: Bearer ${ref.api-key}
   docs: https://dynapictures.com/docs/
   x-maturity: alpha
+  scopes:
+    - id: ai.write
+      title: Change ai
+      description: Create, change and delete operations on ai.
+      operations:
+        - POST /ai/generate
+    - id: ai.read
+      title: Read ai
+      description: Read-only operations on ai.
+      operations:
+        - GET /ai/generate/{jobUid}
+    - id: countdown-timers.write
+      title: Change countdown timers
+      description: Create, change and delete operations on countdown timers.
+      operations:
+        - PATCH /emails/countdown-timers/{uid}
+        - POST /emails/countdown-timers/{uid}/duplicate
+        - POST /emails/countdown-timers/{uid}/publish
+    - id: countdown-timers.read
+      title: Read countdown timers
+      description: Read-only operations on countdown timers.
+      operations:
+        - GET /emails/countdown-timers
+        - GET /emails/countdown-timers/{uid}
+        - GET /emails/countdown-timers/{uid}/status
+        - GET /emails/countdown-timers/usage
+    - id: design-authoring.write
+      title: Change design authoring
+      description: Create, change and delete operations on design authoring.
+      operations:
+        - POST /designs
+        - POST /designs/{uid}/layers
+        - PATCH /designs/{uid}/layers/{layerId}
+        - DELETE /designs/{uid}/layers/{layerId}
+        - POST /designs/{uid}/layers/{layerId}/z-index
+        - POST /designs/{uid}/canvas/resize
+    - id: images.write
+      title: Change images
+      description: Create, change and delete operations on images.
+      operations:
+        - POST /designs/{uid}
+        - POST /batch
+        - DELETE /images/{teamUid}/{filename}
+    - id: images.read
+      title: Read images
+      description: Read-only operations on images.
+      operations:
+        - GET /links/{uid}.{format}
+        - GET /generated-images
+    - id: media-library.write
+      title: Change media library
+      description: Create, change and delete operations on media library.
+      operations:
+        - POST /media/{workspaceId}/assets
+        - POST /media/{workspaceId}/assets/from-url
+        - PUT /media/{workspaceId}/assets/{assetId}
+        - DELETE /media/{workspaceId}/assets/{assetId}
+    - id: media-library.read
+      title: Read media library
+      description: Read-only operations on media library.
+      operations:
+        - GET /media/{workspaceId}/assets
+        - GET /media/{workspaceId}/assets/{assetId}
+    - id: templates.read
+      title: Read templates
+      description: Read-only operations on templates.
+      operations:
+        - GET /templates
+        - GET /templates/{uid}
+    - id: webhooks.write
+      title: Change webhooks
+      description: Create, change and delete operations on webhooks.
+      operations:
+        - POST /hooks
+        - DELETE /hooks
+    - id: workspaces.write
+      title: Change workspaces
+      description: Create, change and delete operations on workspaces.
+      operations:
+        - POST /workspaces
+        - PUT /workspaces/{workspaceId}
+        - DELETE /workspaces/{workspaceId}
+    - id: workspaces.read
+      title: Read workspaces
+      description: Read-only operations on workspaces.
+      operations:
+        - GET /workspaces
+  operations:
+    - id: POST /designs/{uid}
+      title: Generate an image from a template
+      read-only: false
+      description: |
+        Renders a template with your data and returns the image URLs. Works for single-page templates (params),
+        multipage templates (pages) and PDFs (format: pdf). Each image or PDF page uses one image credit. Requests are
+        not idempotent, so a repeated request uses another credit.
+      input-schema:
+        type: object
+        properties:
+          uid:
+            type: string
+            description: The ID of the template, shown in the editor and returned by GET /templates.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - uid
+    - id: POST /batch
+      title: Generate a PDF from many pages
+      read-only: false
+      description: |
+        Renders any number of pages, from one template or from several, into one PDF returned in the response. Pages
+        render one after another, and each uses one image credit.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /links/{uid}.{format}
+      title: Render an image from a URL
+      read-only: true
+      description: |
+        Generates an image with a single GET, so it works inside an tag. Needs no API key. Identical URLs return a
+        cached image and use no further credit. If the quota is exhausted and the design has a fallback image, that
+        image is served instead.
+      input-schema:
+        type: object
+        properties:
+          uid:
+            type: string
+            description: The ID of the template, shown in the editor and returned by GET /templates.
+          format:
+            type: string
+            description: The output format.
+          params:
+            type: string
+            description: Layer overrides as layer---property___value, joined with . The whole value must be URL-encoded.
+          metadata:
+            type: string
+            description: Custom data stored on the generated image.
+        required:
+          - uid
+          - format
+    - id: GET /generated-images
+      title: Search generated images
+      read-only: true
+      description: |
+        Finds images generated by the caller's teams, oldest first, up to 200 per request. Narrow a large result with
+        startDate and endDate.
+      input-schema:
+        type: object
+        properties:
+          keyword:
+            type: string
+            description: Full-text search in metadata and parameters.
+          metadata:
+            type: string
+            description: Exact match on the metadata.
+          startDate:
+            type: string
+            description: Generated at or after this time, in ISO 8601.
+          endDate:
+            type: string
+            description: Generated before this time, in ISO 8601.
+    - id: DELETE /images/{teamUid}/{filename}
+      title: Delete a generated image
+      read-only: false
+      description: |
+        Permanently deletes a generated image. Both path parts come from the image URL: for they are ff01d10f8d and
+        9be4738250.png.
+      input-schema:
+        type: object
+        properties:
+          teamUid:
+            type: string
+            description: The first path segment of the image URL.
+          filename:
+            type: string
+            description: The file name in the image URL.
+        required:
+          - teamUid
+          - filename
+    - id: POST /ai/generate
+      title: Start an AI image generation
+      read-only: false
+      description: |
+        Starts generating a standalone image, not tied to a template, and returns immediately. Poll the Location URL
+        every 2 seconds or so until status is done or error; generation usually takes 10 to 60 seconds. Uses AI
+        credits, charged only on success.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /ai/generate/{jobUid}
+      title: Get an AI generation job
+      read-only: true
+      description: Returns the state of a job, and the result URL once it is done.
+      input-schema:
+        type: object
+        properties:
+          jobUid:
+            type: string
+            description: The jobUid from the start request.
+        required:
+          - jobUid
+    - id: GET /templates
+      title: List templates
+      read-only: true
+      description: Lists the templates with "Sync to Zapier" enabled, with their layer names.
+      input-schema:
+        type: object
+        properties:
+          workspace_id:
+            type: string
+            description: Only this workspace.
+    - id: GET /templates/{uid}
+      title: Get a template
+      read-only: true
+      description: Returns one template with its layer names, which are what POST /designs/uid overrides.
+      input-schema:
+        type: object
+        properties:
+          uid:
+            type: string
+            description: The ID of the template, shown in the editor and returned by GET /templates.
+        required:
+          - uid
+    - id: POST /designs
+      title: Create an empty design
+      read-only: false
+      description: Creates a design with an empty canvas. Add layers to it, then render it with POST /designs/uid.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /designs/{uid}/layers
+      title: Add a layer
+      read-only: false
+      description: Adds a text, image, AI image, rectangle or circle layer to a design.
+      input-schema:
+        type: object
+        properties:
+          uid:
+            type: string
+            description: The ID of the template, shown in the editor and returned by GET /templates.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - uid
+    - id: PATCH /designs/{uid}/layers/{layerId}
+      title: Update a layer
+      read-only: false
+      description: Changes the position, size, text or styles of a layer. Only the fields you send change.
+      input-schema:
+        type: object
+        properties:
+          uid:
+            type: string
+            description: The ID of the template, shown in the editor and returned by GET /templates.
+          layerId:
+            type: string
+            description: The ID of the layer.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - uid
+          - layerId
+    - id: DELETE /designs/{uid}/layers/{layerId}
+      title: Delete a layer
+      read-only: false
+      description: Removes a layer from a design.
+      input-schema:
+        type: object
+        properties:
+          uid:
+            type: string
+            description: The ID of the template, shown in the editor and returned by GET /templates.
+          layerId:
+            type: string
+            description: The ID of the layer.
+        required:
+          - uid
+          - layerId
+    - id: POST /designs/{uid}/layers/{layerId}/z-index
+      title: Change a layer's stacking order
+      read-only: false
+      description: Moves a layer in front of or behind the others.
+      input-schema:
+        type: object
+        properties:
+          uid:
+            type: string
+            description: The ID of the template, shown in the editor and returned by GET /templates.
+          layerId:
+            type: string
+            description: The ID of the layer.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - uid
+          - layerId
+    - id: POST /designs/{uid}/canvas/resize
+      title: Resize the canvas
+      read-only: false
+      description: Changes the canvas size of a design.
+      input-schema:
+        type: object
+        properties:
+          uid:
+            type: string
+            description: The ID of the template, shown in the editor and returned by GET /templates.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - uid
+    - id: GET /workspaces
+      title: List workspaces
+      read-only: true
+      description: Lists the workspaces the caller belongs to.
+    - id: POST /workspaces
+      title: Create a workspace
+      read-only: false
+      description: Creates a workspace. Account admins only.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: PUT /workspaces/{workspaceId}
+      title: Rename a workspace
+      read-only: false
+      description: Changes the name of a workspace. Account admins only.
+      input-schema:
+        type: object
+        properties:
+          workspaceId:
+            type: string
+            description: The ID of the workspace.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - workspaceId
+    - id: DELETE /workspaces/{workspaceId}
+      title: Delete a workspace
+      read-only: false
+      description: |
+        Permanently deletes a workspace with all its templates, media and generated images. This cannot be undone.
+        Workspace admins only.
+      input-schema:
+        type: object
+        properties:
+          workspaceId:
+            type: string
+            description: The ID of the workspace.
+        required:
+          - workspaceId
+    - id: GET /media/{workspaceId}/assets
+      title: List media assets
+      read-only: true
+      description: Lists the images and folders of a workspace, 30 per page.
+      input-schema:
+        type: object
+        properties:
+          workspaceId:
+            type: string
+            description: The ID of the workspace.
+          p:
+            type: integer
+            description: The page, starting at 1.
+        required:
+          - workspaceId
+    - id: POST /media/{workspaceId}/assets
+      title: Upload an image
+      read-only: false
+      description: |
+        Uploads an image to the media library. Images already in the library render faster, because they don't have to
+        be downloaded first.
+      input-schema:
+        type: object
+        properties:
+          workspaceId:
+            type: string
+            description: The ID of the workspace.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - workspaceId
+    - id: POST /media/{workspaceId}/assets/from-url
+      title: Upload an image from a URL
+      read-only: false
+      description: Adds an image to the media library from a public URL or from base64.
+      input-schema:
+        type: object
+        properties:
+          workspaceId:
+            type: string
+            description: The ID of the workspace.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - workspaceId
+    - id: GET /media/{workspaceId}/assets/{assetId}
+      title: Get a media asset
+      read-only: true
+      description: Returns one asset.
+      input-schema:
+        type: object
+        properties:
+          workspaceId:
+            type: string
+            description: The ID of the workspace.
+          assetId:
+            type: string
+            description: The ID of the asset.
+        required:
+          - workspaceId
+          - assetId
+    - id: PUT /media/{workspaceId}/assets/{assetId}
+      title: Replace a media asset
+      read-only: false
+      description: Uploads a new image for an existing asset.
+      input-schema:
+        type: object
+        properties:
+          workspaceId:
+            type: string
+            description: The ID of the workspace.
+          assetId:
+            type: string
+            description: The ID of the asset.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - workspaceId
+          - assetId
+    - id: DELETE /media/{workspaceId}/assets/{assetId}
+      title: Delete a media asset
+      read-only: false
+      description: Permanently deletes an asset.
+      input-schema:
+        type: object
+        properties:
+          workspaceId:
+            type: string
+            description: The ID of the workspace.
+          assetId:
+            type: string
+            description: The ID of the asset.
+        required:
+          - workspaceId
+          - assetId
+    - id: POST /hooks
+      title: Subscribe a webhook
+      read-only: false
+      description: |
+        Sends a POST to targetUrl each time the event happens for the template. NEW_IMAGE: an image was generated; a
+        multipage template rendered as images sends one per page. NEW_DOCUMENT: a document was generated, either a
+        multipage template rendered into one PDF or a pptx file. A webhook receives one event type, so subscribe once
+        per type to get both. The request bodies are described under webhooks.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: DELETE /hooks
+      title: Unsubscribe a webhook
+      read-only: false
+      description: |
+        Removes every webhook of your account with this targetUrl and eventType, on all templates. templateId is not
+        used.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /emails/countdown-timers
+      title: List countdown timers
+      read-only: true
+      description: |
+        Lists the email countdown timers of a workspace, the most recently changed first (at most 200). The key must
+        belong to the workspace or to its team; any other workspace answers 404.
+      input-schema:
+        type: object
+        properties:
+          workspaceId:
+            type: string
+            description: The ID of the workspace, from GET /workspaces or the app's address (/app/w/WORKSPACE_ID/).
+        required:
+          - workspaceId
+    - id: GET /emails/countdown-timers/{uid}
+      title: Get a countdown timer
+      read-only: true
+      description: |
+        One countdown timer: name, status, deadline (targetTime is the draft, publishedTargetTime the live one), time
+        zone, GIF URL and published version. Never its stages or designs.
+      input-schema:
+        type: object
+        properties:
+          uid:
+            type: string
+            description: The ID of the countdown timer, shown on its Share tab and returned by GET /emails/countdown-timers.
+        required:
+          - uid
+    - id: PATCH /emails/countdown-timers/{uid}
+      title: Change a countdown timer's name, deadline or time zone
+      read-only: false
+      description: |
+        Changes any of name, targetTime and timezone. This changes the draft: the GIF keeps its published deadline
+        until you publish. Links that pin ?expire= keep their deadline; a re-dated timer moves only bare GIF URLs, at
+        its next publish. A new timezone applies at once to links whose ?expire= uses the compact DD-MM-YYYY--HH-MM
+        format, because that format is read in the timer's time zone. The Share tab's link uses the compact format, so
+        a new timezone moves the deadline of every email already sent with it; an ISO 8601 expire with an offset is
+        not affected. Stages, designs and the other settings are edited in the app. Needs the admin or contributor
+        role.
+      input-schema:
+        type: object
+        properties:
+          uid:
+            type: string
+            description: The ID of the countdown timer, shown on its Share tab and returned by GET /emails/countdown-timers.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - uid
+    - id: POST /emails/countdown-timers/{uid}/duplicate
+      title: Duplicate a countdown timer
+      read-only: false
+      description: |
+        Copies a timer, with its designs and stages, as a new draft in the same workspace: the live stages if the
+        timer was published, else its draft, plus its deadline, time zone, max days shown and fallback. The stages
+        keep using the same designs (shared, not copied), so a design change shows in both timers once each is
+        published again. Give the copy a name, or it keeps the source's name. The copy counts towards the plan's timer
+        limit; archived timers count too. Change its deadline with PATCH, then publish it. Needs the admin or
+        contributor role.
+      input-schema:
+        type: object
+        properties:
+          uid:
+            type: string
+            description: The ID of the countdown timer, shown on its Share tab and returned by GET /emails/countdown-timers.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - uid
+    - id: POST /emails/countdown-timers/{uid}/publish
+      title: Publish a countdown timer
+      read-only: false
+      description: |
+        Publishes the timer's draft: its stages and deadline go live and version goes up by 1. Publishing pre-renders
+        about 300 images in the background and takes one to two minutes: poll GET /emails/countdown-timers/uid/status
+        every 10 seconds or so until it answers ready or failed. Until then a first publish shows the timer's fallback
+        image (a transparent image if it has none), and a re-publish keeps the previous version live. A new publish is
+        refused while the current version is still preparing (409), within 60 seconds of the timer's last publish
+        through the API (429), and once 10 of the team's timers were published through the API in the last 10 minutes
+        (429). Plan limits apply. Needs the admin or contributor role.
+      input-schema:
+        type: object
+        properties:
+          uid:
+            type: string
+            description: The ID of the countdown timer, shown on its Share tab and returned by GET /emails/countdown-timers.
+        required:
+          - uid
+    - id: GET /emails/countdown-timers/{uid}/status
+      title: Get a countdown timer's publishing status
+      read-only: true
+      description: |
+        Whether the published version is ready: none (never published), preparing, ready (the GIF serves this version)
+        or failed (the previous version, if any, stays live; publish again). A preparation that stopped, for example
+        during a server restart, answers failed once the timer has gone 15 minutes without a change.
+      input-schema:
+        type: object
+        properties:
+          uid:
+            type: string
+            description: The ID of the countdown timer, shown on its Share tab and returned by GET /emails/countdown-timers.
+        required:
+          - uid
+    - id: GET /emails/countdown-timers/usage
+      title: Export countdown timer opens per day
+      read-only: true
+      description: |
+        The opens your plan counts, per timer and UTC day, for example to bill your own customers. Without workspaceId
+        or timerId the export covers every team the key is a member of, timers deleted since included (their
+        workspaceId is null); a key that is a member of single workspaces only must name one. At most 92 days and
+        200,000 rows per call, ordered by day, then timer. Days without opens have no row, and today's numbers grow
+        until midnight UTC.
+      input-schema:
+        type: object
+        properties:
+          from:
+            type: string
+            description: The first day, as YYYY-MM-DD in UTC.
+          to:
+            type: string
+            description: The last day, included, as YYYY-MM-DD in UTC. At most 92 days from from to to.
+          workspaceId:
+            type: string
+            description: Only the timers this workspace holds now. The key must belong to the workspace or to its team.
+          timerId:
+            type: string
+            description: Only this timer. Not together with workspaceId.
+          format:
+            type: string
+            description: csv answers a CSV file with the columns date,timerId,workspaceId,opens instead of JSON.
+        required:
+          - from
+          - to
+  x-operations-source: https://dynapictures.com/openapi.json
