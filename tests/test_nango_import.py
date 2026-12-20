@@ -72,3 +72,18 @@ def test_client_credentials_manifest_has_token_url_and_no_authorization_url(tmp_
 def test_unsupported_auth_mode_is_refused(tmp_path: Path):
     with pytest.raises(Unsupported, match="auth-mode-two_step"):
         build_manifest("x", "x", {"auth_mode": "TWO_STEP", "proxy": {"base_url": "https://api.example.com"}}, VENDOR, tmp_path)
+
+
+def test_tenant_field_in_token_host_is_pinned_to_one_label(tmp_path: Path):
+    entry = {"display_name": "Example", "auth_mode": "OAUTH2", "proxy": {"base_url": "https://${connectionConfig.subdomain}.example.com"},
+             "authorization_url": "https://${connectionConfig.subdomain}.example.com/authorize",
+             "token_url": "https://${connectionConfig.subdomain}.example.com/token"}
+    properties = build_manifest("example", "example", entry, VENDOR, tmp_path)["version"]["config-schema"]["properties"]
+    assert properties["subdomain"]["pattern"] == "^[a-z0-9-]{1,63}$"
+
+
+def test_tenant_field_named_like_a_key_is_sealed(tmp_path: Path):
+    entry = {"display_name": "Example", "auth_mode": "API_KEY", "proxy": {"base_url": "https://api.example.com",
+             "headers": {"authorization": "${apiKey}", "x-app": "${connectionConfig.app_secret}"}}}
+    properties = build_manifest("example", "example", entry, VENDOR, tmp_path)["version"]["config-schema"]["properties"]
+    assert properties["app-secret"]["x-sealed"] is True
