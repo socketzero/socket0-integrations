@@ -354,3 +354,7 @@ def test_iam_change_outside_access_control_scope_is_refused(tmp_path):
     text = http(VALID, "POST /v2/{resource}:setIamPolicy").replace("read-only: true", "read-only: false").replace("things.read", "things.write")
     refused(tmp_path, text, "reads or changes access")
     assert problems_of(tmp_path / "b", text.replace("things.write", "access-control.write")) == []
+
+
+def test_secret_bearing_resource_in_plain_read_scope_is_refused(tmp_path):
+    refused(tmp_path, http(VALID, "GET /api/v1/idps/{idpId}"), "returns credentials")
