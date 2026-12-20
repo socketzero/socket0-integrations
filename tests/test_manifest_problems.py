@@ -265,7 +265,12 @@ def test_unpinned_tenant_field_in_filter_is_refused(tmp_path):
 
 def test_tenant_field_with_wide_range_pattern_is_refused(tmp_path):
     text = TENANT_TOKEN_URL.replace("PATTERN", "        pattern: ^[.-~]+$\n").replace("${ref.subdomain}.example.com/token", "auth.example.com/${ref.subdomain}")
-    refused(tmp_path, text, "needs pattern")
+    refused(tmp_path, text, "OAuth address")
+
+
+def test_dotted_tenant_field_in_oauth_path_is_refused(tmp_path):
+    text = TENANT_TOKEN_URL.replace("PATTERN", "        pattern: ^[A-Za-z0-9._~-]+$\n").replace("${ref.subdomain}.example.com/token", "auth.example.com/${ref.subdomain}/token")
+    refused(tmp_path, text, "is in an OAuth address")
 
 
 def test_tenant_field_without_source_fails_closed(tmp_path):
