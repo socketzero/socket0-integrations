@@ -7,6 +7,7 @@ import yaml
 from manifest_tools.canonical_yaml import canonical
 from manifest_tools.host_rules import host_problems
 from manifest_tools.markdown_text import all_text_problems
+from manifest_tools.reference_rules import reference_problems
 from manifest_tools.schema_check import schema_problems
 from manifest_tools.scope_rules import scope_problems
 from manifest_tools.tree_style import tree_style_problems
@@ -27,7 +28,7 @@ def manifest_problems(path: Path) -> list[str]:
     name = (manifest.get("provider") or {}).get("name")
     if name != path.parent.name:
         problems.append(f"provider.name is '{name}' but the folder is '{path.parent.name}'; they must match")
-    problems += host_problems(manifest) + scope_problems(manifest) + all_text_problems(manifest)
+    problems += host_problems(manifest) + reference_problems(manifest) + scope_problems(manifest) + all_text_problems(manifest)
     if canonical(manifest) != text:
         problems.append("not in the canonical format; run: python -m manifest_tools.format")
     return problems
