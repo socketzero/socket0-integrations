@@ -162,3 +162,30 @@ def test_autolink_with_other_scheme_is_refused(tmp_path):
 
 def test_html_block_is_refused(tmp_path):
     refused(tmp_path, VALID.replace("        Lists things.\n", "        <div>\n        things\n        </div>\n"), "raw HTML")
+
+
+PERSONAL = "  docs: https://example.com/docs\n  personal-account:\n    risks:\n      - The vendor can close an account that it thinks is automated.\n    tunnel: recommended\n"
+
+
+def personal(text):
+    return VALID.replace("  docs: https://example.com/docs\n", text)
+
+
+def test_personal_account_passes(tmp_path):
+    assert problems_of(tmp_path, personal(PERSONAL)) == []
+
+
+def test_personal_account_without_a_tunnel_advice_passes(tmp_path):
+    assert problems_of(tmp_path, personal(PERSONAL.replace("    tunnel: recommended\n", ""))) == []
+
+
+def test_personal_account_without_risks_is_refused(tmp_path):
+    refused(tmp_path, personal("  docs: https://example.com/docs\n  personal-account:\n    tunnel: recommended\n"), "risks")
+
+
+def test_personal_account_with_an_unknown_tunnel_advice_is_refused(tmp_path):
+    refused(tmp_path, personal(PERSONAL.replace("tunnel: recommended", "tunnel: sometimes")), "tunnel")
+
+
+def test_personal_account_with_an_unknown_key_is_refused(tmp_path):
+    refused(tmp_path, personal(PERSONAL + "    hidden: true\n"), "hidden")
