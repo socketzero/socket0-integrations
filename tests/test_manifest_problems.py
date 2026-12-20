@@ -231,3 +231,33 @@ def test_pattern_under_private_suffix_is_refused(tmp_path):
 def test_pattern_with_two_tenant_parts_under_fixed_domain_passes(tmp_path):
     line = "        pattern: ^https://[a-z0-9-]+\\.[a-z0-9-]+\\.example\\.co\\.uk$\n"
     assert problems_of(tmp_path, with_base(None, line)) == []
+
+
+TENANT_TOKEN_URL = CLIENT_CREDENTIALS.replace(
+    "        const: https://api.example.com\n",
+    "        const: https://api.example.com\n      subdomain:\n        type: string\n        x-source: user\n        x-sealed: false\n"
+    "PATTERN",
+).replace("  docs: https://example.com/docs\n", "  docs: https://example.com/docs\n  token-url: https://${ref.subdomain}.example.com/token\n")
+
+
+def test_unpinned_tenant_field_in_token_host_is_refused(tmp_path):
+    refused(tmp_path, TENANT_TOKEN_URL.replace("PATTERN", ""), "sits in a host")
+
+
+def test_tenant_field_pinned_to_one_label_passes(tmp_path):
+    line = "        pattern: ^[a-z0-9-]{1,63}$\n"
+    assert problems_of(tmp_path, TENANT_TOKEN_URL.replace("PATTERN", line)) == []
+
+
+def test_reference_to_missing_field_is_refused(tmp_path):
+    refused(tmp_path, TENANT_TOKEN_URL.replace("PATTERN", "").replace("      subdomain:\n        type: string\n        x-source: user\n        x-sealed: false\n", ""), "not in config-schema")
+
+
+def test_unpinned_tenant_field_in_filter_is_refused(tmp_path):
+    text = VALID.replace("        const: https://api.example.com\n",
+                         "        const: https://api.example.com\n      team:\n        type: string\n        x-source: user\n        x-sealed: false\n")
+    text = text.replace("  docs: https://example.com/docs\n",
+                        "  filters:\n    - type: set\n      in: header\n      name: x-team\n      value: ${ref.team}\n  docs: https://example.com/docs\n")
+    refused(tmp_path, text, "needs a pattern")
+    pinned = text.replace("        x-sealed: false\n", "        x-sealed: false\n        pattern: ^[A-Za-z0-9._~-]+$\n", 1)
+    assert problems_of(tmp_path / "b", pinned) == []
