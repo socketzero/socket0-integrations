@@ -73,3 +73,12 @@ python -m importers.nango --nango /tmp/nango --report skipped.csv
 
 A generated manifest carries `x-maturity: alpha`: it is not yet checked against the live API and has no
 operations. The generator never changes a manifest without that mark.
+
+Operations come from the vendor's own OpenAPI or Swagger description when there is one:
+
+```sh
+python -m importers.openapi <provider> https://vendor.example/openapi.json
+```
+
+It writes `METHOD /path` operations relative to `base-url`, one `.read` and one `.write` scope per tag, and the
+spec address in `x-operations-source`.
