@@ -218,3 +218,16 @@ def test_client_credentials_without_token_url_is_refused(tmp_path):
 def test_client_credentials_with_authorization_url_is_refused(tmp_path):
     extra = "  docs: https://example.com/docs\n  token-url: https://example.com/token\n  authorization-url: https://example.com/authorize\n"
     refused(tmp_path, CLIENT_CREDENTIALS.replace("  docs: https://example.com/docs\n", extra), "False schema does not allow")
+
+
+def test_pattern_with_public_suffix_domain_is_refused(tmp_path):
+    refused(tmp_path, with_base(None, "        pattern: ^https://[a-z0-9-]+\\.co\\.uk$\n"), "not a public suffix")
+
+
+def test_pattern_under_private_suffix_is_refused(tmp_path):
+    refused(tmp_path, with_base(None, "        pattern: ^https://[a-z0-9-]+\\.herokuapp\\.com$\n"), "not a public suffix")
+
+
+def test_pattern_with_two_tenant_parts_under_fixed_domain_passes(tmp_path):
+    line = "        pattern: ^https://[a-z0-9-]+\\.[a-z0-9-]+\\.example\\.co\\.uk$\n"
+    assert problems_of(tmp_path, with_base(None, line)) == []
