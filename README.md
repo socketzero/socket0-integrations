@@ -60,3 +60,16 @@ scopes:
 ```
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.
+
+## Generated manifests
+
+Most manifests are generated from the facts in Nango's open provider list (hosts, auth modes, OAuth addresses,
+scopes, documentation links). The generator writes its own text and copies none of Nango's.
+
+```sh
+git clone --depth 1 https://github.com/NangoHQ/nango.git /tmp/nango
+python -m importers.nango --nango /tmp/nango --report skipped.csv
+```
+
+A generated manifest carries `x-maturity: alpha`: it is not yet checked against the live API and has no
+operations. The generator never changes a manifest without that mark.
