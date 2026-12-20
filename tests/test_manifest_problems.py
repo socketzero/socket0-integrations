@@ -162,3 +162,59 @@ def test_autolink_with_other_scheme_is_refused(tmp_path):
 
 def test_html_block_is_refused(tmp_path):
     refused(tmp_path, VALID.replace("        Lists things.\n", "        <div>\n        things\n        </div>\n"), "raw HTML")
+
+
+def with_base(text, line):
+    """Returns the valid manifest with its base-url 'const' line replaced by the given lines."""
+    return VALID.replace("        const: https://api.example.com\n", line) if text is None else text
+
+
+def test_tenant_host_pattern_passes(tmp_path):
+    line = "        pattern: ^https://[a-z0-9-]+\\.example\\.com/api$\n"
+    assert problems_of(tmp_path, with_base(None, line)) == []
+
+
+def test_pattern_with_tenant_domain_is_refused(tmp_path):
+    refused(tmp_path, with_base(None, "        pattern: ^https://api\\.[a-z0-9-]+\\.com$\n"), "last two host labels must be fixed")
+
+
+def test_pattern_with_free_regex_is_refused(tmp_path):
+    refused(tmp_path, with_base(None, "        pattern: ^https://.*\\.example\\.com$\n"), "host labels must be fixed")
+
+
+def test_pattern_with_unescaped_dot_is_refused(tmp_path):
+    refused(tmp_path, with_base(None, "        pattern: ^https://[a-z0-9-]+.example.com$\n"), "host labels must be fixed")
+
+
+def test_pattern_without_anchors_is_refused(tmp_path):
+    refused(tmp_path, with_base(None, "        pattern: https://[a-z0-9-]+\\.example\\.com\n"), "must start with")
+
+
+def test_pattern_without_tenant_part_is_refused(tmp_path):
+    refused(tmp_path, with_base(None, "        pattern: ^https://api\\.example\\.com$\n"), "use 'const'")
+
+
+def test_pattern_with_free_path_is_refused(tmp_path):
+    refused(tmp_path, with_base(None, "        pattern: ^https://[a-z0-9-]+\\.example\\.com/.*$\n"), "path must be fixed")
+
+
+def test_const_and_pattern_together_are_refused(tmp_path):
+    line = "        const: https://api.example.com\n        pattern: ^https://[a-z0-9-]+\\.example\\.com$\n"
+    refused(tmp_path, with_base(None, line), "not ['const', 'pattern']")
+
+
+CLIENT_CREDENTIALS = VALID.replace("auth-type: api-key", "auth-type: oauth2-client-credentials")
+
+
+def test_client_credentials_with_token_url_passes(tmp_path):
+    text = CLIENT_CREDENTIALS.replace("  docs: https://example.com/docs\n", "  docs: https://example.com/docs\n  token-url: https://example.com/token\n")
+    assert problems_of(tmp_path, text) == []
+
+
+def test_client_credentials_without_token_url_is_refused(tmp_path):
+    refused(tmp_path, CLIENT_CREDENTIALS, "'token-url' is a required property")
+
+
+def test_client_credentials_with_authorization_url_is_refused(tmp_path):
+    extra = "  docs: https://example.com/docs\n  token-url: https://example.com/token\n  authorization-url: https://example.com/authorize\n"
+    refused(tmp_path, CLIENT_CREDENTIALS.replace("  docs: https://example.com/docs\n", extra), "False schema does not allow")

@@ -13,7 +13,7 @@ schema/manifest.schema.yaml
 | Part | Answers |
 |------|---------|
 | `vendor` | Whose API is this? Several providers may share one vendor. |
-| `provider` | Which door into that API: its name, `auth-type` and what the credential is. |
+| `provider` | Which door into that API: its name, `auth-type` (`api-key`, `basic`, `oauth2`, `oauth2-client-credentials`) and what the credential is. |
 | `version.config-schema` | What a connection stores. `base-url` is fixed here (`const` or `enum`): it is the only place a sealed secret may be sent. |
 | `version.scopes` | Named groups of operations that a key or a connection can be limited to. |
 | `version.operations` | Every operation, with a `title`, a `description` for AI clients, optional `documentation` for people and its `input-schema`. |
@@ -30,7 +30,9 @@ These are checked on every pull request, and a pull request that fails cannot me
   `<id>` in backticks.
 - **Every operation is documented and scoped.** It has a title and a description, belongs to at least one
   scope, and a scope whose id ends in `.read` holds only read-only operations.
-- **The base address is fixed.** A plain `https` address under `const` or `enum`, nothing else.
+- **The base address is fixed.** A plain `https` address under `const` or `enum`. A provider with one host per
+  tenant uses `pattern` instead: the tenant may pick a subdomain label (`[a-z0-9-]+`), but the domain and the
+  path stay fixed, for example `^https://[a-z0-9-]+\.example\.com/api$`.
 
 ## Check locally
 
