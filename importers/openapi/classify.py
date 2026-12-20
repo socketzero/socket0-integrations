@@ -58,8 +58,10 @@ def reclassify(version: dict) -> int:
 def main() -> int:
     for provider in sys.argv[1:]:
         path = INTEGRATIONS / provider / "manifest.yaml"
-        manifest = yaml.safe_load(path.read_text(encoding="utf-8"))
-        if reclassify(manifest["version"]):
+        text = path.read_text(encoding="utf-8")
+        manifest = yaml.safe_load(text)
+        reclassify(manifest["version"])
+        if canonical(manifest) != text:
             path.write_text(canonical(manifest), encoding="utf-8")
             print(f"{provider}: reclassified")
     return 0
