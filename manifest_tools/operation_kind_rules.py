@@ -17,11 +17,11 @@ def operation_kind_problems(manifest: dict) -> list[str]:
     for scope in version.get("scopes") or []:
         if not isinstance(scope, dict):
             continue
-        if not str(scope.get("id", "")).startswith("access-control."):
+        if not str(scope.get("id", "")).startswith(("access-control.", "access-control-credentials.")):
             for op_id in scope.get("operations") or []:
                 if str(op_id).startswith(("GET ", "HEAD ", "POST ", "PUT ", "PATCH ", "DELETE ")) and controls_access(str(op_id)):
                     problems.append(f"version.scopes: '{scope['id']}' holds '{op_id}', which reads or changes access; "
-                                    "put it in 'access-control.read' or 'access-control.write'")
+                                    "put it in an access-control scope")
         if not str(scope.get("id", "")).endswith(".read"):
             continue
         if "credentials" in str(scope["id"]):
