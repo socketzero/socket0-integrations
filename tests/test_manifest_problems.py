@@ -282,4 +282,14 @@ def test_sealed_field_in_token_address_is_refused(tmp_path):
 
 
 def test_malformed_reference_is_refused(tmp_path):
-    refused(tmp_path, TENANT_TOKEN_URL.replace("PATTERN", "").replace("${ref.subdomain}", "${ref.Sub_domain}"), "is not a reference")
+    refused(tmp_path, TENANT_TOKEN_URL.replace("PATTERN", "").replace("${ref.subdomain}", "${ref.Sub_domain}"), "reference")
+
+
+def test_reference_glued_to_domain_in_token_host_is_refused(tmp_path):
+    text = TENANT_TOKEN_URL.replace("PATTERN", "        pattern: ^[a-z0-9-]{1,63}$\n").replace("${ref.subdomain}.example.com", "${ref.subdomain}example.com")
+    refused(tmp_path, text, "whole host label")
+
+
+def test_token_host_on_another_domain_is_refused(tmp_path):
+    text = TENANT_TOKEN_URL.replace("PATTERN", "        pattern: ^[a-z0-9-]{1,63}$\n").replace("${ref.subdomain}.example.com", "${ref.subdomain}.evil.com")
+    refused(tmp_path, text, "must be base-url's domain")

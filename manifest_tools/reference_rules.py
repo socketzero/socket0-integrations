@@ -6,6 +6,9 @@ not written by the catalog ('derived') or by the authorization flow ('oauth') is
 """
 
 import re
+from urllib.parse import urlsplit
+
+from publicsuffixlist import PublicSuffixList
 
 PLACEHOLDER = re.compile(r"\$\{([^}]*)\}")
 FIELD_NAME = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
@@ -13,6 +16,32 @@ HOST_LABEL = "^[a-z0-9-]{1,63}$"
 SAFE_VALUE = "^[A-Za-z0-9._~-]+$"
 APPROVED = {HOST_LABEL, SAFE_VALUE}
 NOT_TENANT = {"derived", "oauth"}
+SUFFIXES = PublicSuffixList()
+
+
+def base_domain(properties: dict) -> str:
+    """The registrable domain of base-url: from 'const', or from the fixed labels at the end of 'pattern'."""
+    base = properties.get("base-url") or {}
+    if "const" in base:
+        return SUFFIXES.privatesuffix(urlsplit(str(base["const"])).hostname or "") or ""
+    host = str(base.get("pattern") or "").removeprefix("^https://").split("/")[0].rstrip("$")
+    return SUFFIXES.privatesuffix(host.replace("\\.", ".").split("]+.")[-1]) or ""
+
+
+def host_problem(where: str, host: str, domain: str) -> str:
+    """A reference in a host must fill whole labels, and the fixed labels after it must be base-url's domain."""
+    masked = re.sub(r"\$\{ref\.[a-z0-9-]+\}", "\x00", host)
+    if "${" in masked:
+        return f"version.{where}: a host may only hold references of the form ${{ref.<field>}}"
+    labels = masked.lower().split(".")
+    with_ref = [i for i, label in enumerate(labels) if "\x00" in label]
+    if not with_ref:
+        return ""
+    if any(labels[i] != "\x00" for i in with_ref):
+        return f"version.{where}: a reference must fill a whole host label, as in https://${{ref.subdomain}}.example.com"
+    if not domain or SUFFIXES.privatesuffix(".".join(labels[max(with_ref) + 1:])) != domain:
+        return f"version.{where}: the fixed labels after the reference must be base-url's domain '{domain}'"
+    return ""
 
 
 def places(version: dict) -> list[tuple[str, str, bool]]:
@@ -31,8 +60,12 @@ def reference_problems(manifest: dict) -> list[str]:
     version = manifest.get("version") or {}
     properties = (version.get("config-schema") or {}).get("properties") or {}
     problems = []
+    domain = base_domain(properties)
     for where, text, oauth in places(version):
         host = text[len("https://"):].split("/")[0] if text.startswith("https://") else ""
+        if oauth and host_problem(where, host, domain):
+            problems.append(host_problem(where, host, domain))
+            continue
         for inner in PLACEHOLDER.findall(text) + (["unclosed"] if text.count("${") != len(PLACEHOLDER.findall(text)) else []):
             field = inner[len("ref."):] if inner.startswith("ref.") else ""
             spec = properties.get(field) if FIELD_NAME.fullmatch(field) else None
