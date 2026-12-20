@@ -358,3 +358,12 @@ def test_iam_change_outside_access_control_scope_is_refused(tmp_path):
 
 def test_secret_bearing_resource_in_plain_read_scope_is_refused(tmp_path):
     refused(tmp_path, http(VALID, "GET /api/v1/idps/{idpId}"), "returns credentials")
+
+
+def test_env_values_and_auth_config_need_a_credentials_scope(tmp_path):
+    refused(tmp_path, http(VALID, "GET /v1/projects/{id}/env/{envId}"), "returns credentials")
+    refused(tmp_path / "b", http(VALID, "GET /v1/projects/{ref}/config/auth"), "returns credentials")
+
+
+def test_invalidate_as_get_changes_state(tmp_path):
+    refused(tmp_path, http(VALID, "GET /2.0/access-tokens/{t}/invalidate"), "changes state")
