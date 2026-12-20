@@ -344,3 +344,13 @@ def test_read_with_destination_url_input_is_refused(tmp_path):
         "      description: Lists the things of the account.\n      input-schema:\n        type: object\n"
         "        properties:\n          destination_url:\n            type: string\n")
     refused(tmp_path, text, "sends data")
+
+
+def test_suffixed_credential_segment_in_read_scope_is_refused(tmp_path):
+    refused(tmp_path, http(VALID, "GET /api/push-tokens"), "returns credentials")
+
+
+def test_iam_change_outside_access_control_scope_is_refused(tmp_path):
+    text = http(VALID, "POST /v2/{resource}:setIamPolicy").replace("read-only: true", "read-only: false").replace("things.read", "things.write")
+    refused(tmp_path, text, "reads or changes access")
+    assert problems_of(tmp_path / "b", text.replace("things.write", "access-control.write")) == []

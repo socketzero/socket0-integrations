@@ -1,6 +1,6 @@
 """Checks that read scopes hold only plain reads: no GET that changes state, and credentials only in a credentials scope."""
 
-from manifest_tools.operation_kinds import changes_state, pushes_data, returns_credentials
+from manifest_tools.operation_kinds import changes_state, controls_access, pushes_data, returns_credentials
 
 
 def operation_kind_problems(manifest: dict) -> list[str]:
@@ -15,7 +15,14 @@ def operation_kind_problems(manifest: dict) -> list[str]:
             problems.append(f"version.operations: '{operation['id']}' sends data to an address the caller gives, "
                             "so read-only must be false")
     for scope in version.get("scopes") or []:
-        if not isinstance(scope, dict) or not str(scope.get("id", "")).endswith(".read"):
+        if not isinstance(scope, dict):
+            continue
+        if not str(scope.get("id", "")).startswith("access-control."):
+            for op_id in scope.get("operations") or []:
+                if str(op_id).startswith(("GET ", "HEAD ", "POST ", "PUT ", "PATCH ", "DELETE ")) and controls_access(str(op_id)):
+                    problems.append(f"version.scopes: '{scope['id']}' holds '{op_id}', which reads or changes access; "
+                                    "put it in 'access-control.read' or 'access-control.write'")
+        if not str(scope.get("id", "")).endswith(".read"):
             continue
         if "credentials" in str(scope["id"]):
             continue
