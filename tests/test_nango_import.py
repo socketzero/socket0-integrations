@@ -87,3 +87,12 @@ def test_tenant_field_named_like_a_key_is_sealed(tmp_path: Path):
              "headers": {"authorization": "${apiKey}", "x-app": "${connectionConfig.app_secret}"}}}
     properties = build_manifest("example", "example", entry, VENDOR, tmp_path)["version"]["config-schema"]["properties"]
     assert properties["app-secret"]["x-sealed"] is True
+
+
+def test_oauth_reference_glued_to_the_domain_is_refused():
+    with pytest.raises(Unsupported, match="oauth-host-chosen-at-runtime"):
+        oauth_address("https://${connectionConfig.sub}example.com/token", "example.com")
+
+
+def test_oauth_reference_as_whole_label_passes():
+    assert oauth_address("https://${connectionConfig.sub}.example.com/token", "example.com")[0] == "https://${ref.sub}.example.com/token"
