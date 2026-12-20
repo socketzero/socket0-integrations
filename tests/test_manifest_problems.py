@@ -250,7 +250,7 @@ def test_tenant_field_pinned_to_one_label_passes(tmp_path):
 
 
 def test_reference_to_missing_field_is_refused(tmp_path):
-    refused(tmp_path, TENANT_TOKEN_URL.replace("PATTERN", "").replace("      subdomain:\n        type: string\n        x-source: user\n        x-sealed: false\n", ""), "not in config-schema")
+    refused(tmp_path, TENANT_TOKEN_URL.replace("PATTERN", "").replace("      subdomain:\n        type: string\n        x-source: user\n        x-sealed: false\n", ""), "is not a reference")
 
 
 def test_unpinned_tenant_field_in_filter_is_refused(tmp_path):
@@ -258,6 +258,23 @@ def test_unpinned_tenant_field_in_filter_is_refused(tmp_path):
                          "        const: https://api.example.com\n      team:\n        type: string\n        x-source: user\n        x-sealed: false\n")
     text = text.replace("  docs: https://example.com/docs\n",
                         "  filters:\n    - type: set\n      in: header\n      name: x-team\n      value: ${ref.team}\n  docs: https://example.com/docs\n")
-    refused(tmp_path, text, "needs a pattern")
+    refused(tmp_path, text, "needs pattern")
     pinned = text.replace("        x-sealed: false\n", "        x-sealed: false\n        pattern: ^[A-Za-z0-9._~-]+$\n", 1)
     assert problems_of(tmp_path / "b", pinned) == []
+
+
+def test_tenant_field_with_wide_range_pattern_is_refused(tmp_path):
+    text = TENANT_TOKEN_URL.replace("PATTERN", "        pattern: ^[.-~]+$\n").replace("${ref.subdomain}.example.com/token", "auth.example.com/${ref.subdomain}")
+    refused(tmp_path, text, "needs pattern")
+
+
+def test_tenant_field_without_source_fails_closed(tmp_path):
+    refused(tmp_path, TENANT_TOKEN_URL.replace("PATTERN", "").replace("        x-source: user\n        x-sealed: false\n", "", 1), "sits in a host")
+
+
+def test_sealed_field_in_token_address_is_refused(tmp_path):
+    refused(tmp_path, TENANT_TOKEN_URL.replace("PATTERN", "").replace("        x-sealed: false\n", "        x-sealed: true\n", 1), "never goes into an OAuth address")
+
+
+def test_malformed_reference_is_refused(tmp_path):
+    refused(tmp_path, TENANT_TOKEN_URL.replace("PATTERN", "").replace("${ref.subdomain}", "${ref.Sub_domain}"), "is not a reference")
