@@ -10,7 +10,7 @@ import yaml
 
 from manifest_tools.canonical_yaml import canonical
 from manifest_tools.manifest_files import INTEGRATIONS
-from manifest_tools.operation_kinds import changes_state, pushes_data, returns_credentials
+from manifest_tools.operation_kinds import changes_state, controls_access, pushes_data, returns_credentials
 
 
 def reclassify(version: dict) -> int:
@@ -29,8 +29,24 @@ def reclassify(version: dict) -> int:
     moved = 0
     scopes = version.get("scopes") or []
     by_id = {s["id"]: s for s in scopes}
+    read_only = {o["id"]: o.get("read-only") for o in operations}
     for scope in list(scopes):
-        if not scope["id"].endswith(".read"):
+        if scope["id"].startswith("access-control."):
+            continue
+        for op_id in [o for o in scope["operations"] if " " in o and controls_access(o)]:
+            target = "access-control.read" if read_only.get(op_id) else "access-control.write"
+            scope["operations"].remove(op_id)
+            if target not in by_id:
+                by_id[target] = {"id": target,
+                                 "title": "Read access control" if target.endswith(".read") else "Change access control",
+                                 "description": "IAM policies, ACLs, permissions and role bindings. Grant with care.",
+                                 "operations": []}
+                scopes.append(by_id[target])
+            if op_id not in by_id[target]["operations"]:
+                by_id[target]["operations"].append(op_id)
+            moved += 1
+    for scope in list(scopes):
+        if not scope["id"].endswith(".read") or scope["id"].startswith("access-control."):
             continue
         name = scope["id"][: -len(".read")]
         for op_id in list(scope["operations"]):
