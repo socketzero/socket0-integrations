@@ -12,13 +12,17 @@ ACTION_WORDS = {"run", "save", "callback", "connect", "disconnect", "execute", "
                 "kill", "terminate", "submit", "generate"}
 NOUN_ENDINGS = {"s", "es", "d", "ed", "ing", "ings", "er", "ers", "or", "ors", "ion", "ions", "ment", "ments"}
 PUSH_INPUT = re.compile(r"(destination|callback|webhook|redirect|notify|notification|target|post)[-_]?(url|uri)", re.IGNORECASE)
-CREDENTIAL_SEGMENT = re.compile(r"(api[-_]?)?(keys?|tokens?|secrets?|credentials?|passwords?)", re.IGNORECASE)
+CREDENTIAL_SEGMENT = re.compile(r"(.*[-_.])?(api[-_]?)?(keys?|tokens?|secrets?|credentials?|passwords?)|"
+                                r".*(apikeys?|apitokens?|accesstokens?|clientsecrets?)", re.IGNORECASE)
+ACCESS_WORDS = {"iam", "acl", "acls", "permission", "permissions", "rolebinding", "rolebindings", "iampolicy",
+                "setiampolicy", "getiampolicy", "testiampermissions"}
 
 
 def fixed_segments(operation_id: str) -> list[str]:
     """The literal path segments of 'GET /a/{id}/b', without the {parameters}."""
     path = operation_id.partition(" ")[2]
-    return [s for s in path.split("/") if s and not s.startswith("{")]
+    parts = [re.sub(r"\{[^}]*\}", "", s).strip(":-_.") for s in path.split("/")]
+    return [s for s in parts if s]
 
 
 def changes_state(operation_id: str) -> bool:
@@ -50,3 +54,14 @@ def pushes_data(operation: dict) -> bool:
 def returns_credentials(operation_id: str) -> bool:
     """True when a path segment names keys, tokens, secrets, credentials or passwords."""
     return any(CREDENTIAL_SEGMENT.fullmatch(s) for s in fixed_segments(operation_id))
+
+
+def controls_access(operation_id: str) -> bool:
+    """True for calls that read or change who may do what: IAM policies, ACLs, permissions, role bindings."""
+    words = set()
+    for segment in fixed_segments(operation_id):
+        for part in re.split(r"[-_.:]", segment):
+            words.add(part.lower())
+            words |= {w.lower() for w in re.findall(r"[A-Z]?[a-z]+", part)}
+        words.add(re.sub(r"[-_.:]", "", segment).lower().split(":")[-1])
+    return bool(words & ACCESS_WORDS) or any(w.endswith(("iampolicy", "iampermissions")) for w in words)
