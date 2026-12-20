@@ -1,5 +1,6 @@
 """Assembles one Socket0 manifest from one resolved Nango provider entry."""
 
+import re
 from pathlib import Path
 
 from publicsuffixlist import PublicSuffixList
@@ -14,6 +15,7 @@ from importers.nango.prose import plain_name, provider_description
 from importers.nango.unsupported import Unsupported
 
 SUFFIXES = PublicSuffixList()
+SECRET_WORDS = re.compile(r"key|secret|token|password", re.IGNORECASE)
 AUTH_TYPES = {"API_KEY": "api-key", "BASIC": "basic", "OAUTH2": "oauth2", "MCP_OAUTH2": "oauth2",
               "OAUTH2_CC": "oauth2-client-credentials"}
 
@@ -42,6 +44,8 @@ def build_manifest(key: str, provider_name: str, entry: dict, vendor: dict, docs
         for nango_key, our_key in (("authorization_url", "authorization-url"), ("token_url", "token-url")):
             if entry.get(nango_key) and not (mode == "OAUTH2_CC" and our_key == "authorization-url"):
                 version[our_key], used = oauth_address(str(entry[nango_key]), domain)
+                if any(SECRET_WORDS.search(field) for field in used):
+                    raise Unsupported("secret-in-oauth-address")
                 tenant |= used
         if mode == "OAUTH2_CC" and "token-url" not in version:
             raise Unsupported("no-token-url")
@@ -73,11 +77,16 @@ def build_manifest(key: str, provider_name: str, entry: dict, vendor: dict, docs
         order += 1
     connection = entry.get("connection_config") or {}
     by_field = {field_name(k): v for k, v in connection.items() if isinstance(v, dict)}
+    oauth_addresses = " ".join(str(version.get(k, "")) for k in ("authorization-url", "token-url") if k in version)
     for field in sorted(tenant):
         if field in properties:
             continue
         title = str(by_field.get(field, {}).get("title") or "").strip() or humanized(field)
-        properties[field] = tenant_field(title, f"{title} of your {name} account.", order)
+        if SECRET_WORDS.search(f"{field} {title}"):
+            properties[field] = secret_field(title, f"{title} for your {name} account. Sealed and sent only by the edge.", order)
+        else:
+            in_host = "${ref." + field + "}" in oauth_addresses
+            properties[field] = tenant_field(title, f"{title} of your {name} account.", order, in_host)
         order += 1
     if mode in ("OAUTH2", "MCP_OAUTH2", "OAUTH2_CC"):
         properties.update(oauth_fields(refresh=mode != "OAUTH2_CC"))
