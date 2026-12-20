@@ -11,7 +11,8 @@ def scope_problems(manifest: dict) -> list[str]:
     if not scopes:
         return ["version.scopes: a manifest with operations must group them into scopes"]
     read_only = {op.get("id"): bool(op.get("read-only")) for op in operations if isinstance(op, dict)}
-    problems: list[str] = []
+    ids = [op.get("id") for op in operations if isinstance(op, dict)]
+    problems: list[str] = [f"version.operations: '{op_id}' is defined twice" for op_id in sorted({i for i in ids if ids.count(i) > 1})]
     covered: set[str] = set()
     seen_ids: set[str] = set()
     for scope in scopes:
