@@ -49,6 +49,8 @@ def reference_problems(manifest: dict) -> list[str]:
             pattern = str(spec.get("pattern") or "")
             if "${ref." + field + "}" in host and pattern != HOST_LABEL:
                 problems.append(f"version.{where}: '{field}' sits in a host, so it needs pattern: {HOST_LABEL}")
+            elif oauth and pattern != HOST_LABEL:
+                problems.append(f"version.{where}: '{field}' is in an OAuth address, so it needs pattern: {HOST_LABEL}")
             elif pattern not in APPROVED:
                 problems.append(f"version.{where}: '{field}' is typed by the tenant and needs pattern {SAFE_VALUE} or {HOST_LABEL}")
     return problems
