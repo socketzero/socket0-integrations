@@ -53,7 +53,10 @@ def pushes_data(operation: dict) -> bool:
 
 SECRET_BEARING = {"integrations", "integration", "idps", "idp", "identity-providers", "identityproviders",
                   "webhooks", "webhook", "oauth-clients", "oauth-apps", "oauthclients", "oauthapps",
-                  "env", "envs", "env-vars", "envvars", "environment-variables", "variables", "pgsodium", "vault", "vaults"}
+                  "env", "envs", "env-vars", "envvars", "environment-variables", "variables", "pgsodium", "vault", "vaults",
+                  "zak", "magic-auth", "magic_auth", "magicauth", "magic-links", "magic_links", "magic-link", "otp", "otps",
+                  "email-verification", "email_verification", "email-verifications", "email_verifications",
+                  "invitations", "invitation", "invites", "invite", "start-url", "start_url"}
 
 
 def returns_credentials(operation_id: str) -> bool:
