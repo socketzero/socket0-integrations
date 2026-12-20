@@ -231,3 +231,55 @@ def test_pattern_under_private_suffix_is_refused(tmp_path):
 def test_pattern_with_two_tenant_parts_under_fixed_domain_passes(tmp_path):
     line = "        pattern: ^https://[a-z0-9-]+\\.[a-z0-9-]+\\.example\\.co\\.uk$\n"
     assert problems_of(tmp_path, with_base(None, line)) == []
+
+
+TENANT_TOKEN_URL = CLIENT_CREDENTIALS.replace(
+    "        const: https://api.example.com\n",
+    "        const: https://api.example.com\n      subdomain:\n        type: string\n        x-source: user\n        x-sealed: false\n"
+    "PATTERN",
+).replace("  docs: https://example.com/docs\n", "  docs: https://example.com/docs\n  token-url: https://${ref.subdomain}.example.com/token\n")
+
+
+def test_unpinned_tenant_field_in_token_host_is_refused(tmp_path):
+    refused(tmp_path, TENANT_TOKEN_URL.replace("PATTERN", ""), "sits in a host")
+
+
+def test_tenant_field_pinned_to_one_label_passes(tmp_path):
+    line = "        pattern: ^[a-z0-9-]{1,63}$\n"
+    assert problems_of(tmp_path, TENANT_TOKEN_URL.replace("PATTERN", line)) == []
+
+
+def test_reference_to_missing_field_is_refused(tmp_path):
+    refused(tmp_path, TENANT_TOKEN_URL.replace("PATTERN", "").replace("      subdomain:\n        type: string\n        x-source: user\n        x-sealed: false\n", ""), "is not a reference")
+
+
+def test_unpinned_tenant_field_in_filter_is_refused(tmp_path):
+    text = VALID.replace("        const: https://api.example.com\n",
+                         "        const: https://api.example.com\n      team:\n        type: string\n        x-source: user\n        x-sealed: false\n")
+    text = text.replace("  docs: https://example.com/docs\n",
+                        "  filters:\n    - type: set\n      in: header\n      name: x-team\n      value: ${ref.team}\n  docs: https://example.com/docs\n")
+    refused(tmp_path, text, "needs pattern")
+    pinned = text.replace("        x-sealed: false\n", "        x-sealed: false\n        pattern: ^[A-Za-z0-9._~-]+$\n", 1)
+    assert problems_of(tmp_path / "b", pinned) == []
+
+
+def test_tenant_field_with_wide_range_pattern_is_refused(tmp_path):
+    text = TENANT_TOKEN_URL.replace("PATTERN", "        pattern: ^[.-~]+$\n").replace("${ref.subdomain}.example.com/token", "auth.example.com/${ref.subdomain}")
+    refused(tmp_path, text, "OAuth address")
+
+
+def test_dotted_tenant_field_in_oauth_path_is_refused(tmp_path):
+    text = TENANT_TOKEN_URL.replace("PATTERN", "        pattern: ^[A-Za-z0-9._~-]+$\n").replace("${ref.subdomain}.example.com/token", "auth.example.com/${ref.subdomain}/token")
+    refused(tmp_path, text, "is in an OAuth address")
+
+
+def test_tenant_field_without_source_fails_closed(tmp_path):
+    refused(tmp_path, TENANT_TOKEN_URL.replace("PATTERN", "").replace("        x-source: user\n        x-sealed: false\n", "", 1), "sits in a host")
+
+
+def test_sealed_field_in_token_address_is_refused(tmp_path):
+    refused(tmp_path, TENANT_TOKEN_URL.replace("PATTERN", "").replace("        x-sealed: false\n", "        x-sealed: true\n", 1), "never goes into an OAuth address")
+
+
+def test_malformed_reference_is_refused(tmp_path):
+    refused(tmp_path, TENANT_TOKEN_URL.replace("PATTERN", "").replace("${ref.subdomain}", "${ref.Sub_domain}"), "is not a reference")
