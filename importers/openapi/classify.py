@@ -17,21 +17,25 @@ def reclassify(version: dict) -> int:
     """Changes version in place; returns how many operations moved."""
     operations = version.get("operations") or []
     flipped = {o["id"] for o in operations if o.get("read-only") and (changes_state(o["id"]) or pushes_data(o))}
+    in_read_scope = {op for s in version.get("scopes") or [] if s["id"].endswith(".read") for op in s["operations"]}
     for operation in operations:
         if operation["id"] in flipped:
             operation["read-only"] = False
+        elif (not operation.get("read-only") and operation["id"].startswith(("GET ", "HEAD "))
+              and operation["id"] in in_read_scope):
+            operation["read-only"] = True
     moved = 0
     scopes = version.get("scopes") or []
     by_id = {s["id"]: s for s in scopes}
     for scope in list(scopes):
-        if not scope["id"].endswith(".read") or "credentials" in scope["id"]:
+        if not scope["id"].endswith(".read"):
             continue
         name = scope["id"][: -len(".read")]
         for op_id in list(scope["operations"]):
             target = None
             if op_id in flipped:
-                target = f"{name}.write"
-            elif returns_credentials(op_id):
+                target = f"{name.removesuffix('-credentials')}.write"
+            elif returns_credentials(op_id) and "credentials" not in scope["id"]:
                 target = f"{name[:50]}-credentials.read"
             if not target:
                 continue
