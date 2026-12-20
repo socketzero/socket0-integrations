@@ -75,3 +75,9 @@ def test_reclassify_moves_state_changing_gets_and_credentials():
     scopes = {s["id"]: s["operations"] for s in version["scopes"]}
     assert scopes == {"a.read": ["GET /a"], "a.write": ["GET /a/run-sync"], "a-credentials.read": ["GET /a/tokens"]}
     assert version["operations"][0]["read-only"] is False
+
+
+def test_reclassify_leaves_a_manifest_without_operations_alone():
+    from importers.openapi.classify import reclassify
+    version = {"docs": "https://example.com"}
+    assert reclassify(version) == 0 and version == {"docs": "https://example.com"}
