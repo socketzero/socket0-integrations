@@ -1,0 +1,199 @@
+vendor:
+  name: unipile
+  description: |
+    Unipile, a unified API over messaging, email and calendar accounts a customer links to it: WhatsApp,
+    Telegram, LinkedIn, Instagram, Messenger, Gmail, Outlook and others.
+
+provider:
+  name: unipile-v2-mcp
+  auth-type: api-key
+  description: |
+    Unipile's own hosted MCP server for the API v2, authenticated with an API key in the X-API-KEY header.
+    An AI client reads the API reference through it and runs requests against the Unipile API. The MCP
+    endpoint is the path /mcp.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: MCP server URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://developer.unipile.com
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: Unipile API key
+        description: |
+          Sent as the X-API-KEY header. Use a Scoped Account API Key, which reaches only the accounts in one
+          Scope; Unipile says an MCP client should never get a Global or Service Key. Created in the Unipile
+          Dashboard under API Keys.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  api-type: mcp
+  docs: https://www.unipile.com/mcp/
+  scopes:
+    - id: reference.read
+      title: Read the API reference
+      description: |
+        Look up which Unipile API methods exist and what each one takes.
+
+        Does **not** call the API: no account data is read and nothing is sent.
+      operations:
+        - tools/call:list-endpoints
+        - tools/call:get-endpoint
+        - tools/call:search-endpoints
+    - id: requests.execute
+      title: Run API requests
+      description: |
+        Run any request of the Unipile API v2 with the stored key: read chats and messages, send, edit and
+        delete them, manage group members.
+
+        Everything the key's Scope allows, **including calls that cannot be undone**.
+      operations:
+        - tools/call:execute-request
+  operations:
+    - id: tools/call:list-endpoints
+      title: List API methods
+      read-only: true
+      description: |
+        Lists all API paths and their HTTP methods with summaries, organized by path. Results can be passed
+        directly into get-endpoint.
+      input-schema:
+        type: object
+    - id: tools/call:get-endpoint
+      title: Describe one API method
+      read-only: true
+      description: |
+        Gets detailed information about a specific API endpoint, including security schemes and servers. For
+        a large endpoint, ask for only the request body or some responses.
+      input-schema:
+        type: object
+        required:
+          - path
+          - method
+        properties:
+          path:
+            type: string
+            description: The API endpoint path, for example `/v2/{account_id}/chats`.
+          method:
+            type: string
+            description: The HTTP method, for example GET, POST, PATCH or DELETE.
+          requestBody:
+            type: boolean
+            description: Return only the request body. Pair it with `responses` to get both.
+          responses:
+            type: array
+            minItems: 1
+            description: Return only these responses, by their status key in the spec, for example 200 or default.
+            items:
+              type: string
+    - id: tools/call:search-endpoints
+      title: Search API methods
+      read-only: true
+      description: |
+        Searches paths, operations, parameters and response descriptions to find the API endpoints that
+        match some keywords. Results can be passed directly into get-endpoint.
+      input-schema:
+        type: object
+        required:
+          - pattern
+        properties:
+          pattern:
+            type: string
+            description: Search pattern, case-insensitive.
+    - id: tools/call:execute-request
+      title: Run an API request
+      read-only: false
+      description: |
+        Executes one request of the Unipile API v2, given as a HAR request object. Only addresses that are
+        in the API reference are accepted. The API key is added by the server; do not put one in `headers`.
+      input-schema:
+        type: object
+        required:
+          - harRequest
+        properties:
+          harRequest:
+            type: object
+            description: HAR request object.
+            required:
+              - method
+              - url
+            properties:
+              method:
+                type: string
+                description: One of options, get, head, patch, post, put, delete.
+              url:
+                type: string
+                format: uri
+                description: Full address to call, for example `https://api.unipile.com/v2/accounts/`.
+              headers:
+                type: array
+                items:
+                  type: object
+                  required:
+                    - name
+                    - value
+                  properties:
+                    name:
+                      type: string
+                    value:
+                      type: string
+              queryString:
+                type: array
+                items:
+                  type: object
+                  required:
+                    - name
+                    - value
+                  properties:
+                    name:
+                      type: string
+                    value:
+                      type: string
+              postData:
+                type: object
+                description: |
+                  The request body: `mimeType` with `text` for a raw body such as application/json, or
+                  `mimeType` with `params` (a list of name and value) for multipart/form-data and url-encoded forms.
+                required:
+                  - mimeType
+                properties:
+                  mimeType:
+                    type: string
+                  text:
+                    type: string
+                  params:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                        - name
+                      properties:
+                        name:
+                          type: string
+                        value:
+                          type: string
+  filters:
+    - type: set
+      in: header
+      name: x-api-key
+      value: ${ref.api-key}
+    - type: set
+      in: query
+      name: branch
+      value: v2.0
+  caller-forward:
+    headers:
+      - mcp-method
+      - mcp-name
+      - mcp-protocol-version
