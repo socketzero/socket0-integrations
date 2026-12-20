@@ -21,10 +21,17 @@ def secret_field(title: str, description: str, order: int) -> dict:
             "x-source": "user", "x-order": order}
 
 
-def tenant_field(title: str, description: str, order: int) -> dict:
-    """A plain account setting, such as a subdomain or region, that the edge puts into an address or header."""
-    return {"type": "string", "title": title[:60], "description": description, "x-sealed": False, "x-scope": "edge",
-            "x-source": "user", "x-order": order}
+HOST_LABEL = "^[a-z0-9-]{1,63}$"
+SAFE_VALUE = "^[A-Za-z0-9._~-]+$"
+
+
+def tenant_field(title: str, description: str, order: int, in_host: bool) -> dict:
+    """A plain account setting, such as a subdomain or region, that the edge puts into an address or header.
+
+    Its pattern pins it: one DNS label in a host, URL-safe characters elsewhere, so it cannot move an address.
+    """
+    return {"type": "string", "title": title[:60], "description": description, "pattern": HOST_LABEL if in_host else SAFE_VALUE,
+            "x-sealed": False, "x-scope": "edge", "x-source": "user", "x-order": order}
 
 
 def oauth_fields(refresh: bool) -> dict:
