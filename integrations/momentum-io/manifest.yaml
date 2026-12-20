@@ -40,3 +40,248 @@ version:
       value: ${ref.api-key}
   docs: https://api.momentum.io
   x-maturity: alpha
+  scopes:
+    - id: meetings.write
+      title: Change meetings
+      description: Create, change and delete operations on meetings.
+      operations:
+        - POST /v1/meeting/remap
+        - POST /user-provided-meeting
+    - id: meetings.read
+      title: Read meetings
+      description: Read-only operations on meetings.
+      operations:
+        - GET /v1/meetings
+    - id: signals-v1.read
+      title: Read signals v1
+      description: Read-only operations on signals v1.
+      operations:
+        - GET /v1/signals/prompts
+        - GET /v1/signals/{promptId}/executions
+    - id: signals-v2.read
+      title: Read signals v2
+      description: Read-only operations on signals v2.
+      operations:
+        - GET /v2/signals
+        - GET /v2/signals/{definitionId}/executions
+    - id: users.read
+      title: Read users
+      description: Read-only operations on users.
+      operations:
+        - GET /v1/users
+  operations:
+    - id: GET /v1/meetings
+      title: Retrieve a list of meetings
+      read-only: true
+      description: |
+        Returns external, non-cancelled meetings that have a recorded call and fall entirely within the from/to
+        window. A processed transcript is not required, so a meeting can appear before its transcript is available.
+
+        Ordering.** Results are sorted by startTime ascending, then by meeting id ascending, so the order is
+        deterministic even when many meetings share the same startTime.
+
+        Window semantics.** By default (windowMatch=contained) a meeting is included only if startTime = from and
+        endTime = to, so a meeting that ends after to is not returned for that window. Set windowMatch=start to match
+        on start time only (from = startTime = to); each meeting then falls in exactly one of a series of consecutive
+        windows (de-duplicate by id in case a meeting starts exactly on a boundary). With the default, overlap
+        adjacent windows by at least your longest expected meeting duration and de-duplicate by id.
+
+        Paging (recommended: cursor).** Every non-empty page includes nextCursor. Pass it back as cursor (with the
+        same filters and pageSize) to get the next page; stop when nextCursor is null. Cursor paging continues
+        strictly after the last meeting you received, so meetings created or deleted earlier in the window do not
+        cause duplicates or gaps, and deep pages stay fast. A meeting created mid-pull that sorts before your position
+        is not returned; pick it up on your next re-pull. cursor cannot be combined with pageNumber.
+
+        Paging (offset).** pageNumber paging is still supported. Pages are offset-based and are not a snapshot:
+        meetings created, deleted, or changed between requests can shift later pages. Iterate pageNumber from 1 until
+        a page returns an empty meetings array. Requesting a page beyond the last page returns "meetings": ,
+        "pageCount": 0, "nextCursor": null . There is no maximum pageNumber, but deep offsets get slower, so prefer
+        cursor or narrower time windows for large backfills.
+
+        pageCount is recomputed on every request from the current data; with cursor, it counts the pages…
+      input-schema:
+        type: object
+        properties:
+          from:
+            type: string
+            description: Return meetings whose startTime is at or after this date-time (ISO 8601 format). Required.
+          to:
+            type: string
+            description: |
+              With the default windowMatch=contained, return meetings whose endTime is at or before this date-time (ISO 8601
+              format); with windowMatch=start, whose startTime is. Defaults to the current time. Must not be earlier than
+              from.
+          windowMatch:
+            type: string
+            description: |
+              How meetings are matched against the from/to window. contained (default) requires startTime = from and endTime
+              = to. start requires only from = startTime = to, so meetings that end after to are included.
+          pageNumber:
+            type: number
+            description: The page number to retrieve (1-based indexing). Defaults to 1 if not specified.
+          cursor:
+            type: string
+            description: |
+              Opaque cursor from a previous response's nextCursor. Returns the page that follows it. Use the same filters
+              and pageSize as the request that produced it. Cannot be combined with pageNumber.
+          pageSize:
+            type: number
+            description: The maximum number of meetings to return per page. Must be between 1 and 50. Defaults to 10 if not specified.
+          salesforceAccountId:
+            type: string
+            description: |
+              Filter meetings associated with a specific Salesforce account. Optional, must be 18 characters in length.
+              Cannot be used with salesforceOpportunityId.
+          salesforceOpportunityId:
+            type: string
+            description: |
+              Filter meetings associated with a specific Salesforce opportunity. Optional, must be 18 characters in length.
+              Cannot be used with salesforceAccountId.
+          attendeeEmailAddresses:
+            type: array
+            items:
+              type: string
+            description: Filter meetings that include all of the provided attendee email addresses. Up to 20 addresses.
+          sourceTypes:
+            type: string
+            description: |
+              Filter meetings by source type(s). Provide a comma-separated list of source types. Valid values: AIRCALL,
+              ATTENTION, CHORUS, CLOUDTALK, DIALPAD, GONG, MINDTICKLE, MOMENTUM, MS_TEAMS, ORUM, OUTREACH, RINGCENTRAL,
+              SALESLOFT, SALESLOFT_CI, USER_PROVIDED, VONAGE, WEBEX, WINGMAN, WISER, ZOOM, ZOOM_PHONE
+          includeDownloadUrl:
+            type: boolean
+            description: |
+              When set to true, includes a temporary pre-signed download URL (valid for 2 hours) for each meeting that has a
+              recording available. Defaults to false.
+          updatedSince:
+            type: string
+            description: |
+              Returns only meetings last updated in Momentum at or after this date-time (ISO 8601, e.g.
+              2025-01-15T10:00:00Z). Updates to a meeting's transcript or Salesforce links are picked up, while changes to
+              host or attendee details are not. All timestamps are in UTC; please send Z or an explicit offset.…
+        required:
+          - from
+    - id: GET /v1/users
+      title: Retrieve a list of users
+      read-only: true
+      description: Returns a paginated list of users in your organization with their profile, license, and integration status.
+      input-schema:
+        type: object
+        properties:
+          pageNumber:
+            type: integer
+            description: The page number to retrieve (1-based indexing). Defaults to 1 if not specified.
+          pageSize:
+            type: integer
+            description: The maximum number of users to return per page. Must be between 1 and 50. Defaults to 10 if not specified.
+          licenseAdded:
+            type: boolean
+            description: Filter users by license status. Use 'true' for licensed users, 'false' for unlicensed users.
+          role:
+            type: string
+            description: Filter users by role.
+    - id: POST /v1/meeting/remap
+      title: Remap a meeting with new salesforce objects
+      read-only: false
+      description: |
+        Associates a meeting with new salesforce objects and optionally triggers call summary and generates AI
+        signals.
+      input-schema:
+        type: object
+        properties:
+          triggerSummary:
+            type: boolean
+            description: Whether to trigger call summary after remapping
+          triggerAiSignals:
+            type: boolean
+            description: Whether to trigger AI signals after remapping
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /user-provided-meeting
+      title: Ingest a meeting from any source
+      read-only: false
+      description: Ingests a meeting and optional transcript from any source into the Momentum system.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v1/signals/prompts
+      title: List all AI signal prompts
+      read-only: true
+      description: |
+        Retrieves a list of all AI signal prompts configured for the organization, including their enabled status and
+        context source type.
+    - id: GET /v1/signals/{promptId}/executions
+      title: Retrieve signal executions
+      read-only: true
+      description: |
+        Retrieves a paginated list of signal executions (triggered signals) for a specific prompt within a given time
+        range.
+      input-schema:
+        type: object
+        properties:
+          promptId:
+            type: integer
+            description: The ID of the signal prompt to retrieve executions for.
+          executionFrom:
+            type: string
+            description: Filter executions starting from this date-time (ISO 8601 format). Required.
+          executionTo:
+            type: string
+            description: Filter executions up to this date-time (ISO 8601 format). Defaults to current time if not specified.
+          pageNumber:
+            type: integer
+            description: The page number to retrieve (1-based indexing). Defaults to 1 if not specified.
+          pageSize:
+            type: integer
+            description: |
+              The maximum number of executions to return per page. Must be between 1 and 50. Defaults to 10 if not
+              specified.
+          includeCustomInstructions:
+            type: boolean
+            description: Whether to include custom instruction outputs (follow-up prompts) in the response. Defaults to false.
+        required:
+          - promptId
+          - executionFrom
+    - id: GET /v2/signals
+      title: List all signal v2 definitions
+      read-only: true
+      description: |
+        Retrieves a list of all signal v2 definitions configured for the organization, including their enabled status
+        and context source type.
+    - id: GET /v2/signals/{definitionId}/executions
+      title: Retrieve signal v2 executions
+      read-only: true
+      description: |
+        Retrieves a paginated list of signal executions (triggered signals) for a specific signal definition within a
+        given time range.
+      input-schema:
+        type: object
+        properties:
+          definitionId:
+            type: integer
+            description: The ID of the signal definition to retrieve executions for.
+          executionFrom:
+            type: string
+            description: Filter executions starting from this date-time (ISO 8601 format). Required.
+          executionTo:
+            type: string
+            description: Filter executions up to this date-time (ISO 8601 format). Defaults to current time if not specified.
+          pageNumber:
+            type: integer
+            description: The page number to retrieve (1-based indexing). Defaults to 1 if not specified.
+          pageSize:
+            type: integer
+            description: |
+              The maximum number of executions to return per page. Must be between 1 and 50. Defaults to 10 if not
+              specified.
+          includeFollowUpPrompts:
+            type: boolean
+            description: Whether to include follow-up prompt outputs in the response. Defaults to false.
+        required:
+          - definitionId
+          - executionFrom
+  x-operations-source: https://docs.momentum.io/api/openapi-spec.yaml
