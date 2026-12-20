@@ -10,8 +10,7 @@ ACTION_WORDS = {"run", "save", "callback", "connect", "disconnect", "execute", "
                 "delete", "remove", "create", "update", "refresh", "login", "logout", "authorize", "subscribe",
                 "unsubscribe", "enable", "disable", "activate", "deactivate", "purge", "invite", "import", "resend", "retry",
                 "kill", "terminate", "submit", "generate"}
-NOUN_ENDINGS = {"ion", "ions", "er", "ers", "or", "ors", "ment", "ments", "ing", "ings", "al", "als", "ance", "ances",
-                "ure", "ures", "able", "ables", "ive", "ives", "ity", "ities", "ary", "aries", "ery", "eries", "ed"}
+NOUN_ENDINGS = {"s", "es", "d", "ed", "ing", "ings", "er", "ers", "or", "ors", "ion", "ions", "ment", "ments"}
 PUSH_INPUT = re.compile(r"(destination|callback|webhook|redirect|notify|notification|target|post)[-_]?(url|uri)", re.IGNORECASE)
 CREDENTIAL_SEGMENT = re.compile(r"(api[-_]?)?(keys?|tokens?|secrets?|credentials?|passwords?)", re.IGNORECASE)
 
@@ -37,7 +36,7 @@ def names_action(word: str) -> bool:
         if word == action:
             return True
         rest = word[len(action):]
-        if word.startswith(action) and len(rest) >= 3 and rest not in NOUN_ENDINGS and rest[1:] not in NOUN_ENDINGS:
+        if word.startswith(action) and len(rest) >= 3 and rest not in NOUN_ENDINGS:
             return True
     return False
 

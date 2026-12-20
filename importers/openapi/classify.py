@@ -16,6 +16,8 @@ from manifest_tools.operation_kinds import changes_state, pushes_data, returns_c
 def reclassify(version: dict) -> int:
     """Changes version in place; returns how many operations moved."""
     operations = version.get("operations") or []
+    if not operations:
+        return 0
     flipped = {o["id"] for o in operations if o.get("read-only") and (changes_state(o["id"]) or pushes_data(o))}
     in_read_scope = {op for s in version.get("scopes") or [] if s["id"].endswith(".read") for op in s["operations"]}
     for operation in operations:
@@ -51,7 +53,11 @@ def reclassify(version: dict) -> int:
             if op_id not in by_id[target]["operations"]:
                 by_id[target]["operations"].append(op_id)
             moved += 1
-    version["scopes"] = [s for s in scopes if s["operations"]]
+    kept = [s for s in scopes if s["operations"]]
+    if kept:
+        version["scopes"] = kept
+    else:
+        version.pop("scopes", None)
     return moved
 
 
