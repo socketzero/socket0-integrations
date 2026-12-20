@@ -31,14 +31,28 @@ def reclassify(version: dict) -> int:
     by_id = {s["id"]: s for s in scopes}
     read_only = {o["id"]: o.get("read-only") for o in operations}
     for scope in list(scopes):
-        if scope["id"].startswith("access-control."):
+        if scope["id"].startswith("access-control"):
+            if scope["id"] == "access-control.read":
+                for op_id in [o for o in scope["operations"] if returns_credentials(o)]:
+                    scope["operations"].remove(op_id)
+                    by_id.setdefault("access-control-credentials.read", {
+                        "id": "access-control-credentials.read", "title": "Read access credentials",
+                        "description": "IAM policies, ACLs, permissions and role bindings. Grant with care.",
+                        "operations": []})
+                    if by_id["access-control-credentials.read"] not in scopes:
+                        scopes.append(by_id["access-control-credentials.read"])
+                    by_id["access-control-credentials.read"]["operations"].append(op_id)
+                    moved += 1
             continue
         for op_id in [o for o in scope["operations"] if " " in o and controls_access(o)]:
-            target = "access-control.read" if read_only.get(op_id) else "access-control.write"
+            target = "access-control.write"
+            if read_only.get(op_id):
+                target = "access-control-credentials.read" if returns_credentials(op_id) else "access-control.read"
             scope["operations"].remove(op_id)
             if target not in by_id:
                 by_id[target] = {"id": target,
-                                 "title": "Read access control" if target.endswith(".read") else "Change access control",
+                                 "title": {"access-control.read": "Read access control",
+                                           "access-control.write": "Change access control"}.get(target, "Read access credentials"),
                                  "description": "IAM policies, ACLs, permissions and role bindings. Grant with care.",
                                  "operations": []}
                 scopes.append(by_id[target])
@@ -46,7 +60,7 @@ def reclassify(version: dict) -> int:
                 by_id[target]["operations"].append(op_id)
             moved += 1
     for scope in list(scopes):
-        if not scope["id"].endswith(".read") or scope["id"].startswith("access-control."):
+        if not scope["id"].endswith(".read") or scope["id"].startswith("access-control"):
             continue
         name = scope["id"][: -len(".read")]
         for op_id in list(scope["operations"]):
