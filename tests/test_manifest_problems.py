@@ -298,3 +298,11 @@ def test_reference_inside_a_label_left_of_the_domain_passes(tmp_path):
 def test_token_host_on_another_domain_is_refused(tmp_path):
     text = TENANT_TOKEN_URL.replace("PATTERN", "        pattern: ^[a-z0-9-]{1,63}$\n").replace("${ref.subdomain}.example.com", "${ref.subdomain}.evil.com")
     refused(tmp_path, text, "must be base-url's domain")
+
+
+def test_operation_id_with_dot_segment_is_refused(tmp_path):
+    refused(tmp_path, VALID.replace("tools/call:list_things", "GET /a/../admin"), "does not match")
+
+
+def test_http_operation_id_passes(tmp_path):
+    assert problems_of(tmp_path, VALID.replace("tools/call:list_things", "GET /things/{id}")) == []

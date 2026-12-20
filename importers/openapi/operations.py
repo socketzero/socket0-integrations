@@ -12,6 +12,8 @@ from importers.nango.naming import slug
 from importers.openapi.plain_text import plain_text
 
 METHODS = ("get", "head", "post", "put", "patch", "delete")
+SAFE_PATH = re.compile(r"(?!.*//)(?!.*/\.\.?(/|$))/[A-Za-z0-9._~{}/:@$,;=+!*-]*")
+SAFE_NAME = re.compile(r"[A-Za-z0-9_.\-\[\]]{1,64}")
 JSON_TYPES = {"string", "integer", "number", "boolean", "array", "object"}
 
 
@@ -46,7 +48,7 @@ def input_schema(spec: dict, parameters: list, has_body: bool) -> dict:
     properties, required = {}, []
     for raw in parameters:
         parameter = resolved(spec, raw)
-        if parameter.get("in") not in ("path", "query") or not parameter.get("name"):
+        if parameter.get("in") not in ("path", "query") or not SAFE_NAME.fullmatch(str(parameter.get("name") or "")):
             continue
         name = str(parameter["name"])
         schema = resolved(spec, parameter.get("schema") or parameter)
@@ -85,7 +87,7 @@ def build_operations(spec: dict, base_url: str, limit: int) -> tuple[list[dict],
                 continue
             full = relative_path(prefix + str(path), base_path)
             op_id = f"{method.upper()} {full}"
-            if op_id in seen or len(op_id) > 120:
+            if op_id in seen or len(op_id) > 120 or not SAFE_PATH.fullmatch(full):
                 continue
             seen.add(op_id)
             title = plain_text(call.get("summary") or call.get("operationId") or op_id, 80).split("\n")[0][:80] or op_id[:80]
