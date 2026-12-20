@@ -29,7 +29,11 @@ def base_domain(properties: dict) -> str:
 
 
 def host_problem(where: str, host: str, domain: str) -> str:
-    """A reference in a host must fill whole labels, and the fixed labels after it must be base-url's domain."""
+    """The fixed labels after the last reference in a host must form exactly base-url's registrable domain.
+
+    With the field pinned to one dot-free label, a value can only change labels left of that domain:
+    https://ca-${ref.env}.example.com is accepted, https://${ref.sub}example.com is not.
+    """
     masked = re.sub(r"\$\{ref\.[a-z0-9-]+\}", "\x00", host)
     if "${" in masked:
         return f"version.{where}: a host may only hold references of the form ${{ref.<field>}}"
@@ -37,8 +41,6 @@ def host_problem(where: str, host: str, domain: str) -> str:
     with_ref = [i for i, label in enumerate(labels) if "\x00" in label]
     if not with_ref:
         return ""
-    if any(labels[i] != "\x00" for i in with_ref):
-        return f"version.{where}: a reference must fill a whole host label, as in https://${{ref.subdomain}}.example.com"
     if not domain or SUFFIXES.privatesuffix(".".join(labels[max(with_ref) + 1:])) != domain:
         return f"version.{where}: the fixed labels after the reference must be base-url's domain '{domain}'"
     return ""
