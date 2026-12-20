@@ -8,6 +8,7 @@ from importers.nango.templates import translate
 from importers.nango.unsupported import Unsupported
 
 SUFFIXES = PublicSuffixList()
+FIXED_LABEL = re.compile(r"[a-z0-9](?:[a-z0-9-]*[a-z0-9])?")
 
 
 def oauth_address(url: str, base_domain: str) -> tuple[str, set[str]]:
@@ -21,8 +22,12 @@ def oauth_address(url: str, base_domain: str) -> tuple[str, set[str]]:
         raise Unsupported("oauth-address-not-fixed")
     host = text[len("https://"):].split("/")[0]
     if "${" in host:
-        fixed = re.sub(r"^.*\}", "", host).lstrip(".-")
-        if not fixed or SUFFIXES.privatesuffix(fixed) is None or SUFFIXES.privatesuffix(fixed) != base_domain:
+        labels = re.sub(r"\$\{ref\.[a-z0-9-]+\}", "\x00", host).lower().split(".")
+        with_ref = [i for i, label in enumerate(labels) if "\x00" in label]
+        fixed = labels[max(with_ref) + 1:] if with_ref else []
+        if (not with_ref or not fixed
+                or not all(FIXED_LABEL.fullmatch(label) for label in fixed)
+                or SUFFIXES.privatesuffix(".".join(fixed)) != base_domain):
             raise Unsupported("oauth-host-chosen-at-runtime")
     return text, tenant
 
