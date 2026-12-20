@@ -367,3 +367,8 @@ def test_env_values_and_auth_config_need_a_credentials_scope(tmp_path):
 
 def test_invalidate_as_get_changes_state(tmp_path):
     refused(tmp_path, http(VALID, "GET /2.0/access-tokens/{t}/invalidate"), "changes state")
+
+
+def test_one_time_codes_need_a_credentials_scope(tmp_path):
+    refused(tmp_path, http(VALID, "GET /users/me/zak"), "returns credentials")
+    refused(tmp_path / "b", http(VALID, "GET /user_management/magic_auth/{id}"), "returns credentials")
