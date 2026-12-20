@@ -9,7 +9,7 @@ ACTION_WORDS = {"run", "save", "callback", "connect", "disconnect", "execute", "
                 "send", "revoke", "rotate", "reset", "approve", "reject", "publish", "unpublish", "archive", "restore",
                 "delete", "remove", "create", "update", "refresh", "login", "logout", "authorize", "subscribe",
                 "unsubscribe", "enable", "disable", "activate", "deactivate", "purge", "invite", "import", "resend", "retry",
-                "kill", "terminate", "submit", "generate"}
+                "kill", "terminate", "submit", "generate", "invalidate", "authenticate", "deauthenticate", "expire"}
 NOUN_ENDINGS = {"s", "es", "d", "ed", "ing", "ings", "er", "ers", "or", "ors", "ion", "ions", "ment", "ments"}
 PUSH_INPUT = re.compile(r"(destination|callback|webhook|redirect|notify|notification|target|post)[-_]?(url|uri)", re.IGNORECASE)
 CREDENTIAL_SEGMENT = re.compile(r"(.*[-_.])?(api[-_]?)?(keys?|tokens?|secrets?|credentials?|passwords?)|"
@@ -52,14 +52,17 @@ def pushes_data(operation: dict) -> bool:
 
 
 SECRET_BEARING = {"integrations", "integration", "idps", "idp", "identity-providers", "identityproviders",
-                  "webhooks", "webhook", "oauth-clients", "oauth-apps", "oauthclients", "oauthapps"}
+                  "webhooks", "webhook", "oauth-clients", "oauth-apps", "oauthclients", "oauthapps",
+                  "env", "envs", "env-vars", "envvars", "environment-variables", "variables", "pgsodium", "vault", "vaults"}
 
 
 def returns_credentials(operation_id: str) -> bool:
     """True when a path segment names keys, tokens, secrets or passwords, or a resource whose body usually carries
     one (integration keys, identity-provider client secrets, webhook signing secrets, OAuth client secrets)."""
     segments = fixed_segments(operation_id)
-    return any(CREDENTIAL_SEGMENT.fullmatch(s) or s.lower() in SECRET_BEARING for s in segments)
+    lowered = [s.lower() for s in segments]
+    auth_config = any(a == "config" and b in ("auth", "sso", "saml", "oauth") for a, b in zip(lowered, lowered[1:]))
+    return auth_config or any(CREDENTIAL_SEGMENT.fullmatch(s) or s.lower() in SECRET_BEARING for s in segments)
 
 
 def controls_access(operation_id: str) -> bool:
