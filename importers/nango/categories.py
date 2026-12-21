@@ -1,8 +1,8 @@
 """The catalog's categories: what a vendor's product is for. The site groups integrations by them."""
 
 CATEGORIES = ("accounting", "analytics", "ats", "banking", "cms", "communication", "crm", "design", "dev-tools",
-              "e-commerce", "erp", "gaming", "hr", "iam", "invoicing", "knowledge-base", "legal", "marketing",
-              "payment", "productivity", "search", "social", "sports", "storage", "support", "surveys",
+              "e-commerce", "erp", "gaming", "healthcare", "hr", "iam", "invoicing", "knowledge-base", "legal",
+              "marketing", "payment", "productivity", "search", "social", "sports", "storage", "support", "surveys",
               "ticketing", "video")
 
 
