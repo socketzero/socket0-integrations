@@ -1,0 +1,552 @@
+vendor:
+  name: postiz
+  description: 'Postiz. Category: social.'
+
+provider:
+  name: postiz
+  auth-type: api-key
+  description: |
+    The Postiz public API for scheduling and managing social media posts, authenticated with an API key.
+    Alpha: written from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.postiz.com/public/v1
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API Key
+        description: API key from Settings > Developers in your Postiz account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: Authorization
+      value: ${ref.api-key}
+  docs: https://docs.postiz.com/public-api/introduction
+  x-categories:
+    - social
+  x-maturity: alpha
+  scopes:
+    - id: analytics.read
+      title: Read analytics
+      description: Read-only operations on analytics.
+      operations:
+        - GET /analytics/{integration}
+        - GET /analytics/post/{postId}
+    - id: clipping.write
+      title: Change clipping
+      description: Create, change and delete operations on clipping.
+      operations:
+        - POST /clipping
+    - id: clipping.read
+      title: Read clipping
+      description: Read-only operations on clipping.
+      operations:
+        - GET /clipping
+        - GET /clipping/{id}
+    - id: integrations.write
+      title: Change integrations
+      description: Create, change and delete operations on integrations.
+      operations:
+        - DELETE /integrations/{id}
+        - POST /integrations/connect
+        - POST /integration-trigger/{id}
+    - id: integrations.read
+      title: Read integrations
+      description: Read-only operations on integrations.
+      operations:
+        - GET /groups
+        - GET /social/{integration}
+        - GET /integration-settings/{id}
+        - GET /is-connected
+        - GET /me
+        - GET /find-slot/{id}
+    - id: notifications.read
+      title: Read notifications
+      description: Read-only operations on notifications.
+      operations:
+        - GET /notifications
+    - id: posts.write
+      title: Change posts
+      description: Create, change and delete operations on posts.
+      operations:
+        - POST /posts
+        - DELETE /posts/{id}
+        - DELETE /posts/group/{group}
+        - PUT /posts/{id}/release-id
+        - PUT /posts/{id}/status
+        - PUT /posts/{id}/settings
+        - PUT /posts/{id}/attachments
+    - id: posts.read
+      title: Read posts
+      description: Read-only operations on posts.
+      operations:
+        - GET /posts
+        - GET /posts/{id}/missing
+    - id: uploads.write
+      title: Change uploads
+      description: Create, change and delete operations on uploads.
+      operations:
+        - POST /upload
+        - POST /upload-from-url
+    - id: uploads.read
+      title: Read uploads
+      description: Read-only operations on uploads.
+      operations:
+        - GET /media/{id}/status
+        - GET /media
+    - id: video-generation.write
+      title: Change video generation
+      description: Create, change and delete operations on video generation.
+      operations:
+        - POST /generate-video
+        - POST /video/function
+    - id: integrations-credentials.read
+      title: Read integrations credentials
+      description: Read keys, tokens or secrets of integrations. Grant with care.
+      operations:
+        - GET /integrations
+  operations:
+    - id: GET /integrations
+      title: List all integrations
+      read-only: true
+      description: Returns all connected social media channels for your organization.
+      input-schema:
+        type: object
+        properties:
+          group:
+            type: string
+            description: Filter integrations by customer (group) ID. Returns only channels assigned to the given group.
+    - id: GET /groups
+      title: List all groups (customers)
+      read-only: true
+      description: Returns all customers (groups) for your organization. Use a group ID to filter the integrations list.
+    - id: DELETE /integrations/{id}
+      title: Delete a channel
+      read-only: false
+      description: |
+        Delete a connected channel by its integration ID. Any scheduled posts associated with this channel will also
+        be deleted.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Integration ID of the channel to delete
+        required:
+          - id
+    - id: GET /social/{integration}
+      title: Get OAuth URL for a channel
+      read-only: true
+      description: |
+        Generate an OAuth authorization URL for a given integration. Use this to connect a new social media channel.
+        Only OAuth-based integrations are supported (integrations that require an external URL, such as Mastodon, are
+        not available via this endpoint).
+      input-schema:
+        type: object
+        properties:
+          integration:
+            type: string
+            description: The integration identifier (e.g. x, linkedin, facebook, instagram, youtube, tiktok, reddit, etc.)
+          refresh:
+            type: string
+            description: Pass an existing integration ID to refresh its OAuth token instead of creating a new connection
+        required:
+          - integration
+    - id: POST /integrations/connect
+      title: Create a connect link for a channel
+      read-only: false
+      description: |
+        Create a link to a Postiz page where someone can connect a new channel. The page explains what connecting the
+        account to Postiz means, and the person is sent to the platform to sign in and approve only after they choose
+        to continue. The link works for one hour and the person opening it does not need a Postiz account. Only
+        integrations that connect through a sign-in redirect are supported.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /integration-settings/{id}
+      title: Get integration settings and tools
+      read-only: true
+      description: |
+        Returns the posting rules, maximum content length, settings schema, and available provider tools for a
+        connected channel. Use this to discover which tools can be executed with the trigger endpoint.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The integration ID
+        required:
+          - id
+    - id: POST /integration-trigger/{id}
+      title: Trigger an integration tool
+      read-only: false
+      description: |
+        Executes a provider-specific tool on a connected channel, for example searching Instagram audio for Reels,
+        listing Discord channels, or fetching Reddit flairs. Discover available tools with the integration settings
+        endpoint.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The integration ID
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: GET /is-connected
+      title: Check connection status
+      read-only: true
+      description: Verify if your API key is valid and connected.
+    - id: GET /me
+      title: Get connected account
+      read-only: true
+      description: |
+        Returns the workspace these credentials act on. With an OAuth app token it also returns the Postiz user who
+        approved the app, so your integration can show who is connected. API keys belong to the whole workspace, so
+        user is null.
+    - id: GET /find-slot/{id}
+      title: Find next available slot
+      read-only: true
+      description: Get the next available time slot for posting to a specific channel.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Integration ID
+        required:
+          - id
+    - id: GET /posts
+      title: List posts
+      read-only: true
+      description: Get posts within a date range.
+      input-schema:
+        type: object
+        properties:
+          startDate:
+            type: string
+            description: Start date in UTC ISO format
+          endDate:
+            type: string
+            description: End date in UTC ISO format
+          customer:
+            type: string
+            description: Filter by customer ID
+        required:
+          - startDate
+          - endDate
+    - id: POST /posts
+      title: Create a post
+      read-only: false
+      description: Create or schedule a new post. Each social media platform has its own settings schema.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: DELETE /posts/{id}
+      title: Delete a post by ID
+      read-only: false
+      description: Delete a post by its ID. The API will look up the post and delete all posts in the same group.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Post ID to delete
+        required:
+          - id
+    - id: DELETE /posts/group/{group}
+      title: Delete a post by group
+      read-only: false
+      description: Delete all posts in a group by the group identifier.
+      input-schema:
+        type: object
+        properties:
+          group:
+            type: string
+            description: Group identifier to delete
+        required:
+          - group
+    - id: GET /posts/{id}/missing
+      title: Get missing content
+      read-only: true
+      description: |
+        When a post has been published but the platform did not return a usable post ID (the releaseId is set to
+        "missing"), this endpoint fetches recent content from the provider so you can match and connect the correct
+        one to the post.
+
+        The provider must implement the optional missing method. If the provider does not support it, an empty array
+        is returned.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Post ID
+        required:
+          - id
+    - id: PUT /posts/{id}/release-id
+      title: Update release ID
+      read-only: false
+      description: |
+        Updates the releaseId of a post that currently has its release ID set to "missing". This connects the post to
+        its actual published content on the platform, enabling analytics and statistics tracking.
+
+        Typically used after calling the **Get Missing Content** endpoint to retrieve the list of available content
+        items.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Post ID
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: PUT /posts/{id}/status
+      title: Change post status
+      read-only: false
+      description: |
+        Moves a post between draft and schedule state.
+
+        schedule → sets the post state to QUEUE and (re)starts the publishing workflow so it will be published at its
+        stored date. - draft → sets the post state to DRAFT and terminates any currently running publishing workflow
+        for the post, so it will not be published.
+
+        The post keeps its stored date; only the state (and the workflow) changes.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Post ID
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: PUT /posts/{id}/settings
+      title: Update post settings
+      read-only: false
+      description: |
+        Merges the given keys into the post's existing provider settings. Only the keys you pass are changed; content
+        and publish date are untouched, so a running publishing workflow is not restarted. The merged settings are re-
+        validated. Works only on not-yet-published posts (scheduled or draft).
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Post ID
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: PUT /posts/{id}/attachments
+      title: Update post attachments
+      read-only: false
+      description: |
+        Replaces the attachments (media) of the post with the given list. The list replaces all the existing
+        attachments, so pass the full list the post should have; an empty list removes them all. Only the attachments
+        of the main post change: the attachments of its comments, the content, the settings and the publish date are
+        untouched, so a running publishing workflow is not restarted. The post is re-validated with the new
+        attachments. Works only on not-yet-published posts (scheduled or draft).
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Post ID
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: GET /analytics/{integration}
+      title: Get platform analytics
+      read-only: true
+      description: |
+        Get analytics data for a specific integration/channel. Returns metrics like followers, impressions,
+        engagement, etc. depending on the platform.
+      input-schema:
+        type: object
+        properties:
+          integration:
+            type: string
+            description: Integration ID
+          date:
+            type: string
+            description: Number of days to look back for analytics data (e.g. 7, 30, 90)
+        required:
+          - integration
+          - date
+    - id: GET /analytics/post/{postId}
+      title: Get post analytics
+      read-only: true
+      description: |
+        Get analytics data for a specific published post. Returns metrics like likes, comments, shares, impressions,
+        etc. depending on the platform.
+      input-schema:
+        type: object
+        properties:
+          postId:
+            type: string
+            description: Post ID
+          date:
+            type: string
+            description: Number of days to look back for analytics data (e.g. 7, 30, 90)
+        required:
+          - postId
+          - date
+    - id: POST /upload
+      title: Upload a file
+      read-only: false
+      description: Upload a media file using multipart form data.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /upload-from-url
+      title: Upload from URL
+      read-only: false
+      description: Upload a file from an existing URL.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /media/{id}/status
+      title: Get media status
+      read-only: true
+      description: |
+        Check whether a file uploaded with adjust set to true finished adjusting. A failed adjustment returns status
+        "ready" with a warning: the original file was kept and is used for publishing.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The media id returned by the upload
+        required:
+          - id
+    - id: GET /media
+      title: List media
+      read-only: true
+      description: List the media files already uploaded to your organization's media library, newest first, 18 per page.
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+            description: Page number (1-indexed). Defaults to 1.
+          search:
+            type: string
+            description: Case-insensitive filter on the original file name.
+    - id: GET /notifications
+      title: List notifications
+      read-only: true
+      description: |
+        Get paginated notifications for your organization, sorted by most recent first. Returns 100 notifications per
+        page.
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+            description: Page number (0-indexed). Defaults to 0.
+    - id: POST /generate-video
+      title: Generate a video
+      read-only: false
+      description: Create AI-generated videos for your posts.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /video/function
+      title: Video function
+      read-only: false
+      description: Execute video-related functions like loading available voices.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /clipping
+      title: List clippings
+      read-only: true
+      description: |
+        Get the clippings of your organization, most recent first, 20 per page. The clips themselves are returned by
+        Get a clipping.
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+            description: Page number (1-indexed). Defaults to 1.
+    - id: POST /clipping
+      title: Start a clipping
+      read-only: false
+      description: |
+        Turn a long YouTube video into short vertical clips with burned-in captions. The best parts are picked
+        automatically, every clip is saved to the media library, and when integrations are passed a draft post is
+        created for every clip on every integration. Nothing is scheduled or published.
+
+        Clipping takes several minutes, so this only starts it and returns the clipping id. Poll Get a clipping until
+        the status is completed or failed.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /clipping/{id}
+      title: Get a clipping
+      read-only: true
+      description: |
+        Get the status of a clipping and its clips. Poll it (every 30 seconds is plenty) until the status is completed
+        or failed.
+
+        A completed clipping can still carry failed clips: every clip has its own status. When the status is failed no
+        clip was made and the clipping minutes were given back.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: ID of the clipping
+        required:
+          - id
+  x-operations-source: https://docs.postiz.com/public-api/openapi.json

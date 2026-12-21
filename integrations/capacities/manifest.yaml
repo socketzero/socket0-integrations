@@ -1,0 +1,499 @@
+vendor:
+  name: capacities
+  description: 'Capacities. Category: knowledge-base.'
+
+provider:
+  name: capacities
+  auth-type: api-key
+  description: |
+    The Capacities API, authenticated with a space API token sent as a Bearer token. Alpha: written from the
+    vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.capacities.io
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API token
+        description: API token created in the Capacities desktop app settings. It is bound to one space.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: Authorization
+      value: Bearer ${ref.api-key}
+  docs: https://developers.capacities.io/api/overview
+  x-categories:
+    - knowledge-base
+    - productivity
+  x-maturity: alpha
+  scopes:
+    - id: blocks.write
+      title: Change blocks
+      description: Create, change and delete operations on blocks.
+      operations:
+        - POST /blocks/append
+        - POST /blocks/daily-note/append
+        - PATCH /blocks/block
+        - DELETE /block
+    - id: object.write
+      title: Change object
+      description: Create, change and delete operations on object.
+      operations:
+        - POST /object
+        - PATCH /object
+        - DELETE /object
+        - POST /object/url
+        - POST /object/media/upload
+        - PUT /object/media/upload/part
+        - POST /object/media/upload/complete
+        - POST /object/media/upload/abort
+        - POST /object/markdown
+        - PATCH /object/markdown
+    - id: object.read
+      title: Read object
+      description: Read-only operations on object.
+      operations:
+        - GET /object
+        - GET /object/markdown
+    - id: objects.write
+      title: Change objects
+      description: Create, change and delete operations on objects.
+      operations:
+        - POST /objects/search
+    - id: objects.read
+      title: Read objects
+      description: Read-only operations on objects.
+      operations:
+        - GET /objects/structure
+        - GET /objects/tag
+        - GET /objects/collection
+        - GET /objects/backlinks
+        - GET /objects/time
+    - id: space.read
+      title: Read space
+      description: Read-only operations on space.
+      operations:
+        - GET /space
+        - GET /space/structures
+  operations:
+    - id: GET /space
+      title: Get space
+      read-only: true
+      description: |
+        Returns information about the space associated with the API token.
+
+        Rate limit**: 10 requests per 60 seconds
+    - id: GET /space/structures
+      title: Get space structures
+      read-only: true
+      description: |
+        Returns structures visible in the space, including property definitions and collections. See Structures and
+        Properties.
+
+        Rate limit**: 10 requests per 60 seconds
+    - id: GET /object
+      title: Get object
+      read-only: true
+      description: |
+        Returns one object by id, including typed properties and optional block content. See Objects and Properties.
+
+        Rate limit**: 30 requests per 60 seconds
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Unique identifier of the object.
+        required:
+          - id
+    - id: POST /object
+      title: Create object
+      read-only: false
+      description: |
+        Creates a new object in the current space. See Objects for collections, properties, and block content.
+
+        Rate limit**: 30 requests per 60 seconds
+
+        Safe retries**: Send an Idempotency-Key header with a value you choose for this write. If you repeat the
+        request with the same key within 24 hours, you get the first result and nothing is written again. While the
+        first request still runs, a repeat gets 503: wait a moment, then try again.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: PATCH /object
+      title: Update object
+      read-only: false
+      description: |
+        Updates an object by id. Provide at least one of properties, collections, or blocks. See Objects.
+
+        Rate limit**: 30 requests per 60 seconds
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: DELETE /object
+      title: Delete object
+      read-only: false
+      description: |
+        Deletes an object (moves to trash by default). Pass hardDelete=true to permanently delete. See Objects.
+
+        Rate limit**: 30 requests per 60 seconds
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Unique identifier of the object to delete.
+          hardDelete:
+            type: boolean
+            description: When true, permanently deletes the object. When omitted or false, moves the object to trash.
+        required:
+          - id
+    - id: POST /object/url
+      title: Create object from URL
+      read-only: false
+      description: |
+        Creates a weblink or media object from a URL. Optional properties set title and description; optional markdown
+        or blocks add notes (not both). See Markdown and Blocks.
+
+        Rate limit**: 10 requests per 60 seconds
+
+        Safe retries**: Send an Idempotency-Key header with a value you choose for this write. If you repeat the
+        request with the same key within 24 hours, you get the first result and nothing is written again. While the
+        first request still runs, a repeat gets 503: wait a moment, then try again.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /object/media/upload
+      title: Initialize media upload
+      read-only: false
+      description: |
+        Starts a pending single-file media upload. The API infers the media object type from fileType and fileName.
+
+        Rate limit**: 20 requests per 60 seconds
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: PUT /object/media/upload/part
+      title: Upload media part
+      read-only: false
+      description: |
+        Uploads one raw binary part through Capacities. Send application/octet-stream body.
+
+        Rate limit**: 120 requests per 60 seconds
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Reserved object id returned by upload init.
+          partNumber:
+            type: integer
+            description: based part number.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+          - partNumber
+    - id: POST /object/media/upload/complete
+      title: Complete media upload
+      read-only: false
+      description: |
+        Completes the multipart upload, creates one Capacities media object with the reserved id, attaches the
+        uploaded file, and returns the normal object response.
+
+        Rate limit**: 20 requests per 60 seconds
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /object/media/upload/abort
+      title: Abort media upload
+      read-only: false
+      description: |
+        Aborts a pending media multipart upload and deletes the pending upload session.
+
+        Rate limit**: 20 requests per 60 seconds
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /object/markdown
+      title: Get object as Markdown
+      read-only: true
+      description: |
+        Exports an object as Markdown. See Markdown.
+
+        Rate limit**: 30 requests per 60 seconds
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Unique identifier of the object to render as Markdown.
+        required:
+          - id
+    - id: POST /object/markdown
+      title: Create object from Markdown
+      read-only: false
+      description: |
+        Creates an object from Markdown. See Markdown.
+
+        Rate limit**: 30 requests per 60 seconds
+
+        Safe retries**: Send an Idempotency-Key header with a value you choose for this write. If you repeat the
+        request with the same key within 24 hours, you get the first result and nothing is written again. While the
+        first request still runs, a repeat gets 503: wait a moment, then try again.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: PATCH /object/markdown
+      title: Update object properties from Markdown
+      read-only: false
+      description: |
+        Updates writable object properties from YAML frontmatter in a Markdown string. Body content after the
+        frontmatter is ignored. On a whiteboard, only title and tags are updated. See Markdown.
+
+        Rate limit**: 30 requests per 60 seconds
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /objects/search
+      title: Search objects
+      read-only: false
+      description: |
+        Searches objects in the current space by title. When AI embeddings are available for the account, objects that
+        match the query by meaning are included as well. If embeddings are unavailable, title matches are still
+        returned. Results are ordered by relevance and can be limited to specific structures with structureIds.
+
+        Rate limit**: 30 requests per 60 seconds
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /objects/structure
+      title: List objects by structure
+      read-only: true
+      description: |
+        Lists object summaries of a structure, 100 at a time.
+
+        Rate limit**: 30 requests per 60 seconds
+      input-schema:
+        type: object
+        properties:
+          cursor:
+            type: string
+            description: Cursor returned by the previous page.
+          pageSize:
+            type: integer
+            description: Number of results to return. Defaults to 100, maximum 100.
+          id:
+            type: string
+            description: Structure id (UUID for custom types, or a built-in id such as RootPage).
+        required:
+          - id
+    - id: GET /objects/tag
+      title: List objects with a tag
+      read-only: true
+      description: |
+        Lists object summaries with a tag, 100 at a time.
+
+        Rate limit**: 30 requests per 60 seconds
+      input-schema:
+        type: object
+        properties:
+          cursor:
+            type: string
+            description: Cursor returned by the previous page.
+          pageSize:
+            type: integer
+            description: Number of results to return. Defaults to 100, maximum 100.
+          id:
+            type: string
+        required:
+          - id
+    - id: GET /objects/collection
+      title: List objects in a collection
+      read-only: true
+      description: |
+        Lists object summaries in a collection, 100 at a time.
+
+        Rate limit**: 30 requests per 60 seconds
+      input-schema:
+        type: object
+        properties:
+          cursor:
+            type: string
+            description: Cursor returned by the previous page.
+          pageSize:
+            type: integer
+            description: Number of results to return. Defaults to 100, maximum 100.
+          id:
+            type: string
+        required:
+          - id
+    - id: GET /objects/backlinks
+      title: List objects linking to an object
+      read-only: true
+      description: |
+        Lists object summaries whose content or properties link to an object, 100 at a time: objects that embed it as
+        a block, mention it inline, or reference it in an object property. Templates are left out. Paged the same way
+        as listing objects by tag.
+
+        Rate limit**: 30 requests per 60 seconds
+      input-schema:
+        type: object
+        properties:
+          cursor:
+            type: string
+            description: Cursor returned by the previous page.
+          pageSize:
+            type: integer
+            description: Number of results to return. Defaults to 100, maximum 100.
+          id:
+            type: string
+            description: ID of the object whose backlinks to list.
+        required:
+          - id
+    - id: GET /objects/time
+      title: List objects by time
+      read-only: true
+      description: |
+        Lists object summaries created or last updated within a time range, 100 at a time. range is required and at
+        least one of range.from or range.to must be set. Results are ordered by object id. Optionally limit the
+        results with structureId.
+
+        Rate limit**: 30 requests per 60 seconds
+      input-schema:
+        type: object
+        properties:
+          cursor:
+            type: string
+            description: Cursor returned by the previous page.
+          pageSize:
+            type: integer
+            description: Number of results to return. Defaults to 100, maximum 100.
+          mode:
+            type: string
+            description: Timestamp the range applies to. createdAt filters by creation time. lastUpdated filters by last edit time.
+          range:
+            type: object
+            description: Time window. At least one of from or to is required.
+          structureId:
+            type: array
+            items:
+              type: string
+        required:
+          - mode
+          - range
+    - id: POST /blocks/append
+      title: Append blocks
+      read-only: false
+      description: |
+        Appends content to an object as blocks or Markdown (provide exactly one of blocks or markdown). On a
+        whiteboard, the content becomes one new card on the canvas, and propertyId, parentBlockId and after_block are
+        not supported. See Blocks for position, parent, and property options.
+
+        Rate limit**: 30 requests per 60 seconds
+
+        Safe retries**: Send an Idempotency-Key header with a value you choose for this write. If you repeat the
+        request with the same key within 24 hours, you get the first result and nothing is written again. While the
+        first request still runs, a repeat gets 503: wait a moment, then try again.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /blocks/daily-note/append
+      title: Append blocks to daily note
+      read-only: false
+      description: |
+        Appends content to a daily note as blocks or Markdown (provide exactly one of blocks or markdown; processed
+        asynchronously). See Blocks.
+
+        Rate limit**: 30 requests per 60 seconds
+
+        Safe retries**: Send an Idempotency-Key header with a value you choose for this write. If you repeat the
+        request with the same key within 24 hours, you get the first result and nothing is written again. While the
+        first request still runs, a repeat gets 503: wait a moment, then try again.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: PATCH /blocks/block
+      title: Update block
+      read-only: false
+      description: |
+        Updates a single block’s content. See Blocks.
+
+        Rate limit**: 30 requests per 60 seconds
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: DELETE /block
+      title: Delete block
+      read-only: false
+      description: |
+        Deletes a single block by id (including nested child blocks). See Blocks.
+
+        Rate limit**: 30 requests per 60 seconds
+      input-schema:
+        type: object
+        properties:
+          objectId:
+            type: string
+            description: Object id containing the block.
+          blockId:
+            type: string
+            description: Block id to remove (including nested child blocks).
+        required:
+          - objectId
+          - blockId
+  x-operations-source: https://developers.capacities.io/openapi.json
