@@ -40,3 +40,1264 @@ version:
       value: ${ref.api-key}
   docs: https://docs.zenrows.com/fetch/api-reference
   x-maturity: alpha
+  scopes:
+    - id: account.read
+      title: Read account
+      description: Read-only operations on account.
+      operations:
+        - GET /v1/subscriptions/self/details
+    - id: batch.write
+      title: Change batch
+      description: Create, change and delete operations on batch.
+      operations:
+        - POST /v1/jobs
+        - DELETE /v1/jobs/{job_id}
+        - POST /v1/jobs/{job_id}/tasks
+        - POST /v1/jobs/{job_id}/close
+        - POST /v1/jobs/{job_id}/stop
+        - POST /v1/jobs/{job_id}/cancel
+        - POST /v1/jobs/{job_id}/pause
+        - POST /v1/jobs/{job_id}/resume
+        - POST /v1/jobs/{job_id}/rerun
+        - PUT /v1/jobs/{job_id}/schedule
+        - POST /v1/jobs/{job_id}/schedule/state
+        - PUT /v1/jobs/{job_id}/webhook
+        - DELETE /v1/jobs/{job_id}/webhook
+        - DELETE /v1/jobs/{job_id}/runs/{run_id}
+        - POST /v1/hmac/keys/rotate
+        - DELETE /v1/hmac/keys/rotate
+        - POST /v1/hmac/keys/rotate/finalize
+        - POST /v1/webhook/test
+        - POST /v1/job_inputs
+        - POST /v1/jobs/{job_id}/runs/{run_id}/exports
+    - id: batch.read
+      title: Read batch
+      description: Read-only operations on batch.
+      operations:
+        - GET /v1/jobs
+        - GET /v1/jobs/{job_id}
+        - GET /v1/jobs/{job_id}/runs
+        - GET /v1/jobs/{job_id}/runs/{run_id}
+        - GET /v1/jobs/{job_id}/results
+        - GET /v1/jobs/{job_id}/runs/{run_id}/results
+        - GET /v1/jobs/{job_id}/tasks/{task_id}/content
+        - GET /v1/jobs/{job_id}/runs/{run_id}/tasks/{task_id}/content
+        - GET /v1/jobs/{job_id}/tasks/{task_id}/history
+        - GET /v1/jobs/{job_id}/runs/{run_id}/tasks/{task_id}/history
+        - GET /v1/jobs/{job_id}/runs/{run_id}/exports/{export_id}
+    - id: crawl.write
+      title: Change crawl
+      description: Create, change and delete operations on crawl.
+      operations:
+        - POST /v1/crawls
+        - POST /v1/crawls/{crawl_id}/stop
+    - id: crawl.read
+      title: Read crawl
+      description: Read-only operations on crawl.
+      operations:
+        - GET /v1/crawls
+        - GET /v1/crawls/{crawl_id}
+        - GET /v1/crawls/{crawl_id}/download
+        - GET /v1/crawls/{crawl_id}/contents/{content_id}
+    - id: extract.write
+      title: Change extract
+      description: Create, change and delete operations on extract.
+      operations:
+        - POST /v1/extract/prepared-domains
+    - id: extract.read
+      title: Read extract
+      description: Read-only operations on extract.
+      operations:
+        - GET /v1/extract/domains
+        - GET /v1/extract/prepared-domains
+        - GET /v1/extract/prepared-domains/allowance
+        - GET /v1/extract/prepared-domains/{domain}
+    - id: fetch.write
+      title: Change fetch
+      description: Create, change and delete operations on fetch.
+      operations:
+        - POST /v1/
+        - PUT /v1/
+    - id: fetch.read
+      title: Read fetch
+      description: Read-only operations on fetch.
+      operations:
+        - GET /v1/
+    - id: onboarding.write
+      title: Change onboarding
+      description: Create, change and delete operations on onboarding.
+      operations:
+        - POST /v1/api/agent/signup
+    - id: onboarding.read
+      title: Read onboarding
+      description: Read-only operations on onboarding.
+      operations:
+        - GET /v1/api/agent/account
+    - id: batch-credentials.read
+      title: Read batch credentials
+      description: Read keys, tokens or secrets of batch. Grant with care.
+      operations:
+        - GET /v1/jobs/{job_id}/webhook
+        - GET /v1/hmac/keys
+  operations:
+    - id: GET /v1/
+      title: Fetch a page
+      read-only: true
+      description: |
+        Retrieve a URL through Zenrows and return its content. The same operation covers Extract (extract=auto or
+        css_extractor), format conversion (response_type), screenshots and structured output, because they are
+        configurations of one request rather than separate endpoints.
+      input-schema:
+        type: object
+        properties:
+          url:
+            type: string
+            description: The URL of the page to retrieve. Only http and https URLs are accepted.
+          mode:
+            type: string
+            description: |
+              Adaptive Stealth Mode. auto starts from the cheapest viable configuration and escalates to JavaScript
+              rendering or premium proxies only when the target requires it. You are billed for the configuration that
+              succeeds. It manages js_render and premium_proxy itself, so setting either alongside it…
+          js_render:
+            type: boolean
+            description: |
+              Render the page in a headless browser before returning it. Required for content that only exists after
+              JavaScript runs. Not allowed with mode=auto (400 REQS004).
+          js_instructions:
+            type: string
+            description: |
+              JSON array of browser instructions (click, fill, scroll, wait) executed on the page before the content is
+              returned. Requires js_render=true or mode=auto; without either the request answers 400 REQS004.
+          custom_headers:
+            type: boolean
+            description: Forward your own request headers (cookies, referer) to the target.
+          premium_proxy:
+            type: boolean
+            description: |
+              Route the request through residential IPs. Required by most protected sites. Not allowed with mode=auto (400
+              REQS004).
+          proxy_country:
+            type: string
+            description: |
+              Two-letter country code for the exit IP. Requires premium_proxy=true or mode=auto, which then routes through
+              premium proxies, so the request costs at least 10 credits. Alone, or with only js_render, the request answers
+              400 REQS004.
+          session_id:
+            type: integer
+            description: Reuse the same IP across requests for up to 10 minutes. Any integer you choose identifies the session.
+          original_status:
+            type: boolean
+            description: Return the target's own HTTP status code instead of the Zenrows one.
+          allowed_status_codes:
+            type: string
+            description: Comma-separated status codes whose body should be returned instead of raising an error, for example 404,500.
+          wait_for:
+            type: string
+            description: CSS selector to wait for before returning. Requires js_render.
+          wait:
+            type: integer
+            description: Milliseconds to wait after load before returning. Requires js_render.
+          block_resources:
+            type: string
+            description: Comma-separated resource types to block (for example image,media,font). Blocking is on by default.
+          json_response:
+            type: string
+            description: |
+              Return a JSON envelope that also carries the network requests (XHR/fetch) the page made. Requires
+              js_render=true or mode=auto; without either the request answers 400 REQS004.
+          css_extractor:
+            type: string
+            description: JSON object mapping output keys to CSS selectors, applied to the retrieved page.
+          extract:
+            type: string
+            description: |
+              Return structured JSON extracted from the page with no selectors to write (Extract). Omit it and Extract is
+              off. auto and native return the website's own field names; standard returns a canonical schema shared by every
+              website in a vertical (real estate only for now). Extract works on any prepared…
+          extract_fields:
+            type: string
+            description: |
+              Comma-separated list of the fields extract should return, dot-notated for fields inside a group (for example
+              products.name,products.price). Omit it to receive every field.
+          autoparse:
+            type: boolean
+            description: |
+              Deprecated in favour of Extract (extract=auto). Returns general-purpose JSON parsed from the page, not
+              tailored to the website.
+          response_type:
+            type: string
+            description: |
+              Convert the page before returning it: Markdown, plaintext or PDF. pdf requires js_render=true; without it the
+              request answers 400 REQS004. Any response_type together with outputs also answers 400 REQS004.
+          screenshot:
+            type: boolean
+            description: |
+              Return an above-the-fold screenshot of the page. Requires js_render=true or mode=auto; without either the
+              request answers 400 REQS004. Do not send it with outputs: the request answers 200 with no image and an empty
+              outputs result.
+          screenshot_fullpage:
+            type: boolean
+            description: Return a full-page screenshot. Requires js_render.
+          screenshot_selector:
+            type: string
+            description: Screenshot only the element matching this CSS selector. Requires js_render.
+          screenshot_format:
+            type: string
+            description: Screenshot image format.
+          screenshot_quality:
+            type: integer
+            description: JPEG quality, 1 to 100. Only with screenshot_format=jpeg.
+          outputs:
+            type: string
+            description: |
+              Comma-separated data types to pull out of the retrieved HTML (for example emails,phone_numbers). Not allowed
+              with response_type (400 REQS004); with screenshot the request answers 200 with no image and an empty result.
+          include:
+            type: string
+            description: |
+              Comma-separated list of extra keys to return next to the page, in one JSON object. Today it takes one value,
+              credits: the response becomes "content": ..., "encoding": ..., "credits": N (schema IncludeCreditsResponse).
+              content is the body you get without include, always as a string, also when that…
+        required:
+          - url
+    - id: POST /v1/
+      title: Fetch a page with a POST
+      read-only: false
+      description: |
+        Send a POST to the target through Zenrows. Takes the same query parameters as fetchPage; the request body is
+        forwarded to the target as is, and the response carries the target's content.
+      input-schema:
+        type: object
+        properties:
+          url:
+            type: string
+            description: The URL of the page to retrieve. Only http and https URLs are accepted.
+          mode:
+            type: string
+            description: |
+              Adaptive Stealth Mode. auto starts from the cheapest viable configuration and escalates to JavaScript
+              rendering or premium proxies only when the target requires it. You are billed for the configuration that
+              succeeds. It manages js_render and premium_proxy itself, so setting either alongside it…
+          js_render:
+            type: boolean
+            description: |
+              Render the page in a headless browser before returning it. Required for content that only exists after
+              JavaScript runs. Not allowed with mode=auto (400 REQS004).
+          js_instructions:
+            type: string
+            description: |
+              JSON array of browser instructions (click, fill, scroll, wait) executed on the page before the content is
+              returned. Requires js_render=true or mode=auto; without either the request answers 400 REQS004.
+          custom_headers:
+            type: boolean
+            description: Forward your own request headers (cookies, referer) to the target.
+          premium_proxy:
+            type: boolean
+            description: |
+              Route the request through residential IPs. Required by most protected sites. Not allowed with mode=auto (400
+              REQS004).
+          proxy_country:
+            type: string
+            description: |
+              Two-letter country code for the exit IP. Requires premium_proxy=true or mode=auto, which then routes through
+              premium proxies, so the request costs at least 10 credits. Alone, or with only js_render, the request answers
+              400 REQS004.
+          session_id:
+            type: integer
+            description: Reuse the same IP across requests for up to 10 minutes. Any integer you choose identifies the session.
+          original_status:
+            type: boolean
+            description: Return the target's own HTTP status code instead of the Zenrows one.
+          allowed_status_codes:
+            type: string
+            description: Comma-separated status codes whose body should be returned instead of raising an error, for example 404,500.
+          wait_for:
+            type: string
+            description: CSS selector to wait for before returning. Requires js_render.
+          wait:
+            type: integer
+            description: Milliseconds to wait after load before returning. Requires js_render.
+          block_resources:
+            type: string
+            description: Comma-separated resource types to block (for example image,media,font). Blocking is on by default.
+          json_response:
+            type: string
+            description: |
+              Return a JSON envelope that also carries the network requests (XHR/fetch) the page made. Requires
+              js_render=true or mode=auto; without either the request answers 400 REQS004.
+          css_extractor:
+            type: string
+            description: JSON object mapping output keys to CSS selectors, applied to the retrieved page.
+          extract:
+            type: string
+            description: |
+              Return structured JSON extracted from the page with no selectors to write (Extract). Omit it and Extract is
+              off. auto and native return the website's own field names; standard returns a canonical schema shared by every
+              website in a vertical (real estate only for now). Extract works on any prepared…
+          extract_fields:
+            type: string
+            description: |
+              Comma-separated list of the fields extract should return, dot-notated for fields inside a group (for example
+              products.name,products.price). Omit it to receive every field.
+          autoparse:
+            type: boolean
+            description: |
+              Deprecated in favour of Extract (extract=auto). Returns general-purpose JSON parsed from the page, not
+              tailored to the website.
+          response_type:
+            type: string
+            description: |
+              Convert the page before returning it: Markdown, plaintext or PDF. pdf requires js_render=true; without it the
+              request answers 400 REQS004. Any response_type together with outputs also answers 400 REQS004.
+          screenshot:
+            type: boolean
+            description: |
+              Return an above-the-fold screenshot of the page. Requires js_render=true or mode=auto; without either the
+              request answers 400 REQS004. Do not send it with outputs: the request answers 200 with no image and an empty
+              outputs result.
+          screenshot_fullpage:
+            type: boolean
+            description: Return a full-page screenshot. Requires js_render.
+          screenshot_selector:
+            type: string
+            description: Screenshot only the element matching this CSS selector. Requires js_render.
+          screenshot_format:
+            type: string
+            description: Screenshot image format.
+          screenshot_quality:
+            type: integer
+            description: JPEG quality, 1 to 100. Only with screenshot_format=jpeg.
+          outputs:
+            type: string
+            description: |
+              Comma-separated data types to pull out of the retrieved HTML (for example emails,phone_numbers). Not allowed
+              with response_type (400 REQS004); with screenshot the request answers 200 with no image and an empty result.
+          include:
+            type: string
+            description: |
+              Comma-separated list of extra keys to return next to the page, in one JSON object. Today it takes one value,
+              credits: the response becomes "content": ..., "encoding": ..., "credits": N (schema IncludeCreditsResponse).
+              content is the body you get without include, always as a string, also when that…
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - url
+    - id: PUT /v1/
+      title: Fetch a page with a PUT
+      read-only: false
+      description: |
+        Send a PUT to the target through Zenrows. Takes the same query parameters as fetchPage; the request body is
+        forwarded to the target as is, and the response carries the target's content.
+      input-schema:
+        type: object
+        properties:
+          url:
+            type: string
+            description: The URL of the page to retrieve. Only http and https URLs are accepted.
+          mode:
+            type: string
+            description: |
+              Adaptive Stealth Mode. auto starts from the cheapest viable configuration and escalates to JavaScript
+              rendering or premium proxies only when the target requires it. You are billed for the configuration that
+              succeeds. It manages js_render and premium_proxy itself, so setting either alongside it…
+          js_render:
+            type: boolean
+            description: |
+              Render the page in a headless browser before returning it. Required for content that only exists after
+              JavaScript runs. Not allowed with mode=auto (400 REQS004).
+          js_instructions:
+            type: string
+            description: |
+              JSON array of browser instructions (click, fill, scroll, wait) executed on the page before the content is
+              returned. Requires js_render=true or mode=auto; without either the request answers 400 REQS004.
+          custom_headers:
+            type: boolean
+            description: Forward your own request headers (cookies, referer) to the target.
+          premium_proxy:
+            type: boolean
+            description: |
+              Route the request through residential IPs. Required by most protected sites. Not allowed with mode=auto (400
+              REQS004).
+          proxy_country:
+            type: string
+            description: |
+              Two-letter country code for the exit IP. Requires premium_proxy=true or mode=auto, which then routes through
+              premium proxies, so the request costs at least 10 credits. Alone, or with only js_render, the request answers
+              400 REQS004.
+          session_id:
+            type: integer
+            description: Reuse the same IP across requests for up to 10 minutes. Any integer you choose identifies the session.
+          original_status:
+            type: boolean
+            description: Return the target's own HTTP status code instead of the Zenrows one.
+          allowed_status_codes:
+            type: string
+            description: Comma-separated status codes whose body should be returned instead of raising an error, for example 404,500.
+          wait_for:
+            type: string
+            description: CSS selector to wait for before returning. Requires js_render.
+          wait:
+            type: integer
+            description: Milliseconds to wait after load before returning. Requires js_render.
+          block_resources:
+            type: string
+            description: Comma-separated resource types to block (for example image,media,font). Blocking is on by default.
+          json_response:
+            type: string
+            description: |
+              Return a JSON envelope that also carries the network requests (XHR/fetch) the page made. Requires
+              js_render=true or mode=auto; without either the request answers 400 REQS004.
+          css_extractor:
+            type: string
+            description: JSON object mapping output keys to CSS selectors, applied to the retrieved page.
+          extract:
+            type: string
+            description: |
+              Return structured JSON extracted from the page with no selectors to write (Extract). Omit it and Extract is
+              off. auto and native return the website's own field names; standard returns a canonical schema shared by every
+              website in a vertical (real estate only for now). Extract works on any prepared…
+          extract_fields:
+            type: string
+            description: |
+              Comma-separated list of the fields extract should return, dot-notated for fields inside a group (for example
+              products.name,products.price). Omit it to receive every field.
+          autoparse:
+            type: boolean
+            description: |
+              Deprecated in favour of Extract (extract=auto). Returns general-purpose JSON parsed from the page, not
+              tailored to the website.
+          response_type:
+            type: string
+            description: |
+              Convert the page before returning it: Markdown, plaintext or PDF. pdf requires js_render=true; without it the
+              request answers 400 REQS004. Any response_type together with outputs also answers 400 REQS004.
+          screenshot:
+            type: boolean
+            description: |
+              Return an above-the-fold screenshot of the page. Requires js_render=true or mode=auto; without either the
+              request answers 400 REQS004. Do not send it with outputs: the request answers 200 with no image and an empty
+              outputs result.
+          screenshot_fullpage:
+            type: boolean
+            description: Return a full-page screenshot. Requires js_render.
+          screenshot_selector:
+            type: string
+            description: Screenshot only the element matching this CSS selector. Requires js_render.
+          screenshot_format:
+            type: string
+            description: Screenshot image format.
+          screenshot_quality:
+            type: integer
+            description: JPEG quality, 1 to 100. Only with screenshot_format=jpeg.
+          outputs:
+            type: string
+            description: |
+              Comma-separated data types to pull out of the retrieved HTML (for example emails,phone_numbers). Not allowed
+              with response_type (400 REQS004); with screenshot the request answers 200 with no image and an empty result.
+          include:
+            type: string
+            description: |
+              Comma-separated list of extra keys to return next to the page, in one JSON object. Today it takes one value,
+              credits: the response becomes "content": ..., "encoding": ..., "credits": N (schema IncludeCreditsResponse).
+              content is the body you get without include, always as a string, also when that…
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - url
+    - id: GET /v1/extract/domains
+      title: List the domains Extract serves
+      read-only: true
+      description: |
+        The domains Extract lists publicly as ready. A domain in this list works with extract=auto. The list is not
+        complete: some prepared domains are not listed and still work, so a domain missing from it is not proof it
+        answers REQS007. Send the request and branch on REQS007, or prepare the domain with requestExtractDomain.
+        Costs no credits. Documented at
+    - id: GET /v1/extract/prepared-domains
+      title: List the domains your account submitted
+      read-only: true
+      description: |
+        Every domain this account has submitted for preparation, with the monthly allowance alongside it. This lists
+        what you submitted, not every domain Extract serves (see listExtractDomains). Costs no credits. Documented at
+    - id: POST /v1/extract/prepared-domains
+      title: Ask for a domain to be prepared for Extract
+      read-only: false
+      description: |
+        Submit a domain for preparation, within a monthly allowance. The submission is accepted immediately and works
+        through discovery, preparation and verification, typically in minutes: poll getExtractDomainStatus instead of
+        blocking. Send example_urls when you can; they replace discovery. One URL works, but up to 5 related URLs work
+        better: Extract compares the pages of one type against each other, so it can check the fields it found and
+        fill in fields one page is missing. Send at least 3 pages of your main page type; other types can share the
+        rest of the 5 (for example 3 product pages and 2 search result pages). Submitting a domain that is already
+        prepared returns its current record rather than starting again, so it does not add new kinds of page. Send an
+        Idempotency-Key header to make a retry safe. Costs no credits. Documented at
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v1/extract/prepared-domains/allowance
+      title: Read the monthly preparation allowance
+      read-only: true
+      description: How many domains this account can still ask to have prepared this month. Costs no credits. Documented at
+    - id: GET /v1/extract/prepared-domains/{domain}
+      title: Track a domain's preparation
+      read-only: true
+      description: |
+        How far a submission has got. Branch on status (preparing, ready, failed); state is the finer-grained step.
+        Costs no credits. Documented at
+      input-schema:
+        type: object
+        properties:
+          domain:
+            type: string
+            description: The domain, without scheme.
+        required:
+          - domain
+    - id: POST /v1/api/agent/signup
+      title: Sign your agent up and get an API key in one call
+      read-only: false
+      description: |
+        Your agent signs itself up with this one call. It creates a Free plan account and returns a working API key
+        straight away: no email, no login, no payment details. The account is on the Free plan from signup: 5,000
+        credits per month, renewed monthly. A person who wants to own it opens claimUrl and claims it; the same key
+        keeps working.
+
+        Contract published at and advertised as agent_auth.signup_endpoint in
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v1/api/agent/account
+      title: Check whether a person has claimed this account
+      read-only: true
+      description: |
+        Report the claim state of an account created by createAgentAccount. Claiming does not rotate the key, so an
+        agent keeps working across it; this is how it learns a human took ownership. Never contains an email or any
+        secret.
+    - id: GET /v1/subscriptions/self/details
+      title: Read the plan behind the key
+      read-only: true
+      description: |
+        Return the calling key's plan: credit allowance, credits used, and the concurrency it is allowed. Use it to
+        budget before a large run.
+    - id: GET /v1/jobs
+      title: List batch jobs
+      read-only: true
+      description: Newest first. Optional status / type filters.
+      input-schema:
+        type: object
+        properties:
+          status:
+            type: string
+          type:
+            type: string
+          limit:
+            type: integer
+            description: Page size, 1 to 100 (larger values are treated as 100). Not a positive integer → 400.
+          cursor:
+            type: string
+            description: Opaque; echo the previous response's next_cursor to continue.
+    - id: POST /v1/jobs
+      title: Create a batch job (many URLs in one request)
+      read-only: false
+      description: |
+        Validates inputs and authenticates the caller, then persists the job, its first run, and (for small submits)
+        all tasks before returning. Validation failures (4xx) create nothing. A 503 from a temporary failure usually
+        creates nothing either, but a late-stage failure can leave the job visible with its run already stopped: safe
+        to DELETE. A 503 that came before the job was created gives the Idempotency-Key back, so the same key works on
+        retry. A 503 after the job was created keeps the key (a retry under it is 409 idempotency_key_conflict): check
+        GET /v1/jobs before you resend with a fresh key.
+
+        Submissions under 10,000 inline tasks return 201 Created with the task rows already in place: results are
+        immediately queryable via GET /v1/jobs/id/results.
+
+        Submissions at or above **10,000 inline tasks** are processed off the request path and return 202 Accepted:
+        accepted_tasks is the final validated count, but task rows stream into storage over the following seconds
+        (large submissions can take longer). GET /v1/jobs/id/results returns only the rows written so far until ingest
+        completes; the run's stats.total is correct from the start so completion polling (stats.completed =
+        stats.total) is reliable from the first response. While ingestion is in progress, POST /v1/jobs/id/tasks on an
+        open job returns 409: retry it once results pages fill out. The run's ingest_status field reports the ingest
+        state: poll GET /v1/jobs/id until latest_run.ingest_status is done to know every task row is visible.
+
+        Limits (defaults; an account can have its own): at most 100,000 tasks per submit, 3 active (non-terminal)
+        regular jobs and 5 scheduled jobs per account. An open job holds an active slot until it is closed; an idle
+        open job is closed automatically after 48 hours. A rate schedule must fire at most once every 60 minutes.
+        Going over a job cap returns 429 quota_exceeded; going over the task limit or the schedule interval returns
+        400 invalid_argument. A request refused by one of these checks…
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v1/jobs/{job_id}
+      title: Read a job and its latest run
+      read-only: true
+      description: Read a job and its latest run
+      input-schema:
+        type: object
+        properties:
+          job_id:
+            type: string
+            description: Assigned by the server on submit.
+        required:
+          - job_id
+    - id: DELETE /v1/jobs/{job_id}
+      title: Delete a job and all its artifacts (asynchronous)
+      read-only: false
+      description: |
+        Flips the job to deleted immediately and **flips the latest run to deleted** if it was in-flight (so no new
+        tasks get picked up), then returns 202. The job's stored result bodies and all of its data are deleted
+        asynchronously in the background. Idempotent.
+      input-schema:
+        type: object
+        properties:
+          job_id:
+            type: string
+            description: Assigned by the server on submit.
+        required:
+          - job_id
+    - id: POST /v1/jobs/{job_id}/tasks
+      title: Add URLs to an open job
+      read-only: false
+      description: |
+        Valid only when the job is open AND its latest run is run_sequence == 1 AND last_batch_received == false.
+        Targets the latest (initial) run. Closed jobs and jobs past their first run reject further adds with 409; a
+        deleted job is a 404, like every other read of it.
+
+        Setting last_batch: true closes the job (status → closed) and signals the run to flip to completed once tasks
+        drain.
+
+        Honors Idempotency-Key, scoped to the caller and the job: a repeat of a call that answered 200 replays that
+        answer, and a repeat of a call that failed part-way (a 503 after its tasks were stored, or a lost response)
+        finishes it without adding, enqueuing or counting any task twice. Without the header every call appends its
+        tasks.
+      input-schema:
+        type: object
+        properties:
+          job_id:
+            type: string
+            description: Assigned by the server on submit.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - job_id
+    - id: POST /v1/jobs/{job_id}/close
+      title: Close an open job (no more tasks coming)
+      read-only: false
+      description: |
+        Flips job.status from open to closed and sets the initial run's last_batch_received = true, the same as an
+        addBatchTasks call with last_batch: true on its last batch. (An addBatchTasks call needs at least one task, so
+        with nothing left to add, call /close.)
+
+        Does NOT stop the job: any pending or processing tasks continue. If all known tasks are already terminal, the
+        run flips to completed immediately and the job's webhook fires. That includes an open job that never got a
+        task: closing it completes its run and frees its active-job slot.
+
+        Idempotent: calling on an already-closed job returns the current state with 200. A scheduled job has no
+        open/closed flow: closing one returns 409 conflict.
+      input-schema:
+        type: object
+        properties:
+          job_id:
+            type: string
+            description: Assigned by the server on submit.
+        required:
+          - job_id
+    - id: POST /v1/jobs/{job_id}/stop
+      title: Stop the current run
+      read-only: false
+      description: |
+        Synchronously transitions latest_run.status from running or pending to terminal stopped. No new tasks are
+        picked up; tasks already in flight may still finish and record their result. Pending tasks are left as-is: not
+        re-queued, not synchronously failed.
+
+        Result bodies are kept. To free the storage, follow up with DELETE /v1/jobs/id/runs/run_id.
+
+        Idempotent on stopped. Returns 409 run_not_stoppable on completed / failed / deleted (use /rerun to start
+        fresh) and 404 on a deleted job. A stop sends no webhook.
+      input-schema:
+        type: object
+        properties:
+          job_id:
+            type: string
+            description: Assigned by the server on submit.
+        required:
+          - job_id
+    - id: POST /v1/jobs/{job_id}/cancel
+      title: Cancel the current run
+      read-only: false
+      description: User-facing alias for /stop. Same semantics, same terminal stopped state, same response shape.
+      input-schema:
+        type: object
+        properties:
+          job_id:
+            type: string
+            description: Assigned by the server on submit.
+        required:
+          - job_id
+    - id: POST /v1/jobs/{job_id}/pause
+      title: Pause the current run
+      read-only: false
+      description: |
+        Reversible suspend of the latest run. Sets latest_run.pause_state = paused; no new tasks start. The run's
+        status (running / pending) is unchanged: pause is orthogonal. Already-in-flight tasks may still settle.
+
+        Idempotent on already-paused runs. Returns 409 when the latest run is terminal (use /rerun to start fresh) and
+        404 on a deleted job.
+
+        Billing note: requests already in flight still finish and consume credits. /stop (or /cancel) stops new work
+        the same way; neither cancels requests already in flight.
+      input-schema:
+        type: object
+        properties:
+          job_id:
+            type: string
+            description: Assigned by the server on submit.
+        required:
+          - job_id
+    - id: POST /v1/jobs/{job_id}/resume
+      title: Resume a paused run
+      read-only: false
+      description: |
+        Inverse of /pause. Sets latest_run.pause_state = active; the remaining tasks start again. Idempotent on
+        already-active runs.
+      input-schema:
+        type: object
+        properties:
+          job_id:
+            type: string
+            description: Assigned by the server on submit.
+        required:
+          - job_id
+    - id: POST /v1/jobs/{job_id}/rerun
+      title: Start a new run (full replay or partial retry of the previous run)
+      read-only: false
+      description: |
+        Two modes share this endpoint, picked by the optional ?status= filter:
+
+        Full rerun (no status).** Replays every task from the previous run into a fresh new run. Same task_id carries
+        through together with external_id, url, metadata, and per-task zenrows_params. **No source-child link**: the
+        new run is fully independent. For scheduled jobs with no prior run, builds from the job's task template
+        instead: the manual equivalent of an automatic scheduled fire.
+
+        Partial retry (?status=failed,pending,...).** Copies every prev-run task row, but rows matching the filter are
+        reset to pending and re-enqueued; everything else is copied verbatim with source_run_id (the run that owns the
+        stored result) stamped. The new run's stats are pre-seeded from the inherited terminal rows. On chained
+        retries, source_run_id chases back to the run that owns the result so intermediate retries can be deleted
+        freely; DELETE /v1/jobs/id/runs/run_id only 409s when a newer run still has tasks pointing at the targeted
+        run.
+
+        Both modes stamp trigger: manual on the new run.
+
+        Accepted status values: pending, processing, failed, successful. Unknown values → 400. ?status= with no value
+        is the same as leaving it out (a full rerun); a list with no values in it (?status=,) → 400.
+
+        Preconditions: - The job is not deleted. - If a previous run exists, it must be terminal-non-deleted
+        (completed / stopped / failed), and its task ingestion must have finished: a run interrupted mid-ingest is
+        refused with 409 run_not_terminal (delete the job and resubmit). - ?status= mode additionally requires a prior
+        run, created no more than 10 days ago; an older one is refused with 409 partial_rerun_window_expired (a full
+        rerun has no such limit). - Full mode on a scheduled job with no prior run requires a non-empty task template.
+
+        Side effects: - Auto-closes an open job (existing behavior). - Honors Idempotency-Key: a repeat call with the
+        same key and filter replays the original response (the same new run), also while that run…
+      input-schema:
+        type: object
+        properties:
+          job_id:
+            type: string
+            description: Assigned by the server on submit.
+          status:
+            type: string
+            description: |
+              Optional comma-separated list of task statuses to retry. When omitted: full replay (no source-child link).
+              When set: only matching statuses are reset to pending; everything else is inherited with source_run_id.
+        required:
+          - job_id
+    - id: PUT /v1/jobs/{job_id}/schedule
+      title: Replace the schedule of a scheduled job
+      read-only: false
+      description: |
+        Wholesale replaces the schedule on a type: scheduled job. The body is the same BatchJobSchedule shape used at
+        submit. Only valid on scheduled jobs: regular jobs reject with 409.
+
+        An in-flight run keeps running; the new schedule only governs future fires. The response's next_scheduled_run
+        reflects the new schedule.
+
+        Naturally idempotent: re-applying the same body is a no-op success. No Idempotency-Key required.
+
+        The change is applied atomically from your perspective; after a transient failure, re-PUT the same body to
+        recover (the operation is idempotent).
+      input-schema:
+        type: object
+        properties:
+          job_id:
+            type: string
+            description: Assigned by the server on submit.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - job_id
+    - id: POST /v1/jobs/{job_id}/schedule/state
+      title: Pause or resume a scheduled job
+      read-only: false
+      description: |
+        Flips schedule_state between active and paused. Only valid on type: scheduled jobs.
+
+        While paused, scheduled fires are skipped; resuming makes the next scheduled fire produce a run normally.
+
+        next_scheduled_run is omitted while paused: no fire is coming until you resume.
+      input-schema:
+        type: object
+        properties:
+          job_id:
+            type: string
+            description: Assigned by the server on submit.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - job_id
+    - id: GET /v1/jobs/{job_id}/webhook
+      title: Read the current webhook config
+      read-only: true
+      description: |
+        Returns the job's webhook config or 404 when none is set. The same shape is also surfaced inline on GET
+        /v1/jobs/id via the webhook field.
+      input-schema:
+        type: object
+        properties:
+          job_id:
+            type: string
+            description: Assigned by the server on submit.
+        required:
+          - job_id
+    - id: PUT /v1/jobs/{job_id}/webhook
+      title: Replace the webhook config
+      read-only: false
+      description: |
+        Replaces the webhook config wholesale. Both url and signature are required: no defaulting at the mutate
+        boundary (preventing a PUT "url":"..." from silently disabling signing on a job that previously had it on).
+
+        Validation matches submit: URL must be HTTPS with a host that resolves via DNS within 1 second. When
+        signature: true, the account must already have an active HMAC key (POST /v1/hmac/keys/rotate), or the request
+        fails with 400 webhook_signing_requires_active_key.
+
+        A PUT during a retry cycle applies from the next delivery attempt.
+      input-schema:
+        type: object
+        properties:
+          job_id:
+            type: string
+            description: Assigned by the server on submit.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - job_id
+    - id: DELETE /v1/jobs/{job_id}/webhook
+      title: Clear the webhook config
+      read-only: false
+      description: |
+        Idempotent: returns 204 whether or not a webhook was configured. After this call no further run.completed /
+        run.failed deliveries are sent for this Job: including a currently-in-flight one that hasn't been delivered
+        yet (a delivery whose Job no longer has a webhook configured is dropped).
+      input-schema:
+        type: object
+        properties:
+          job_id:
+            type: string
+            description: Assigned by the server on submit.
+        required:
+          - job_id
+    - id: GET /v1/jobs/{job_id}/runs
+      title: List runs of a job (newest first)
+      read-only: true
+      description: List runs of a job (newest first)
+      input-schema:
+        type: object
+        properties:
+          job_id:
+            type: string
+            description: Assigned by the server on submit.
+          limit:
+            type: integer
+            description: Page size, 1 to 100 (larger values are treated as 100). Not a positive integer → 400.
+          cursor:
+            type: string
+        required:
+          - job_id
+    - id: GET /v1/jobs/{job_id}/runs/{run_id}
+      title: Get one run by id
+      read-only: true
+      description: Get one run by id
+      input-schema:
+        type: object
+        properties:
+          job_id:
+            type: string
+            description: Assigned by the server on submit.
+          run_id:
+            type: string
+            description: Assigned by the server when a run is created (submit or rerun).
+        required:
+          - job_id
+          - run_id
+    - id: DELETE /v1/jobs/{job_id}/runs/{run_id}
+      title: Delete one run and its artifacts (asynchronous)
+      read-only: false
+      description: |
+        Async hard-delete of a single run. Synchronously: flips the run to deleted and (if this was the latest run)
+        makes the next-newest non-deleted run the job's latest_run, or leaves the job with none. A later /rerun
+        replays that run (409 no_prior_run when none is left). The run's stored result bodies and its per-task data
+        are then deleted asynchronously.
+
+        Distinct from /stop: this deletes the result bodies; /stop keeps them. To stop a run *and* free its storage,
+        call /stop then DELETE /runs/run_id (order matters only for semantics: both are idempotent).
+
+        Idempotent: re-DELETE returns 202. A run that a later partial rerun still reads results from (through
+        source_run_id) can't be deleted on its own: that returns 409 run_has_descendants; delete the later runs first,
+        or the whole job.
+      input-schema:
+        type: object
+        properties:
+          job_id:
+            type: string
+            description: Assigned by the server on submit.
+          run_id:
+            type: string
+            description: Assigned by the server when a run is created (submit or rerun).
+        required:
+          - job_id
+          - run_id
+    - id: GET /v1/jobs/{job_id}/results
+      title: Page through per-task results for the latest run of a job
+      read-only: true
+      description: Shortcut for the latest run; see getBatchRunResults for the explicit form.
+      input-schema:
+        type: object
+        properties:
+          job_id:
+            type: string
+            description: Assigned by the server on submit.
+          status:
+            type: string
+            description: processing covers both pending and processing task states (anything not yet terminal).
+          cursor:
+            type: string
+            description: Opaque pagination token; echo next_cursor.
+        required:
+          - job_id
+    - id: GET /v1/jobs/{job_id}/runs/{run_id}/results
+      title: Page through per-task results for a specific run
+      read-only: true
+      description: Page through per-task results for a specific run
+      input-schema:
+        type: object
+        properties:
+          job_id:
+            type: string
+            description: Assigned by the server on submit.
+          run_id:
+            type: string
+            description: Assigned by the server when a run is created (submit or rerun).
+          status:
+            type: string
+            description: processing covers both pending and processing task states (anything not yet terminal).
+          cursor:
+            type: string
+            description: Opaque pagination token; echo next_cursor.
+        required:
+          - job_id
+          - run_id
+    - id: GET /v1/jobs/{job_id}/tasks/{task_id}/content
+      title: Fetch the scraped content for a task in the latest run
+      read-only: true
+      description: Latest-run shortcut. See getBatchRunTaskContent for explicit-run form.
+      input-schema:
+        type: object
+        properties:
+          job_id:
+            type: string
+            description: Assigned by the server on submit.
+          task_id:
+            type: string
+            description: Server-assigned task id within a run. Use external_id for your own correlation id.
+        required:
+          - job_id
+          - task_id
+    - id: GET /v1/jobs/{job_id}/runs/{run_id}/tasks/{task_id}/content
+      title: Fetch the scraped content for a task in a specific run
+      read-only: true
+      description: Fetch the scraped content for a task in a specific run
+      input-schema:
+        type: object
+        properties:
+          job_id:
+            type: string
+            description: Assigned by the server on submit.
+          run_id:
+            type: string
+            description: Assigned by the server when a run is created (submit or rerun).
+          task_id:
+            type: string
+            description: Server-assigned task id within a run. Use external_id for your own correlation id.
+        required:
+          - job_id
+          - run_id
+          - task_id
+    - id: GET /v1/jobs/{job_id}/tasks/{task_id}/history
+      title: Get the attempt history for a task in the latest run
+      read-only: true
+      description: Get the attempt history for a task in the latest run
+      input-schema:
+        type: object
+        properties:
+          job_id:
+            type: string
+            description: Assigned by the server on submit.
+          task_id:
+            type: string
+            description: Server-assigned task id within a run. Use external_id for your own correlation id.
+        required:
+          - job_id
+          - task_id
+    - id: GET /v1/jobs/{job_id}/runs/{run_id}/tasks/{task_id}/history
+      title: Get the attempt history for a task in a specific run
+      read-only: true
+      description: Get the attempt history for a task in a specific run
+      input-schema:
+        type: object
+        properties:
+          job_id:
+            type: string
+            description: Assigned by the server on submit.
+          run_id:
+            type: string
+            description: Assigned by the server when a run is created (submit or rerun).
+          task_id:
+            type: string
+            description: Server-assigned task id within a run. Use external_id for your own correlation id.
+        required:
+          - job_id
+          - run_id
+          - task_id
+    - id: GET /v1/hmac/keys
+      title: List the account's HMAC key metadata
+      read-only: true
+      description: |
+        Returns kid + created_at for whichever slots are populated (active and/or candidate). NEVER returns secret
+        material: the only chance to capture a secret is the rotate response.
+    - id: POST /v1/hmac/keys/rotate
+      title: Generate the initial key, or stage a candidate
+      read-only: false
+      description: |
+        Unified rotation endpoint: - No active key yet → generates the account's first active key. - Active exists, no
+        candidate → generates a candidate for phased rotation. - Both slots populated → 409 candidate_pending.
+        Finalize or cancel first.
+
+        The response body's secret is the **only** time the raw key value leaves the service. Capture it now or call
+        rotate again to issue a new one.
+    - id: DELETE /v1/hmac/keys/rotate
+      title: Discard the pending candidate
+      read-only: false
+      description: 'Drops the candidate slot. Idempotent: returns 204 even when no candidate is present.'
+    - id: POST /v1/hmac/keys/rotate/finalize
+      title: Promote the candidate to active
+      read-only: false
+      description: |
+        Promotes the pending candidate to active; the prior active is discarded. Returns the new active's metadata; no
+        secret. Returns 409 no_candidate if nothing is pending.
+    - id: POST /v1/webhook/test
+      title: Send a synthetic test event to a webhook URL
+      read-only: false
+      description: |
+        Synchronous one-shot dispatch of a webhook.test event against a caller-supplied URL. Independent of any job:
+        body carries the same url, signature shape as the submit-time webhook field. Used by integrators to verify a
+        receiver is reachable, terminates TLS, and validates the signature before attaching the URL to a real job.
+
+        Validation is identical to submit (HTTPS, 1-second DNS lookup, active HMAC key required when signature: true).
+        On validation failure, returns the same Problem JSON codes (callback_url_must_be_https,
+        callback_url_unresolvable, webhook_signing_requires_active_key).
+
+        On validation pass, always returns 200 OK; the receiver outcome rides in the body so callers can distinguish
+        "the API rejected my config" (4xx) from "my receiver returned 500" (200 + delivered: false).
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /v1/job_inputs
+      title: Create a CSV upload slot
+      read-only: false
+      description: |
+        Allocates a file_input_id, persists the parse spec, and returns a presigned PUT URL the caller uploads the CSV
+        body to. The slot lives 24 h; subsequent POST /v1/jobs references it by file_input_id.
+
+        The CSV is parsed when the job is submitted, where a 50 MB / 100 000-row cap is enforced.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /v1/jobs/{job_id}/runs/{run_id}/exports
+      title: Start an async results export
+      read-only: false
+      description: |
+        Kicks off an async zip of every task body in the run for short-term download. Returns an export_id
+        immediately; poll getBatchExport for status and the presigned download URL.
+
+        Each export expires 12 h after creation (expires_at). After that a poll answers 410 result_expired, and once
+        the export is cleaned up the id is a 404. There is no delete / update.
+
+        The export fails with error: "results are larger than N gb" if the combined size of the results exceeds the
+        export byte cap (100 GiB in production).
+
+        The run does not have to be finished: an export of a run that is still in flight zips the results stored so
+        far.
+      input-schema:
+        type: object
+        properties:
+          job_id:
+            type: string
+            description: Assigned by the server on submit.
+          run_id:
+            type: string
+            description: Assigned by the server when a run is created (submit or rerun).
+        required:
+          - job_id
+          - run_id
+    - id: GET /v1/jobs/{job_id}/runs/{run_id}/exports/{export_id}
+      title: Poll a results export
+      read-only: true
+      description: |
+        Returns the current status and (on completed) a freshly presigned download_url, valid for 2 hours. The URL is
+        signed on every call, so callers may stash the metadata but should re-fetch right before downloading.
+
+        An export is valid for 12 hours after created_at (its expires_at). Past that the poll answers 410
+        result_expired with no download link; start a new export. Once the expired export is cleaned up, the id is a
+        404.
+      input-schema:
+        type: object
+        properties:
+          job_id:
+            type: string
+            description: Assigned by the server on submit.
+          run_id:
+            type: string
+            description: Assigned by the server when a run is created (submit or rerun).
+          export_id:
+            type: string
+            description: Assigned by the server when a results export is started.
+        required:
+          - job_id
+          - run_id
+          - export_id
+    - id: GET /v1/crawls
+      title: List your crawls
+      read-only: true
+      description: Your crawls, newest first, without their results. Documented at
+      input-schema:
+        type: object
+        properties:
+          cursor:
+            type: string
+            description: The next_cursor from the previous page.
+          limit:
+            type: integer
+            description: How many crawls to return.
+    - id: POST /v1/crawls
+      title: Start a crawl
+      read-only: false
+      description: |
+        Start a crawl from one URL and return at once with 202 Accepted, the crawl in the body and its path in the
+        Location header. Each page it opens is one Fetch request with Adaptive Stealth Mode, billed 1 to 25 credits;
+        failed pages are not billed. Documented at
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v1/crawls/{crawl_id}
+      title: Read a crawl and its results
+      read-only: true
+      description: |
+        The crawl, its coverage so far and one page of results. While it runs, next_cursor is never null: read again
+        with the same cursor to get only the new URLs. Each URL is returned once. Documented at
+      input-schema:
+        type: object
+        properties:
+          crawl_id:
+            type: string
+            description: The crawl's ID, as returned when it started.
+          cursor:
+            type: string
+            description: The next_cursor from the previous read. Omit it to start from the first result.
+          limit:
+            type: integer
+            description: How many results to return.
+        required:
+          - crawl_id
+    - id: GET /v1/crawls/{crawl_id}/download
+      title: Download all results
+      read-only: true
+      description: |
+        Every result as one NDJSON file named crawl_id.jsonl, one JSON object per line. Each line has the url; with
+        output_format, also content_status and, once fetched, the page HTML in content. While the crawl runs, a later
+        download may hold more lines. Documented at
+      input-schema:
+        type: object
+        properties:
+          crawl_id:
+            type: string
+            description: The crawl's ID, as returned when it started.
+        required:
+          - crawl_id
+    - id: GET /v1/crawls/{crawl_id}/contents/{content_id}
+      title: Read one page's HTML
+      read-only: true
+      description: |
+        The HTML of one kept page, for a crawl started with output_format. Take the path from the result's
+        content_url. Documented at
+      input-schema:
+        type: object
+        properties:
+          crawl_id:
+            type: string
+            description: The crawl's ID, as returned when it started.
+          content_id:
+            type: string
+            description: From the result's content_url.
+          download:
+            type: boolean
+            description: true returns the page as a file to save.
+        required:
+          - crawl_id
+          - content_id
+    - id: POST /v1/crawls/{crawl_id}/stop
+      title: Stop a crawl
+      read-only: false
+      description: |
+        Stop a running crawl. No new page is fetched; pages already being fetched finish, are billed and are kept for
+        up to 10 minutes. Read the crawl until next_cursor is null for its final results. A crawl that already ended
+        returns its final state. Send no body. Documented at
+      input-schema:
+        type: object
+        properties:
+          crawl_id:
+            type: string
+            description: The crawl's ID, as returned when it started.
+        required:
+          - crawl_id
+  x-operations-source: https://docs.zenrows.com/api-reference/openapi.json
