@@ -1,0 +1,653 @@
+vendor:
+  name: idoklad
+  description: 'iDoklad. Category: invoicing.'
+
+provider:
+  name: idoklad
+  auth-type: oauth2
+  description: |
+    The iDoklad API v3, authenticated with an OAuth 2.0 access token from the authorization-code flow.
+    Alpha: written from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.idoklad.cz/v3
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      access-token:
+        type: string
+        title: Access token
+        description: Written by the authorization flow, never typed. The relay presents it on every call.
+        x-sealed: true
+        x-scope: edge
+        x-source: oauth
+      refresh-token:
+        type: string
+        title: Refresh token
+        description: 'Broker scope: never compiled into a bundle. Used only to renew the access token.'
+        x-sealed: true
+        x-scope: broker
+        x-source: oauth
+      expires-at:
+        type: integer
+        title: Access token expiry
+        description: 'UNIX seconds. Not secret: the relay reads it to decide when to renew.'
+        x-sealed: false
+        x-scope: edge
+        x-source: oauth
+  filters:
+    - type: set
+      in: header
+      name: authorization
+      value: Bearer ${ref.access-token}
+  authorization-url: https://identity.idoklad.cz/server/connect/authorize
+  token-url: https://identity.idoklad.cz/server/connect/token
+  token-auth-method: client_secret_post
+  default-scopes:
+    - idoklad_api
+    - offline_access
+  docs: https://api.idoklad.cz/Help/v3/en/
+  x-categories:
+    - invoicing
+    - accounting
+  x-maturity: alpha
+  scopes:
+    - id: contacts.write
+      title: Change contacts
+      description: Create, change and delete operations on contacts.
+      operations:
+        - POST /Contacts
+        - PATCH /Contacts
+        - DELETE /Contacts/{id}
+    - id: contacts.read
+      title: Read contacts
+      description: Read-only operations on contacts.
+      operations:
+        - GET /Contacts
+        - GET /Contacts/{id}
+        - GET /Contacts/Default
+    - id: issued-invoices.write
+      title: Change issued invoices
+      description: Create, change and delete operations on issued invoices.
+      operations:
+        - POST /IssuedInvoices
+        - PATCH /IssuedInvoices
+        - DELETE /IssuedInvoices/{id}
+    - id: issued-invoices.read
+      title: Read issued invoices
+      description: Read-only operations on issued invoices.
+      operations:
+        - GET /IssuedInvoices
+        - GET /IssuedInvoices/{id}
+        - GET /IssuedInvoices/Default
+    - id: received-invoices.write
+      title: Change received documents
+      description: Create, change and delete operations on received documents.
+      operations:
+        - POST /ReceivedInvoices
+        - PATCH /ReceivedInvoices
+        - DELETE /ReceivedInvoices/{id}
+    - id: received-invoices.read
+      title: Read received documents
+      description: Read-only operations on received documents.
+      operations:
+        - GET /ReceivedInvoices
+        - GET /ReceivedInvoices/{id}
+        - GET /ReceivedInvoices/Default
+    - id: proforma-invoices.write
+      title: Change proforma invoices
+      description: Create, change and delete operations on proforma invoices.
+      operations:
+        - POST /ProformaInvoices
+        - PATCH /ProformaInvoices
+        - DELETE /ProformaInvoices/{id}
+    - id: proforma-invoices.read
+      title: Read proforma invoices
+      description: Read-only operations on proforma invoices.
+      operations:
+        - GET /ProformaInvoices
+        - GET /ProformaInvoices/{id}
+        - GET /ProformaInvoices/Default
+    - id: credit-notes.write
+      title: Change credit notes
+      description: Create, change and delete operations on credit notes.
+      operations:
+        - POST /CreditNotes
+        - PATCH /CreditNotes
+        - DELETE /CreditNotes/{id}
+    - id: credit-notes.read
+      title: Read credit notes
+      description: Read-only operations on credit notes.
+      operations:
+        - GET /CreditNotes
+        - GET /CreditNotes/{id}
+        - GET /CreditNotes/Default
+    - id: sales-receipts.write
+      title: Change sales receipts
+      description: Create, change and delete operations on sales receipts.
+      operations:
+        - POST /SalesReceipts
+        - PATCH /SalesReceipts
+        - DELETE /SalesReceipts/{id}
+    - id: sales-receipts.read
+      title: Read sales receipts
+      description: Read-only operations on sales receipts.
+      operations:
+        - GET /SalesReceipts
+        - GET /SalesReceipts/{id}
+        - GET /SalesReceipts/Default
+    - id: bank-accounts.read
+      title: Read bank accounts
+      description: Read-only operations on bank accounts.
+      operations:
+        - GET /BankAccounts
+        - GET /BankAccounts/{id}
+    - id: tags.read
+      title: Read tags
+      description: Read-only operations on tags.
+      operations:
+        - GET /Tags
+    - id: statistics.read
+      title: Read statistics
+      description: Read-only operations on statistics.
+      operations:
+        - GET /Statistics/AgendaSummary
+        - GET /Statistics/TopDebtors
+    - id: account.read
+      title: Read account
+      description: Read-only operations on account.
+      operations:
+        - GET /Account/CurrentAgenda
+        - GET /Account/CurrentUser
+    - id: lists.read
+      title: Read code lists
+      description: Read-only operations on code lists.
+      operations:
+        - GET /Currencies
+        - GET /Countries
+        - GET /VatRates
+        - GET /PaymentOptions
+  operations:
+    - id: GET /Contacts
+      title: List contacts
+      read-only: true
+      description: Returns a paged list of contacts, with optional filter and sort.
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+            description: Page number.
+          pagesize:
+            type: integer
+            description: Items per page, at most 200.
+          filter:
+            type: string
+            description: Filter expression such as (Id~eq~5).
+          sort:
+            type: string
+            description: Sort expression such as Id~asc.
+    - id: GET /Contacts/{id}
+      title: Get a contact
+      read-only: true
+      description: Returns the detail of one contact.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: The identifier.
+        required:
+          - id
+    - id: GET /Contacts/Default
+      title: Get a default contact
+      read-only: true
+      description: Returns a pre-filled model to use as the base for a new contact.
+    - id: POST /Contacts
+      title: Create a contact
+      read-only: false
+      description: Creates a new contact.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: PATCH /Contacts
+      title: Edit a contact
+      read-only: false
+      description: Partially updates an existing contact.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: DELETE /Contacts/{id}
+      title: Delete a contact
+      read-only: false
+      description: Deletes one contact.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: The identifier.
+        required:
+          - id
+    - id: GET /IssuedInvoices
+      title: List issued invoices
+      read-only: true
+      description: Returns a paged list of issued invoices, with optional filter and sort.
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+            description: Page number.
+          pagesize:
+            type: integer
+            description: Items per page, at most 200.
+          filter:
+            type: string
+            description: Filter expression such as (Id~eq~5).
+          sort:
+            type: string
+            description: Sort expression such as Id~asc.
+    - id: GET /IssuedInvoices/{id}
+      title: Get a issued invoice
+      read-only: true
+      description: Returns the detail of one issued invoice.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: The identifier.
+        required:
+          - id
+    - id: GET /IssuedInvoices/Default
+      title: Get a default issued invoice
+      read-only: true
+      description: Returns a pre-filled model to use as the base for a new issued invoice.
+    - id: POST /IssuedInvoices
+      title: Create a issued invoice
+      read-only: false
+      description: Creates a new issued invoice.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: PATCH /IssuedInvoices
+      title: Edit a issued invoice
+      read-only: false
+      description: Partially updates an existing issued invoice.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: DELETE /IssuedInvoices/{id}
+      title: Delete a issued invoice
+      read-only: false
+      description: Deletes one issued invoice.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: The identifier.
+        required:
+          - id
+    - id: GET /ReceivedInvoices
+      title: List received documents
+      read-only: true
+      description: Returns a paged list of received documents, with optional filter and sort.
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+            description: Page number.
+          pagesize:
+            type: integer
+            description: Items per page, at most 200.
+          filter:
+            type: string
+            description: Filter expression such as (Id~eq~5).
+          sort:
+            type: string
+            description: Sort expression such as Id~asc.
+    - id: GET /ReceivedInvoices/{id}
+      title: Get a received document
+      read-only: true
+      description: Returns the detail of one received document.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: The identifier.
+        required:
+          - id
+    - id: GET /ReceivedInvoices/Default
+      title: Get a default received document
+      read-only: true
+      description: Returns a pre-filled model to use as the base for a new received document.
+    - id: POST /ReceivedInvoices
+      title: Create a received document
+      read-only: false
+      description: Creates a new received document.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: PATCH /ReceivedInvoices
+      title: Edit a received document
+      read-only: false
+      description: Partially updates an existing received document.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: DELETE /ReceivedInvoices/{id}
+      title: Delete a received document
+      read-only: false
+      description: Deletes one received document.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: The identifier.
+        required:
+          - id
+    - id: GET /ProformaInvoices
+      title: List proforma invoices
+      read-only: true
+      description: Returns a paged list of proforma invoices, with optional filter and sort.
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+            description: Page number.
+          pagesize:
+            type: integer
+            description: Items per page, at most 200.
+          filter:
+            type: string
+            description: Filter expression such as (Id~eq~5).
+          sort:
+            type: string
+            description: Sort expression such as Id~asc.
+    - id: GET /ProformaInvoices/{id}
+      title: Get a proforma invoice
+      read-only: true
+      description: Returns the detail of one proforma invoice.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: The identifier.
+        required:
+          - id
+    - id: GET /ProformaInvoices/Default
+      title: Get a default proforma invoice
+      read-only: true
+      description: Returns a pre-filled model to use as the base for a new proforma invoice.
+    - id: POST /ProformaInvoices
+      title: Create a proforma invoice
+      read-only: false
+      description: Creates a new proforma invoice.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: PATCH /ProformaInvoices
+      title: Edit a proforma invoice
+      read-only: false
+      description: Partially updates an existing proforma invoice.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: DELETE /ProformaInvoices/{id}
+      title: Delete a proforma invoice
+      read-only: false
+      description: Deletes one proforma invoice.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: The identifier.
+        required:
+          - id
+    - id: GET /CreditNotes
+      title: List credit notes
+      read-only: true
+      description: Returns a paged list of credit notes, with optional filter and sort.
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+            description: Page number.
+          pagesize:
+            type: integer
+            description: Items per page, at most 200.
+          filter:
+            type: string
+            description: Filter expression such as (Id~eq~5).
+          sort:
+            type: string
+            description: Sort expression such as Id~asc.
+    - id: GET /CreditNotes/{id}
+      title: Get a credit note
+      read-only: true
+      description: Returns the detail of one credit note.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: The identifier.
+        required:
+          - id
+    - id: GET /CreditNotes/Default
+      title: Get a default credit note
+      read-only: true
+      description: Returns a pre-filled model to use as the base for a new credit note.
+    - id: POST /CreditNotes
+      title: Create a credit note
+      read-only: false
+      description: Creates a new credit note.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: PATCH /CreditNotes
+      title: Edit a credit note
+      read-only: false
+      description: Partially updates an existing credit note.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: DELETE /CreditNotes/{id}
+      title: Delete a credit note
+      read-only: false
+      description: Deletes one credit note.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: The identifier.
+        required:
+          - id
+    - id: GET /SalesReceipts
+      title: List sales receipts
+      read-only: true
+      description: Returns a paged list of sales receipts, with optional filter and sort.
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+            description: Page number.
+          pagesize:
+            type: integer
+            description: Items per page, at most 200.
+          filter:
+            type: string
+            description: Filter expression such as (Id~eq~5).
+          sort:
+            type: string
+            description: Sort expression such as Id~asc.
+    - id: GET /SalesReceipts/{id}
+      title: Get a sales receipt
+      read-only: true
+      description: Returns the detail of one sales receipt.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: The identifier.
+        required:
+          - id
+    - id: GET /SalesReceipts/Default
+      title: Get a default sales receipt
+      read-only: true
+      description: Returns a pre-filled model to use as the base for a new sales receipt.
+    - id: POST /SalesReceipts
+      title: Create a sales receipt
+      read-only: false
+      description: Creates a new sales receipt.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: PATCH /SalesReceipts
+      title: Edit a sales receipt
+      read-only: false
+      description: Partially updates an existing sales receipt.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: DELETE /SalesReceipts/{id}
+      title: Delete a sales receipt
+      read-only: false
+      description: Deletes one sales receipt.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: The identifier.
+        required:
+          - id
+    - id: GET /BankAccounts
+      title: List bank accounts
+      read-only: true
+      description: Returns the bank accounts of the agenda.
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+            description: Page number.
+          pagesize:
+            type: integer
+            description: Items per page, at most 200.
+    - id: GET /BankAccounts/{id}
+      title: Get a bank account
+      read-only: true
+      description: Returns the detail of one bank account.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: The identifier.
+        required:
+          - id
+    - id: GET /Tags
+      title: List tags
+      read-only: true
+      description: Returns the tags of the agenda.
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+            description: Page number.
+          pagesize:
+            type: integer
+            description: Items per page, at most 200.
+    - id: GET /Statistics/AgendaSummary
+      title: Get agenda summary
+      read-only: true
+      description: Returns the number of documents in the agenda.
+    - id: GET /Statistics/TopDebtors
+      title: Get top debtors
+      read-only: true
+      description: Returns the contacts with the highest overdue amounts.
+    - id: GET /Account/CurrentAgenda
+      title: Get current agenda
+      read-only: true
+      description: Returns the detail of the agenda the token belongs to.
+    - id: GET /Account/CurrentUser
+      title: Get current user
+      read-only: true
+      description: Returns the detail of the signed-in user.
+    - id: GET /Currencies
+      title: List currencies
+      read-only: true
+      description: Returns the currency code list.
+    - id: GET /Countries
+      title: List countries
+      read-only: true
+      description: Returns the country code list.
+    - id: GET /VatRates
+      title: List VAT rates
+      read-only: true
+      description: Returns the VAT rate code list.
+    - id: GET /PaymentOptions
+      title: List payment methods
+      read-only: true
+      description: Returns the payment method code list.
+  x-operations-source: https://api.idoklad.cz/Help/v3/en/
