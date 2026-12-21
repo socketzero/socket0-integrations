@@ -1,0 +1,965 @@
+vendor:
+  name: easyweek
+  description: 'EasyWeek. Category: productivity.'
+
+provider:
+  name: easyweek
+  auth-type: api-key
+  description: |
+    The EasyWeek public API, authenticated with an API key and a workspace slug. Alpha: written from the vendor's public
+    docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+      - workspace
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://my.easyweek.io/api/public/v2
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API key
+        description: API key for your EasyWeek account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+      workspace:
+        type: string
+        title: Workspace slug
+        description: The slug of your EasyWeek workspace. Sent in the Workspace header.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 2
+  filters:
+    - type: set
+      in: header
+      name: authorization
+      value: Bearer ${ref.api-key}
+    - type: set
+      in: header
+      name: workspace
+      value: ${ref.workspace}
+  docs: https://developers.easyweek.io/docs/api-reference/intro
+  x-categories:
+    - productivity
+  x-maturity: alpha
+  scopes:
+    - id: availability.write
+      title: Change availability
+      description: Create, change and delete operations on availability.
+      operations:
+        - POST /locations/{location_uuid}/time-slots/cart
+        - POST /locations/{location_uuid}/time-slots/cart/next
+    - id: availability.read
+      title: Read availability
+      description: Read-only operations on availability.
+      operations:
+        - GET /locations/{location_uuid}/time-slots
+        - GET /locations/{location_uuid}/time-slots/next
+    - id: booking.write
+      title: Change booking
+      description: Create, change and delete operations on booking.
+      operations:
+        - POST /bookings
+        - POST /bookings/cart
+        - POST /bookings/{booking_uuid}/public_notes
+        - PUT /bookings/{booking_uuid}/reschedule
+        - PUT /bookings/{booking_uuid}/services
+        - PUT /bookings/{booking_uuid}/staffer
+        - PUT /bookings/{booking_uuid}/status
+        - PUT /bookings/{booking_uuid}/status/cancel
+        - PUT /bookings/{booking_uuid}/status/complete
+    - id: booking.read
+      title: Read booking
+      description: Read-only operations on booking.
+      operations:
+        - GET /bookings
+        - GET /bookings/statuses
+        - GET /bookings/statuses/all
+        - GET /bookings/{booking_uuid}
+        - GET /locations/{location_uuid}/accounts
+    - id: config.read
+      title: Read config
+      description: Read-only operations on config.
+      operations:
+        - GET /locations
+        - GET /locations/{location_uuid}/service-categories
+        - GET /locations/{location_uuid}/services
+        - GET /locations/{location_uuid}/staffer-categories
+        - GET /locations/{location_uuid}/staffers
+        - GET /workspace
+    - id: customers.write
+      title: Change customers
+      description: Create, change and delete operations on customers.
+      operations:
+        - POST /customers
+        - PUT /customers/{customer_uuid}
+    - id: customers.read
+      title: Read customers
+      description: Read-only operations on customers.
+      operations:
+        - GET /customers
+        - GET /customers/{customer_uuid}
+    - id: goods.write
+      title: Change goods
+      description: Create, change and delete operations on goods.
+      operations:
+        - POST /goods
+        - PUT /goods/{good_uuid}
+    - id: goods.read
+      title: Read goods
+      description: Read-only operations on goods.
+      operations:
+        - GET /goods
+        - GET /goods/{good_uuid}
+    - id: health.read
+      title: Read health
+      description: Read-only operations on health.
+      operations:
+        - GET /ping
+    - id: pos-orders.write
+      title: Change pos orders
+      description: Create, change and delete operations on pos orders.
+      operations:
+        - POST /orders
+        - POST /orders/calculate
+        - POST /orders/{order_uuid}/pay
+        - POST /orders/{order_uuid}/refund
+    - id: pos-orders.read
+      title: Read pos orders
+      description: Read-only operations on pos orders.
+      operations:
+        - GET /orders
+        - GET /orders/{order_uuid}
+    - id: services.write
+      title: Change services
+      description: Create, change and delete operations on services.
+      operations:
+        - POST /services
+        - PUT /services/{service_uuid}
+    - id: services.read
+      title: Read services
+      description: Read-only operations on services.
+      operations:
+        - GET /services/{service_uuid}
+    - id: staff.write
+      title: Change staff
+      description: Create, change and delete operations on staff.
+      operations:
+        - POST /staffers/{staffer_uuid}/blocked-spots
+    - id: voucher-templates.write
+      title: Change voucher templates
+      description: Create, change and delete operations on voucher templates.
+      operations:
+        - POST /voucher-templates
+        - PUT /voucher-templates/{template_uuid}
+    - id: voucher-templates.read
+      title: Read voucher templates
+      description: Read-only operations on voucher templates.
+      operations:
+        - GET /voucher-templates
+        - GET /voucher-templates/{template_uuid}
+  operations:
+    - id: GET /bookings
+      title: List bookings
+      read-only: true
+      description: |
+        This endpoint returns the workspace's bookings, newest reservation first, paginated. In addition to the UTC
+        start_time/end_time, each booking exposes start_time_local/end_time_local (the same instants rendered in the
+        location's timezone, offset-bearing) and the timezone.
+      input-schema:
+        type: object
+        properties:
+          per_page:
+            type: integer
+            description: Number of items per page (alias of limit), maximum 100. Defaults to 15.
+          customer_uuid:
+            type: string
+            description: Only this customer's bookings.
+          location_uuid:
+            type: string
+            description: Only bookings at this location.
+          staffer_uuid:
+            type: string
+            description: Only bookings served by this staff member.
+          state:
+            type: string
+            description: |
+              One of upcoming (future and not closed), in_progress (spanning now and not closed), or archive (past or
+              closed).
+          status_uuid:
+            type: string
+            description: A workspace-defined booking status.
+          reserved_on_from:
+            type: string
+            description: Inclusive lower bound on reservation time, UTC ISO 8601 (YYYY-MM-DDTHH:MM:SSZ).
+          reserved_on_to:
+            type: string
+            description: Inclusive upper bound on reservation time, UTC ISO 8601.
+          created_at_from:
+            type: string
+            description: Inclusive lower bound on creation time, UTC ISO 8601.
+          created_at_to:
+            type: string
+            description: Inclusive upper bound on creation time, UTC ISO 8601.
+    - id: POST /bookings
+      title: Create booking
+      read-only: false
+      description: |
+        This endpoint is used for creating a new booking at a specified location and service. It sets up an
+        appointment for a customer, optionally with a chosen staff member, and captures essential details such as
+        customer contact information and booking notes.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /bookings/cart
+      title: Create cart booking
+      read-only: false
+      description: |
+        This endpoint creates a **multi-service** ("cart") booking. It produces one order with one booking per item;
+        the services within an item run sequentially from the item's start time. Single-service bookings continue to
+        use Create booking.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /bookings/statuses
+      title: Get booking statuses
+      read-only: true
+      description: |
+        This endpoint retrieves a list of non-final booking statuses within the system. It's designed to show the
+        various intermediate states a booking can have before reaching a final status, such as being completed or
+        canceled.
+    - id: GET /bookings/statuses/all
+      title: Get all booking statuses
+      read-only: true
+      description: |
+        This endpoint returns **all** booking statuses defined in the workspace, including terminal
+        (successful/unsuccessful) statuses. This is broader than Get booking statuses, which returns only the in-
+        progress statuses used for status changes. Each status carries a type describing its stage in the booking
+        lifecycle.
+    - id: GET /bookings/{booking_uuid}
+      title: Get booking
+      read-only: true
+      description: |
+        This endpoint retrieves detailed information for a specific booking using the unique booking identifier
+        (UUID). It is used to obtain the full details of a booking, such as service information, staff member
+        assigned, customer details, and any notes or special instructions related to the appointment.
+      input-schema:
+        type: object
+        properties:
+          booking_uuid:
+            type: string
+            description: |
+              The unique identifier for the booking you wish to retrieve. This UUID is a distinctive code that represents an
+              individual booking within the system.
+        required:
+          - booking_uuid
+    - id: POST /bookings/{booking_uuid}/public_notes
+      title: Update booking notes
+      read-only: false
+      description: |
+        This endpoint is designed to update or add a public note to an existing booking. Public notes are visible to
+        both staff and customers and can be used for additional information or special instructions related to the
+        booking.
+      input-schema:
+        type: object
+        properties:
+          booking_uuid:
+            type: string
+            description: The unique identifier of the booking for which the public note is to be updated.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - booking_uuid
+    - id: PUT /bookings/{booking_uuid}/reschedule
+      title: Reschedule booking
+      read-only: false
+      description: |
+        This endpoint moves an existing booking to a new start time. The new slot must be available. A booking that is
+        already completed or canceled cannot be rescheduled (409).
+      input-schema:
+        type: object
+        properties:
+          booking_uuid:
+            type: string
+            description: The unique identifier of the booking to reschedule.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - booking_uuid
+    - id: PUT /bookings/{booking_uuid}/services
+      title: Replace booking service
+      read-only: false
+      description: |
+        This endpoint swaps the service of a **simple** booking, re-deriving price, duration and tax from the new
+        service (using the same pricing pipeline as booking creation). The booking's end_time shifts if the new
+        duration differs.
+      input-schema:
+        type: object
+        properties:
+          booking_uuid:
+            type: string
+            description: The unique identifier of the booking.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - booking_uuid
+    - id: PUT /bookings/{booking_uuid}/staffer
+      title: Change booking staffer
+      read-only: false
+      description: |
+        This endpoint reassigns a booking's service(s) to a different staff member. It does not reprice or reschedule
+        the booking. Omit service_uuid to move all of the booking's services; provide it to move a single service.
+      input-schema:
+        type: object
+        properties:
+          booking_uuid:
+            type: string
+            description: The unique identifier of the booking.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - booking_uuid
+    - id: PUT /bookings/{booking_uuid}/status
+      title: Update booking status
+      read-only: false
+      description: |
+        This endpoint is utilized to update the status of an existing booking. By specifying a new status UUID, the
+        booking's current status can be changed to reflect its latest state within the booking lifecycle.
+      input-schema:
+        type: object
+        properties:
+          booking_uuid:
+            type: string
+            description: The unique identifier of the booking whose status needs to be updated.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - booking_uuid
+    - id: PUT /bookings/{booking_uuid}/status/cancel
+      title: Set booking cancel
+      read-only: false
+      description: |
+        This endpoint is used to cancel an existing booking and record the reason for cancellation. The status of a
+        specific booking is updated to reflect that it has been canceled, and an internal note can be optionally added
+        for further context.
+      input-schema:
+        type: object
+        properties:
+          booking_uuid:
+            type: string
+            description: The unique identifier for the booking that is being canceled.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - booking_uuid
+    - id: PUT /bookings/{booking_uuid}/status/complete
+      title: Set booking compete
+      read-only: false
+      description: |
+        This endpoint is used to mark a booking as complete within the system. It updates the status of a specific
+        booking to reflect that the service has been rendered and handles the accounting aspects of the completed
+        booking.
+      input-schema:
+        type: object
+        properties:
+          booking_uuid:
+            type: string
+            description: The unique identifier of the booking to be marked as complete.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - booking_uuid
+    - id: GET /customers
+      title: List customers
+      read-only: true
+      description: |
+        This endpoint returns the customers of the workspace, paginated. It can also be used to look a single customer
+        up by exact phone or email - pass the phone or email query parameter and the response contains the matching
+        customer (or an empty list). Customers are workspace-global; they are not tied to a location.
+      input-schema:
+        type: object
+        properties:
+          phone:
+            type: string
+            description: |
+              Exact-match lookup by phone number. The value is normalized to E.164 using the workspace country before
+              matching, so +12025550111 and 2025550111 resolve to the same customer.
+          email:
+            type: string
+            description: Exact-match lookup by email address (case-insensitive).
+          per_page:
+            type: integer
+            description: Number of items per page (alias of limit), maximum 100. Defaults to 15.
+    - id: POST /customers
+      title: Create customer
+      read-only: false
+      description: |
+        This endpoint creates a customer in the workspace. The phone number is normalized to E.164 using the
+        workspace's country. A phone or email already used by another customer in the workspace is rejected.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /customers/{customer_uuid}
+      title: Get customer
+      read-only: true
+      description: |
+        This endpoint retrieves a single customer by UUID. A customer that does not belong to the workspace returns
+        404.
+      input-schema:
+        type: object
+        properties:
+          customer_uuid:
+            type: string
+            description: The unique identifier of the customer to retrieve.
+        required:
+          - customer_uuid
+    - id: PUT /customers/{customer_uuid}
+      title: Update customer
+      read-only: false
+      description: |
+        This endpoint updates a customer. It uses PATCH semantics - only the fields present in the body are changed,
+        and sending an empty string clears that field. A phone or email already used by another customer in the
+        workspace is rejected.
+      input-schema:
+        type: object
+        properties:
+          customer_uuid:
+            type: string
+            description: The unique identifier of the customer to update.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - customer_uuid
+    - id: GET /goods
+      title: List goods
+      read-only: true
+      description: |
+        This endpoint returns the goods (retail products) of the workspace, paginated. Internal fields such as cost
+        price, brand, tax and per-branch storage internals are not exposed; only an aggregate stock quantity is
+        returned.
+      input-schema:
+        type: object
+        properties:
+          per_page:
+            type: integer
+            description: Number of items per page (alias of limit), maximum 100. Defaults to 15.
+          search:
+            type: string
+            description: Filter goods by name or article.
+          is_payable:
+            type: boolean
+            description: Filter by whether the good is sellable.
+    - id: POST /goods
+      title: Create good
+      read-only: false
+      description: |
+        This endpoint creates a good (retail product) in the workspace. The article must be unique within the
+        workspace. Provide the optional initial_stock block to seed stock at a location; omit it (or set
+        initial_stock.is_set to false) to create the good without stock.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /goods/{good_uuid}
+      title: Get good
+      read-only: true
+      description: This endpoint retrieves a single good by UUID. A good that does not belong to the workspace returns 404.
+      input-schema:
+        type: object
+        properties:
+          good_uuid:
+            type: string
+            description: The unique identifier of the good to retrieve.
+        required:
+          - good_uuid
+    - id: PUT /goods/{good_uuid}
+      title: Update good
+      read-only: false
+      description: |
+        This endpoint updates a good. Send the same field set as create (full replace). The article uniqueness check
+        ignores the good being updated, unit is immutable, and initial_stock is not applied on update - manage stock
+        separately.
+      input-schema:
+        type: object
+        properties:
+          good_uuid:
+            type: string
+            description: The unique identifier of the good to update.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - good_uuid
+    - id: GET /locations
+      title: Get Locations
+      read-only: true
+      description: |
+        This endpoint is used to retrieve a list of locations for the current workspace. It provides information about
+        each location, including its name, logo, description, opening hours, timezone, address details, and images.
+        The primary image is always listed first in the array of images.
+    - id: GET /locations/{location_uuid}/accounts
+      title: Get accounts
+      read-only: true
+      description: |
+        This endpoint is utilized to retrieve a list of financial accounts associated with a specific location. It is
+        designed to show where booking-related payments are credited for a location, providing visibility into the
+        financial channels within the platform.
+      input-schema:
+        type: object
+        properties:
+          location_uuid:
+            type: string
+            description: |
+              The unique identifier of the location for which the financial accounts list is being retrieved. This UUID
+              ensures that the returned accounts are specific to the location in question.
+        required:
+          - location_uuid
+    - id: GET /locations/{location_uuid}/service-categories
+      title: Get Service Categories
+      read-only: true
+      description: |
+        This endpoint is used to retrieve a list of service categories for a specific location. It provides
+        information about each category, including its UUID, name, display order, and cover image.
+      input-schema:
+        type: object
+        properties:
+          location_uuid:
+            type: string
+            description: |
+              This parameter represents the unique identifier of the location for which you want to retrieve service
+              categories. By specifying the location by its UUID, the endpoint will return the categories available at that
+              particular location.
+        required:
+          - location_uuid
+    - id: GET /locations/{location_uuid}/services
+      title: Get Services
+      read-only: true
+      description: |
+        This endpoint is used to retrieve a list of services offered at a specific location, within a specified
+        category. It provides detailed information about each service, including its name, description, pricing,
+        duration, and other attributes.
+      input-schema:
+        type: object
+        properties:
+          location_uuid:
+            type: string
+            description: |
+              This is a parameter that represents the unique identifier of the location for which you want to retrieve
+              services. It allows you to specify the location by its UUID, and the endpoint will return the services
+              available at that particular location.
+          category_uuid:
+            type: string
+            description: |
+              This is an optional parameter that allows you to filter services by category. You can specify the
+              category_uuid to narrow down the results to services within a specific category. To retrieve services that are
+              not assigned to any category, use category_uuid=none.
+          staffer_uuid:
+            type: string
+            description: |
+              An optional parameter that further filters the services by a specific staffer. By providing a staffer_uuid,
+              you can retrieve only those services that the specified staffer is eligible to perform.
+        required:
+          - location_uuid
+    - id: GET /locations/{location_uuid}/staffer-categories
+      title: Get Staffer Categories
+      read-only: true
+      description: |
+        This endpoint is used to retrieve a list of categories associated with staffers at a specific location. It
+        provides information about each category, including its name.
+      input-schema:
+        type: object
+        properties:
+          location_uuid:
+            type: string
+            description: |
+              This is a parameter that represents the unique identifier of the location for which you want to retrieve
+              categories associated with staffers. It allows you to specify the location by its UUID, and the endpoint will
+              return the categories linked to staffers at that particular location.
+        required:
+          - location_uuid
+    - id: GET /locations/{location_uuid}/staffers
+      title: Get Staffers
+      read-only: true
+      description: |
+        This endpoint is used to retrieve a list of staffers working at a specific location. It provides information
+        about each staffer, including their first name, last name, position, description, and avatar (if available).
+      input-schema:
+        type: object
+        properties:
+          location_uuid:
+            type: string
+            description: |
+              This is a parameter that represents the unique identifier of the location for which you want to retrieve a
+              list of staffers. It allows you to specify the location by its UUID, and the endpoint will return the staffers
+              associated with that particular location.
+        required:
+          - location_uuid
+    - id: GET /locations/{location_uuid}/time-slots
+      title: Get available time slots
+      read-only: true
+      description: |
+        This endpoint retrieves available time slots for appointments at a specific location, given the selected
+        service and staff member within a specified date range. It provides detailed information about each date,
+        including available slots with start and end times, the quantity available for booking, and pricing details,
+        as well as any booking intervals that might exist.
+      input-schema:
+        type: object
+        properties:
+          location_uuid:
+            type: string
+            description: |
+              This parameter is the unique identifier of the location for which available time slots are being requested. It
+              is used to specify the location by its UUID.
+          service_uuid:
+            type: string
+            description: A required parameter that specifies the UUID of the service for which the appointment slots are needed.
+          staffer_uuid:
+            type: string
+            description: |
+              The UUID of the staff member whose time slots you need. Omit it to get the slots of any staff member who
+              performs the service.
+          range_start:
+            type: string
+            description: This parameter defines the start date of the range from which you want to retrieve available time slots.
+          range_end:
+            type: string
+            description: This parameter sets the end date of the range for the time slot query.
+          timezone:
+            type: string
+            description: |
+              Represents the timezone identifier for the client's local timezone. Used to adjust the time slots to the
+              client's local time.
+        required:
+          - location_uuid
+          - service_uuid
+          - range_start
+          - range_end
+    - id: POST /locations/{location_uuid}/time-slots/cart
+      title: Get cart (multi-service) time slots
+      read-only: false
+      description: |
+        This endpoint returns available time slots for a **multi-service** ("cart") booking at a location. Because
+        several services ride in a services array, it is a POST with a JSON body rather than a GET with query strings.
+        Each slot's total duration is the sum of the selected services' durations, and the slot price is their
+        combined price.
+      input-schema:
+        type: object
+        properties:
+          location_uuid:
+            type: string
+            description: The UUID of the location to search.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - location_uuid
+    - id: POST /locations/{location_uuid}/time-slots/cart/next
+      title: Get cart (multi-service) next slot
+      read-only: false
+      description: |
+        This endpoint returns the nearest available date for a **multi-service** ("cart") booking at a location. Like
+        the cart calendar, the services ride in a services array, so it is a POST with a JSON body.
+      input-schema:
+        type: object
+        properties:
+          location_uuid:
+            type: string
+            description: The UUID of the location to search.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - location_uuid
+    - id: GET /locations/{location_uuid}/time-slots/next
+      title: Get next available slots
+      read-only: true
+      description: Get next available slots
+      input-schema:
+        type: object
+        properties:
+          location_uuid:
+            type: string
+            description: |
+              This parameter signifies the unique identifier of the location from which you wish to query the next available
+              time slots.
+          service_uuid:
+            type: string
+            description: The UUID of the service for which time slot availability is being requested.
+          staffer_uuid:
+            type: string
+            description: |
+              This parameter represents the individual staff member's UUID for whom the time slot availability is being
+              checked.
+          timezone:
+            type: string
+            description: |
+              Represents the timezone identifier for the client's local timezone. Used to adjust the time slots to the
+              client's local time.
+        required:
+          - location_uuid
+          - service_uuid
+    - id: GET /orders
+      title: List POS orders
+      read-only: true
+      description: |
+        This endpoint returns the workspace's point-of-sale (POS) orders, newest first, paginated. Only POS orders are
+        returned - appointment (booking) orders are excluded. Monetary values are integers in minor units (e.g.
+        cents).
+      input-schema:
+        type: object
+        properties:
+          per_page:
+            type: integer
+            description: Number of items per page (alias of limit), maximum 100. Defaults to 15.
+          status:
+            type: string
+            description: Filter by status - one of open, paid, cancelled, refunded.
+          location_uuid:
+            type: string
+            description: Filter by branch.
+          staffer_uuid:
+            type: string
+            description: Filter by the staff member who made the sale.
+          customer_uuid:
+            type: string
+            description: Filter by customer.
+          created_at_from:
+            type: string
+            description: Inclusive lower bound on creation time, UTC ISO 8601 (YYYY-MM-DDTHH:MM:SSZ).
+          created_at_to:
+            type: string
+            description: Inclusive upper bound on creation time, UTC ISO 8601.
+    - id: POST /orders
+      title: Create POS order
+      read-only: false
+      description: |
+        This endpoint creates a POS draft order (status open). The receipt is attributed to the required order-level
+        staffer_uuid, who must hold the access-pos permission. Per-line staffer_uuid is optional and defaults to the
+        order-level seller. At least one of goods / services / vouchers is required. Payment is handled separately by
+        Pay order.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /orders/calculate
+      title: Calculate POS order
+      read-only: false
+      description: |
+        This endpoint previews the totals for a set of goods, services and vouchers without creating an order. It
+        returns the aggregate invoice breakdown. All amounts are integers in minor units.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /orders/{order_uuid}
+      title: Get POS order
+      read-only: true
+      description: |
+        This endpoint retrieves a single POS order by UUID. An order that is not a POS order in the workspace returns
+        404.
+      input-schema:
+        type: object
+        properties:
+          order_uuid:
+            type: string
+            description: The unique identifier of the order to retrieve.
+        required:
+          - order_uuid
+    - id: POST /orders/{order_uuid}/pay
+      title: Pay POS order
+      read-only: false
+      description: |
+        This endpoint settles an open POS order against a cash/card payment account. The account must belong to the
+        order's branch. payment_method is derived from the account, so it is not part of the payload.
+      input-schema:
+        type: object
+        properties:
+          order_uuid:
+            type: string
+            description: The unique identifier of the order to pay.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - order_uuid
+    - id: POST /orders/{order_uuid}/refund
+      title: Refund POS order
+      read-only: false
+      description: |
+        This endpoint refunds (reverts) a paid POS order - it voids the invoice and reverses the sale. The request
+        takes no body. An order that is not paid, or has already been reverted, returns 409. Right after Pay order the
+        payment may still be processing: the refund then returns 409 too, retry in a few seconds.
+      input-schema:
+        type: object
+        properties:
+          order_uuid:
+            type: string
+            description: The unique identifier of the paid order to refund.
+        required:
+          - order_uuid
+    - id: GET /ping
+      title: Check the connection
+      read-only: true
+      description: Answers pong when the API key and the workspace are valid.
+    - id: POST /services
+      title: Create service
+      read-only: false
+      description: |
+        This endpoint creates a service in the workspace. Only the core service fields are supported (price_type is
+        always base). Omitting location_uuids attaches the service to all workspace locations; omitting staffer_uuids
+        attaches it to all bookable staff.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /services/{service_uuid}
+      title: Get service
+      read-only: true
+      description: |
+        This endpoint retrieves a single service by UUID, including services that are not live. A service that does
+        not belong to the workspace returns 404.
+      input-schema:
+        type: object
+        properties:
+          service_uuid:
+            type: string
+            description: The unique identifier of the service to retrieve.
+        required:
+          - service_uuid
+    - id: PUT /services/{service_uuid}
+      title: Update service
+      read-only: false
+      description: |
+        This endpoint updates a service's core fields. Send the same field set as create. If location_uuids /
+        staffer_uuids are present they are re-synced; if omitted, the existing attachments are left unchanged.
+      input-schema:
+        type: object
+        properties:
+          service_uuid:
+            type: string
+            description: The unique identifier of the service to update.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - service_uuid
+    - id: POST /staffers/{staffer_uuid}/blocked-spots
+      title: Block staffer calendar
+      read-only: false
+      description: |
+        This endpoint blocks a time range on a staff member's calendar at a given location (e.g. a break or time off).
+        Blocked ranges are excluded from time-slot search and booking. starts_at / ends_at are UTC and stored exactly
+        as sent (no timezone shift).
+      input-schema:
+        type: object
+        properties:
+          staffer_uuid:
+            type: string
+            description: The UUID of the staff member whose calendar is blocked.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - staffer_uuid
+    - id: GET /voucher-templates
+      title: List voucher templates
+      read-only: true
+      description: |
+        This endpoint returns the workspace's voucher templates, paginated. A voucher template is the sellable
+        definition (title, price/value, and what it applies to); issued vouchers are a separate concept. cost is the
+        customer-facing purchase price.
+      input-schema:
+        type: object
+        properties:
+          per_page:
+            type: integer
+            description: Number of items per page (alias of limit), maximum 100. Defaults to 15.
+    - id: POST /voucher-templates
+      title: Create voucher template
+      read-only: false
+      description: |
+        This endpoint creates a voucher template. At least one of service_uuids / good_uuids must be present. An empty
+        array means "all"; omitting the key means "not applicable". Omitting branch_uuids (or sending ) means all
+        branches.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /voucher-templates/{template_uuid}
+      title: Get voucher template
+      read-only: true
+      description: |
+        This endpoint retrieves a single voucher template by UUID. A template that does not belong to the workspace
+        returns 404.
+      input-schema:
+        type: object
+        properties:
+          template_uuid:
+            type: string
+            description: The unique identifier of the voucher template to retrieve.
+        required:
+          - template_uuid
+    - id: PUT /voucher-templates/{template_uuid}
+      title: Update voucher template
+      read-only: false
+      description: |
+        This endpoint updates a voucher template. It uses PATCH semantics - only the fields present in the body are
+        changed; omitted fields are kept.
+      input-schema:
+        type: object
+        properties:
+          template_uuid:
+            type: string
+            description: The unique identifier of the voucher template to update.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - template_uuid
+    - id: GET /workspace
+      title: Get Workspace
+      read-only: true
+      description: |
+        This endpoint retrieves details about a specific workspace. It provides key information including the
+        workspace's name, slug, and description, along with various settings and configurations.
+  x-operations-source: https://raw.githubusercontent.com/easyweek/api-documentation/master/openapi/easyweek-public-api.json

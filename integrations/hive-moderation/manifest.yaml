@@ -1,0 +1,133 @@
+vendor:
+  name: hive
+  description: 'Hive. Category: dev-tools.'
+
+provider:
+  name: hive-moderation
+  auth-type: api-key
+  description: |
+    The Hive API, authenticated with a project API key sent in the Authorization header. Alpha: written
+    from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.thehive.ai/api
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API Key
+        description: Project API key from the Hive dashboard. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: Authorization
+      value: token ${ref.api-key}
+  docs: https://docs.thehive.ai/reference/authentication
+  x-categories:
+    - dev-tools
+  x-maturity: alpha
+  scopes:
+    - id: task.write
+      title: Change task
+      description: Create, change and delete operations on task.
+      operations:
+        - POST /v2/task/sync
+        - POST /v2/task/async
+    - id: task.read
+      title: Read task
+      description: Read-only operations on task.
+      operations:
+        - GET /v1/task
+    - id: stream.read
+      title: Read stream
+      description: Read-only operations on stream.
+      operations:
+        - GET /v2/stream/active
+  operations:
+    - id: POST /v2/task/sync
+      title: Submit a task and wait for the result
+      read-only: false
+      description: |
+        Sends a file link or raw text to the project and keeps the request open until the analysis result
+        comes back. Best for low-latency, steady traffic.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+            properties:
+              url:
+                type: string
+                description: Public link to the media file to analyze. Send only one of url, text_data or media.
+              text_data:
+                type: string
+                description: Raw text to analyze. Send only one of url, text_data or media.
+        required:
+          - body
+    - id: POST /v2/task/async
+      title: Submit a task for later results
+      read-only: false
+      description: |
+        Queues a file link or raw text for analysis and returns a task ID at once. The result is delivered
+        to the callback address or read later with the task summary call.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+            properties:
+              url:
+                type: string
+                description: Public link to the media file to analyze. Send only one of url, text_data or media.
+              text_data:
+                type: string
+                description: Raw text to analyze. Send only one of url, text_data or media.
+              callback_url:
+                type: string
+                description: Address that receives the finished result.
+        required:
+          - body
+    - id: GET /v1/task
+      title: Get a task summary
+      read-only: true
+      description: |
+        Returns the result of a task, or an in-progress message when it is still running.
+      input-schema:
+        type: object
+        properties:
+          task_id:
+            type: string
+            description: Unique ID of the task.
+          frame_offset:
+            type: integer
+            description: First frame to return, for long video or audio.
+          frame_limit:
+            type: integer
+            description: Maximum number of frames to return. Default 1000.
+        required:
+          - task_id
+    - id: GET /v2/stream/active
+      title: Get stream status
+      read-only: true
+      description: |
+        Returns the status of the live streams allocated to the project. Streams must be enabled by Hive
+        first.
+  x-operations-source: https://docs.thehive.ai/llms.txt
