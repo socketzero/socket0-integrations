@@ -1,0 +1,416 @@
+vendor:
+  name: metriport
+  description: 'Metriport. Category: healthcare.'
+
+provider:
+  name: metriport
+  auth-type: api-key
+  description: |
+    The Metriport Medical API, authenticated with an API key.
+    Alpha: written from the vendor public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.metriport.com/medical/v1
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API Key
+        description: API key from the Developers page of your Metriport dashboard. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: X-API-Key
+      value: ${ref.api-key}
+  docs: https://docs.metriport.com/medical-api/api-reference
+  x-categories:
+    - healthcare
+  x-maturity: alpha
+  scopes:
+    - id: facility.read
+      title: Read facilities
+      description: Read-only operations on facilities.
+      operations:
+        - GET /facility
+        - GET /facility/{id}
+    - id: facility.write
+      title: Change facilities
+      description: Create, change and delete operations on facilities.
+      operations:
+        - POST /facility
+        - PUT /facility/{id}
+        - DELETE /facility/{id}
+    - id: patient.read
+      title: Read patients
+      description: Read-only operations on patients.
+      operations:
+        - GET /patient
+        - GET /patient/{id}
+        - GET /patient/{patientId}/medical-record
+        - GET /patient/{patientId}/medical-record-status
+        - GET /patient/{patientId}/consolidated/query
+        - GET /patient/{patientId}/consolidated/query/{requestId}
+        - GET /patient/{id}/consolidated/count
+    - id: patient.write
+      title: Change patients
+      description: Create, change and delete operations on patients.
+      operations:
+        - POST /patient
+        - PUT /patient/{id}
+        - DELETE /patient/{id}
+        - POST /patient/match
+        - POST /patient/{id}/consolidated/query
+        - PUT /patient/{id}/consolidated
+    - id: document.read
+      title: Read documents
+      description: Read-only operations on documents.
+      operations:
+        - GET /document/query
+        - GET /document
+        - GET /document/download-url
+    - id: document.write
+      title: Change documents
+      description: Create, change and delete operations on documents.
+      operations:
+        - POST /document/query
+        - POST /document/upload
+        - POST /document/download-url/bulk
+  operations:
+    - id: GET /facility
+      title: List facilities
+      read-only: true
+      description: List the facilities created under your organization.
+    - id: POST /facility
+      title: Create a facility
+      read-only: false
+      description: Create a facility where patients receive care.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: Request body as described in the Metriport reference.
+    - id: GET /facility/{id}
+      title: Get a facility
+      read-only: true
+      description: Get one facility by its ID.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: PUT /facility/{id}
+      title: Update a facility
+      read-only: false
+      description: Update an existing facility.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+          body:
+            type: object
+            description: Request body as described in the Metriport reference.
+        required:
+          - id
+    - id: DELETE /facility/{id}
+      title: Delete a facility
+      read-only: false
+      description: Delete a facility; fails when patients are still linked to it.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: GET /patient
+      title: List patients
+      read-only: true
+      description: List patients, optionally for one facility.
+      input-schema:
+        type: object
+        properties:
+          facilityId:
+            type: string
+            description: Facility ID.
+    - id: POST /patient
+      title: Create a patient
+      read-only: false
+      description: Create a patient at a facility.
+      input-schema:
+        type: object
+        properties:
+          facilityId:
+            type: string
+            description: Facility ID.
+          body:
+            type: object
+            description: Request body as described in the Metriport reference.
+        required:
+          - facilityId
+    - id: GET /patient/{id}
+      title: Get a patient
+      read-only: true
+      description: Get one patient by its ID.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Patient ID.
+        required:
+          - id
+    - id: PUT /patient/{id}
+      title: Update a patient
+      read-only: false
+      description: Update a patient record.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Patient ID.
+          facilityId:
+            type: string
+            description: Facility ID.
+          body:
+            type: object
+            description: Request body as described in the Metriport reference.
+        required:
+          - id
+    - id: DELETE /patient/{id}
+      title: Delete a patient
+      read-only: false
+      description: Remove a patient.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Patient ID.
+          facilityId:
+            type: string
+            description: Facility ID.
+        required:
+          - id
+    - id: POST /patient/match
+      title: Match a patient
+      read-only: false
+      description: Check whether a patient described in the body already exists.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: Request body as described in the Metriport reference.
+    - id: GET /patient/{patientId}/medical-record
+      title: Get medical record summary
+      read-only: true
+      description: Get a link to the patient medical record summary.
+      input-schema:
+        type: object
+        properties:
+          patientId:
+            type: string
+          conversionType:
+            type: string
+            enum:
+              - html
+              - pdf
+            description: Output format.
+        required:
+          - patientId
+          - conversionType
+    - id: GET /patient/{patientId}/medical-record-status
+      title: Get medical record summary status
+      read-only: true
+      description: Check whether the medical record summary has been built.
+      input-schema:
+        type: object
+        properties:
+          patientId:
+            type: string
+        required:
+          - patientId
+    - id: POST /patient/{id}/consolidated/query
+      title: Start a consolidated data query
+      read-only: false
+      description: Start building the consolidated FHIR data of a patient.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Patient ID.
+          body:
+            type: object
+            description: Request body as described in the Metriport reference.
+        required:
+          - id
+    - id: GET /patient/{patientId}/consolidated/query
+      title: Get consolidated query status
+      read-only: true
+      description: Get the status of consolidated data queries of a patient.
+      input-schema:
+        type: object
+        properties:
+          patientId:
+            type: string
+        required:
+          - patientId
+    - id: GET /patient/{patientId}/consolidated/query/{requestId}
+      title: Get one consolidated query status
+      read-only: true
+      description: Get the status of one consolidated data query.
+      input-schema:
+        type: object
+        properties:
+          patientId:
+            type: string
+          requestId:
+            type: string
+        required:
+          - patientId
+          - requestId
+    - id: PUT /patient/{id}/consolidated
+      title: Upload consolidated data
+      read-only: false
+      description: Store patient data from a FHIR bundle.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Patient ID.
+          body:
+            type: object
+            description: Request body as described in the Metriport reference.
+        required:
+          - id
+    - id: GET /patient/{id}/consolidated/count
+      title: Count patient data
+      read-only: true
+      description: Count patient resources by type.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Patient ID.
+        required:
+          - id
+    - id: POST /document/query
+      title: Start a document query
+      read-only: false
+      description: Start looking up documents of a patient across networks.
+      input-schema:
+        type: object
+        properties:
+          patientId:
+            type: string
+            description: Patient ID.
+          facilityId:
+            type: string
+            description: Facility ID.
+          body:
+            type: object
+            description: Request body as described in the Metriport reference.
+        required:
+          - patientId
+    - id: GET /document/query
+      title: Get document query status
+      read-only: true
+      description: Get the status of the document query of a patient.
+      input-schema:
+        type: object
+        properties:
+          patientId:
+            type: string
+            description: Patient ID.
+        required:
+          - patientId
+    - id: GET /document
+      title: List documents
+      read-only: true
+      description: List the documents available for a patient.
+      input-schema:
+        type: object
+        properties:
+          patientId:
+            type: string
+            description: Patient ID.
+          dateFrom:
+            type: string
+            description: Start date, YYYY-MM-DD.
+          dateTo:
+            type: string
+            description: End date, YYYY-MM-DD.
+          content:
+            type: string
+            description: Text to search for, at least 3 characters.
+        required:
+          - patientId
+    - id: GET /document/download-url
+      title: Get a document download URL
+      read-only: true
+      description: Get a link to download a document by file name.
+      input-schema:
+        type: object
+        properties:
+          fileName:
+            type: string
+          conversionType:
+            type: string
+            enum:
+              - html
+              - pdf
+            description: Output format.
+        required:
+          - fileName
+    - id: POST /document/upload
+      title: Upload a document
+      read-only: false
+      description: Get a link for uploading a document for a patient.
+      input-schema:
+        type: object
+        properties:
+          patientId:
+            type: string
+            description: Patient ID.
+          body:
+            type: object
+            description: Request body as described in the Metriport reference.
+        required:
+          - patientId
+    - id: POST /document/download-url/bulk
+      title: Start bulk document links
+      read-only: false
+      description: Start building download links for many documents.
+      input-schema:
+        type: object
+        properties:
+          patientId:
+            type: string
+            description: Patient ID.
+        required:
+          - patientId
+  x-operations-source: https://docs.metriport.com/llms.txt
