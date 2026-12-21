@@ -17,14 +17,14 @@ TIMEOUT = 10
 
 def public_https(url: str) -> bool:
     """True when the URL is https and every address its host resolves to is a global (public) one."""
-    parts = urlsplit(url)
-    if parts.scheme != "https" or not parts.hostname:
-        return False
     try:
+        parts = urlsplit(url)
+        if parts.scheme != "https" or not parts.hostname:
+            return False
         infos = socket.getaddrinfo(parts.hostname, parts.port or 443, proto=socket.IPPROTO_TCP)
-    except OSError:
+        addresses = {ipaddress.ip_address(info[4][0].split("%")[0]) for info in infos}
+    except (OSError, ValueError, UnicodeError):  # fail closed on any address it cannot read
         return False
-    addresses = {ipaddress.ip_address(info[4][0].split("%")[0]) for info in infos}
     return bool(addresses) and all(a.is_global for a in addresses)
 
 

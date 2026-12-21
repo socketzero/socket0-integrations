@@ -56,6 +56,6 @@ def test_check_refuses_a_wrong_size_or_non_png(tmp_path):
 def test_fetch_refuses_non_public_or_plain_http_addresses():
     from importers.logos.fetch import fetch, public_https
     for url in ("https://127.0.0.1/x.png", "https://169.254.169.254/latest", "https://10.0.0.1/", "https://[::1]/",
-                "http://example.com/", "https://localhost/favicon.ico"):
+                "http://example.com/", "https://localhost/favicon.ico", "https://example.com:99999/", "https://[bad/"):
         assert not public_https(url), url
         assert fetch(url) is None
