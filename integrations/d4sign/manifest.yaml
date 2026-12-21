@@ -1,0 +1,571 @@
+vendor:
+  name: d4sign
+  description: 'D4Sign. Category: legal.'
+
+provider:
+  name: d4sign
+  auth-type: api-key
+  description: |
+    The D4Sign API for electronic signature, authenticated with an API token and a crypt key sent as query
+    parameters. Alpha: written from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - token-api
+      - crypt-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://secure.d4sign.com.br/api/v1
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      token-api:
+        type: string
+        title: Token API
+        description: The tokenAPI value from the Dev API menu of your D4Sign account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+      crypt-key:
+        type: string
+        title: Crypt key
+        description: The cryptKey value from the Dev API menu of your D4Sign account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 2
+  filters:
+    - type: set
+      in: query
+      name: tokenAPI
+      value: ${ref.token-api}
+    - type: set
+      in: query
+      name: cryptKey
+      value: ${ref.crypt-key}
+  docs: https://docapi.d4sign.com.br/v2.0
+  x-categories:
+    - legal
+  x-maturity: alpha
+  scopes:
+    - id: account.read
+      title: Read account
+      description: Read-only operations on account.
+      operations:
+        - GET /account/balance
+    - id: safes.read
+      title: Read safes and folders
+      description: Read-only operations on safes and folders.
+      operations:
+        - GET /safes
+        - GET /folders/{UUID-SAFE}/find
+    - id: safes.write
+      title: Change safes and folders
+      description: Create, change and delete operations on safes and folders.
+      operations:
+        - POST /folders/{UUID-SAFE}/create
+        - POST /folders/{UUID-SAFE}/rename
+    - id: documents.read
+      title: Read documents
+      description: Read-only operations on documents.
+      operations:
+        - GET /documents
+        - GET /documents/{UUID-DOCUMENT}
+        - GET /documents/{UUID-DOCUMENT}/dimensions
+        - GET /documents/{ID-FASE}/status
+        - GET /documents/{UUID-SAFE}/safe
+        - GET /documents/{UUID-SAFE}/safe/{UUID-FOLDER}
+        - GET /documents/{uuid-main-document}/listslaves
+        - GET /documents/{uuid_documento}/powerformresponses
+        - GET /documents/{UUID-DOCUMENT}/listpins
+    - id: documents.write
+      title: Change documents
+      description: Create, change and delete operations on documents.
+      operations:
+        - POST /documents/{UUID-SAFE}/uploadbinary
+        - POST /documents/{UUID-DOC-MASTER}/uploadslavebinary
+        - POST /documents/{UUID-DOCUMENT}/cancel
+        - POST /documents/{UUID-DOCUMENT}/download
+        - POST /documents/{UUID-DOCUMENT}/generate-document-view
+        - POST /documents/{UUID-DOCUMENT}/sendtosigner
+        - POST /documents/{UUID-DOCUMENT}/resend
+        - POST /documents/{UUID-DOCUMENT}/createlist
+        - POST /documents/{UUID-DOCUMENT}/addpins
+        - POST /batches
+    - id: signers.read
+      title: Read signers and signature groups
+      description: Read-only operations on signers and signature groups.
+      operations:
+        - GET /documents/{UUID-DOCUMENT}/list
+        - GET /groups/{UUID-SAFE}
+        - GET /groups/{UUID-COFRE}/groupdetails/{UUID-GROUP}
+        - GET /documents/{UUID-DOCUMENT}/signaturelink/{ID_LINKASSINATURA}
+    - id: signers.write
+      title: Change signers and signature groups
+      description: Create, change and delete operations on signers and signature groups.
+      operations:
+        - POST /documents/{UUID-DOCUMENT}/changeemail
+        - POST /documents/{UUID-DOCUMENT}/removeemaillist
+  operations:
+    - id: GET /account/balance
+      title: Get account balance
+      read-only: true
+      description: Return the account credit, the count of sent documents and the used balance.
+    - id: GET /safes
+      title: List safes
+      read-only: true
+      description: List every safe (vault) in the account.
+    - id: GET /folders/{UUID-SAFE}/find
+      title: List folders of a safe
+      read-only: true
+      description: List the folders inside one safe.
+      input-schema:
+        type: object
+        properties:
+          UUID-SAFE:
+            type: string
+            description: Safe identifier.
+        required:
+          - UUID-SAFE
+    - id: POST /folders/{UUID-SAFE}/create
+      title: Create a folder
+      read-only: false
+      description: Create a folder, or a subfolder when a parent folder is given.
+      input-schema:
+        type: object
+        properties:
+          UUID-SAFE:
+            type: string
+            description: Safe identifier.
+          folder_name:
+            type: string
+            description: Name of the new folder.
+          uuid_folder:
+            type: string
+            description: Parent folder identifier.
+        required:
+          - UUID-SAFE
+          - folder_name
+    - id: POST /folders/{UUID-SAFE}/rename
+      title: Rename a folder
+      read-only: false
+      description: Rename a folder or subfolder.
+      input-schema:
+        type: object
+        properties:
+          UUID-SAFE:
+            type: string
+            description: Safe identifier.
+          folder_name:
+            type: string
+            description: New folder name.
+          uuid_folder:
+            type: string
+            description: Folder identifier.
+        required:
+          - UUID-SAFE
+          - folder_name
+          - uuid_folder
+    - id: GET /documents
+      title: List documents
+      read-only: true
+      description: List documents in the account, one page at a time.
+      input-schema:
+        type: object
+        properties:
+          pg:
+            type: integer
+            description: Page number, starting at 1.
+    - id: GET /documents/{UUID-DOCUMENT}
+      title: Get a document
+      read-only: true
+      description: Return the details of one document.
+      input-schema:
+        type: object
+        properties:
+          UUID-DOCUMENT:
+            type: string
+            description: Document identifier.
+        required:
+          - UUID-DOCUMENT
+    - id: GET /documents/{UUID-DOCUMENT}/dimensions
+      title: Get page dimensions
+      read-only: true
+      description: Return the width and height of each page of a document.
+      input-schema:
+        type: object
+        properties:
+          UUID-DOCUMENT:
+            type: string
+            description: Document identifier.
+        required:
+          - UUID-DOCUMENT
+    - id: GET /documents/{ID-FASE}/status
+      title: List documents by phase
+      read-only: true
+      description: List documents that are in one workflow phase, numbered 1 to 7.
+      input-schema:
+        type: object
+        properties:
+          ID-FASE:
+            type: string
+            description: Phase number from 1 to 7.
+          pg:
+            type: integer
+            description: Page number, starting at 1.
+        required:
+          - ID-FASE
+    - id: GET /documents/{UUID-SAFE}/safe
+      title: List documents in a safe
+      read-only: true
+      description: List the documents stored in one safe, one page at a time.
+      input-schema:
+        type: object
+        properties:
+          UUID-SAFE:
+            type: string
+            description: Safe identifier.
+          pg:
+            type: integer
+            description: Page number, starting at 1.
+        required:
+          - UUID-SAFE
+    - id: GET /documents/{UUID-SAFE}/safe/{UUID-FOLDER}
+      title: List documents in a folder
+      read-only: true
+      description: List the documents stored in one folder of a safe.
+      input-schema:
+        type: object
+        properties:
+          UUID-SAFE:
+            type: string
+            description: Safe identifier.
+          UUID-FOLDER:
+            type: string
+            description: Folder identifier.
+          pg:
+            type: integer
+            description: Page number, starting at 1.
+        required:
+          - UUID-SAFE
+          - UUID-FOLDER
+    - id: GET /documents/{uuid-main-document}/listslaves
+      title: List attachments
+      read-only: true
+      description: List the attachments linked to a main document.
+      input-schema:
+        type: object
+        properties:
+          uuid-main-document:
+            type: string
+            description: Main document identifier.
+        required:
+          - uuid-main-document
+    - id: GET /documents/{uuid_documento}/powerformresponses
+      title: List Power Form responses
+      read-only: true
+      description: List the responses collected through a Power Form document.
+      input-schema:
+        type: object
+        properties:
+          uuid_documento:
+            type: string
+            description: Document identifier.
+        required:
+          - uuid_documento
+    - id: GET /documents/{UUID-DOCUMENT}/listpins
+      title: List signature pins
+      read-only: true
+      description: List the signature pins on a document with their coordinates.
+      input-schema:
+        type: object
+        properties:
+          UUID-DOCUMENT:
+            type: string
+            description: Document identifier.
+        required:
+          - UUID-DOCUMENT
+    - id: POST /documents/{UUID-SAFE}/uploadbinary
+      title: Upload a document as base64
+      read-only: false
+      description: Upload a main document into a safe, sent as base64 text.
+      input-schema:
+        type: object
+        properties:
+          UUID-SAFE:
+            type: string
+            description: Safe identifier.
+          base64_binary_file:
+            type: string
+            description: Document content encoded in base64.
+          mime_type:
+            type: string
+            description: Media type of the file.
+          name:
+            type: string
+            description: File name.
+          uuid_folder:
+            type: string
+            description: Target folder identifier.
+        required:
+          - UUID-SAFE
+          - base64_binary_file
+          - mime_type
+          - name
+    - id: POST /documents/{UUID-DOC-MASTER}/uploadslavebinary
+      title: Upload an attachment as base64
+      read-only: false
+      description: Upload an attachment to a main document, sent as base64 text.
+      input-schema:
+        type: object
+        properties:
+          UUID-DOC-MASTER:
+            type: string
+            description: Main document identifier.
+          base64_binary_file:
+            type: string
+            description: Attachment content encoded in base64.
+          mime_type:
+            type: string
+            description: Media type of the file.
+          name:
+            type: string
+            description: File name.
+        required:
+          - UUID-DOC-MASTER
+          - base64_binary_file
+          - mime_type
+          - name
+    - id: POST /documents/{UUID-DOCUMENT}/cancel
+      title: Cancel a document
+      read-only: false
+      description: Cancel a document that is out for signature.
+      input-schema:
+        type: object
+        properties:
+          UUID-DOCUMENT:
+            type: string
+            description: Document identifier.
+          comment:
+            type: string
+            description: Reason for the cancellation.
+        required:
+          - UUID-DOCUMENT
+    - id: POST /documents/{UUID-DOCUMENT}/download
+      title: Get a download link
+      read-only: false
+      description: Get a temporary link to download the document, or its content encoded in base64.
+      input-schema:
+        type: object
+        properties:
+          UUID-DOCUMENT:
+            type: string
+            description: Document identifier.
+          type:
+            type: string
+            description: Format, for example PDF or ZIP.
+          language:
+            type: string
+            description: Language of the certificate page.
+        required:
+          - UUID-DOCUMENT
+    - id: POST /documents/{UUID-DOCUMENT}/generate-document-view
+      title: Generate a viewing link
+      read-only: false
+      description: Create temporary links to view a document. They expire after five minutes.
+      input-schema:
+        type: object
+        properties:
+          UUID-DOCUMENT:
+            type: string
+            description: Document identifier.
+        required:
+          - UUID-DOCUMENT
+    - id: POST /documents/{UUID-DOCUMENT}/sendtosigner
+      title: Send for signature
+      read-only: false
+      description: Send a document to its registered signers.
+      input-schema:
+        type: object
+        properties:
+          UUID-DOCUMENT:
+            type: string
+            description: Document identifier.
+          message:
+            type: string
+            description: Message shown to signers.
+          workflow:
+            type: string
+            description: Signing order setting.
+          skip_email:
+            type: string
+            description: Set to 1 to skip the email notice.
+        required:
+          - UUID-DOCUMENT
+    - id: POST /documents/{UUID-DOCUMENT}/resend
+      title: Resend a signature link
+      read-only: false
+      description: Send the signature link again to one signer.
+      input-schema:
+        type: object
+        properties:
+          UUID-DOCUMENT:
+            type: string
+            description: Document identifier.
+          email:
+            type: string
+            description: Email address of the signer.
+          key_signer:
+            type: string
+            description: Signer key.
+        required:
+          - UUID-DOCUMENT
+          - email
+    - id: POST /documents/{UUID-DOCUMENT}/createlist
+      title: Register signers
+      read-only: false
+      description: Register the signers of a document.
+      input-schema:
+        type: object
+        properties:
+          UUID-DOCUMENT:
+            type: string
+            description: Document identifier.
+          signers:
+            type: array
+            description: List of signer entries with email, act and foreign settings.
+        required:
+          - UUID-DOCUMENT
+          - signers
+    - id: POST /documents/{UUID-DOCUMENT}/addpins
+      title: Add a signature pin
+      read-only: false
+      description: Place a signature pin at a position on a document.
+      input-schema:
+        type: object
+        properties:
+          UUID-DOCUMENT:
+            type: string
+            description: Document identifier.
+          pins:
+            type: array
+            description: List of pins with signer email, page and position.
+        required:
+          - UUID-DOCUMENT
+          - pins
+    - id: GET /documents/{UUID-DOCUMENT}/list
+      title: List signers
+      read-only: true
+      description: List all signers of a document.
+      input-schema:
+        type: object
+        properties:
+          UUID-DOCUMENT:
+            type: string
+            description: Document identifier.
+        required:
+          - UUID-DOCUMENT
+    - id: GET /groups/{UUID-SAFE}
+      title: List signature groups
+      read-only: true
+      description: List the signature groups of a safe.
+      input-schema:
+        type: object
+        properties:
+          UUID-SAFE:
+            type: string
+            description: Safe identifier.
+        required:
+          - UUID-SAFE
+    - id: GET /groups/{UUID-COFRE}/groupdetails/{UUID-GROUP}
+      title: Get a signature group
+      read-only: true
+      description: Return the details of one signature group.
+      input-schema:
+        type: object
+        properties:
+          UUID-COFRE:
+            type: string
+            description: Safe identifier.
+          UUID-GROUP:
+            type: string
+            description: Group identifier.
+        required:
+          - UUID-COFRE
+          - UUID-GROUP
+    - id: GET /documents/{UUID-DOCUMENT}/signaturelink/{ID_LINKASSINATURA}
+      title: Get a signature link
+      read-only: true
+      description: Return the signing link of one signer. Available only after the document is sent.
+      input-schema:
+        type: object
+        properties:
+          UUID-DOCUMENT:
+            type: string
+            description: Document identifier.
+          ID_LINKASSINATURA:
+            type: string
+            description: Signature link identifier.
+        required:
+          - UUID-DOCUMENT
+          - ID_LINKASSINATURA
+    - id: POST /documents/{UUID-DOCUMENT}/changeemail
+      title: Change a signer email
+      read-only: false
+      description: Change the email or WhatsApp number of a signer.
+      input-schema:
+        type: object
+        properties:
+          UUID-DOCUMENT:
+            type: string
+            description: Document identifier.
+          email:
+            type: string
+            description: Current signer email.
+          email_new:
+            type: string
+            description: New signer email.
+        required:
+          - UUID-DOCUMENT
+          - email
+          - email_new
+    - id: POST /documents/{UUID-DOCUMENT}/removeemaillist
+      title: Remove a signer
+      read-only: false
+      description: Remove one signer from a document.
+      input-schema:
+        type: object
+        properties:
+          UUID-DOCUMENT:
+            type: string
+            description: Document identifier.
+          email-signer:
+            type: string
+            description: Email address of the signer to remove.
+          key-signer:
+            type: string
+            description: Signer key.
+        required:
+          - UUID-DOCUMENT
+          - email-signer
+    - id: POST /batches
+      title: Create a batch
+      read-only: false
+      description: Group up to 25 documents into a batch.
+      input-schema:
+        type: object
+        properties:
+          keys:
+            type: array
+            description: Document identifiers to include.
+        required:
+          - keys
+  x-operations-source: https://docapi.d4sign.com.br/v2.0
