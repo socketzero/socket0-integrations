@@ -40,3 +40,599 @@ version:
       value: ${ref.api-key}
   docs: https://templatefox.com/docs/api-reference
   x-maturity: alpha
+  scopes:
+    - id: account.read
+      title: Read account
+      description: Read-only operations on account.
+      operations:
+        - GET /v1/account
+        - GET /v1/account/transactions
+    - id: agent.write
+      title: Change agent
+      description: Create, change and delete operations on agent.
+      operations:
+        - POST /v1/agent/templates
+        - POST /v1/agent/templates/{template_id}/revise
+    - id: agent.read
+      title: Read agent
+      description: Read-only operations on agent.
+      operations:
+        - GET /v1/agent/jobs/{job_id}
+    - id: image.write
+      title: Change image
+      description: Create, change and delete operations on image.
+      operations:
+        - POST /v1/image/create
+    - id: integrations.write
+      title: Change integrations
+      description: Create, change and delete operations on integrations.
+      operations:
+        - POST /v1/integrations/s3
+        - DELETE /v1/integrations/s3
+        - POST /v1/integrations/s3/test
+    - id: pdf.write
+      title: Change pdf
+      description: Create, change and delete operations on pdf.
+      operations:
+        - POST /v1/pdf/create
+    - id: pdf-async.write
+      title: Change pdf async
+      description: Create, change and delete operations on pdf async.
+      operations:
+        - POST /v1/pdf/create-async
+    - id: pdf-async.read
+      title: Read pdf async
+      description: Read-only operations on pdf async.
+      operations:
+        - GET /v1/pdf/jobs/{job_id}
+        - GET /v1/pdf/jobs
+    - id: pdf-tools.write
+      title: Change pdf tools
+      description: Create, change and delete operations on pdf tools.
+      operations:
+        - POST /v1/pdf-tools/merge
+        - POST /v1/pdf-tools/extract-pages
+        - POST /v1/pdf-tools/rotate
+    - id: templates.write
+      title: Change templates
+      description: Create, change and delete operations on templates.
+      operations:
+        - POST /v1/templates/{template_id}/versions
+        - PATCH /v1/templates/{template_id}/versions/{version_number}
+        - DELETE /v1/templates/{template_id}/versions/{version_number}
+    - id: templates.read
+      title: Read templates
+      description: Read-only operations on templates.
+      operations:
+        - GET /v1/templates
+        - GET /v1/templates/{template_id}/fields
+        - GET /v1/templates/{template_id}/layers
+        - GET /v1/templates/{template_id}/versions
+    - id: integrations-credentials.read
+      title: Read integrations credentials
+      description: Read keys, tokens or secrets of integrations. Grant with care.
+      operations:
+        - GET /v1/integrations/s3
+  operations:
+    - id: POST /v1/pdf/create
+      title: Generate PDF from template
+      read-only: false
+      description: |
+        Generate a PDF from a saved template with dynamic data.
+
+        Authentication:** API Key required (x-api-key header)
+
+        Request Body
+
+        Field Type Required Description ------------------------------------ template_id string ✅ Yes Template short
+        ID (12 characters) data object ✅ Yes Key-value data to render in template export_type string No url (default)
+        or binary expiration integer No URL expiration in seconds (60-604800, default: 86400)
+
+        Export Types - url (default): PDF is uploaded to CDN, returns JSON with URL - binary: Returns raw PDF bytes
+        directly
+
+        Credits:** 1 credit deducted per successful generation.
+
+        Rate Limits:** 60 requests/min (free), 120 requests/min (paid). Headers included in response.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /v1/image/create
+      title: Generate image from template
+      read-only: false
+      description: |
+        Generate an image (PNG, JPEG or WebP) from an image template.
+
+        Authentication:** API Key required (x-api-key header)
+
+        Request Body
+
+        Field Type Required Description ------------------------------------ template_id string ✅ Yes Template short
+        ID (12 characters) modifications array No Modify elements by layer name (see below) format string No png
+        (default), jpeg or webp width integer No Output width in pixels (defaults to the template's native width)
+        export_type string No url (default) or binary
+
+        Modifications
+
+        Each modification targets a layer by the name you set in the editor's Layers panel:
+
+        Property Description ----------------------- name Layer name to modify (required) text Replace the layer's
+        text image_url Set the layer's image (src for images, background-image otherwise) color Text color background
+        Background color hidden Hide (true) or show (false) the layer
+
+        Unknown layer names are skipped and listed in the response warnings. A name that matches several layers is
+        applied to all of them.
+
+        Export Types - url (default): image is uploaded to CDN, returns JSON with URL - binary: returns raw image
+        bytes directly
+
+        Note:** This endpoint only accepts image templates. Use /v1/pdf/create for PDF templates.
+
+        Credits:** 1 credit deducted per successful generation.
+
+        Rate Limits:** 60 requests/min (free), 120 requests/min (paid). Headers included in response.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /v1/pdf/create-async
+      title: Generate PDF asynchronously
+      read-only: false
+      description: |
+        Queue a PDF generation job for async processing.
+
+        Authentication:** API Key required (x-api-key header)
+
+        How It Works
+
+        Submit a job with template and data 2. Receive a job_id immediately 3. Poll /v1/pdf/status/job_id for
+        completion 4. Optionally receive a webhook notification
+
+        When to Use Async
+
+        Use async generation when: - Processing large documents or batches - You can't wait for synchronous response -
+        You want webhook notifications
+
+        Webhooks
+
+        If webhook_url is provided, we'll POST to it when the job completes or fails:
+
+        json
+
+        "event": "pdf.completed", "job_id": "...", "status": "completed", "result": "url": " "filename": "invoice.pdf"
+
+        Webhooks include HMAC-SHA256 signature in X-TemplateFox-Signature header if you provide a webhook_secret.
+
+        Credits:** 1 credit deducted immediately (refunded if job fails permanently).
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v1/pdf/jobs/{job_id}
+      title: Get PDF job status
+      read-only: true
+      description: |
+        Get the current status of an async PDF generation job.
+
+        Authentication:** API Key required (x-api-key header)
+
+        Status Values
+
+        Status Description --------------------- pending Job is queued, waiting to be processed processing Job is
+        being processed completed PDF generated successfully failed Job failed (check error_message)
+
+        Polling Recommendations
+
+        Poll every 1-2 seconds for small documents - Poll every 5-10 seconds for large documents - Consider using
+        webhooks instead of polling
+      input-schema:
+        type: object
+        properties:
+          job_id:
+            type: string
+            description: Async job ID (UUID returned by the create-async endpoint)
+        required:
+          - job_id
+    - id: GET /v1/pdf/jobs
+      title: List PDF jobs
+      read-only: true
+      description: |
+        List async PDF generation jobs for your team.
+
+        Authentication:** API Key required (x-api-key header)
+
+        Supports pagination and filtering by status.
+      input-schema:
+        type: object
+        properties:
+          limit:
+            type: integer
+            description: Maximum number of results to return
+          offset:
+            type: integer
+            description: Number of results to skip (for pagination)
+          status:
+            type: string
+            description: Filter jobs by status
+    - id: POST /v1/pdf-tools/merge
+      title: Merge PDFs
+      read-only: false
+      description: |
+        Concatenate 2 or more PDFs into a single PDF, in the order provided. Each input PDF is supplied as either an
+        HTTPS URL or a base64 string.
+
+        Credits:** 1 credit per call.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /v1/pdf-tools/extract-pages
+      title: Extract pages from a PDF
+      read-only: false
+      description: |
+        Return a single PDF containing only the selected pages of the input, in the order specified. Replaces the need
+        for splitting + reassembling client-side.
+
+        Pages syntax:** 1-indexed, comma-separated. Supports ranges (1-3) and singles (5). Order is preserved: 5,1,3
+        outputs those 3 pages in that order.
+
+        Credits:** 1 credit per call.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /v1/pdf-tools/rotate
+      title: Rotate pages of a PDF
+      read-only: false
+      description: |
+        Rotate every page by the same angle (rotation), or apply a per-page rotation map (page_rotations). Rotations
+        are cumulative with the page's existing rotation. Allowed angles: 0, 90, 180, 270.
+
+        Credits:** 1 credit per call.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v1/templates
+      title: List templates
+      read-only: true
+      description: |
+        List all templates for the authenticated user.
+
+        Authentication:** API Key required (x-api-key header) or JWT token
+
+        Usage:** This endpoint is designed for no-code tools (Zapier, Make, n8n) to populate template selection
+        dropdowns.
+
+        No credits consumed:** This is a read-only endpoint.
+
+        Rate Limits:** 60 requests/min (free), 120 requests/min (paid). Headers included in response.
+      input-schema:
+        type: object
+        properties:
+          kind:
+            type: string
+            description: 'Filter by product kind: pdf or image'
+    - id: GET /v1/templates/{template_id}/fields
+      title: Get template fields
+      read-only: true
+      description: |
+        Get the dynamic fields for a template.
+
+        Authentication:** API Key required (x-api-key header) or JWT token
+
+        Usage:** This endpoint is designed for no-code tool integrations (Zapier, Make.com). It returns an array of
+        field definitions used to dynamically generate input forms.
+
+        Response format:** Array of field objects with: key, label, type, required, optional helpText, and optional
+        spec (for array fields).
+
+        Field types:** - string: Text input - integer: Integer number - number: Decimal number - boolean: True/False
+        checkbox - array: Array of items with nested spec defining item structure
+
+        Array fields:** When a field is an array of objects, the response includes a spec array defining the structure
+        of each item (name, label, type for each nested field).
+
+        No credits consumed:** This is a read-only endpoint.
+
+        Rate Limits:** 60 requests/min (free), 120 requests/min (paid). Headers included in response.
+      input-schema:
+        type: object
+        properties:
+          template_id:
+            type: string
+            description: Template short ID (12 characters)
+        required:
+          - template_id
+    - id: GET /v1/templates/{template_id}/layers
+      title: Get template layers
+      read-only: true
+      description: |
+        List the addressable layers of a template.
+
+        Authentication:** API Key required (x-api-key header) or JWT token
+
+        Usage:** The image API (/v1/image/create) targets elements by layer name via its modifications array. This
+        endpoint returns every named layer of the template — the counterpart of /fields for variables — so a caller
+        (or an agent) can discover what is modifiable without opening the editor.
+
+        The reserved background layer** is always present: every image template has a background slot, whether it is
+        an explicit element or the page itself.
+
+        No credits consumed:** This is a read-only endpoint.
+
+        Rate Limits:** 60 requests/min (free), 120 requests/min (paid). Headers included in response.
+      input-schema:
+        type: object
+        properties:
+          template_id:
+            type: string
+            description: Template short ID (12 characters)
+        required:
+          - template_id
+    - id: GET /v1/templates/{template_id}/versions
+      title: List template versions
+      read-only: true
+      description: List all snapshot versions for a template (excludes the working draft).
+      input-schema:
+        type: object
+        properties:
+          template_id:
+            type: string
+            description: Template short ID (12 characters)
+        required:
+          - template_id
+    - id: POST /v1/templates/{template_id}/versions
+      title: Create a version snapshot
+      read-only: false
+      description: Create an immutable snapshot of the current template draft.
+      input-schema:
+        type: object
+        properties:
+          template_id:
+            type: string
+            description: Template short ID (12 characters)
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - template_id
+    - id: PATCH /v1/templates/{template_id}/versions/{version_number}
+      title: Update a version
+      read-only: false
+      description: Update a version's tag or description.
+      input-schema:
+        type: object
+        properties:
+          template_id:
+            type: string
+            description: Template short ID
+          version_number:
+            type: integer
+            description: Version number to update
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - template_id
+          - version_number
+    - id: DELETE /v1/templates/{template_id}/versions/{version_number}
+      title: Delete a version
+      read-only: false
+      description: Delete a specific version snapshot.
+      input-schema:
+        type: object
+        properties:
+          template_id:
+            type: string
+            description: Template short ID
+          version_number:
+            type: integer
+            description: Version number to delete
+        required:
+          - template_id
+          - version_number
+    - id: GET /v1/account
+      title: Get account info
+      read-only: true
+      description: |
+        Get account information including remaining credits.
+
+        Authentication:** API Key required (x-api-key header) or JWT token
+
+        Usage:** Check credit balance before performing operations.
+
+        No credits consumed:** This is a read-only endpoint.
+
+        Rate Limits:** 60 requests/min (free), 120 requests/min (paid). Headers included in response.
+    - id: GET /v1/account/transactions
+      title: List transactions
+      read-only: true
+      description: |
+        List transaction history for the authenticated user.
+
+        Authentication:** API Key required (x-api-key header) or JWT token
+
+        Pagination:** Use limit and offset query parameters.
+
+        Transaction types:** - PDFGEN: PDF generation (consumes credits) - REFUND: Credit refund (on failed
+        generation) - PURCHASE: Credit purchase - BONUS: Bonus credits
+
+        Credits field:** - Positive value = credits consumed - Negative value = credits added
+
+        No credits consumed:** This is a read-only endpoint.
+
+        Rate Limits:** 60 requests/min (free), 120 requests/min (paid). Headers included in response.
+      input-schema:
+        type: object
+        properties:
+          limit:
+            type: integer
+            description: Number of records to return
+          offset:
+            type: integer
+            description: Number of records to skip
+    - id: GET /v1/integrations/s3
+      title: Get S3 configuration
+      read-only: true
+      description: |
+        Get current S3 storage configuration.
+
+        Authentication:** API Key required (x-api-key header)
+
+        Usage:** Retrieve your S3 integration settings. Secret access key is masked for security.
+
+        Returns 404** if S3 is not configured.
+
+        No credits consumed:** This is a read-only endpoint.
+
+        Rate Limits:** 60 requests/min (free), 120 requests/min (paid). Headers included in response.
+    - id: POST /v1/integrations/s3
+      title: Save S3 configuration
+      read-only: false
+      description: |
+        Save or update S3-compatible storage configuration.
+
+        Authentication:** API Key required (x-api-key header)
+
+        Usage:** Configure your S3-compatible storage to receive generated PDFs directly in your own bucket instead of
+        the default CDN.
+
+        Supported providers:** - Amazon S3 - DigitalOcean Spaces - Cloudflare R2 - MinIO - Any S3-compatible storage
+
+        Secret key behavior:** - For new configuration: secret_access_key is required - For updates: Omit
+        secret_access_key to keep existing value
+
+        No credits consumed:** This is a configuration endpoint.
+
+        Rate Limits:** 60 requests/min (free), 120 requests/min (paid). Headers included in response.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: DELETE /v1/integrations/s3
+      title: Delete S3 configuration
+      read-only: false
+      description: |
+        Delete S3 storage configuration.
+
+        Authentication:** API Key required (x-api-key header)
+
+        Usage:** Remove your S3 integration. Generated PDFs will use the default CDN storage after deletion.
+
+        Warning:** This action is irreversible. You'll need to reconfigure S3 to use it again.
+
+        No credits consumed:** This is a configuration endpoint.
+
+        Rate Limits:** 60 requests/min (free), 120 requests/min (paid). Headers included in response.
+    - id: POST /v1/integrations/s3/test
+      title: Test S3 connection
+      read-only: false
+      description: |
+        Test S3 connection with stored credentials.
+
+        Authentication:** API Key required (x-api-key header)
+
+        Usage:** Verify your S3 configuration is working correctly. The test will: 1. Connect to the endpoint 2.
+        Verify bucket access 3. Check write permissions by uploading a small test file
+
+        Prerequisite:** S3 must be configured first using POST /v1/integrations/s3
+
+        No credits consumed:** This is a diagnostic endpoint.
+
+        Rate Limits:** 60 requests/min (free), 120 requests/min (paid). Headers included in response.
+    - id: POST /v1/agent/templates
+      title: Create a template with the authoring agent
+      read-only: false
+      description: |
+        Describe the image template you want; the TemplateFox agent authors it for you — valid HTML that renders
+        deterministically AND stays editable in the visual editor, with every layer named and drivable through
+        /v1/image/create modifications.
+
+        The job is asynchronous: poll GET /v1/agent/jobs/job_id. When completed, the response always includes a
+        **preview_url** (rendered PNG) plus the template_id. Iterate with POST /v1/agent/templates/template_id/revise.
+
+        Authentication:** API Key required (x-api-key header)
+
+        Credits
+
+        Creation costs **25 credits**, deducted when the job is queued and fully refunded if the job fails.
+
+        Canvas
+
+        Pass a preset (instagram-square, instagram-story, og-image, twitter-card, pinterest-pin, square-512) or
+        explicit width + height in px.
+
+        Rate Limits
+
+        Standard rate limits apply (60 req/min free, 120 req/min paid).
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /v1/agent/templates/{template_id}/revise
+      title: Revise a template with the authoring agent
+      read-only: false
+      description: |
+        Send natural-language feedback on an existing image template; the agent revises the draft while keeping layer
+        names stable. Asynchronous — poll GET /v1/agent/jobs/job_id; the completed job always includes a fresh
+        **preview_url**.
+
+        Authentication:** API Key required (x-api-key header)
+
+        Credits
+
+        A revision costs **10 credits**, deducted when the job is queued and fully refunded if the job fails.
+      input-schema:
+        type: object
+        properties:
+          template_id:
+            type: string
+            description: Template short ID (12 characters)
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - template_id
+    - id: GET /v1/agent/jobs/{job_id}
+      title: Get authoring-agent job status
+      read-only: true
+      description: |
+        Poll the status of an authoring-agent job.
+
+        Authentication:** API Key required (x-api-key header)
+
+        Status Values
+
+        Status Description --------------------- pending Job is queued processing The agent is authoring (typically
+        30s-3min) completed Done — template_id and preview_url are set failed Job failed (see error_message); credits
+        were refunded
+
+        Poll every 2-5 seconds. A job stuck in processing for more than 10 minutes is failed automatically and its
+        credits refunded.
+      input-schema:
+        type: object
+        properties:
+          job_id:
+            type: string
+            description: Job UUID
+        required:
+          - job_id
+  x-operations-source: https://api.templatefox.com/openapi.json
