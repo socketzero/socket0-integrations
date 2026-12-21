@@ -1,0 +1,145 @@
+vendor:
+  name: toodledo
+  description: 'Toodledo. Category: productivity.'
+
+provider:
+  name: toodledo
+  auth-type: oauth2
+  description: |
+    The Toodledo API v3, authenticated with an OAuth 2.0 access token from the authorization-code flow.
+    Alpha: written from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.toodledo.com/3
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      access-token:
+        type: string
+        title: Access token
+        description: Written by the authorization flow, never typed. The relay presents it on every call.
+        x-sealed: true
+        x-scope: edge
+        x-source: oauth
+      refresh-token:
+        type: string
+        title: Refresh token
+        description: 'Broker scope: never compiled into a bundle. Used only to renew the access token.'
+        x-sealed: true
+        x-scope: broker
+        x-source: oauth
+      expires-at:
+        type: integer
+        title: Access token expiry
+        description: 'UNIX seconds. Not secret: the relay reads it to decide when to renew.'
+        x-sealed: false
+        x-scope: edge
+        x-source: oauth
+  filters:
+    - type: set
+      in: query
+      name: access_token
+      value: ${ref.access-token}
+  authorization-url: https://api.toodledo.com/3/account/authorize.php
+  token-url: https://api.toodledo.com/3/account/token.php
+  token-auth-method: client_secret_basic
+  default-scopes:
+    - basic
+    - tasks
+    - write
+  docs: https://api.toodledo.com/3
+  x-categories:
+    - productivity
+  x-maturity: alpha
+  scopes:
+    - id: tasks.read
+      title: Read tasks
+      description: Read-only operations on tasks.
+      operations:
+        - GET /tasks/get.php
+        - GET /tasks/deleted.php
+    - id: tasks.write
+      title: Change tasks
+      description: Create, change and delete operations on tasks.
+      operations:
+        - POST /tasks/add.php
+        - POST /tasks/edit.php
+        - POST /tasks/delete.php
+  operations:
+    - id: GET /tasks/get.php
+      title: Get tasks
+      read-only: true
+      description: |
+        Get tasks, optionally filtered by modification time, completion state or id, with paging.
+      input-schema:
+        type: object
+        properties:
+          after:
+            type: string
+          before:
+            type: string
+          comp:
+            type: string
+          id:
+            type: string
+          start:
+            type: string
+          num:
+            type: string
+          fields:
+            type: string
+    - id: GET /tasks/deleted.php
+      title: Get deleted tasks
+      read-only: true
+      description: |
+        List tasks deleted after a given time, for syncing.
+      input-schema:
+        type: object
+        properties:
+          after:
+            type: string
+            description: GMT timestamp.
+    - id: POST /tasks/add.php
+      title: Add tasks
+      read-only: false
+      description: |
+        Add up to 50 tasks. Each task needs a title.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: 'Form fields: tasks (JSON array, each with a title) and optional fields.'
+    - id: POST /tasks/edit.php
+      title: Edit tasks
+      read-only: false
+      description: |
+        Edit up to 50 tasks. Each task needs its id.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: 'Form fields: tasks (JSON array, each with an id), optional fields and reschedule.'
+    - id: POST /tasks/delete.php
+      title: Delete tasks
+      read-only: false
+      description: |
+        Delete up to 50 tasks by id.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: 'Form field: tasks (JSON array of task ids).'
+  x-operations-source: https://api.toodledo.com/3/tasks/index.php

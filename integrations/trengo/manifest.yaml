@@ -1,0 +1,268 @@
+vendor:
+  name: trengo
+  description: 'Trengo. Category: communication.'
+
+provider:
+  name: trengo
+  auth-type: api-key
+  description: |
+    The Trengo API, authenticated with a personal API token sent as a Bearer token. Alpha: written from the vendor's
+    public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://app.trengo.com/api/v2
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API token
+        description: Personal API token from Settings, Integrations, Rest API in Trengo. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: authorization
+      value: Bearer ${ref.api-key}
+  docs: https://developers.trengo.com/reference/authentication
+  x-categories:
+    - communication
+    - support
+  x-maturity: alpha
+  scopes:
+    - id: tickets.read
+      title: Read tickets
+      description: Read-only operations on tickets and their messages.
+      operations:
+        - GET /tickets
+        - GET /tickets/{ticket_id}
+        - GET /tickets/{ticket_id}/messages
+    - id: tickets.write
+      title: Change tickets
+      description: Create, assign, close and reply to tickets.
+      operations:
+        - POST /tickets
+        - POST /tickets/{ticket_id}/assign
+        - POST /tickets/{ticket_id}/close
+        - POST /tickets/{ticket_id}/messages
+    - id: contacts.read
+      title: Read contacts
+      description: Read-only operations on contacts.
+      operations:
+        - GET /contacts
+        - GET /contacts/{id}
+    - id: contacts.write
+      title: Change contacts
+      description: Create, update and delete contacts.
+      operations:
+        - POST /channels/{channel_id}/contacts
+        - PUT /contacts/{id}
+        - DELETE /contacts/{id}
+  operations:
+    - id: GET /tickets
+      title: List tickets
+      read-only: true
+      description: List tickets, newest first, with optional filters by status, contact, last message type and update time.
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: string
+            description: Page number. Defaults to 1.
+          status:
+            type: string
+            description: One of OPEN, ASSIGNED, CLOSED or INVALID.
+          contact_id:
+            type: integer
+          last_message_type:
+            type: string
+            description: INBOUND or OUTBOUND.
+          sort:
+            type: string
+            description: Defaults to -date. Use date for oldest first.
+          updated_at_gt:
+            type: string
+            description: Only tickets updated after this date-time.
+    - id: GET /tickets/{ticket_id}
+      title: Get a ticket
+      read-only: true
+      description: Get one ticket by its id.
+      input-schema:
+        type: object
+        properties:
+          ticket_id:
+            type: integer
+        required:
+          - ticket_id
+    - id: GET /tickets/{ticket_id}/messages
+      title: List messages of a ticket
+      read-only: true
+      description: List the messages of one ticket, one page at a time.
+      input-schema:
+        type: object
+        properties:
+          ticket_id:
+            type: integer
+          page:
+            type: integer
+        required:
+          - ticket_id
+    - id: POST /tickets
+      title: Create a ticket
+      read-only: false
+      description: Create a ticket for a contact on a channel.
+      input-schema:
+        type: object
+        properties:
+          channel_id:
+            type: integer
+          contact_id:
+            type: string
+          subject:
+            type: string
+        required:
+          - channel_id
+          - contact_id
+    - id: POST /tickets/{ticket_id}/assign
+      title: Assign a ticket
+      read-only: false
+      description: Assign a ticket to a user or a team. Send user_id for type user, or team_id for type team.
+      input-schema:
+        type: object
+        properties:
+          ticket_id:
+            type: integer
+          type:
+            type: string
+            description: team or user.
+          user_id:
+            type: integer
+          team_id:
+            type: integer
+          note:
+            type: string
+        required:
+          - ticket_id
+          - type
+    - id: POST /tickets/{ticket_id}/close
+      title: Close a ticket
+      read-only: false
+      description: Close a ticket, optionally with a ticket result.
+      input-schema:
+        type: object
+        properties:
+          ticket_id:
+            type: integer
+          ticket_result_id:
+            type: integer
+        required:
+          - ticket_id
+    - id: POST /tickets/{ticket_id}/messages
+      title: Send a message on a ticket
+      read-only: false
+      description: Send a reply on a ticket, or add an internal note. An email message may contain HTML.
+      input-schema:
+        type: object
+        properties:
+          ticket_id:
+            type: integer
+          message:
+            type: string
+          internal_note:
+            type: boolean
+          subject:
+            type: string
+            description: Email only.
+          attachment_ids:
+            type: array
+            items:
+              type: integer
+        required:
+          - ticket_id
+          - message
+    - id: GET /contacts
+      title: List contacts
+      read-only: true
+      description: List contacts, or search them by email, phone number or name.
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: string
+          term:
+            type: string
+            description: Search term.
+    - id: GET /contacts/{id}
+      title: Get a contact
+      read-only: true
+      description: Get one contact by its id.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+          include:
+            type: string
+            description: Use notes to include the contact notes.
+        required:
+          - id
+    - id: POST /channels/{channel_id}/contacts
+      title: Create a contact
+      read-only: false
+      description: Create a contact on a channel. When the identifier already exists, the existing contact is returned.
+      input-schema:
+        type: object
+        properties:
+          channel_id:
+            type: integer
+          identifier:
+            type: string
+            description: Email address or phone number, depending on the channel.
+          name:
+            type: string
+        required:
+          - channel_id
+          - identifier
+    - id: PUT /contacts/{id}
+      title: Update a contact
+      read-only: false
+      description: Change the name or the contact groups of a contact.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+          name:
+            type: string
+          contact_group_ids:
+            type: array
+            items:
+              type: integer
+        required:
+          - id
+    - id: DELETE /contacts/{id}
+      title: Delete a contact
+      read-only: false
+      description: Delete a contact by its id.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+        required:
+          - id
+  x-operations-source: https://developers.trengo.com/reference/list-all-tickets
