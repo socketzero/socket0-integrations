@@ -14,6 +14,7 @@ import yaml
 
 from importers.nango.base_address import base_address
 from importers.nango.catalog import load_providers
+from importers.nango.categories import catalog_categories
 from importers.nango.manifest_builder import build_manifest
 from importers.nango.naming import slug, vendor_name
 from importers.nango.prose import plain_name, vendor_description
@@ -52,9 +53,11 @@ def main() -> int:
     for key, entry in providers.items():
         members[vendor_of(key, entry)].append(key)
     vendors = {}
+    vendor_categories: dict[str, tuple] = {}
     for vendor, keys in members.items():
         lead = min(keys, key=lambda k: (len(k), k))
         categories = [c for k in sorted(keys) for c in (providers[k].get("categories") or [])]
+        vendor_categories[vendor] = tuple(catalog_categories(categories))
         vendors[vendor] = {"name": vendor,
                            "description": vendor_description(plain_name(str(providers[lead].get("display_name") or lead)), categories)}
 
@@ -71,7 +74,8 @@ def main() -> int:
             names_seen.add(name)
             if hand_written(folder):
                 raise Unsupported("hand-written-manifest-exists")
-            manifest = build_manifest(key, name, entry, vendors[vendor_of(key, entry)], docs_dir)
+            vendor = vendor_of(key, entry)
+            manifest = build_manifest(key, name, entry, vendors[vendor], docs_dir, vendor_categories[vendor])
         except Unsupported as reason:
             skipped.append((key, str(reason), entry.get("auth_mode")))
             continue

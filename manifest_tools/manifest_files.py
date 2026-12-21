@@ -10,6 +10,9 @@ def manifest_files() -> list[Path]:
     return sorted(INTEGRATIONS.glob("*/manifest.yaml"))
 
 
+ALLOWED_FILES = ("manifest.yaml", "logo.png")
+
+
 def stray_files() -> list[Path]:
-    """Anything under integrations/ that is not integrations/<name>/manifest.yaml."""
-    return sorted(p for p in INTEGRATIONS.rglob("*") if p.is_file() and not (p.name == "manifest.yaml" and p.parent.parent == INTEGRATIONS))
+    """Anything under integrations/ that is not integrations/<name>/manifest.yaml or integrations/<name>/logo.png."""
+    return sorted(p for p in INTEGRATIONS.rglob("*") if p.is_file() and not (p.name in ALLOWED_FILES and p.parent.parent == INTEGRATIONS))
