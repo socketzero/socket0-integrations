@@ -1,0 +1,474 @@
+vendor:
+  name: chatwork
+  description: 'Chatwork. Category: communication.'
+
+provider:
+  name: chatwork
+  auth-type: api-key
+  description: |
+    The Chatwork API v2, authenticated with a personal API token. Alpha: written from the vendor's public docs,
+    not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-token
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.chatwork.com/v2
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-token:
+        type: string
+        title: API token
+        description: API token of your Chatwork account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: x-chatworktoken
+      value: ${ref.api-token}
+  docs: https://developer.chatwork.com/reference
+  x-categories:
+    - communication
+    - productivity
+  x-maturity: alpha
+  scopes:
+    - id: account.read
+      title: Read account
+      description: Read-only operations on account.
+      operations:
+        - GET /me
+        - GET /my/status
+    - id: tasks.read
+      title: Read tasks
+      description: Read-only operations on tasks.
+      operations:
+        - GET /my/tasks
+        - GET /rooms/{room_id}/tasks
+        - GET /rooms/{room_id}/tasks/{task_id}
+    - id: contacts.read
+      title: Read contacts
+      description: Read-only operations on contacts.
+      operations:
+        - GET /contacts
+        - GET /incoming_requests
+    - id: rooms.read
+      title: Read rooms
+      description: Read-only operations on rooms.
+      operations:
+        - GET /rooms
+        - GET /rooms/{room_id}
+        - GET /rooms/{room_id}/members
+    - id: rooms.write
+      title: Change rooms
+      description: Create, change and delete operations on rooms.
+      operations:
+        - POST /rooms
+        - PUT /rooms/{room_id}
+        - PUT /rooms/{room_id}/members
+    - id: messages.read
+      title: Read messages
+      description: Read-only operations on messages.
+      operations:
+        - GET /rooms/{room_id}/messages
+        - GET /rooms/{room_id}/messages/{message_id}
+    - id: messages.write
+      title: Change messages
+      description: Create, change and delete operations on messages.
+      operations:
+        - POST /rooms/{room_id}/messages
+        - PUT /rooms/{room_id}/messages/read
+        - PUT /rooms/{room_id}/messages/unread
+        - PUT /rooms/{room_id}/messages/{message_id}
+        - DELETE /rooms/{room_id}/messages/{message_id}
+    - id: tasks.write
+      title: Change tasks
+      description: Create, change and delete operations on tasks.
+      operations:
+        - POST /rooms/{room_id}/tasks
+        - PUT /rooms/{room_id}/tasks/{task_id}/status
+    - id: files.read
+      title: Read files
+      description: Read-only operations on files.
+      operations:
+        - GET /rooms/{room_id}/files
+        - GET /rooms/{room_id}/files/{file_id}
+    - id: contacts.write
+      title: Change contacts
+      description: Create, change and delete operations on contacts.
+      operations:
+        - PUT /incoming_requests/{request_id}
+        - DELETE /incoming_requests/{request_id}
+  operations:
+    - id: GET /me
+      title: Get my account
+      read-only: true
+      description: Return the profile of the account that owns the token.
+    - id: GET /my/status
+      title: Get my status
+      read-only: true
+      description: Return unread counts and task counts for the account.
+    - id: GET /my/tasks
+      title: List my tasks
+      read-only: true
+      description: List tasks assigned to the account.
+      input-schema:
+        type: object
+        properties:
+          assigned_by_account_id:
+            type: integer
+          status:
+            type: string
+            enum:
+              - open
+              - done
+    - id: GET /contacts
+      title: List contacts
+      read-only: true
+      description: List the contacts of the account.
+    - id: GET /rooms
+      title: List rooms
+      read-only: true
+      description: List the chat rooms the account takes part in.
+    - id: POST /rooms
+      title: Create a room
+      read-only: false
+      description: Create a new group chat room.
+      input-schema:
+        type: object
+        properties:
+          name:
+            type: string
+          description:
+            type: string
+          members_admin_ids:
+            type: string
+            description: Comma separated admin account ids.
+          members_member_ids:
+            type: string
+          members_readonly_ids:
+            type: string
+        required:
+          - name
+          - members_admin_ids
+    - id: GET /rooms/{room_id}
+      title: Get a room
+      read-only: true
+      description: Return details of one room.
+      input-schema:
+        type: object
+        properties:
+          room_id:
+            type: integer
+            description: Room identifier.
+        required:
+          - room_id
+    - id: PUT /rooms/{room_id}
+      title: Update a room
+      read-only: false
+      description: Change the name or description of a room.
+      input-schema:
+        type: object
+        properties:
+          room_id:
+            type: integer
+            description: Room identifier.
+          name:
+            type: string
+          description:
+            type: string
+        required:
+          - room_id
+    - id: GET /rooms/{room_id}/members
+      title: List room members
+      read-only: true
+      description: List the members of a room.
+      input-schema:
+        type: object
+        properties:
+          room_id:
+            type: integer
+            description: Room identifier.
+        required:
+          - room_id
+    - id: PUT /rooms/{room_id}/members
+      title: Update room members
+      read-only: false
+      description: Replace the member lists of a room.
+      input-schema:
+        type: object
+        properties:
+          room_id:
+            type: integer
+            description: Room identifier.
+          members_admin_ids:
+            type: string
+          members_member_ids:
+            type: string
+          members_readonly_ids:
+            type: string
+        required:
+          - room_id
+          - members_admin_ids
+    - id: GET /rooms/{room_id}/messages
+      title: List messages
+      read-only: true
+      description: List messages in a room.
+      input-schema:
+        type: object
+        properties:
+          room_id:
+            type: integer
+            description: Room identifier.
+          force:
+            type: integer
+            description: 1 forces the latest 100 messages.
+        required:
+          - room_id
+    - id: POST /rooms/{room_id}/messages
+      title: Post a message
+      read-only: false
+      description: Post a message to a room.
+      input-schema:
+        type: object
+        properties:
+          room_id:
+            type: integer
+            description: Room identifier.
+          body:
+            type: string
+          self_unread:
+            type: integer
+        required:
+          - room_id
+          - body
+    - id: PUT /rooms/{room_id}/messages/read
+      title: Mark messages read
+      read-only: false
+      description: Mark messages in a room as read.
+      input-schema:
+        type: object
+        properties:
+          room_id:
+            type: integer
+            description: Room identifier.
+          message_id:
+            type: string
+        required:
+          - room_id
+    - id: PUT /rooms/{room_id}/messages/unread
+      title: Mark messages unread
+      read-only: false
+      description: Mark messages in a room as unread from a given message.
+      input-schema:
+        type: object
+        properties:
+          room_id:
+            type: integer
+            description: Room identifier.
+          message_id:
+            type: string
+        required:
+          - room_id
+          - message_id
+    - id: GET /rooms/{room_id}/messages/{message_id}
+      title: Get a message
+      read-only: true
+      description: Return one message.
+      input-schema:
+        type: object
+        properties:
+          room_id:
+            type: integer
+            description: Room identifier.
+          message_id:
+            type: string
+        required:
+          - room_id
+          - message_id
+    - id: PUT /rooms/{room_id}/messages/{message_id}
+      title: Edit a message
+      read-only: false
+      description: Change the text of a message.
+      input-schema:
+        type: object
+        properties:
+          room_id:
+            type: integer
+            description: Room identifier.
+          message_id:
+            type: string
+          body:
+            type: string
+        required:
+          - room_id
+          - message_id
+          - body
+    - id: DELETE /rooms/{room_id}/messages/{message_id}
+      title: Delete a message
+      read-only: false
+      description: Delete a message.
+      input-schema:
+        type: object
+        properties:
+          room_id:
+            type: integer
+            description: Room identifier.
+          message_id:
+            type: string
+        required:
+          - room_id
+          - message_id
+    - id: GET /rooms/{room_id}/tasks
+      title: List room tasks
+      read-only: true
+      description: List tasks in a room.
+      input-schema:
+        type: object
+        properties:
+          room_id:
+            type: integer
+            description: Room identifier.
+          account_id:
+            type: integer
+          assigned_by_account_id:
+            type: integer
+          status:
+            type: string
+            enum:
+              - open
+              - done
+        required:
+          - room_id
+    - id: POST /rooms/{room_id}/tasks
+      title: Create a task
+      read-only: false
+      description: Create a task in a room.
+      input-schema:
+        type: object
+        properties:
+          room_id:
+            type: integer
+            description: Room identifier.
+          body:
+            type: string
+          to_ids:
+            type: string
+            description: Comma separated assignee ids.
+          limit:
+            type: integer
+          limit_type:
+            type: string
+            enum:
+              - none
+              - date
+              - time
+        required:
+          - room_id
+          - body
+          - to_ids
+    - id: GET /rooms/{room_id}/tasks/{task_id}
+      title: Get a task
+      read-only: true
+      description: Return one task.
+      input-schema:
+        type: object
+        properties:
+          room_id:
+            type: integer
+            description: Room identifier.
+          task_id:
+            type: integer
+        required:
+          - room_id
+          - task_id
+    - id: PUT /rooms/{room_id}/tasks/{task_id}/status
+      title: Set task status
+      read-only: false
+      description: Mark a task open or done.
+      input-schema:
+        type: object
+        properties:
+          room_id:
+            type: integer
+            description: Room identifier.
+          task_id:
+            type: integer
+          body:
+            type: string
+            enum:
+              - open
+              - done
+        required:
+          - room_id
+          - task_id
+          - body
+    - id: GET /rooms/{room_id}/files
+      title: List room files
+      read-only: true
+      description: List files shared in a room.
+      input-schema:
+        type: object
+        properties:
+          room_id:
+            type: integer
+            description: Room identifier.
+          account_id:
+            type: integer
+        required:
+          - room_id
+    - id: GET /rooms/{room_id}/files/{file_id}
+      title: Get a file
+      read-only: true
+      description: Return file details, optionally with a download link.
+      input-schema:
+        type: object
+        properties:
+          room_id:
+            type: integer
+            description: Room identifier.
+          file_id:
+            type: integer
+          create_download_url:
+            type: integer
+        required:
+          - room_id
+          - file_id
+    - id: GET /incoming_requests
+      title: List contact requests
+      read-only: true
+      description: List pending requests to become contacts.
+    - id: PUT /incoming_requests/{request_id}
+      title: Accept a contact request
+      read-only: false
+      description: Accept a pending contact request.
+      input-schema:
+        type: object
+        properties:
+          request_id:
+            type: integer
+        required:
+          - request_id
+    - id: DELETE /incoming_requests/{request_id}
+      title: Decline a contact request
+      read-only: false
+      description: Decline a pending contact request.
+      input-schema:
+        type: object
+        properties:
+          request_id:
+            type: integer
+        required:
+          - request_id
+  x-operations-source: https://developer.chatwork.com/llms.txt

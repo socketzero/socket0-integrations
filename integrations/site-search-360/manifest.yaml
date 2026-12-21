@@ -1,0 +1,142 @@
+vendor:
+  name: site-search-360
+  description: 'Site Search 360. Category: search.'
+
+provider:
+  name: site-search-360
+  auth-type: api-key
+  description: |
+    The Site Search 360 indexing and monitoring API, authenticated with an API key sent as the token query
+    parameter. Alpha: written from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.sitesearch360.com
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API key
+        description: The API key shown under Account, API Access in Site Search 360. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: query
+      name: token
+      value: ${ref.api-key}
+  docs: https://docs.sitesearch360.com/api
+  x-categories:
+    - search
+  x-maturity: alpha
+  scopes:
+    - id: index.read
+      title: Read the index
+      description: Read-only operations on the search index.
+      operations:
+        - GET /sites/indexStatus
+        - GET /sites/indexedContent
+    - id: index.write
+      title: Change the index
+      description: Add, change and remove pages in the search index.
+      operations:
+        - POST /index/documents
+        - DELETE /index/documents
+        - POST /sites/pageJson
+        - POST /sites/pagesJson
+  operations:
+    - id: GET /sites/indexStatus
+      title: Get the index status
+      read-only: true
+      description: Return the number of pages that are currently in the search index of the site.
+    - id: GET /sites/indexedContent
+      title: List indexed pages
+      read-only: true
+      description: List the pages in the index with their address, content type and status. Filter and page the list.
+      input-schema:
+        type: object
+        properties:
+          url:
+            type: string
+            description: Only return pages whose address contains this text.
+          contentType:
+            type: string
+            description: Only return pages of this content type, for example HTML or PDF.
+          status:
+            type: string
+            description: Only return pages with this index status, for example 200.
+          offset:
+            type: integer
+            description: Number of results to skip.
+          limit:
+            type: integer
+            description: Number of results to return.
+    - id: POST /index/documents
+      title: Index a page by address
+      read-only: false
+      description: Ask the service to fetch one page address and add it to the index.
+      input-schema:
+        type: object
+        properties:
+          url:
+            type: string
+            description: The full address of the page to index.
+        required:
+          - url
+    - id: DELETE /index/documents
+      title: Remove pages from the index
+      read-only: false
+      description: |
+        Remove one page from the index by its address, or every page whose address matches a regular expression. Give
+        exactly one of url and urlPattern.
+      input-schema:
+        type: object
+        properties:
+          url:
+            type: string
+            description: The full address of the page to remove.
+          urlPattern:
+            type: string
+            description: A regular expression. Every indexed address that matches it is removed.
+    - id: POST /sites/pageJson
+      title: Index one page from JSON
+      read-only: false
+      description: |
+        Add or replace one page in the index from a JSON body. Only the page address is required. Without a content
+        value the service downloads the page itself.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body with the page fields such as url, title, content and keywords.
+        required:
+          - body
+    - id: POST /sites/pagesJson
+      title: Index many pages from JSON
+      read-only: false
+      description: Add or replace up to 100 pages in the index in one call. The body holds a list of page objects.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: array
+            description: A list of up to 100 page objects, each with at least a url field.
+            items:
+              type: object
+        required:
+          - body
+  x-operations-source: https://docs.sitesearch360.com/api
