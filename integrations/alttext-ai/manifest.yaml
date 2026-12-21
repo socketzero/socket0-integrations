@@ -40,3 +40,381 @@ version:
       value: ${ref.api-key}
   docs: https://alttext.ai/apidocs
   x-maturity: alpha
+  scopes:
+    - id: account.write
+      title: Change account
+      description: Create, change and delete operations on account.
+      operations:
+        - PUT /v1/account
+    - id: account.read
+      title: Read account
+      description: Read-only operations on account.
+      operations:
+        - GET /v1/account
+    - id: api-keys.write
+      title: Change api keys
+      description: Create, change and delete operations on api keys.
+      operations:
+        - POST /v1/api_keys
+        - PATCH /v1/api_keys/{id}
+        - POST /v1/api_keys/{id}/rotation
+        - POST /v1/api_keys/{id}/revocation
+    - id: images.write
+      title: Change images
+      description: Create, change and delete operations on images.
+      operations:
+        - POST /v1/images
+        - PUT /v1/images/{asset_id}
+        - DELETE /v1/images/{asset_id}
+        - POST /v1/images/bulk_create
+        - POST /v1/images/page_scrape
+    - id: images.read
+      title: Read images
+      description: Read-only operations on images.
+      operations:
+        - GET /v1/images
+        - GET /v1/images/{asset_id}
+        - GET /v1/images/search
+    - id: api-keys-credentials.read
+      title: Read api keys credentials
+      description: Read keys, tokens or secrets of api keys. Grant with care.
+      operations:
+        - GET /v1/api_keys
+        - GET /v1/api_keys/{id}
+        - GET /v1/api_keys/{id}/history
+  operations:
+    - id: GET /v1/account
+      title: get-account
+      read-only: true
+      description: |
+        Get account settings. The response includes an api_key object describing the key that made the request: its
+        kind, name, origin, and whether it can_manage_keys.
+    - id: PUT /v1/account
+      title: update-account
+      read-only: false
+      description: Update settings of your account.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v1/api_keys
+      title: List API keys
+      read-only: true
+      description: |
+        Lists the account's site keys, oldest first, with cursor pagination. Needs a full-access key. Tokens are
+        included. The response is sent with Cache-Control: no-store.
+      input-schema:
+        type: object
+        properties:
+          status:
+            type: string
+            description: Which keys to list. Anything else returns 422 invalid_params.
+          q:
+            type: string
+            description: Only keys whose name contains this text, ignoring case.
+          after:
+            type: string
+            description: |
+              The next_cursor from the previous page. Cursors are opaque; one this API did not issue returns 422
+              invalid_params.
+          limit:
+            type: integer
+            description: How many results to return, from 1 to 100. Larger values are treated as 100.
+    - id: POST /v1/api_keys
+      title: Create an API key
+      read-only: false
+      description: |
+        Creates a site key and returns its token. Keys made through the API always have origin api. A key's kind can't
+        be set through the API: sending kind returns 422 invalid_params. Full-access keys are created in the dashboard
+        only.
+
+        An account can have up to 10,000 active site keys. Past that, creating returns 422 site_key_cap_reached. The
+        name of a connected integration, such as the Webflow Designer key or a connected Shopify store, is reserved:
+        422 reserved_name.
+
+        Send an Idempotency-Key header to retry safely.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v1/api_keys/{id}
+      title: Get an API key
+      read-only: true
+      description: |
+        Returns one key, including a revoked one. The token is in the response while the key is active, except to an
+        assistant connection without write access, which gets only token_hint and a 403 for reveal=true. Pass
+        reveal=true to record the read in the key's audit trail as a revealed event; use it when a person or tool is
+        deliberately showing the token. A revoked key has no token and records no event.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: The ID of the key.
+          reveal:
+            type: boolean
+            description: true records a revealed event for an active key.
+          detail:
+            type: string
+            description: full adds a usage object, the same report the dashboard shows.
+        required:
+          - id
+    - id: PATCH /v1/api_keys/{id}
+      title: Rename a key or change its limit
+      read-only: false
+      description: |
+        Changes name and usage_limit. Fields you leave out are unchanged; usage_limit: null removes the limit. A
+        revoked key can't be changed (409 key_revoked). Changes are recorded in the audit trail.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: The ID of the key.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: POST /v1/api_keys/{id}/rotation
+      title: Rotate a key's token
+      read-only: false
+      description: |
+        Issues a new token for the key. The old token stops working immediately. The key keeps its ID, name and limit.
+        If the key belongs to a Shopify, BigCommerce or WordPress Connect integration, the response includes
+        integration_warning: that integration stops working until it reconnects.
+
+        Send an Idempotency-Key header to retry safely.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: The ID of the key.
+        required:
+          - id
+    - id: POST /v1/api_keys/{id}/revocation
+      title: Revoke a key
+      read-only: false
+      description: |
+        Revokes the key. Its token stops working immediately and is deleted; requests that use it get 403
+        api_key_revoked. The key stays listable with status=revoked, along with its history. Revoking a revoked key
+        succeeds and changes nothing. If the key belongs to a Shopify, BigCommerce or WordPress Connect integration,
+        the response includes integration_warning: that integration stops working until it reconnects.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: The ID of the key.
+        required:
+          - id
+    - id: GET /v1/api_keys/{id}/history
+      title: Get a key's audit trail
+      read-only: true
+      description: |
+        Lists what happened to the key, newest first: creation, edits, rotations, revocation and token reveals, each
+        with who did it and the values that changed. A revoked key's history stays readable.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: The ID of the key.
+          after:
+            type: string
+            description: |
+              The next_cursor from the previous page. Cursors are opaque; one this API did not issue returns 422
+              invalid_params.
+          limit:
+            type: integer
+            description: How many results to return, from 1 to 100. Larger values are treated as 100.
+        required:
+          - id
+    - id: GET /v1/images
+      title: get-images
+      read-only: true
+      description: Get data about existing images. This request supports pagination using the 'page' and 'limit' parameters.
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+            description: Controls the page of results to be returned. Page values start with 1.
+          limit:
+            type: integer
+            description: Controls the number of results per page. Maximum 100.
+          url:
+            type: string
+            description: Filter for a specific image URL. Must be an exact match; no wildcards or regex (yet).
+    - id: POST /v1/images
+      title: create-image
+      read-only: false
+      description: |
+        Add an image and generate alt text.
+
+        There are two ways to add an image: - Adding an image **by URL**: - The URL to your image must be publicly
+        accessible. - Include the url field in your image JSON data. *DO NOT* include the raw field. - Adding an image
+        by **sending a base64-encoded binary file**: - Use this method when your image is not accessible via URL (e.g.
+        a local file). - Include the raw field in your image JSON data. *DO NOT* include the url field. - The async
+        parameter is *not* supported for binary file uploads. All raw file uploads are processed synchronously.
+
+        Rate Limited**: Requests are limited to 4 calls per second.
+
+        Duplicate images**: If you try to add a URL which already exists in your library, the existing image data will
+        be returned with a success response. You will *not* be charged any credits in this case. No webhook event will
+        be sent, even if you requested async.
+
+        Note**: Image files are *never* stored permanently by AltText.ai. We simply store the URL you send for the
+        image, and use that to temporarily fetch the image for analysis. After fetching the image, it is deleted and
+        never persisted on our servers. If you upload an image file instead of a URL, the image is deleted immediately
+        after being analyzed. Image requirements - Supported formats: JPEG, PNG, GIF, WEBP, BMP - Maximum file size:
+        16 MB - Minimum dimensions: 50 x 50 (smaller images may not be able to generate alt text).
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v1/images/{asset_id}
+      title: get-image-by-asset-id
+      read-only: true
+      description: Retrieve information about an existing image
+      input-schema:
+        type: object
+        properties:
+          asset_id:
+            type: string
+            description: The asset ID of the image to retrieve.
+          no_quotes:
+            type: boolean
+            description: |
+              optional Same as no_quotes on image creation, applied to the returned text only. Stored alt text is not
+              changed.
+          ending_period:
+            type: boolean
+            description: optional Same as ending_period on image creation, applied to the returned text only.
+          remove_symbols[]:
+            type: array
+            items:
+              type: string
+            description: optional Same as remove_symbols on image creation, applied to the returned text only.
+          alt_prefix:
+            type: string
+            description: optional Same as alt_prefix on image creation, applied to the returned text only.
+          alt_suffix:
+            type: string
+            description: optional Same as alt_suffix on image creation, applied to the returned text only.
+          affix_space:
+            type: boolean
+            description: optional Same as affix_space on image creation.
+        required:
+          - asset_id
+    - id: PUT /v1/images/{asset_id}
+      title: update-image-by-asset-id
+      read-only: false
+      description: |
+        Update an image with new data.
+
+        Note**: You cannot update the URL of an exist image.
+      input-schema:
+        type: object
+        properties:
+          asset_id:
+            type: string
+            description: The asset ID of the image to update.
+          lang:
+            type: string
+            description: |
+              The language(s) for the updated alt text. Use one of our supported language codes for this parameter.
+
+              You can request multiple languages by providing a comma-separated string (e.g. "en,fr,es").
+
+              Multi-language behavior:** When updating alt text for multiple languages with overwrite: false…
+          overwrite:
+            type: boolean
+            description: |
+              When false (default), existing alt text in the specified language(s) will be preserved. When true, existing
+              alt text will be overwritten with the new value.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - asset_id
+    - id: DELETE /v1/images/{asset_id}
+      title: delete-image-by-asset-id
+      read-only: false
+      description: Delete an image.
+      input-schema:
+        type: object
+        properties:
+          asset_id:
+            type: string
+            description: The asset ID of the image to delete.
+        required:
+          - asset_id
+    - id: GET /v1/images/search
+      title: search-images
+      read-only: true
+      description: |
+        Search for images in your library. This request supports pagination using the page and limit parameters.
+
+        You can search by: - **Alt text content**: Search for words or phrases in alt text (default behavior) -
+        **Asset ID**: Find a specific image by its unique identifier - **URL**: Search by image URL substring
+
+        The search automatically detects the query type based on its format.
+      input-schema:
+        type: object
+        properties:
+          q:
+            type: string
+            description: |
+              The search query (URL escaped). The search type is automatically detected:
+
+              URL Search**: If the query starts with or it searches by URL substring. - Example: finds all images with URLs
+              containing that string.
+
+              Asset ID Search**: For other queries, the system first tries to find an exact asset ID…
+          page:
+            type: integer
+            description: Controls the page of results to be returned. Page values start with 1.
+          limit:
+            type: integer
+            description: Controls the number of results per page. Maximum 100.
+        required:
+          - q
+    - id: POST /v1/images/bulk_create
+      title: bulk-create
+      read-only: false
+      description: |
+        Upload and process a CSV of image URLs that need alt text. Valid rows will be processed, and invalid rows will
+        be returned in the row_errors response field.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /v1/images/page_scrape
+      title: page-scrape
+      read-only: false
+      description: |
+        Crawl and scrape a web page or HTML document, generating alt text for all images on the page. Scraped images
+        will be queued for asynchronous alt text generation in the background. The API response will contain the
+        details of the parsed images from the HTML (but not the final generated alt text). The maximum time allowed to
+        download a URL and parse the HTML is 3 seconds. If the source HTML page is unable to be ingested within that
+        time, the API will return an error response.
+
+        NOTE: The crawler *does not* execute Javascript or script tags on the source HTML page. It will only locate
+        HTML img elements in the page source.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+  x-operations-source: https://alttext.ai/openapi.yml

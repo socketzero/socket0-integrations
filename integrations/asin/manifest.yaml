@@ -40,3 +40,317 @@ version:
       value: Bearer ${ref.api-key}
   docs: https://www.asin.dev/docs
   x-maturity: alpha
+  scopes:
+    - id: account.write
+      title: Change account
+      description: Create, change and delete operations on account.
+      operations:
+        - POST /api/v1/channels
+        - PATCH /api/v1/channels/{id}
+        - DELETE /api/v1/channels/{id}
+        - POST /api/v1/channels/{id}/test
+    - id: account.read
+      title: Read account
+      description: Read-only operations on account.
+      operations:
+        - GET /api/v1/account
+        - GET /api/v1/channels
+    - id: amazon-data.write
+      title: Change amazon data
+      description: Create, change and delete operations on amazon data.
+      operations:
+        - POST /api/v1/offers
+    - id: amazon-data.read
+      title: Read amazon data
+      description: Read-only operations on amazon data.
+      operations:
+        - GET /api/v1/search
+        - GET /api/v1/offers
+        - GET /api/v1/history
+    - id: watchlist.write
+      title: Change watchlist
+      description: Create, change and delete operations on watchlist.
+      operations:
+        - POST /api/v1/products
+        - PATCH /api/v1/products/{id}
+        - DELETE /api/v1/products/{id}
+        - POST /api/v1/products/{id}/check
+    - id: watchlist.read
+      title: Read watchlist
+      description: Read-only operations on watchlist.
+      operations:
+        - GET /api/v1/products
+        - GET /api/v1/products/{id}
+  operations:
+    - id: GET /api/v1/account
+      title: Plan and remaining credits
+      read-only: true
+      description: |
+        Your plan, the credits left (monthly allowance and packs), how many products you track and the credits they
+        use per month, the credits each alert email costs, the days of history you can read, and the API and MCP
+        requests made this month out of the plan's. Not counted as a request. Requests are counted per calendar month
+        (UTC) and per minute, in the space a key works in, on its owner's plan: 200 and 30 a minute on the free plan,
+        5,000 and 60 with credit packs, 5,000 and 60 with Starter, 50,000 and 120 with Pro, 500,000 and 300 with
+        Business, no monthly cap on a lifetime tier, and 30 a minute with tier 1, 60 a minute with tier 2, 120 a
+        minute with tier 3. Over MCP, each tool call is one request. Every counted answer tells the month's quota in
+        X-RateLimit-Limit, what's left in X-RateLimit-Remaining and when it starts again in X-RateLimit-Reset (Unix
+        seconds); on a lifetime tier, which has no monthly cap, they tell the minute's. Past the month's requests, the
+        API answers 402 api_limit until the 1st, with the plan that has more; past the minute's, 429 rate_limited with
+        Retry-After (seconds to wait) and the minute's quota in the X-RateLimit headers. A refused request isn't
+        counted. At most 8 requests of an account run at once. GET /account (get_account), which says how many are
+        left, isn't counted, nor are the Chrome extension's own requests on a plan or a credit pack (they count on the
+        free plan); its key counts like any other on the rest of the API and over MCP. The free plan reads the last 30
+        days of price history; a plan or a credit pack opens all of it.
+    - id: GET /api/v1/search
+      title: Search Amazon
+      read-only: true
+      description: |
+        Amazon search results (up to 60, sponsored included), to find the ASIN of a product. Free, limited to 30
+        searches per hour.
+      input-schema:
+        type: object
+        properties:
+          query:
+            type: string
+            description: Keywords
+          marketplace:
+            type: string
+            description: Amazon store, e.g. com for amazon.com
+        required:
+          - query
+    - id: GET /api/v1/offers
+      title: Offers already known
+      read-only: true
+      description: |
+        Who sells the product and at what price, as last read, cheapest first, with Amazon's own price and the
+        cheapest new and used offers (used is only known for Amazon's own outlet). Free: this never reads Amazon or
+        spends a credit. When nobody read this product's offers yet, the list is empty and fetched_at is null: POST
+        /offers reads them.
+      input-schema:
+        type: object
+        properties:
+          asin:
+            type: string
+            description: character ASIN
+          marketplace:
+            type: string
+            description: Amazon store, e.g. com for amazon.com
+        required:
+          - asin
+    - id: POST /api/v1/offers
+      title: Read every offer from Amazon
+      read-only: false
+      description: |
+        Reads the offers on Amazon for 1 credit, refunded if it doesn't answer. A read made in the last 3 hours, by
+        anyone, is returned instead, for free (charged: false). The answer is the same as GET /offers.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /api/v1/history
+      title: Price history of any ASIN
+      read-only: true
+      description: |
+        Every price Asin read for an ASIN on a marketplace over the period, whoever tracks it, oldest first, with the
+        lowest, highest and average of those prices. A price the store gave in another currency than the marketplace's
+        isn't part of it. A history of more than 5000 points is thinned evenly, keeping its first and last point. No
+        credit is used and nothing is read from Amazon, so an ASIN nobody tracked yet has an empty history; limited to
+        600 reads per hour. The free plan reads the last 30 days: history_limited says when the period asked for was
+        cut.
+      input-schema:
+        type: object
+        properties:
+          asin:
+            type: string
+            description: character ASIN
+          marketplace:
+            type: string
+            description: Amazon store, e.g. com for amazon.com
+          days:
+            type: integer
+            description: 'History period in days. The free plan reads the last 30: history_days says which period was returned.'
+        required:
+          - asin
+    - id: GET /api/v1/products
+      title: List tracked products
+      read-only: true
+      description: |
+        Your watchlist, newest first, with each product's latest state and its recent prices (trend). Filter with asin
+        (and marketplace) to know if a product is tracked, or with filter to get the same lists as the app's tabs.
+      input-schema:
+        type: object
+        properties:
+          asin:
+            type: string
+            description: Only this ASIN
+          marketplace:
+            type: string
+            description: Only this Amazon store
+          filter:
+            type: string
+            description: |
+              Only the products of one of the app's watchlist filters. all: Every tracked product (default). drops: Cheaper
+              now than when the product was added. target: At or below its target price. out_of_stock: No offer at the last
+              check. attention: The last check didn't go through (last_error is set): no…
+          page:
+            type: integer
+            description: Page number
+          limit:
+            type: integer
+            description: Products per page
+    - id: POST /api/v1/products
+      title: Track a product
+      read-only: false
+      description: |
+        Adds an ASIN, an Amazon link or a short link (amzn.to, a.co…) to your watchlist. The first check runs in the
+        background within seconds (checking is true until then): poll GET /products/id, or send wait: true to get the
+        answer once it's done (up to 45 seconds). Each price check of a tracked product costs 1 credit; a product
+        checked daily uses about 30 credits a month. Each alert email costs 60 credits on the free plan, 20 with
+        credit packs, 10 on Starter, 3 on Pro, 1 on Business, 10 on a lifetime tier; without enough credits, the alert
+        isn't sent. Without credits the product is added and its first check waits. What Amazon answers shows on the
+        product (last_error), never as an error here. Adding a product you already track returns it unchanged, with
+        status 200.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /api/v1/products/{id}
+      title: Get a product and its price history
+      read-only: true
+      description: |
+        The product's latest state and every price read of the period, oldest first. The history covers every read of
+        this ASIN on this marketplace, including those made before you added it, so a product added today can come
+        with months of prices; created_at says when you added it. A price the store gave in another currency than the
+        marketplace's isn't part of it. A history of more than 5000 points is thinned evenly, keeping its first and
+        last point. The free plan reads the last 30 days: history_limited says when the period asked for was cut.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: product_id returned when the product was added
+          days:
+            type: integer
+            description: 'History period in days. The free plan reads the last 30: history_days says which period was returned.'
+        required:
+          - id
+    - id: PATCH /api/v1/products/{id}
+      title: Change alerts and checks
+      read-only: false
+      description: |
+        Target price, drop alerts, check interval, or pause. Send only what changes. On the free plan, alerts (price
+        drop, back in stock, target price) email for the first 5 products added among the active ones with an alert
+        set; the others stay tracked, without emails (alerts_paused: true), until one of those has its alert turned
+        off or is paused. A plan or a credit pack alerts on every product. alert_on_drop and target_price can be set
+        on any product either way.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: product_id returned when the product was added
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: DELETE /api/v1/products/{id}
+      title: Stop tracking a product
+      read-only: false
+      description: Removes the product and its price history.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: product_id returned when the product was added
+        required:
+          - id
+    - id: POST /api/v1/products/{id}/check
+      title: Check the price now
+      read-only: false
+      description: |
+        Asks for a check right away (1 credit), at most once per 5 minutes; earlier calls return the product
+        unchanged. A paused product has to be resumed first. The check runs in the background; with wait=true the
+        answer waits for it. Read last_error if it didn't go through.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: product_id returned when the product was added
+          wait:
+            type: boolean
+            description: Answer once the check is done (up to 45 seconds). Counts as a history read (600 per hour).
+        required:
+          - id
+    - id: GET /api/v1/channels
+      title: List your chat channels
+      read-only: true
+      description: |
+        Where your alerts go besides email: Discord or Slack webhooks and Telegram chats, with what each receives and
+        whether it was stopped. A webhook's address or a bot's token is never sent back: only its last characters
+        (ending_in). Needs a plan or a credit pack (chat_alerts_paid otherwise).
+    - id: POST /api/v1/channels
+      title: Add a chat channel
+      read-only: false
+      description: |
+        Adds a Discord or Slack incoming webhook, or a Telegram bot and chat, at most 5 per account. Only these
+        services' own addresses are accepted. Anyone with the address or token can post in that chat: it is stored
+        encrypted, and adding one through the API is logged. Send a test next. A webhook's address or a bot's token is
+        never sent back: only its last characters (ending_in). Needs a plan or a credit pack (chat_alerts_paid
+        otherwise).
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: PATCH /api/v1/channels/{id}
+      title: Turn a channel on or off, or choose what it receives
+      read-only: false
+      description: |
+        enabled: false stops it; true starts it again, its failures counted from zero. receives replaces what it
+        receives. Needs a plan or a credit pack (chat_alerts_paid otherwise).
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The channel's id
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: DELETE /api/v1/channels/{id}
+      title: Remove a chat channel
+      read-only: false
+      description: Deletes the channel, its address or token and its history.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The channel's id
+        required:
+          - id
+    - id: POST /api/v1/channels/{id}/test
+      title: Send a test message
+      read-only: false
+      description: |
+        Posts a short test message to the channel, at most once every 20 seconds (rate_limited otherwise). A failed
+        test doesn't count against the channel. Needs a plan or a credit pack (chat_alerts_paid otherwise).
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The channel's id
+        required:
+          - id
+  x-operations-source: https://www.asin.dev/openapi.json
