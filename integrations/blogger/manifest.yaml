@@ -1,0 +1,556 @@
+vendor:
+  name: blogger
+  description: 'Blogger, the blog publishing service from Google. Category: cms.'
+
+provider:
+  name: blogger
+  auth-type: oauth2
+  description: |
+    The Google Blogger API, authenticated with an OAuth 2.0 access token from the authorization-code
+    flow. Alpha: written from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://www.googleapis.com/blogger/v3
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      access-token:
+        type: string
+        title: Access token
+        description: Written by the authorization flow, never typed. The relay presents it on every call.
+        x-sealed: true
+        x-scope: edge
+        x-source: oauth
+      refresh-token:
+        type: string
+        title: Refresh token
+        description: 'Broker scope: never compiled into a bundle. Used only to renew the access token.'
+        x-sealed: true
+        x-scope: broker
+        x-source: oauth
+      expires-at:
+        type: integer
+        title: Access token expiry
+        description: 'UNIX seconds. Not secret: the relay reads it to decide when to renew.'
+        x-sealed: false
+        x-scope: edge
+        x-source: oauth
+  filters:
+    - type: set
+      in: header
+      name: authorization
+      value: Bearer ${ref.access-token}
+  authorization-url: https://accounts.google.com/o/oauth2/v2/auth
+  token-url: https://oauth2.googleapis.com/token
+  token-auth-method: client_secret_post
+  authorize-params:
+    access_type: offline
+    prompt: consent
+  docs: https://developers.google.com/blogger/docs/3.0/reference
+  x-categories:
+    - cms
+  x-maturity: alpha
+  scopes:
+    - id: blogs.read
+      title: Read blogs
+      description: Read-only operations on blogs.
+      operations:
+        - GET /blogs/{blogId}
+        - GET /blogs/byurl
+        - GET /blogs/{blogId}/posts
+        - GET /blogs/{blogId}/posts/{postId}
+        - GET /blogs/{blogId}/posts/search
+        - GET /blogs/{blogId}/posts/bypath
+        - GET /blogs/{blogId}/pages
+        - GET /blogs/{blogId}/pages/{pageId}
+        - GET /blogs/{blogId}/comments
+        - GET /blogs/{blogId}/posts/{postId}/comments
+        - GET /blogs/{blogId}/posts/{postId}/comments/{commentId}
+        - GET /blogs/{blogId}/pageviews
+    - id: users.read
+      title: Read users
+      description: Read-only operations on users.
+      operations:
+        - GET /users/{userId}/blogs
+        - GET /users/{userId}
+        - GET /users/{userId}/blogs/{blogId}
+    - id: blogs.write
+      title: Change blogs
+      description: Create, change and delete operations on blogs.
+      operations:
+        - POST /blogs/{blogId}/posts
+        - PUT /blogs/{blogId}/posts/{postId}
+        - PATCH /blogs/{blogId}/posts/{postId}
+        - DELETE /blogs/{blogId}/posts/{postId}
+        - POST /blogs/{blogId}/posts/{postId}/publish
+        - POST /blogs/{blogId}/posts/{postId}/revert
+        - POST /blogs/{blogId}/pages
+        - PUT /blogs/{blogId}/pages/{pageId}
+        - PATCH /blogs/{blogId}/pages/{pageId}
+        - DELETE /blogs/{blogId}/pages/{pageId}
+        - POST /blogs/{blogId}/posts/{postId}/comments/{commentId}/approve
+        - POST /blogs/{blogId}/posts/{postId}/comments/{commentId}/spam
+        - POST /blogs/{blogId}/posts/{postId}/comments/{commentId}/removecontent
+        - DELETE /blogs/{blogId}/posts/{postId}/comments/{commentId}
+  operations:
+    - id: GET /blogs/{blogId}
+      title: Get a blog
+      read-only: true
+      description: Get one blog by its ID.
+      input-schema:
+        type: object
+        properties:
+          blogId:
+            type: string
+        required:
+          - blogId
+    - id: GET /blogs/byurl
+      title: Get a blog by URL
+      read-only: true
+      description: Find a blog from its address.
+      input-schema:
+        type: object
+        properties:
+          url:
+            type: string
+        required:
+          - url
+    - id: GET /users/{userId}/blogs
+      title: List a user's blogs
+      read-only: true
+      description: List the blogs a user owns or writes for. Use self for the signed-in user.
+      input-schema:
+        type: object
+        properties:
+          userId:
+            type: string
+        required:
+          - userId
+    - id: GET /users/{userId}
+      title: Get a user
+      read-only: true
+      description: Get a Blogger user by ID.
+      input-schema:
+        type: object
+        properties:
+          userId:
+            type: string
+        required:
+          - userId
+    - id: GET /users/{userId}/blogs/{blogId}
+      title: Get blog and user info
+      read-only: true
+      description: Get one blog together with the user's role on it.
+      input-schema:
+        type: object
+        properties:
+          userId:
+            type: string
+          blogId:
+            type: string
+        required:
+          - userId
+          - blogId
+    - id: GET /blogs/{blogId}/posts
+      title: List posts
+      read-only: true
+      description: List posts of a blog.
+      input-schema:
+        type: object
+        properties:
+          blogId:
+            type: string
+          maxResults:
+            type: integer
+          pageToken:
+            type: string
+          status:
+            type: string
+          orderBy:
+            type: string
+        required:
+          - blogId
+    - id: GET /blogs/{blogId}/posts/{postId}
+      title: Get a post
+      read-only: true
+      description: Get one post by ID.
+      input-schema:
+        type: object
+        properties:
+          blogId:
+            type: string
+          postId:
+            type: string
+        required:
+          - blogId
+          - postId
+    - id: GET /blogs/{blogId}/posts/search
+      title: Search posts
+      read-only: true
+      description: Search the posts of a blog by query terms.
+      input-schema:
+        type: object
+        properties:
+          blogId:
+            type: string
+          q:
+            type: string
+        required:
+          - blogId
+          - q
+    - id: GET /blogs/{blogId}/posts/bypath
+      title: Get a post by path
+      read-only: true
+      description: Get one post from its URL path.
+      input-schema:
+        type: object
+        properties:
+          blogId:
+            type: string
+          path:
+            type: string
+        required:
+          - blogId
+          - path
+    - id: POST /blogs/{blogId}/posts
+      title: Create a post
+      read-only: false
+      description: Add a post to a blog. Set isDraft to save it as a draft.
+      input-schema:
+        type: object
+        properties:
+          blogId:
+            type: string
+          isDraft:
+            type: boolean
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - blogId
+    - id: PUT /blogs/{blogId}/posts/{postId}
+      title: Replace a post
+      read-only: false
+      description: Replace a post with the sent content.
+      input-schema:
+        type: object
+        properties:
+          blogId:
+            type: string
+          postId:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - blogId
+          - postId
+    - id: PATCH /blogs/{blogId}/posts/{postId}
+      title: Update a post
+      read-only: false
+      description: Change only the sent fields of a post.
+      input-schema:
+        type: object
+        properties:
+          blogId:
+            type: string
+          postId:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - blogId
+          - postId
+    - id: DELETE /blogs/{blogId}/posts/{postId}
+      title: Delete a post
+      read-only: false
+      description: Delete a post from a blog.
+      input-schema:
+        type: object
+        properties:
+          blogId:
+            type: string
+          postId:
+            type: string
+        required:
+          - blogId
+          - postId
+    - id: POST /blogs/{blogId}/posts/{postId}/publish
+      title: Publish a post
+      read-only: false
+      description: Publish a draft post, now or at a set time.
+      input-schema:
+        type: object
+        properties:
+          blogId:
+            type: string
+          postId:
+            type: string
+          publishDate:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - blogId
+          - postId
+    - id: POST /blogs/{blogId}/posts/{postId}/revert
+      title: Revert a post to draft
+      read-only: false
+      description: Turn a published or scheduled post back into a draft.
+      input-schema:
+        type: object
+        properties:
+          blogId:
+            type: string
+          postId:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - blogId
+          - postId
+    - id: GET /blogs/{blogId}/pages
+      title: List pages
+      read-only: true
+      description: List the static pages of a blog.
+      input-schema:
+        type: object
+        properties:
+          blogId:
+            type: string
+        required:
+          - blogId
+    - id: GET /blogs/{blogId}/pages/{pageId}
+      title: Get a page
+      read-only: true
+      description: Get one static page.
+      input-schema:
+        type: object
+        properties:
+          blogId:
+            type: string
+          pageId:
+            type: string
+        required:
+          - blogId
+          - pageId
+    - id: POST /blogs/{blogId}/pages
+      title: Create a page
+      read-only: false
+      description: Add a static page to a blog.
+      input-schema:
+        type: object
+        properties:
+          blogId:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - blogId
+    - id: PUT /blogs/{blogId}/pages/{pageId}
+      title: Replace a page
+      read-only: false
+      description: Replace a static page with the sent content.
+      input-schema:
+        type: object
+        properties:
+          blogId:
+            type: string
+          pageId:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - blogId
+          - pageId
+    - id: PATCH /blogs/{blogId}/pages/{pageId}
+      title: Update a page
+      read-only: false
+      description: Change only the sent fields of a static page.
+      input-schema:
+        type: object
+        properties:
+          blogId:
+            type: string
+          pageId:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - blogId
+          - pageId
+    - id: DELETE /blogs/{blogId}/pages/{pageId}
+      title: Delete a page
+      read-only: false
+      description: Delete a static page.
+      input-schema:
+        type: object
+        properties:
+          blogId:
+            type: string
+          pageId:
+            type: string
+        required:
+          - blogId
+          - pageId
+    - id: GET /blogs/{blogId}/comments
+      title: List comments of a blog
+      read-only: true
+      description: List comments across all posts of a blog.
+      input-schema:
+        type: object
+        properties:
+          blogId:
+            type: string
+          maxResults:
+            type: integer
+          pageToken:
+            type: string
+          startDate:
+            type: string
+          endDate:
+            type: string
+        required:
+          - blogId
+    - id: GET /blogs/{blogId}/posts/{postId}/comments
+      title: List comments of a post
+      read-only: true
+      description: List the comments on one post.
+      input-schema:
+        type: object
+        properties:
+          blogId:
+            type: string
+          postId:
+            type: string
+          maxResults:
+            type: integer
+          pageToken:
+            type: string
+        required:
+          - blogId
+          - postId
+    - id: GET /blogs/{blogId}/posts/{postId}/comments/{commentId}
+      title: Get a comment
+      read-only: true
+      description: Get one comment.
+      input-schema:
+        type: object
+        properties:
+          blogId:
+            type: string
+          postId:
+            type: string
+          commentId:
+            type: string
+        required:
+          - blogId
+          - postId
+          - commentId
+    - id: POST /blogs/{blogId}/posts/{postId}/comments/{commentId}/approve
+      title: Approve a comment
+      read-only: false
+      description: Mark a held or spam comment as approved.
+      input-schema:
+        type: object
+        properties:
+          blogId:
+            type: string
+          postId:
+            type: string
+          commentId:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - blogId
+          - postId
+          - commentId
+    - id: POST /blogs/{blogId}/posts/{postId}/comments/{commentId}/spam
+      title: Mark a comment as spam
+      read-only: false
+      description: Mark a comment as spam, which hides it.
+      input-schema:
+        type: object
+        properties:
+          blogId:
+            type: string
+          postId:
+            type: string
+          commentId:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - blogId
+          - postId
+          - commentId
+    - id: POST /blogs/{blogId}/posts/{postId}/comments/{commentId}/removecontent
+      title: Remove comment content
+      read-only: false
+      description: Remove the text of a comment but keep the comment entry.
+      input-schema:
+        type: object
+        properties:
+          blogId:
+            type: string
+          postId:
+            type: string
+          commentId:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - blogId
+          - postId
+          - commentId
+    - id: DELETE /blogs/{blogId}/posts/{postId}/comments/{commentId}
+      title: Delete a comment
+      read-only: false
+      description: Delete a comment from a post.
+      input-schema:
+        type: object
+        properties:
+          blogId:
+            type: string
+          postId:
+            type: string
+          commentId:
+            type: string
+        required:
+          - blogId
+          - postId
+          - commentId
+    - id: GET /blogs/{blogId}/pageviews
+      title: Get page views
+      read-only: true
+      description: Get page view counts of a blog over a time range.
+      input-schema:
+        type: object
+        properties:
+          blogId:
+            type: string
+          range:
+            type: string
+        required:
+          - blogId
+  x-operations-source: https://developers.google.com/blogger/docs/3.0/reference

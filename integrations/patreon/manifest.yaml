@@ -1,0 +1,239 @@
+vendor:
+  name: patreon
+  description: 'Patreon. Category: payment.'
+
+provider:
+  name: patreon
+  auth-type: oauth2
+  description: |
+    The Patreon API v2, authenticated with an OAuth 2.0 access token from the authorization-code flow.
+    Alpha: written from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://www.patreon.com/api/oauth2/v2
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      access-token:
+        type: string
+        title: Access token
+        description: Written by the authorization flow, never typed. The relay presents it on every call.
+        x-sealed: true
+        x-scope: edge
+        x-source: oauth
+      refresh-token:
+        type: string
+        title: Refresh token
+        description: 'Broker scope: never compiled into a bundle. Used only to renew the access token.'
+        x-sealed: true
+        x-scope: broker
+        x-source: oauth
+      expires-at:
+        type: integer
+        title: Access token expiry
+        description: 'UNIX seconds. Not secret: the relay reads it to decide when to renew.'
+        x-sealed: false
+        x-scope: edge
+        x-source: oauth
+  filters:
+    - type: set
+      in: header
+      name: authorization
+      value: Bearer ${ref.access-token}
+  authorization-url: https://www.patreon.com/oauth2/authorize
+  token-url: https://www.patreon.com/api/oauth2/token
+  token-auth-method: client_secret_post
+  default-scopes:
+    - identity
+    - campaigns
+    - campaigns.members
+  docs: https://docs.patreon.com/
+  x-categories:
+    - payment
+    - social
+  x-maturity: alpha
+  scopes:
+    - id: identity.read
+      title: Read identity
+      description: Read-only operations on identity.
+      operations:
+        - GET /identity
+    - id: campaigns.read
+      title: Read campaigns
+      description: Read-only operations on campaigns.
+      operations:
+        - GET /campaigns
+        - GET /campaigns/{campaign_id}
+        - GET /campaigns/{campaign_id}/members
+        - GET /campaigns/{campaign_id}/posts
+    - id: members.read
+      title: Read members
+      description: Read-only operations on members.
+      operations:
+        - GET /members/{member_id}
+    - id: posts.read
+      title: Read posts
+      description: Read-only operations on posts.
+      operations:
+        - GET /posts/{id}
+    - id: lives.write
+      title: Change lives
+      description: Create, change and delete operations on lives.
+      operations:
+        - POST /lives
+        - PATCH /lives/{id}
+    - id: lives.read
+      title: Read lives
+      description: Read-only operations on lives.
+      operations:
+        - GET /lives/{id}
+    - id: webhooks.write
+      title: Change webhooks
+      description: Create, change and delete operations on webhooks.
+      operations:
+        - POST /webhooks
+        - PATCH /webhooks/{id}
+        - DELETE /webhooks/{id}
+  operations:
+    - id: GET /identity
+      title: Get the signed-in user
+      description: Return the Patreon user who authorized the token, optionally with memberships.
+      read-only: true
+      input-schema:
+        type: object
+        properties:
+          include:
+            type: string
+    - id: GET /campaigns
+      title: List campaigns
+      description: List the campaigns owned by the authorized creator.
+      read-only: true
+      input-schema:
+        type: object
+        properties:
+          include:
+            type: string
+    - id: GET /campaigns/{campaign_id}
+      title: Get a campaign
+      description: Return one campaign with optional tiers, benefits and goals.
+      read-only: true
+      input-schema:
+        type: object
+        properties:
+          campaign_id:
+            type: string
+          include:
+            type: string
+        required:
+          - campaign_id
+    - id: GET /campaigns/{campaign_id}/members
+      title: List campaign members
+      description: List the members of a campaign, paged with a cursor.
+      read-only: true
+      input-schema:
+        type: object
+        properties:
+          campaign_id:
+            type: string
+          include:
+            type: string
+        required:
+          - campaign_id
+    - id: GET /members/{member_id}
+      title: Get a member
+      description: Return one member with optional entitled tiers and address.
+      read-only: true
+      input-schema:
+        type: object
+        properties:
+          member_id:
+            type: string
+          include:
+            type: string
+        required:
+          - member_id
+    - id: GET /campaigns/{campaign_id}/posts
+      title: List campaign posts
+      description: List the posts of a campaign.
+      read-only: true
+      input-schema:
+        type: object
+        properties:
+          campaign_id:
+            type: string
+        required:
+          - campaign_id
+    - id: GET /posts/{id}
+      title: Get a post
+      description: Return one post.
+      read-only: true
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: POST /lives
+      title: Create a live
+      description: Create a live stream for the creator.
+      read-only: false
+    - id: GET /lives/{id}
+      title: Get a live
+      description: Return one live stream.
+      read-only: true
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: PATCH /lives/{id}
+      title: Update a live
+      description: Change a live stream.
+      read-only: false
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: POST /webhooks
+      title: Create a webhook
+      description: Register a webhook for campaign events.
+      read-only: false
+    - id: PATCH /webhooks/{id}
+      title: Update a webhook
+      description: Change a registered webhook.
+      read-only: false
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: DELETE /webhooks/{id}
+      title: Delete a webhook
+      description: Remove a registered webhook.
+      read-only: false
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+  x-operations-source: https://docs.patreon.com/#api

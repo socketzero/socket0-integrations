@@ -1,0 +1,500 @@
+vendor:
+  name: mindee
+  description: 'Mindee. Document parsing and OCR API. Category: productivity.'
+
+provider:
+  name: mindee
+  auth-type: api-key
+  description: |
+    The Mindee API, authenticated with an API key. Alpha: written from the vendor's public docs, not yet checked
+    against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api-v2.mindee.net
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API Key
+        description: API key from the API Keys page of your Mindee account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: Authorization
+      value: ${ref.api-key}
+  docs: https://docs.mindee.com/v2/integrations/api-reference
+  x-categories:
+    - productivity
+  x-maturity: alpha
+  scopes:
+    - id: classification-product.write
+      title: Change classification product
+      description: Create, change and delete operations on classification product.
+      operations:
+        - POST /v2/products/classification/enqueue
+    - id: classification-product.read
+      title: Read classification product
+      description: Read-only operations on classification product.
+      operations:
+        - GET /v2/products/classification/results/{inference_id}
+    - id: crop-product.write
+      title: Change crop product
+      description: Create, change and delete operations on crop product.
+      operations:
+        - POST /v2/products/crop/enqueue
+    - id: crop-product.read
+      title: Read crop product
+      description: Read-only operations on crop product.
+      operations:
+        - GET /v2/products/crop/results/{inference_id}
+    - id: extraction-product.write
+      title: Change extraction product
+      description: Create, change and delete operations on extraction product.
+      operations:
+        - POST /v2/products/extraction/enqueue
+        - POST /v2/products/extraction/rag-documents
+        - PATCH /v2/products/extraction/rag-documents/{document_id}
+        - DELETE /v2/products/extraction/rag-documents/{document_id}
+    - id: extraction-product.read
+      title: Read extraction product
+      description: Read-only operations on extraction product.
+      operations:
+        - GET /v2/products/extraction/results/{inference_id}
+        - GET /v2/products/extraction/rag-documents/{document_id}
+    - id: id-document-verification-product.write
+      title: Change id document verification product
+      description: Create, change and delete operations on id document verification product.
+      operations:
+        - POST /v2/products/id_verification/enqueue
+    - id: id-document-verification-product.read
+      title: Read id document verification product
+      description: Read-only operations on id document verification product.
+      operations:
+        - GET /v2/products/id_verification/results/{inference_id}
+    - id: ocr-product.write
+      title: Change ocr product
+      description: Create, change and delete operations on ocr product.
+      operations:
+        - POST /v2/products/ocr/enqueue
+    - id: ocr-product.read
+      title: Read ocr product
+      description: Read-only operations on ocr product.
+      operations:
+        - GET /v2/products/ocr/results/{inference_id}
+    - id: polling.read
+      title: Read polling
+      description: Read-only operations on polling.
+      operations:
+        - GET /v2/jobs/{job_id}
+    - id: search.read
+      title: Read search
+      description: Read-only operations on search.
+      operations:
+        - GET /v2/search/models
+        - GET /v2/search/rag-documents
+    - id: split-product.write
+      title: Change split product
+      description: Create, change and delete operations on split product.
+      operations:
+        - POST /v2/products/split/enqueue
+    - id: split-product.read
+      title: Read split product
+      description: Read-only operations on split product.
+      operations:
+        - GET /v2/products/split/results/{inference_id}
+  operations:
+    - id: POST /v2/products/extraction/enqueue
+      title: Send a file for an extraction product inference.
+      read-only: false
+      description: |
+        Send a file to the asynchronous processing queue for an extraction inference.
+
+        Results can be retrieved in two ways: * Loop on the polling_url endpoint in the response until the status is
+        Processed or Failed (polling). * Use a webhook to be notified when the inference is finished. Webhooks can be
+        configured on the platform on a per-model basis.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v2/products/extraction/results/{inference_id}
+      title: Get the result of a completed extraction product inference.
+      read-only: true
+      description: |
+        Get the result of an extraction inference that was previously enqueued.
+
+        Important: always prefer using the value returned in job.result_url, rather than calling this endpoint
+        directly.
+
+        The inference will only be available after it has finished processing.
+
+        If you are using webhooks there is no need to call this route. However, the JSON payload described here is
+        what will be sent to each specified webhook's URL.
+
+        If you activated the "Delete extracted data when fetched" option for the model, the inference will be deleted
+        after this route completes. Any further requests to the same inference ID will return a 404.
+      input-schema:
+        type: object
+        properties:
+          inference_id:
+            type: string
+            description: UUID of the inference to retrieve
+        required:
+          - inference_id
+    - id: POST /v2/products/extraction/rag-documents
+      title: Upload RAG documents for the extraction product.
+      read-only: false
+      description: |
+        Endpoint to upload documents for Retrieval-Augmented Generation (RAG) in the extraction product. This allows
+        users to provide additional context for their extraction tasks.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v2/products/extraction/rag-documents/{document_id}
+      title: Get a RAG document for the extraction product.
+      read-only: true
+      description: |
+        Endpoint to retrieve an existing RAG document for Retrieval-Augmented Generation (RAG) in the extraction
+        product. This allows users to view the document's metadata and content after it has been uploaded.
+      input-schema:
+        type: object
+        properties:
+          document_id:
+            type: string
+            description: UUID of the RAG document to get.
+        required:
+          - document_id
+    - id: PATCH /v2/products/extraction/rag-documents/{document_id}
+      title: Update a RAG document for the extraction product.
+      read-only: false
+      description: |
+        Partial update of a RAG document. annotation and status may be sent together; annotation is applied first,
+        then status. Activating a document is asynchronous (the document stays Processing until embeddings are ready).
+      input-schema:
+        type: object
+        properties:
+          document_id:
+            type: string
+            description: UUID of the RAG document to update.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - document_id
+    - id: DELETE /v2/products/extraction/rag-documents/{document_id}
+      title: Delete a RAG document for the extraction product.
+      read-only: false
+      description: |
+        Endpoint to delete an existing RAG document for Retrieval-Augmented Generation (RAG) in the extraction
+        product. This allows users to remove documents that are no longer needed or relevant.
+      input-schema:
+        type: object
+        properties:
+          document_id:
+            type: string
+            description: UUID of the RAG document to delete.
+        required:
+          - document_id
+    - id: POST /v2/products/classification/enqueue
+      title: Send a file for a classification utility inference.
+      read-only: false
+      description: |
+        Send a file to the asynchronous processing queue for a classification utility inference.
+
+        Results can be retrieved in two ways: * Loop on the polling_url endpoint in the response until the status is
+        Processed or Failed (polling). * Use a webhook to be notified when the inference is finished. Webhooks can be
+        configured on the platform on a per-model basis.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v2/products/classification/results/{inference_id}
+      title: Get the result of a completed classification product inference.
+      read-only: true
+      description: |
+        Get the result of a classification utility inference that was previously enqueued.
+
+        Important: always prefer using the value returned in job.result_url, rather than calling this endpoint
+        directly.
+
+        The inference will only be available after it has finished processing.
+
+        If you are using webhooks there is no need to call this route. However, the JSON payload described here is
+        what will be sent to each specified webhook's URL.
+
+        If you activated the "Delete extracted data when fetched" option for the model, the inference will be deleted
+        after this route completes. Any further requests to the same inference ID will return a 404.
+      input-schema:
+        type: object
+        properties:
+          inference_id:
+            type: string
+            description: UUID of the inference to retrieve
+        required:
+          - inference_id
+    - id: POST /v2/products/crop/enqueue
+      title: Send a file for a crop utility inference.
+      read-only: false
+      description: |
+        Send a file to the asynchronous processing queue for a crop utility inference.
+
+        Results can be retrieved in two ways: * Loop on the polling_url endpoint in the response until the status is
+        Processed or Failed (polling). * Use a webhook to be notified when the inference is finished. Webhooks can be
+        configured on the platform on a per-model basis.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v2/products/crop/results/{inference_id}
+      title: Get the result of a completed crop product inference.
+      read-only: true
+      description: |
+        Get the result of a crop utility inference that was previously enqueued.
+
+        Important: always prefer using the value returned in job.result_url, rather than calling this endpoint
+        directly.
+
+        The inference will only be available after it has finished processing.
+
+        If you are using webhooks there is no need to call this route. However, the JSON payload described here is
+        what will be sent to each specified webhook's URL.
+
+        If you activated the "Delete extracted data when fetched" option for the model, the inference will be deleted
+        after this route completes. Any further requests to the same inference ID will return a 404.
+      input-schema:
+        type: object
+        properties:
+          inference_id:
+            type: string
+            description: UUID of the inference to retrieve
+        required:
+          - inference_id
+    - id: POST /v2/products/ocr/enqueue
+      title: Send a file for an ocr utility inference.
+      read-only: false
+      description: |
+        Send a file to the asynchronous processing queue for an ocr utility inference.
+
+        Results can be retrieved in two ways: * Loop on the polling_url endpoint in the response until the status is
+        Processed or Failed (polling). * Use a webhook to be notified when the inference is finished. Webhooks can be
+        configured on the platform on a per-model basis.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v2/products/ocr/results/{inference_id}
+      title: Get the result of a completed ocr product inference.
+      read-only: true
+      description: |
+        Get the result of an ocr utility inference that was previously enqueued.
+
+        Important: always prefer using the value returned in job.result_url, rather than calling this endpoint
+        directly.
+
+        The inference will only be available after it has finished processing.
+
+        If you are using webhooks there is no need to call this route. However, the JSON payload described here is
+        what will be sent to each specified webhook's URL.
+
+        If you activated the "Delete extracted data when fetched" option for the model, the inference will be deleted
+        after this route completes. Any further requests to the same inference ID will return a 404.
+      input-schema:
+        type: object
+        properties:
+          inference_id:
+            type: string
+            description: UUID of the inference to retrieve
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - inference_id
+    - id: POST /v2/products/split/enqueue
+      title: Send a file for a split utility inference.
+      read-only: false
+      description: |
+        Send a file to the asynchronous processing queue for a split utility inference.
+
+        Results can be retrieved in two ways: * Loop on the polling_url endpoint in the response until the status is
+        Processed or Failed (polling). * Use a webhook to be notified when the inference is finished. Webhooks can be
+        configured on the platform on a per-model basis.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v2/products/split/results/{inference_id}
+      title: Get the result of a completed split product inference.
+      read-only: true
+      description: |
+        Get the result of a split utility inference that was previously enqueued.
+
+        Important: always prefer using the value returned in job.result_url, rather than calling this endpoint
+        directly.
+
+        The inference will only be available after it has finished processing.
+
+        If you are using webhooks there is no need to call this route. However, the JSON payload described here is
+        what will be sent to each specified webhook's URL.
+
+        If you activated the "Delete extracted data when fetched" option for the model, the inference will be deleted
+        after this route completes. Any further requests to the same inference ID will return a 404.
+      input-schema:
+        type: object
+        properties:
+          inference_id:
+            type: string
+            description: UUID of the inference to retrieve
+        required:
+          - inference_id
+    - id: POST /v2/products/id_verification/enqueue
+      title: Send an identity document for verification.
+      read-only: false
+      description: |
+        Send a file to the asynchronous processing queue for an id_verification utility inference.
+
+        Results can be retrieved in two ways: * Loop on the polling_url endpoint in the response until the status is
+        Processed or Failed (polling). * Use a webhook to be notified when the inference is finished. Webhooks can be
+        configured on the platform on a per-model basis.
+
+        Identity documents should include both front and back sides. When both sides are on one image, or in a
+        multipage PDF, send only a single file. When the sides are on separate images or PDFs, send both files. All
+        files can contain up to 6 pages.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v2/products/id_verification/results/{inference_id}
+      title: Get the result of a completed ID verification inference.
+      read-only: true
+      description: |
+        Get the result of an id_verification utility inference that was previously enqueued.
+
+        Important: always prefer using the value returned in job.result_url, rather than calling this endpoint
+        directly.
+
+        The inference will only be available after it has finished processing.
+
+        If you are using webhooks there is no need to call this route. However, the JSON payload described here is
+        what will be sent to each specified webhook's URL.
+
+        If you activated the "Delete extracted data when fetched" option for the model, the inference will be deleted
+        after this route completes. Any further requests to the same inference ID will return a 404.
+      input-schema:
+        type: object
+        properties:
+          inference_id:
+            type: string
+            description: UUID of the inference to retrieve
+        required:
+          - inference_id
+    - id: GET /v2/jobs/{job_id}
+      title: Get the status of a file's processing.
+      read-only: true
+      description: |
+        Get the status of an inference that was previously enqueued.
+
+        If you are using webhooks there is no need to call this route.
+
+        When the job status is Processing or Failed the return code will be HTTP 200.
+
+        When the job status is Processed the return code will be HTTP 302.
+
+        The processing result can then be retrieved in two ways: * **Recommended:** Using a GET on the URL specified
+        in the result_url field of the response * Allowing your client to redirect on the Location header of the
+        response
+
+        Note: set the redirect parameter to false to disable the redirection behavior, and always return HTTP 200.
+      input-schema:
+        type: object
+        properties:
+          job_id:
+            type: string
+            description: UUID of the job to retrieve
+          redirect:
+            type: boolean
+            description: Automatically redirect to the result URL
+        required:
+          - job_id
+    - id: GET /v2/search/models
+      title: Search models.
+      read-only: true
+      description: |
+        Search for models within the organization linked to the API key.
+
+        All search filters are optional. If no search filters are given, all models belonging to the organization are
+        returned.
+
+        Results are paginated.
+      input-schema:
+        type: object
+        properties:
+          name:
+            type: string
+            description: Filter models by partial name match, case-insensitive.
+          model_type:
+            type: string
+            description: Filter by an exact model type.
+          page:
+            type: integer
+            description: based page index.
+          per_page:
+            type: integer
+            description: Number of result items per page.
+    - id: GET /v2/search/rag-documents
+      title: Search RAG documents.
+      read-only: true
+      description: |
+        Search for RAG documents within the organization linked to the API key.
+
+        The model ID is required, search filters are optional. If no search filters are given, all documents linked to
+        the model are returned.
+
+        Results are paginated.
+      input-schema:
+        type: object
+        properties:
+          model_id:
+            type: string
+            description: The exact Model UUID the document is linked to.
+          filename:
+            type: string
+            description: Filter documents by partial filename match, case-insensitive.
+          page:
+            type: integer
+            description: based page index.
+          per_page:
+            type: integer
+            description: Number of result items per page.
+        required:
+          - model_id
+  x-operations-source: https://api-v2.mindee.net/openapi.json
