@@ -1,0 +1,249 @@
+vendor:
+  name: rendi
+  description: 'Rendi. Category: dev-tools.'
+
+provider:
+  name: rendi
+  auth-type: api-key
+  description: |
+    The Rendi FFmpeg API, authenticated with an API key. Alpha: written from the vendor's public docs, not yet
+    checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.rendi.dev
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API Key
+        description: API key for your Rendi account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: X-API-KEY
+      value: ${ref.api-key}
+  docs: https://www.rendi.dev/docs
+  x-categories:
+    - video
+    - dev-tools
+  x-maturity: alpha
+  scopes:
+    - id: api.write
+      title: Change api
+      description: Create, change and delete operations on api.
+      operations:
+        - POST /v1/run-ffmpeg-command
+        - POST /v1/run-chained-ffmpeg-commands
+        - POST /v1/files/store-file
+        - POST /v1/files/init-upload
+        - POST /v1/files/{file_id}/complete-upload
+        - POST /v1/files/{file_id}/abort-upload
+        - DELETE /v1/files/{file_id}
+        - DELETE /v1/commands/{command_id}/files
+        - POST /v1/files/bulk-delete
+    - id: api.read
+      title: Read api
+      description: Read-only operations on api.
+      operations:
+        - GET /v1/commands/{command_id}
+        - GET /v1/commands
+        - GET /v1/files
+        - GET /v1/files/{file_id}
+  operations:
+    - id: GET /v1/commands/{command_id}
+      title: Get Command Status
+      read-only: true
+      description: Get the status of a previously submitted FFmpeg command. Works for regular commands and chained commands.
+      input-schema:
+        type: object
+        properties:
+          command_id:
+            type: string
+            description: The UUID of the FFmpeg command to check status for
+          presigned_ttl_seconds:
+            type: string
+            description: |
+              If set, output files that are private AND already stored return storage_url as a presigned URL valid for this
+              many seconds. For any other file (public, not yet stored, or deleted) the default storage_url is returned
+              unchanged. See the private files guide.
+        required:
+          - command_id
+    - id: GET /v1/commands
+      title: Get list of commands sent
+      read-only: true
+      description: Get the statuses of a previously submitted FFmpeg commands, ordered by creation time - descending.
+      input-schema:
+        type: object
+        properties:
+          limit:
+            type: integer
+            description: Maximum number of commands to return
+          offset:
+            type: integer
+            description: Number of commands to skip before starting to collect the result set
+    - id: POST /v1/run-ffmpeg-command
+      title: Run FFmpeg Command
+      read-only: false
+      description: Submit an FFmpeg command for processing with input and output file specifications.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /v1/run-chained-ffmpeg-commands
+      title: Run Chained FFmpeg Commands which share input and output files
+      read-only: false
+      description: |
+        Submit multiple FFmpeg commands where following commands can depend on output of previous commands. Running
+        chained FFmpeg commands is faster than running each command separately because we re-use system and network
+        resources between the multiple ffmpeg commands. Processing quota is shared between the commands, and is more
+        efficient than running each command separately.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /v1/files/store-file
+      title: FFprobe and store a file
+      read-only: false
+      description: |
+        Submit a file to be analyzed with FFprobe and stored in Rendi's storage. You can use this endpoint both to get
+        metadata about a file and to store it. If you delete the file, you will still have access to its metadata. Get
+        the file's storage url and metadata using the GET /files/file_id endpoint. If you require other data extracted
+        from FFprobe - message us at (address removed).
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /v1/files/init-upload
+      title: Initiate a direct multipart upload
+      read-only: false
+      description: |
+        Start uploading a local file directly to Rendi's storage. Returns a per-part list of presigned PUT URLs that
+        you upload chunks to. See the direct upload guide for the full flow and code samples.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /v1/files/{file_id}/complete-upload
+      title: Complete a multipart upload
+      read-only: false
+      description: |
+        Finalize a direct upload started via POST /v1/files/init-upload. The file then goes through FFprobe for media
+        metadata; status changes as UPLOADED and becomes STORED when analysis completes. See the direct upload guide
+        for the full flow.
+      input-schema:
+        type: object
+        properties:
+          file_id:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - file_id
+    - id: POST /v1/files/{file_id}/abort-upload
+      title: Abort a multipart upload
+      read-only: false
+      description: |
+        Cancel a direct upload started via POST /v1/files/init-upload. Discards any parts already uploaded to storage
+        and marks the file as failed. See the direct upload guide for the full flow.
+      input-schema:
+        type: object
+        properties:
+          file_id:
+            type: string
+        required:
+          - file_id
+    - id: GET /v1/files
+      title: Get list of all stored files
+      read-only: true
+      description: |
+        Get the list of all stored files for an account, ordered by creation time - descending. Can return command
+        output files or stored files. Will not return deleted files or input files.
+      input-schema:
+        type: object
+        properties:
+          limit:
+            type: integer
+            description: Maximum number of files to return
+          offset:
+            type: integer
+            description: Number of files to skip before starting to collect the result set
+    - id: GET /v1/files/{file_id}
+      title: Get Stored File
+      read-only: true
+      description: |
+        Get a stored file and its FFprobe metadata by its ID. Can return a command output file or a stored file. File
+        can be deleted, in which case will still return its properties, but storage_url will be null. Will not return
+        input files.
+      input-schema:
+        type: object
+        properties:
+          file_id:
+            type: string
+            description: The UUID of the file to get
+          presigned_ttl_seconds:
+            type: string
+            description: |
+              If set, and the file is private AND already stored, storage_url is returned as a presigned URL valid for this
+              many seconds. For any other file (public, not yet stored, or deleted) the default storage_url is returned
+              unchanged. See the private files guide.
+        required:
+          - file_id
+    - id: DELETE /v1/files/{file_id}
+      title: Delete Stored File in Rendi
+      read-only: false
+      description: Delete a stored file in Rendi
+      input-schema:
+        type: object
+        properties:
+          file_id:
+            type: string
+            description: The UUID of the file to delete
+        required:
+          - file_id
+    - id: DELETE /v1/commands/{command_id}/files
+      title: Delete Command Files
+      read-only: false
+      description: Delete all stored output files associated with a command
+      input-schema:
+        type: object
+        properties:
+          command_id:
+            type: string
+        required:
+          - command_id
+    - id: POST /v1/files/bulk-delete
+      title: Bulk Delete Stored Files
+      read-only: false
+      description: Delete multiple stored files in a single request
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+  x-operations-source: https://rendi.dev/docs/api-reference/openapi.json

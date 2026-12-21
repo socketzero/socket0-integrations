@@ -1,0 +1,880 @@
+vendor:
+  name: deutschlandgpt
+  description: 'DeutschlandGPT. Category: productivity.'
+
+provider:
+  name: deutschlandgpt
+  auth-type: api-key
+  description: |
+    The DeutschlandGPT Platform API, authenticated with an API key sent as a Bearer token.
+    Alpha: written from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.deutschlandgpt.de
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API Key
+        description: Platform API key from your DeutschlandGPT account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: Authorization
+      value: Bearer ${ref.api-key}
+  docs: https://docs.deutschlandgpt.de/en/platform-api
+  x-categories:
+    - productivity
+  x-maturity: alpha
+  scopes:
+    - id: admin.read
+      title: Read admin
+      description: Read-only operations on admin.
+      operations:
+        - GET /v2/admin/usage/summary
+        - GET /v2/admin/usage/daily
+        - GET /v2/admin/usage/by-model
+        - GET /v2/admin/audit-logs
+    - id: anthropic.write
+      title: Change anthropic
+      description: Create, change and delete operations on anthropic.
+      operations:
+        - POST /anthropic/v1/messages
+        - POST /anthropic/v1/messages/count_tokens
+    - id: anthropic.read
+      title: Read anthropic
+      description: Read-only operations on anthropic.
+      operations:
+        - GET /anthropic/v1/models
+        - GET /anthropic/v1/models/{id}
+    - id: audio.write
+      title: Change audio
+      description: Create, change and delete operations on audio.
+      operations:
+        - POST /v2/audio/voices
+        - DELETE /v2/audio/voices/{id}
+        - POST /v2/audio/speech
+        - POST /v2/audio/transcriptions
+    - id: audio.read
+      title: Read audio
+      description: Read-only operations on audio.
+      operations:
+        - GET /v2/audio/voices
+    - id: chat.write
+      title: Change chat
+      description: Create, change and delete operations on chat.
+      operations:
+        - POST /v2/chat/completions
+    - id: custom-gpts.write
+      title: Change custom gpts
+      description: Create, change and delete operations on custom gpts.
+      operations:
+        - POST /v2/custom-gpts
+        - PUT /v2/custom-gpts/{id}
+        - DELETE /v2/custom-gpts/{id}
+        - POST /v2/custom-gpts/{id}/files
+        - DELETE /v2/custom-gpts/{id}/files/{fileId}
+    - id: custom-gpts.read
+      title: Read custom gpts
+      description: Read-only operations on custom gpts.
+      operations:
+        - GET /v2/custom-gpts
+        - GET /v2/custom-gpts/{id}
+    - id: document-folders.write
+      title: Change document folders
+      description: Create, change and delete operations on document folders.
+      operations:
+        - POST /v2/document-folders
+        - POST /v2/document-folders/search
+        - PUT /v2/document-folders/{id}
+        - DELETE /v2/document-folders/{id}
+        - POST /v2/document-folders/{id}/files
+        - PUT /v2/document-folders/{id}/files/{fileId}
+        - DELETE /v2/document-folders/{id}/files/{fileId}
+    - id: document-folders.read
+      title: Read document folders
+      description: Read-only operations on document folders.
+      operations:
+        - GET /v2/document-folders
+        - GET /v2/document-folders/{id}
+    - id: embeddings.write
+      title: Change embeddings
+      description: Create, change and delete operations on embeddings.
+      operations:
+        - POST /v2/embeddings
+    - id: images.write
+      title: Change images
+      description: Create, change and delete operations on images.
+      operations:
+        - POST /v2/images/generations
+        - POST /v2/images/edits
+    - id: models.read
+      title: Read models
+      description: Read-only operations on models.
+      operations:
+        - GET /v2/models/all
+        - GET /v2/models
+        - GET /v2/models/{id}
+    - id: responses.write
+      title: Change responses
+      description: Create, change and delete operations on responses.
+      operations:
+        - POST /v2/responses
+    - id: videos.write
+      title: Change videos
+      description: Create, change and delete operations on videos.
+      operations:
+        - POST /v2/videos/generations
+        - POST /v2/videos/avatar-generations
+        - POST /v2/videos/avatars
+        - DELETE /v2/videos/avatars/{id}
+    - id: videos.read
+      title: Read videos
+      description: Read-only operations on videos.
+      operations:
+        - GET /v2/videos/generations/{id}
+        - GET /v2/videos/avatar-generations/{id}
+        - GET /v2/videos/avatars
+    - id: web-search.write
+      title: Change web search
+      description: Create, change and delete operations on web search.
+      operations:
+        - POST /v2/search
+    - id: admin-credentials.read
+      title: Read admin credentials
+      description: Read keys, tokens or secrets of admin. Grant with care.
+      operations:
+        - GET /v2/admin/usage/by-api-key
+  operations:
+    - id: POST /v2/chat/completions
+      title: Create chat completion
+      read-only: false
+      description: |
+        Creates a model response for the given chat conversation. OpenAI-compatible — point an OpenAI SDK at the
+        Platform API base URL and swap the API key to migrate most apps.
+
+        Supports streaming via SSE (stream: true), function calling, structured output (json_schema), and multi-modal
+        input (images, files).
+
+        Supported request fields:** messages, model, max_completion_tokens (or its deprecated alias max_tokens),
+        temperature, tools, parallel_tool_calls, reasoning_effort, response_format, stream, stream_options,
+        prompt_cache_key, custom_gpt_id. Other OpenAI fields — including top_p, n, stop, presence_penalty,
+        frequency_penalty, seed, user, logit_bias, and tool_choice — are silently ignored. If you need tool_choice,
+        use /v2/responses.
+
+        Custom GPTs.** Send custom_gpt_id to answer with a Custom GPT: its instructions and attached files are applied
+        server-side, while model from your request is always used. See the custom_gpt_id field below.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /v2/embeddings
+      title: Create embeddings
+      read-only: false
+      description: |
+        Creates an embedding vector representing input text. Compatible with the OpenAI /v1/embeddings API.
+
+        Pass a single string or an array of strings. The response contains one embedding vector per input.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /v2/search
+      title: Search the web
+      read-only: false
+      description: |
+        Runs a live web search and returns ranked results (title, URL, snippet).
+
+        Billed at a flat rate per request regardless of how many results are returned. See Models & pricing.
+
+        The key needs its **Web search (/v2/search)** permission (endpoints:web_search), which is on unless someone
+        switched it off. Without it the request is refused with 403 and code api_key_endpoint_not_permitted.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /v2/images/generations
+      title: Create image
+      read-only: false
+      description: |
+        Generates one or more images from a text prompt. Compatible with the OpenAI /v1/images/generations API.
+
+        Images are returned as base64-encoded data (b64_json). The encoding is PNG for OpenAI/Azure models. Supported
+        sizes and quality levels depend on the model. Available models include OpenAI/Azure DALL·E and GPT-Image and
+        Google Imagen — swap the model string to change provider. Use /v2/models/all to list every image model.
+
+        Outputs are AI-generated. Generated files carry machine-readable metadata that says so: the model provider's
+        C2PA manifest where it sends one, otherwise IPTC/XMP DigitalSourceType, ID3 or MP4 tags written by
+        DeutschlandGPT. Responses carry the header X-AI-Generated: true.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /v2/images/edits
+      title: Edit image
+      read-only: false
+      description: |
+        Edits an existing image from a prompt, optionally with an inpainting mask. Compatible with the OpenAI
+        /v1/images/edits API — send multipart/form-data (not JSON).
+
+        Only image models flagged edit-capable work here: call /v2/models/all and use a model whose supports_edits is
+        true. Each such model also reports an edit block with supports_mask and max_input_images. A mask is accepted
+        only by models whose edit.supports_mask is true (OpenAI GPT-Image, FLUX inpaint/fill, Ideogram); natural-
+        language and multi-reference edit models (Gemini Flash Image, FLUX.2, Seedream, Nano Banana) reject a mask
+        with 400. Images are returned as base64-encoded data (b64_json).
+
+        Provider-specific knobs (e.g. OpenAI input_fidelity/background) can be sent in the parameters JSON field;
+        OpenAI background, input_fidelity and output_format may also be sent as their own form fields.
+
+        Outputs are AI-generated. Generated files carry machine-readable metadata that says so: the model provider's
+        C2PA manifest where it sends one, otherwise IPTC/XMP DigitalSourceType, ID3 or MP4 tags written by
+        DeutschlandGPT. Responses carry the header X-AI-Generated: true.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /v2/videos/generations
+      title: Create video
+      read-only: false
+      description: |
+        Starts an asynchronous text-to-video generation job. Available models include Google Veo (on Vertex AI). Use
+        /v2/models/all to list every video model.
+
+        Returns a job descriptor with status: "pending". Poll GET /v2/videos/generations/id until status is succeeded
+        (returns signed URLs) or failed (returns an error message). Generation typically takes 30 seconds to several
+        minutes.
+
+        Credits are charged up-front based on the requested resolution, duration, and number of videos. If the job
+        fails or produces fewer videos than requested, the difference is refunded automatically.
+
+        Outputs are AI-generated. Generated files carry machine-readable metadata that says so: the model provider's
+        C2PA manifest where it sends one, otherwise IPTC/XMP DigitalSourceType, ID3 or MP4 tags written by
+        DeutschlandGPT. Responses carry the header X-AI-Generated: true.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v2/videos/generations/{id}
+      title: Get video generation job
+      read-only: true
+      description: |
+        Returns the status of a video generation job created via POST /v2/videos/generations.
+
+        When status is succeeded, the response includes signed URLs for each generated video. URLs are valid for 24
+        hours from each call to this endpoint — re-fetch the job to refresh expired URLs.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: POST /v2/videos/avatar-generations
+      title: Create avatar video
+      read-only: false
+      description: |
+        Starts an asynchronous talking-head avatar video job. The avatar reads the supplied script in the chosen
+        voice.
+
+        Returns a job descriptor with status: "pending". Poll GET /v2/videos/avatar-generations/id until status is
+        succeeded (returns a signed URL) or failed. Generation typically takes 60–300 seconds.
+
+        The rendered duration is unknown up front, so credits are pre-charged from an estimate based on the script
+        length and reconciled to the real duration on completion (any difference is refunded).
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v2/videos/avatar-generations/{id}
+      title: Get avatar video generation job
+      read-only: true
+      description: |
+        Returns the status of an avatar video job created via POST /v2/videos/avatar-generations.
+
+        When status is succeeded, the response includes a signed URL valid for 24 hours from each call — re-fetch to
+        refresh an expired URL.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: GET /v2/audio/voices
+      title: List cloned voices
+      read-only: true
+      description: |
+        Lists the cloned voices owned by the calling workspace. Public ElevenLabs voices are not listed here — browse
+        those in the ElevenLabs voice library.
+    - id: POST /v2/audio/voices
+      title: Create voice (clone)
+      read-only: false
+      description: |
+        Creates a cloned ElevenLabs voice from one or more uploaded audio samples (Instant Voice Cloning). The
+        returned voice_id is scoped to your workspace — only your workspace may use it in /v2/audio/speech. Submit as
+        multipart/form-data.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: DELETE /v2/audio/voices/{id}
+      title: Delete cloned voice
+      read-only: false
+      description: Deletes a workspace-owned cloned voice (removes it from ElevenLabs and the registry).
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: GET /v2/videos/avatars
+      title: List custom avatars
+      read-only: true
+      description: Lists the custom avatars owned by the calling workspace. The models' default avatars are not listed here.
+    - id: POST /v2/videos/avatars
+      title: Create avatar (from photo)
+      read-only: false
+      description: |
+        Creates a custom avatar from an uploaded image (talking photo). The returned avatar_id is scoped to your
+        workspace — only your workspace may use it in /v2/videos/avatar-generations. Submit as multipart/form-data.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: DELETE /v2/videos/avatars/{id}
+      title: Delete custom avatar
+      read-only: false
+      description: Deletes a workspace-owned custom avatar (removes it from the provider and the registry).
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: POST /v2/audio/speech
+      title: Create speech
+      read-only: false
+      description: |
+        Generates audio from a text prompt. Compatible with the OpenAI /v1/audio/speech API.
+
+        Returns a binary audio stream in the requested response_format. Pick the model first, then one of ITS voices:
+        a voice belongs to one model. GET /v2/models/all lists every text-to-speech model with its voices (id, gender,
+        locale, a free sample) and its default_voice. Omit voice to use the default. A voice the model does not have
+        returns 400 with valid_voices and default_voice; an unsupported response_format returns 400 listing the
+        accepted formats.
+
+        Outputs are AI-generated. Generated files carry machine-readable metadata that says so: the model provider's
+        C2PA manifest where it sends one, otherwise IPTC/XMP DigitalSourceType, ID3 or MP4 tags written by
+        DeutschlandGPT. Responses carry the header X-AI-Generated: true.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /v2/audio/transcriptions
+      title: Create transcription
+      read-only: false
+      description: |
+        Transcribes audio into text. Compatible with the OpenAI /v1/audio/transcriptions API.
+
+        Accepts an audio file (max 25 MB) as multipart/form-data and returns the transcript in the requested
+        response_format. Swap the model string to change the model; use /v2/models/all to discover audio transcription
+        models.
+
+        Speaker separation.** Models whose supports_diarization is true in /v2/models/all separate speakers: send
+        diarize=true (and optionally num_speakers as an upper bound) with response_format=verbose_json, and the
+        response adds a segments array of speaker turns. Speakers are named speaker_0, speaker_1, … in order of first
+        appearance, on every model. words (word timestamps) are added where the model reports word timing; a model
+        that only reports speaker turns returns segments without words. On a model without speaker separation, diarize
+        is ignored. timestamps_granularity, tag_audio_events and temperature are ElevenLabs Scribe options. The
+        json/text formats always return the plain transcript. Subtitle formats such as srt and vtt are not supported.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v2/models/all
+      title: List all models (every kind)
+      read-only: true
+      description: |
+        Returns the full catalogue across **every** model kind — text completion, image generation, video generation,
+        avatar video, text-to-speech, speech-to-text, and embeddings — each annotated with its kind so a client (or AI
+        agent) can decide which endpoint to call.
+
+        Unlike GET /v2/models (OpenAI-compatible, text-completion only), this includes media models. The id field is
+        the value to pass as the model parameter on the corresponding endpoint.
+    - id: GET /v2/models
+      title: List models
+      read-only: true
+      description: |
+        Returns all available text completion models. For every model kind (image, video, avatar, audio, embedding)
+        annotated with its kind, use GET /v2/models/all.
+    - id: GET /v2/models/{id}
+      title: Get model
+      read-only: true
+      description: Retrieves information about a specific model by its ID.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The model ID (name), e.g. gpt-4o
+        required:
+          - id
+    - id: POST /v2/responses
+      title: Create response
+      read-only: false
+      description: |
+        Creates a model response using the stateless Responses API. An alternative to /v2/chat/completions with a
+        simpler input format and richer streaming events.
+
+        Accepts a plain string or an array of input items (messages, function calls, function call outputs and
+        reasoning items). The store field must be omitted or set to false — only stateless mode is supported.
+        previous_response_id is not supported either: a request that sets it gets a 400 with error code
+        previous_response_not_found, so send the full conversation in input.
+
+        Repeated calls that share a prompt prefix should carry the same prompt_cache_key — see the field description.
+        It is echoed back on the response.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /anthropic/v1/messages
+      title: Create a message
+      read-only: false
+      description: |
+        Native Anthropic Messages endpoint — a faithful subset of Anthropic’s public Messages contract, so the
+        Anthropic SDKs and Claude Code work unmodified. Point them at (self-hosted: https:// /platform-
+        api/api/anthropic) and every model hosted on the platform (Claude, GPT, Gemini, Mistral, …) is reachable
+        through this wire format, not just Claude. That base URL is a sibling of the OpenAI-compatible /v2 surface,
+        not a path inside it: the SDK appends /v1/messages itself, so a base URL containing /v2 returns 404.
+
+        Authenticate with x-api-key: sk_ _ (the Anthropic SDK default) or Authorization: Bearer sk_ _ . Responses
+        carry anthropic-version: 2023-06-01.
+
+        Supports streaming via SSE (stream: true), tool use, extended thinking (thinking), images and documents, and
+        prompt caching via cache_control breakpoints (honoured on Anthropic-family hosts, a no-op elsewhere).
+
+        Not supported:** server tools (web_search_*, …), the Batches API, and service_tier (accepted but ignored).
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /anthropic/v1/messages/count_tokens
+      title: Count message tokens
+      read-only: false
+      description: |
+        Estimates the input-token count of a Messages request without generating anything (and without cost). Accepts
+        the same body as /anthropic/v1/messages, with max_tokens optional.
+
+        Unlike Anthropic’s native endpoint, this never calls the underlying provider’s tokenizer: the count is a
+        local, model-aware **approximation** — for every model, Claude included. It exists so Anthropic SDK clients
+        that rely on count_tokens (such as Claude Code’s remaining-context display) keep working; do not use it for
+        exact billing math. It enforces the same per-key model permissions as message creation.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /anthropic/v1/models
+      title: List models (Anthropic format)
+      read-only: true
+      description: |
+        Lists every text model the API key can use, in Anthropic’s model-list shape, so Anthropic SDK clients can
+        enumerate models. id is the registry model name to pass as model in /anthropic/v1/messages.
+    - id: GET /anthropic/v1/models/{id}
+      title: Get model (Anthropic format)
+      read-only: true
+      description: |
+        Retrieves a single model in Anthropic’s model shape. Returns 404 when the model does not exist or the API key
+        has no access to it.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The registry model name.
+        required:
+          - id
+    - id: GET /v2/document-folders
+      title: List document folders
+      read-only: true
+      description: |
+        Returns the active document folders of the enterprise workspace. Supports optional text search. limit and
+        offset apply only when a query is provided; without query, the first 2,000 folders by name are returned.
+        Results are filtered by the API key's folder permissions when the key is user-scoped and has folder
+        restrictions enabled.
+      input-schema:
+        type: object
+        properties:
+          query:
+            type: string
+            description: Optional text search query to filter folders by name
+          limit:
+            type: integer
+            description: Maximum number of results to return
+          offset:
+            type: integer
+            description: Number of results to skip
+    - id: POST /v2/document-folders
+      title: Create document folder
+      read-only: false
+      description: |
+        Creates a new document folder, owned by the key's person (the signed-in person in the playground). Needs that
+        person's permission to create knowledge folders and counts towards their plan's folder limit.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /v2/document-folders/search
+      title: Semantic search across folders
+      read-only: false
+      description: |
+        Performs semantic (vector) search across files in document folders. Returns the most relevant file chunks
+        ranked by cosine similarity. Respects API key folder permissions.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v2/document-folders/{id}
+      title: Get document folder
+      read-only: true
+      description: Returns a document folder with its files. Subject to API key folder permissions.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Document folder ID
+        required:
+          - id
+    - id: PUT /v2/document-folders/{id}
+      title: Update document folder
+      read-only: false
+      description: Updates a document folder's name and/or description.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Document folder ID
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: DELETE /v2/document-folders/{id}
+      title: Delete document folder
+      read-only: false
+      description: Permanently deletes a document folder and all its files.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Document folder ID
+        required:
+          - id
+    - id: POST /v2/document-folders/{id}/files
+      title: Upload file to folder
+      read-only: false
+      description: |
+        Uploads a file to a document folder. Max 50 MB. Only common document, image, audio, video, text, and archive
+        types are accepted and validated against their declared type (magic bytes); disallowed files return 400.
+        Indexing for semantic search runs asynchronously, so a newly uploaded file may take a moment to become
+        searchable. Document folders, people and organisations each have a storage limit; an upload that would exceed
+        one returns 413 with a code naming the limit.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Document folder ID
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: PUT /v2/document-folders/{id}/files/{fileId}
+      title: Replace file in folder
+      read-only: false
+      description: |
+        Replaces an existing file in a document folder. The new file is stored and the existing one removed in one
+        step: if the upload fails or is refused (for example 413, a storage limit, checked on the size after the
+        replace), the original stays in place. A file that is not in this folder returns 404. Max 50 MB.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Document folder ID
+          fileId:
+            type: string
+            description: File ID to replace
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+          - fileId
+    - id: DELETE /v2/document-folders/{id}/files/{fileId}
+      title: Delete file from folder
+      read-only: false
+      description: Deletes a specific file from a document folder.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Document folder ID
+          fileId:
+            type: string
+            description: File ID to delete
+        required:
+          - id
+          - fileId
+    - id: GET /v2/custom-gpts
+      title: List Custom GPTs
+      read-only: true
+      description: |
+        Returns all active Custom GPTs for the authenticated workspace — enterprise-scoped, or the user's private
+        Custom GPTs when the workspace has no enterprise. Results are filtered by the API key's Custom GPT permissions
+        when applicable. To chat with one of them, pass its id as custom_gpt_id to POST /v2/chat/completions.
+    - id: POST /v2/custom-gpts
+      title: Create Custom GPT
+      read-only: false
+      description: |
+        Creates a new Custom GPT, owned by the key's person (the signed-in person in the playground) and private to
+        them until shared in the app. Needs that person's permission to create custom GPTs; a modelId must be a model
+        that person may choose.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v2/custom-gpts/{id}
+      title: Get Custom GPT
+      read-only: true
+      description: Returns a Custom GPT with its files. Subject to API key Custom GPT permissions.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Custom GPT ID
+        required:
+          - id
+    - id: PUT /v2/custom-gpts/{id}
+      title: Update Custom GPT
+      read-only: false
+      description: Updates a Custom GPT's configuration. Only provided fields are updated.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Custom GPT ID
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: DELETE /v2/custom-gpts/{id}
+      title: Delete Custom GPT
+      read-only: false
+      description: Permanently deletes a Custom GPT.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Custom GPT ID
+        required:
+          - id
+    - id: POST /v2/custom-gpts/{id}/files
+      title: Upload file to Custom GPT
+      read-only: false
+      description: |
+        Uploads and links a file to a Custom GPT. Max 50 MB. Only common document, image, audio, video, text, and
+        archive types are accepted and validated against their declared type (magic bytes); disallowed or mismatched
+        files return 400. A Custom GPT holds at most 20 files, of which at most 10 may be images; a file past either
+        limit returns 409. An API key whose creator account no longer exists cannot upload and gets 422.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Custom GPT ID
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: DELETE /v2/custom-gpts/{id}/files/{fileId}
+      title: Remove file from Custom GPT
+      read-only: false
+      description: Removes a file from a Custom GPT. The file itself is not deleted.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Custom GPT ID
+          fileId:
+            type: string
+            description: ID of the file to remove
+        required:
+          - id
+          - fileId
+    - id: GET /v2/admin/usage/summary
+      title: Get usage summary
+      read-only: true
+      description: |
+        Returns aggregated usage statistics for the workspace. Requires an API key with the admin:export_usage scope.
+        Defaults to last 30 days if no date range specified.
+      input-schema:
+        type: object
+        properties:
+          start_date:
+            type: string
+            description: Start date (ISO 8601). Defaults to 30 days ago.
+          end_date:
+            type: string
+            description: End date (ISO 8601). Defaults to today.
+    - id: GET /v2/admin/usage/daily
+      title: Get daily usage breakdown
+      read-only: true
+      description: Returns per-day usage statistics broken down by cost category. Requires an admin API key.
+      input-schema:
+        type: object
+        properties:
+          start_date:
+            type: string
+            description: Start date (ISO 8601). Defaults to 30 days ago.
+          end_date:
+            type: string
+            description: End date (ISO 8601). Defaults to today.
+    - id: GET /v2/admin/usage/by-model
+      title: Get usage by model
+      read-only: true
+      description: Returns usage statistics grouped by model. Requires an admin API key.
+      input-schema:
+        type: object
+        properties:
+          start_date:
+            type: string
+            description: Start date (ISO 8601). Defaults to 30 days ago.
+          end_date:
+            type: string
+            description: End date (ISO 8601). Defaults to today.
+    - id: GET /v2/admin/usage/by-api-key
+      title: Get usage by API key
+      read-only: true
+      description: Returns usage statistics grouped by API key. Requires an admin API key.
+      input-schema:
+        type: object
+        properties:
+          start_date:
+            type: string
+            description: Start date (ISO 8601). Defaults to 30 days ago.
+          end_date:
+            type: string
+            description: End date (ISO 8601). Defaults to today.
+          anonymize:
+            type: boolean
+            description: |
+              When true (default), PII fields are replaced with deterministic SHA-256 hashes. Set to false to return raw
+              values.
+    - id: GET /v2/admin/audit-logs
+      title: Get audit logs
+      read-only: true
+      description: |
+        Returns paginated audit logs for the enterprise workspace. Supports filtering by category, action, actor, and
+        date range. Requires an admin API key and enterprise workspace.
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+            description: Page number
+          page_size:
+            type: integer
+            description: Results per page
+          category:
+            type: string
+            description: |
+              Filter by action namespace prefix — matches actions beginning with . (e.g. category=api_key matches
+              api_key.created).
+          action:
+            type: string
+            description: Filter by action (e.g. api_key.created)
+          actor_id:
+            type: string
+            description: Filter by actor user ID
+          start_date:
+            type: string
+            description: Start date (ISO 8601)
+          end_date:
+            type: string
+            description: End date (ISO 8601)
+          sort:
+            type: string
+            description: Sort field
+          dir:
+            type: string
+            description: Sort direction
+          anonymize:
+            type: boolean
+            description: |
+              When true (default), PII fields are replaced with the organisation's deterministic keyed pseudonyms (HMAC-
+              SHA-256 with a key only DeutschlandGPT holds). Set to false to return raw values, unless the organisation
+              pseudonymises actors.
+  x-operations-source: https://docs.deutschlandgpt.de/openapi.json
