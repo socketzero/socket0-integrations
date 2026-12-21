@@ -1,0 +1,478 @@
+vendor:
+  name: bitwarden
+  description: Bitwarden, an open-source password and secrets manager.
+
+provider:
+  name: bitwarden
+  auth-type: oauth2-client-credentials
+  description: |
+    The Bitwarden Public API for organizations, authenticated with an OAuth 2.0 access token from the client-credentials
+    grant (US cloud). Alpha: written from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.bitwarden.com
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      access-token:
+        type: string
+        title: Access token
+        description: Written by the authorization flow, never typed. The relay presents it on every call.
+        x-sealed: true
+        x-scope: edge
+        x-source: oauth
+      expires-at:
+        type: integer
+        title: Access token expiry
+        description: 'UNIX seconds. Not secret: the relay reads it to decide when to renew.'
+        x-sealed: false
+        x-scope: edge
+        x-source: oauth
+  filters:
+    - type: set
+      in: header
+      name: authorization
+      value: Bearer ${ref.access-token}
+  token-url: https://identity.bitwarden.com/connect/token
+  token-auth-method: client_secret_post
+  docs: https://bitwarden.com/help/public-api/
+  x-categories:
+    - iam
+  x-maturity: alpha
+  default-scopes:
+    - api.organization
+  scopes:
+    - id: collections.write
+      title: Change collections
+      description: Create, change and delete operations on collections.
+      operations:
+        - PUT /public/collections/{id}
+        - DELETE /public/collections/{id}
+    - id: collections.read
+      title: Read collections
+      description: Read-only operations on collections.
+      operations:
+        - GET /public/collections/{id}
+        - GET /public/collections
+    - id: events.read
+      title: Read events
+      description: Read-only operations on events.
+      operations:
+        - GET /public/events
+    - id: groups.write
+      title: Change groups
+      description: Create, change and delete operations on groups.
+      operations:
+        - PUT /public/groups/{id}
+        - DELETE /public/groups/{id}
+        - PUT /public/groups/{id}/member-ids
+        - POST /public/groups
+    - id: groups.read
+      title: Read groups
+      description: Read-only operations on groups.
+      operations:
+        - GET /public/groups/{id}
+        - GET /public/groups/{id}/member-ids
+        - GET /public/groups
+    - id: members.write
+      title: Change members
+      description: Create, change and delete operations on members.
+      operations:
+        - PUT /public/members/{id}
+        - DELETE /public/members/{id}
+        - PUT /public/members/{id}/group-ids
+        - POST /public/members
+        - POST /public/members/{id}/reinvite
+        - POST /public/members/{id}/revoke
+        - POST /public/members/{id}/restore
+    - id: members.read
+      title: Read members
+      description: Read-only operations on members.
+      operations:
+        - GET /public/members/{id}
+        - GET /public/members/{id}/group-ids
+        - GET /public/members
+    - id: organization.write
+      title: Change organization
+      description: Create, change and delete operations on organization.
+      operations:
+        - PUT /public/organization/subscription
+        - POST /public/organization/import
+    - id: organization.read
+      title: Read organization
+      description: Read-only operations on organization.
+      operations:
+        - GET /public/organization/subscription
+    - id: policies.write
+      title: Change policies
+      description: Create, change and delete operations on policies.
+      operations:
+        - PUT /public/policies/{type}
+    - id: policies.read
+      title: Read policies
+      description: Read-only operations on policies.
+      operations:
+        - GET /public/policies/{type}
+        - GET /public/policies
+  operations:
+    - id: GET /public/collections/{id}
+      title: Retrieve a collection.
+      read-only: true
+      description: |
+        Retrieves the details of an existing collection. You need only supply the unique collection identifier that
+        was returned upon collection creation.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The identifier of the collection to be retrieved.
+        required:
+          - id
+    - id: PUT /public/collections/{id}
+      title: Update a collection.
+      read-only: false
+      description: |
+        Updates the specified collection object. If a property is not provided, the value of the existing property
+        will be reset.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The identifier of the collection to be updated.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: DELETE /public/collections/{id}
+      title: Delete a collection.
+      read-only: false
+      description: Permanently deletes a collection. This cannot be undone.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The identifier of the collection to be deleted.
+        required:
+          - id
+    - id: GET /public/collections
+      title: List all collections.
+      read-only: true
+      description: |
+        Returns a list of your organization's collections. Collection objects listed in this call do not include
+        information about their associated groups.
+    - id: GET /public/events
+      title: List all events.
+      read-only: true
+      description: |
+        Returns a filtered list of your organization's event logs, paged by a continuation token. If no date filters
+        are provided, it will return the last 30 days of events for the organization. Providing only start returns
+        events from then through the current time; providing only end returns the 30 days before it. A range greater
+        than 367 days is rejected.
+      input-schema:
+        type: object
+        properties:
+          start:
+            type: string
+            description: |
+              The start date. If omitted, defaults to 30 days before the end date (or 30 days ago when no end date is
+              given).
+          end:
+            type: string
+            description: The end date. If omitted, defaults to the current time.
+          actingUserId:
+            type: string
+            description: The unique identifier of the user that performed the event.
+          itemId:
+            type: string
+            description: The unique identifier of the related item that the event describes.
+          secretId:
+            type: string
+            description: The unique identifier of the related secret that the event describes.
+          projectId:
+            type: string
+            description: The unique identifier of the related project that the event describes.
+          continuationToken:
+            type: string
+            description: A cursor for use in pagination.
+    - id: GET /public/groups/{id}
+      title: Retrieve a group.
+      read-only: true
+      description: |
+        Retrieves the details of an existing group. You need only supply the unique group identifier that was returned
+        upon group creation.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The identifier of the group to be retrieved.
+        required:
+          - id
+    - id: PUT /public/groups/{id}
+      title: Update a group.
+      read-only: false
+      description: |
+        Updates the specified group object. If a property is not provided, the value of the existing property will be
+        reset.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The identifier of the group to be updated.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: DELETE /public/groups/{id}
+      title: Delete a group.
+      read-only: false
+      description: Permanently deletes a group. This cannot be undone.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The identifier of the group to be deleted.
+        required:
+          - id
+    - id: GET /public/groups/{id}/member-ids
+      title: Retrieve a groups's member ids
+      read-only: true
+      description: |
+        Retrieves the unique identifiers for all members that are associated with this group. You need only supply the
+        unique group identifier that was returned upon group creation.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The identifier of the group to be retrieved.
+        required:
+          - id
+    - id: PUT /public/groups/{id}/member-ids
+      title: Update a group's members.
+      read-only: false
+      description: Updates the specified group's member associations.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The identifier of the group to be updated.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: GET /public/groups
+      title: List all groups.
+      read-only: true
+      description: |
+        Returns a list of your organization's groups. Group objects listed in this call include information about
+        their associated collections.
+    - id: POST /public/groups
+      title: Create a group.
+      read-only: false
+      description: Creates a new group object.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /public/members/{id}
+      title: Retrieve a member.
+      read-only: true
+      description: |
+        Retrieves the details of an existing member of the organization. You need only supply the unique member
+        identifier that was returned upon member creation.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The identifier of the member to be retrieved.
+        required:
+          - id
+    - id: PUT /public/members/{id}
+      title: Update a member.
+      read-only: false
+      description: |
+        Updates the specified member object. If a property is not provided, the value of the existing property will be
+        reset.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The identifier of the member to be updated.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: DELETE /public/members/{id}
+      title: Remove a member.
+      read-only: false
+      description: Removes a member from the organization. This cannot be undone. The user account will still remain.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The identifier of the member to be removed.
+        required:
+          - id
+    - id: GET /public/members/{id}/group-ids
+      title: Retrieve a member's group ids
+      read-only: true
+      description: |
+        Retrieves the unique identifiers for all groups that are associated with this member. You need only supply the
+        unique member identifier that was returned upon member creation.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The identifier of the member to be retrieved.
+        required:
+          - id
+    - id: PUT /public/members/{id}/group-ids
+      title: Update a member's groups.
+      read-only: false
+      description: Updates the specified member's group associations.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The identifier of the member to be updated.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: GET /public/members
+      title: List all members.
+      read-only: true
+      description: |
+        Returns a list of your organization's members. Member objects listed in this call include information about
+        their associated collections.
+    - id: POST /public/members
+      title: Create a member.
+      read-only: false
+      description: Creates a new member object by inviting a user to the organization.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /public/members/{id}/reinvite
+      title: Re-invite a member.
+      read-only: false
+      description: Re-sends the invitation email to an organization member.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The identifier of the member to re-invite.
+        required:
+          - id
+    - id: POST /public/members/{id}/revoke
+      title: Revoke a member's access to an organization.
+      read-only: false
+      description: Revoke a member's access to an organization.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The ID of the member to be revoked.
+        required:
+          - id
+    - id: POST /public/members/{id}/restore
+      title: Restore a member.
+      read-only: false
+      description: Restores a previously revoked member of the organization.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The identifier of the member to be restored.
+        required:
+          - id
+    - id: GET /public/organization/subscription
+      title: Retrieves the subscription details for the current organization.
+      read-only: true
+      description: Retrieves the subscription details for the current organization.
+    - id: PUT /public/organization/subscription
+      title: Update the organization's current subscription for Password Manager and/or…
+      read-only: false
+      description: Update the organization's current subscription for Password Manager and/or Secrets Manager.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /public/organization/import
+      title: Import members and groups.
+      read-only: false
+      description: Import members and groups from an external system.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /public/policies/{type}
+      title: Retrieve a policy.
+      read-only: true
+      description: Retrieves the details of a policy.
+      input-schema:
+        type: object
+        properties:
+          type:
+            type: integer
+            description: The type of policy to be retrieved.
+        required:
+          - type
+    - id: PUT /public/policies/{type}
+      title: Update a policy.
+      read-only: false
+      description: Updates the specified policy. If a property is not provided, the value of the existing property will be reset.
+      input-schema:
+        type: object
+        properties:
+          type:
+            type: integer
+            description: The type of policy to be updated.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - type
+    - id: GET /public/policies
+      title: List all policies.
+      read-only: true
+      description: Returns a list of your organization's policies.
+  x-operations-source: https://bitwarden.com/help/api/
