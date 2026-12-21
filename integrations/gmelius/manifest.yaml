@@ -1,0 +1,641 @@
+vendor:
+  name: gmelius
+  description: 'Gmelius. Category: productivity.'
+
+provider:
+  name: gmelius
+  auth-type: oauth2
+  description: |
+    The Gmelius API, authenticated with an OAuth 2.0 access token from the authorization-code flow.
+    Alpha: written from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.gmelius.com/public/v2
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      access-token:
+        type: string
+        title: Access token
+        description: Written by the authorization flow, never typed. The relay presents it on every call.
+        x-sealed: true
+        x-scope: edge
+        x-source: oauth
+      refresh-token:
+        type: string
+        title: Refresh token
+        description: 'Broker scope: never compiled into a bundle. Used only to renew the access token.'
+        x-sealed: true
+        x-scope: broker
+        x-source: oauth
+      expires-at:
+        type: integer
+        title: Access token expiry
+        description: 'UNIX seconds. Not secret: the relay reads it to decide when to renew.'
+        x-sealed: false
+        x-scope: edge
+        x-source: oauth
+  filters:
+    - type: set
+      in: header
+      name: authorization
+      value: Bearer ${ref.access-token}
+  authorization-url: https://app.gmelius.com/oauth/authorize
+  token-url: https://api.gmelius.com/public/v2/token
+  token-auth-method: client_secret_basic
+  default-scopes:
+    - offline_access
+    - https://api.gmelius.com/public/auth/conversations/read
+    - https://api.gmelius.com/public/auth/boards/read
+  docs: https://developers.gmelius.com/
+  x-categories:
+    - productivity
+    - crm
+  x-maturity: alpha
+  scopes:
+    - id: boards.read
+      title: Read boards
+      description: Read-only operations on boards, columns and cards.
+      operations:
+        - GET /auth/boards
+        - GET /auth/boards/{id}
+        - GET /auth/boards/{id}/columns
+        - GET /auth/boards/columns/{id}
+        - GET /auth/boards/columns/{id}/cards
+        - GET /auth/boards/cards/{id}
+    - id: boards.write
+      title: Change boards
+      description: Create, change and delete operations on boards, columns and cards.
+      operations:
+        - POST /auth/boards
+        - PUT /auth/boards/{id}
+        - DELETE /auth/boards/{id}
+        - POST /auth/boards/{id}/columns
+        - PATCH /auth/boards/columns/{id}
+        - DELETE /auth/boards/columns/{id}
+        - POST /auth/boards/cards
+        - PATCH /auth/boards/cards/{id}
+        - DELETE /auth/boards/cards/{id}
+        - POST /auth/boards/cards/{id}/tags
+        - DELETE /auth/boards/cards/{id}/tags/{tag_id}
+    - id: conversations.read
+      title: Read conversations
+      description: Read-only operations on shared folders and conversations.
+      operations:
+        - GET /auth/sharedfolders
+        - GET /auth/sharedfolders/{id}
+        - GET /auth/sharedfolders/{id}/conversations
+        - GET /auth/conversations/{id}
+    - id: conversations.write
+      title: Change conversations
+      description: Reply to, annotate, tag, assign and close conversations.
+      operations:
+        - POST /auth/conversations/{id}/notes
+        - POST /auth/conversations/{id}/reply
+        - POST /auth/conversations/{id}/draft
+        - POST /auth/conversations/{id}/tags
+        - PUT /auth/conversations/{id}/assignee
+        - PUT /auth/conversations/{id}/status
+    - id: sequences.read
+      title: Read sequences
+      description: Read-only operations on sequences.
+      operations:
+        - GET /auth/sequences
+        - GET /auth/sequences/{id}
+    - id: sequences.write
+      title: Change sequence enrollment
+      description: Enroll recipients in and remove them from sequences.
+      operations:
+        - POST /auth/sequences/enroll/{id}
+        - DELETE /auth/sequences/disenroll/{id}
+    - id: notes.write
+      title: Change notes
+      description: Create, change and delete notes.
+      operations:
+        - POST /auth/notes
+        - PUT /auth/notes/{id}
+        - DELETE /auth/notes/{id}
+    - id: user.read
+      title: Read user
+      description: Read the authenticated user profile.
+      operations:
+        - GET /me
+  operations:
+    - id: GET /me
+      title: Get current user
+      read-only: true
+      description: Return profile information about the authenticated user.
+    - id: GET /auth/boards
+      title: List boards
+      read-only: true
+      description: List the boards the user can access.
+    - id: GET /auth/boards/{id}
+      title: Get a board
+      read-only: true
+      description: Return one board by id.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: GET /auth/boards/{id}/columns
+      title: List board columns
+      read-only: true
+      description: List the columns of a board.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: GET /auth/boards/columns/{id}
+      title: Get a column
+      read-only: true
+      description: Return one board column by id.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: GET /auth/boards/columns/{id}/cards
+      title: List column cards
+      read-only: true
+      description: List the cards in a column.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+          limit:
+            type: integer
+          from:
+            type: string
+        required:
+          - id
+    - id: GET /auth/boards/cards/{id}
+      title: Get a card
+      read-only: true
+      description: Return one card; format selects minimal or full output.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+          format:
+            type: string
+        required:
+          - id
+    - id: POST /auth/boards
+      title: Create a board
+      read-only: false
+      description: Create a new board.
+      input-schema:
+        type: object
+        properties:
+          name:
+            type: string
+          type:
+            type: string
+          group_id:
+            type: string
+        required:
+          - name
+          - type
+          - group_id
+    - id: PUT /auth/boards/{id}
+      title: Update a board
+      read-only: false
+      description: Rename a board.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+          name:
+            type: string
+        required:
+          - id
+    - id: DELETE /auth/boards/{id}
+      title: Delete a board
+      read-only: false
+      description: Delete a board.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: POST /auth/boards/{id}/columns
+      title: Create a column
+      read-only: false
+      description: Add a column to a board.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+          name:
+            type: string
+          column_index:
+            type: integer
+        required:
+          - id
+          - name
+    - id: PATCH /auth/boards/columns/{id}
+      title: Update a column
+      read-only: false
+      description: Rename or reposition a column.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+          name:
+            type: string
+          column_index:
+            type: integer
+        required:
+          - id
+    - id: DELETE /auth/boards/columns/{id}
+      title: Delete a column
+      read-only: false
+      description: Delete a column, optionally archiving its cards.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+          archiveCards:
+            type: boolean
+        required:
+          - id
+          - archiveCards
+    - id: POST /auth/boards/cards
+      title: Create a card
+      read-only: false
+      description: Create a card in a column.
+      input-schema:
+        type: object
+        properties:
+          column_id:
+            type: string
+          subject:
+            type: string
+          snippet:
+            type: string
+          due_date:
+            type: string
+          insert_at_end:
+            type: boolean
+          create_conversation:
+            type: boolean
+          rfc_message_id:
+            type: string
+          card_index:
+            type: integer
+        required:
+          - column_id
+          - subject
+          - snippet
+    - id: PATCH /auth/boards/cards/{id}
+      title: Update a card
+      read-only: false
+      description: Change a card subject, snippet, due date, status or assignee.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+          subject:
+            type: string
+          snippet:
+            type: string
+          due_date:
+            type: string
+          status:
+            type: string
+          assignee_email:
+            type: string
+        required:
+          - id
+    - id: DELETE /auth/boards/cards/{id}
+      title: Delete a card
+      read-only: false
+      description: Delete a card.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: POST /auth/boards/cards/{id}/tags
+      title: Add a tag to a card
+      read-only: false
+      description: Create or attach a tag on a card.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+          name:
+            type: string
+          color:
+            type: string
+          tag_id:
+            type: string
+        required:
+          - id
+    - id: DELETE /auth/boards/cards/{id}/tags/{tag_id}
+      title: Remove a tag from a card
+      read-only: false
+      description: Detach a tag from a card.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+          tag_id:
+            type: string
+        required:
+          - id
+          - tag_id
+    - id: GET /auth/sharedfolders
+      title: List shared folders
+      read-only: true
+      description: List shared folders of the user.
+      input-schema:
+        type: object
+        properties:
+          limit:
+            type: integer
+          from:
+            type: string
+          q:
+            type: string
+          include:
+            type: string
+    - id: GET /auth/sharedfolders/{id}
+      title: Get a shared folder
+      read-only: true
+      description: Return one shared folder.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: GET /auth/sharedfolders/{id}/conversations
+      title: List folder conversations
+      read-only: true
+      description: List conversations in a shared folder, with optional filters.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+          limit:
+            type: integer
+          page_token:
+            type: string
+          start_date:
+            type: string
+          end_date:
+            type: string
+          assignee:
+            type: string
+          tags:
+            type: string
+          tag_ids:
+            type: string
+          status:
+            type: string
+        required:
+          - id
+    - id: GET /auth/conversations/{id}
+      title: Get a conversation
+      read-only: true
+      description: Return one conversation in the requested format.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+          format:
+            type: string
+        required:
+          - id
+          - format
+    - id: POST /auth/conversations/{id}/notes
+      title: Add a conversation note
+      read-only: false
+      description: Add an internal note to a conversation.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+          note:
+            type: string
+        required:
+          - id
+          - note
+    - id: POST /auth/conversations/{id}/reply
+      title: Reply to a conversation
+      read-only: false
+      description: Send a reply on a conversation.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+          content:
+            type: string
+          reply_all:
+            type: boolean
+        required:
+          - id
+          - content
+          - reply_all
+    - id: POST /auth/conversations/{id}/draft
+      title: Create a conversation draft
+      read-only: false
+      description: Create a reply draft on a conversation.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+          content:
+            type: string
+          is_shared:
+            type: boolean
+          reply_all:
+            type: boolean
+          ref_message_id:
+            type: string
+        required:
+          - id
+          - content
+          - is_shared
+          - reply_all
+    - id: POST /auth/conversations/{id}/tags
+      title: Tag a conversation
+      read-only: false
+      description: Add a tag to a conversation.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+          name:
+            type: string
+          tag_id:
+            type: string
+        required:
+          - id
+    - id: PUT /auth/conversations/{id}/assignee
+      title: Assign a conversation
+      read-only: false
+      description: Set or clear the assignee by email address.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+          assignee_email:
+            type: string
+        required:
+          - id
+          - assignee_email
+    - id: PUT /auth/conversations/{id}/status
+      title: Set conversation status
+      read-only: false
+      description: Set a conversation to open, pending or closed.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+          status:
+            type: string
+        required:
+          - id
+          - status
+    - id: GET /auth/sequences
+      title: List sequences
+      read-only: true
+      description: List email sequences.
+      input-schema:
+        type: object
+        properties:
+          limit:
+            type: integer
+          from:
+            type: string
+          q:
+            type: string
+    - id: GET /auth/sequences/{id}
+      title: Get a sequence
+      read-only: true
+      description: Return one sequence.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: POST /auth/sequences/enroll/{id}
+      title: Enroll in a sequence
+      read-only: false
+      description: Enroll a recipient in a sequence.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+          email_address:
+            type: string
+          name:
+            type: string
+          variables:
+            type: object
+            additionalProperties: true
+        required:
+          - id
+          - email_address
+    - id: DELETE /auth/sequences/disenroll/{id}
+      title: Disenroll from a sequence
+      read-only: false
+      description: Remove a recipient from a sequence.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+          email_address:
+            type: string
+        required:
+          - id
+          - email_address
+    - id: POST /auth/notes
+      title: Create a note
+      read-only: false
+      description: Create a note on a thread or card.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: string
+          thread_id:
+            type: string
+          card_id:
+            type: string
+          user_full_name:
+            type: string
+        required:
+          - body
+    - id: PUT /auth/notes/{id}
+      title: Update a note
+      read-only: false
+      description: Change the text of a note.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+          body:
+            type: string
+        required:
+          - id
+          - body
+    - id: DELETE /auth/notes/{id}
+      title: Delete a note
+      read-only: false
+      description: Delete a note.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+  x-operations-source: https://developers.gmelius.com/

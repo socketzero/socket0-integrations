@@ -1,0 +1,673 @@
+vendor:
+  name: wappi
+  description: 'Wappi. Category: communication.'
+
+provider:
+  name: wappi
+  auth-type: api-key
+  description: |
+    The Wappi API, authenticated with an API token sent in the Authorization header without a prefix.
+    Alpha: written from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://wappi.pro
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API Token
+        description: API token from the Wappi personal account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: Authorization
+      value: ${ref.api-key}
+  docs: https://wappi.pro/api-documentation
+  x-categories:
+    - communication
+  x-maturity: alpha
+  scopes:
+    - id: profile.read
+      title: Read profile
+      description: Read-only operations on profile.
+      operations:
+        - GET /api/sync/get/status
+        - GET /api/profile/all/get
+    - id: profile.write
+      title: Change profile
+      description: Create, change and delete operations on profile.
+      operations:
+        - POST /api/profile/add
+        - POST /api/profile/delete
+        - GET /api/profile/restart
+        - GET /api/profile/logout
+    - id: message.write
+      title: Change message
+      description: Create, change and delete operations on message.
+      operations:
+        - POST /api/sync/message/send
+        - POST /api/sync/message/file/url/send
+        - POST /api/sync/message/reply
+        - POST /api/sync/message/delete
+        - POST /api/sync/messages/search
+        - POST /api/async/message/send
+    - id: message.read
+      title: Read message
+      description: Read-only operations on message.
+      operations:
+        - GET /api/sync/messages/get
+        - GET /api/sync/messages/id/get
+        - GET /api/sync/message/media/download
+        - GET /api/sync/messages/all/get
+        - GET /api/sync/messages/history
+    - id: task.read
+      title: Read task
+      description: Read-only operations on task.
+      operations:
+        - GET /api/task/get
+        - GET /api/tasks/get
+        - GET /api/profile/queue/get
+    - id: chat.write
+      title: Change chat
+      description: Create, change and delete operations on chat.
+      operations:
+        - POST /api/sync/chats/get
+        - POST /api/sync/chat/archive
+    - id: chat.read
+      title: Read chat
+      description: Read-only operations on chat.
+      operations:
+        - GET /api/sync/chats/filter
+    - id: contact.read
+      title: Read contact
+      description: Read-only operations on contact.
+      operations:
+        - GET /api/sync/contacts/get
+        - GET /api/sync/contact/get
+        - GET /api/sync/contact/check
+        - GET /api/sync/contact/info
+  operations:
+    - id: GET /api/sync/get/status
+      title: Get profile status
+      read-only: true
+      description: |
+        Returns the connection status of a profile.
+      input-schema:
+        type: object
+        properties:
+          profile_id:
+            type: string
+            description: ID of the Wappi profile (connected WhatsApp or Telegram account).
+        required:
+          - profile_id
+    - id: GET /api/profile/all/get
+      title: Get profile details
+      read-only: true
+      description: |
+        Returns details of a profile.
+      input-schema:
+        type: object
+        properties:
+          profile_id:
+            type: string
+            description: ID of the Wappi profile (connected WhatsApp or Telegram account).
+        required:
+          - profile_id
+    - id: POST /api/profile/add
+      title: Create a profile
+      read-only: false
+      description: |
+        Creates a new profile, with an optional webhook address for incoming events.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+            properties:
+              name:
+                type: string
+                description: Name of the profile.
+              webhook_url:
+                type: string
+                description: Address that receives incoming events.
+            required:
+              - name
+        required:
+          - body
+    - id: POST /api/profile/delete
+      title: Delete a profile
+      read-only: false
+      description: |
+        Deletes a profile.
+      input-schema:
+        type: object
+        properties:
+          profile_id:
+            type: string
+            description: ID of the Wappi profile (connected WhatsApp or Telegram account).
+        required:
+          - profile_id
+    - id: GET /api/profile/restart
+      title: Restart a profile
+      read-only: false
+      description: |
+        Restarts the session of a profile.
+      input-schema:
+        type: object
+        properties:
+          profile_id:
+            type: string
+            description: ID of the Wappi profile (connected WhatsApp or Telegram account).
+        required:
+          - profile_id
+    - id: GET /api/profile/logout
+      title: Log a profile out
+      read-only: false
+      description: |
+        Logs the connected account out of a profile.
+      input-schema:
+        type: object
+        properties:
+          profile_id:
+            type: string
+            description: ID of the Wappi profile (connected WhatsApp or Telegram account).
+        required:
+          - profile_id
+    - id: POST /api/sync/message/send
+      title: Send a text message
+      read-only: false
+      description: |
+        Sends a text message and waits for the result. Give either a recipient or a chat ID.
+      input-schema:
+        type: object
+        properties:
+          profile_id:
+            type: string
+            description: ID of the Wappi profile (connected WhatsApp or Telegram account).
+          body:
+            type: object
+            description: The JSON request body.
+            properties:
+              body:
+                type: string
+                description: Text of the message.
+              recipient:
+                type: string
+                description: Recipient phone number or ID; needed when no chat ID is given.
+              chat_id:
+                type: string
+                description: Chat ID; needed when no recipient is given.
+              with_preview:
+                type: boolean
+                description: Show a link preview. Defaults to true.
+              manager:
+                type: object
+                description: Optional operator details shown with the message (id, name, ava_link, description).
+            required:
+              - body
+        required:
+          - profile_id
+          - body
+    - id: POST /api/sync/message/file/url/send
+      title: Send a file by link
+      read-only: false
+      description: |
+        Sends a file that the service downloads from a public link. Give either a recipient or a chat ID.
+      input-schema:
+        type: object
+        properties:
+          profile_id:
+            type: string
+            description: ID of the Wappi profile (connected WhatsApp or Telegram account).
+          body:
+            type: object
+            description: The JSON request body.
+            properties:
+              url:
+                type: string
+                description: Link to the file.
+              recipient:
+                type: string
+                description: Recipient phone number or ID; needed when no chat ID is given.
+              chat_id:
+                type: string
+                description: Chat ID; needed when no recipient is given.
+              caption:
+                type: string
+                description: Caption of the file.
+              file_name:
+                type: string
+                description: Name shown for the file.
+              manager:
+                type: object
+                description: Optional operator details shown with the message (id, name, ava_link, description).
+            required:
+              - url
+        required:
+          - profile_id
+          - body
+    - id: POST /api/sync/message/reply
+      title: Reply to a message
+      read-only: false
+      description: |
+        Sends a reply that quotes an earlier message.
+      input-schema:
+        type: object
+        properties:
+          profile_id:
+            type: string
+            description: ID of the Wappi profile (connected WhatsApp or Telegram account).
+          body:
+            type: object
+            description: The JSON request body.
+            properties:
+              body:
+                type: string
+                description: Text of the reply.
+              message_id:
+                type: string
+                description: ID of the message to reply to.
+              url:
+                type: string
+                description: Optional link to a file to attach.
+              manager:
+                type: object
+                description: Optional operator details shown with the message (id, name, ava_link, description).
+            required:
+              - body
+              - message_id
+        required:
+          - profile_id
+          - body
+    - id: POST /api/sync/message/delete
+      title: Delete a message
+      read-only: false
+      description: |
+        Deletes a message from a chat.
+      input-schema:
+        type: object
+        properties:
+          profile_id:
+            type: string
+            description: ID of the Wappi profile (connected WhatsApp or Telegram account).
+          body:
+            type: object
+            description: The JSON request body.
+            properties:
+              message_id:
+                type: string
+                description: ID of the message to delete.
+            required:
+              - message_id
+        required:
+          - profile_id
+          - body
+    - id: POST /api/sync/messages/search
+      title: Search messages
+      read-only: false
+      description: |
+        Searches messages by text, in one chat or in all chats.
+      input-schema:
+        type: object
+        properties:
+          profile_id:
+            type: string
+            description: ID of the Wappi profile (connected WhatsApp or Telegram account).
+          body:
+            type: object
+            description: The JSON request body.
+            properties:
+              body:
+                type: string
+                description: Text to look for.
+              recipient:
+                type: string
+                description: Limit the search to this recipient.
+              chat_id:
+                type: string
+                description: Limit the search to this chat.
+            required:
+              - body
+        required:
+          - profile_id
+          - body
+    - id: GET /api/sync/messages/get
+      title: List messages of a chat
+      read-only: true
+      description: |
+        Returns messages of one chat, newest first by default.
+      input-schema:
+        type: object
+        properties:
+          profile_id:
+            type: string
+            description: ID of the Wappi profile (connected WhatsApp or Telegram account).
+          chat_id:
+            type: string
+            description: ID of the chat.
+          limit:
+            type: integer
+            description: Maximum number of messages.
+          offset:
+            type: integer
+            description: Number of messages to skip.
+          date:
+            type: string
+            description: Only messages from this date.
+          order:
+            type: string
+            description: Sort order, asc or desc.
+        required:
+          - profile_id
+          - chat_id
+    - id: GET /api/sync/messages/id/get
+      title: Get a message
+      read-only: true
+      description: |
+        Returns one message by its ID.
+      input-schema:
+        type: object
+        properties:
+          profile_id:
+            type: string
+            description: ID of the Wappi profile (connected WhatsApp or Telegram account).
+          message_id:
+            type: string
+            description: ID of the message.
+        required:
+          - profile_id
+          - message_id
+    - id: GET /api/sync/message/media/download
+      title: Download message media
+      read-only: true
+      description: |
+        Downloads the file attached to a message.
+      input-schema:
+        type: object
+        properties:
+          profile_id:
+            type: string
+            description: ID of the Wappi profile (connected WhatsApp or Telegram account).
+          message_id:
+            type: string
+            description: ID of the message.
+        required:
+          - profile_id
+          - message_id
+    - id: GET /api/sync/messages/all/get
+      title: List messages of all chats
+      read-only: true
+      description: |
+        Returns recent messages across all chats of a profile.
+      input-schema:
+        type: object
+        properties:
+          profile_id:
+            type: string
+            description: ID of the Wappi profile (connected WhatsApp or Telegram account).
+          limit:
+            type: integer
+            description: Maximum number of messages.
+          offset:
+            type: integer
+            description: Number of messages to skip.
+          date:
+            type: string
+            description: Only messages from this date.
+          order:
+            type: string
+            description: Sort order, asc or desc.
+        required:
+          - profile_id
+    - id: GET /api/sync/messages/history
+      title: Get message history
+      read-only: true
+      description: |
+        Returns the stored message history of a profile.
+      input-schema:
+        type: object
+        properties:
+          profile_id:
+            type: string
+            description: ID of the Wappi profile (connected WhatsApp or Telegram account).
+          limit:
+            type: integer
+            description: Maximum number of messages.
+        required:
+          - profile_id
+    - id: POST /api/async/message/send
+      title: Queue a text message
+      read-only: false
+      description: |
+        Queues a text message for later sending and returns a task ID. Body fields match the synchronous
+        send call.
+      input-schema:
+        type: object
+        properties:
+          profile_id:
+            type: string
+            description: ID of the Wappi profile (connected WhatsApp or Telegram account).
+          timeout_from:
+            type: integer
+            description: Lower bound of the random delay before sending.
+          timeout_to:
+            type: integer
+            description: Upper bound of the random delay before sending.
+          ttl:
+            type: integer
+            description: How long the task may wait in the queue.
+          body:
+            type: object
+            description: The JSON request body.
+            properties:
+              body:
+                type: string
+                description: Text of the message.
+              recipient:
+                type: string
+                description: Recipient phone number or ID; needed when no chat ID is given.
+              chat_id:
+                type: string
+                description: Chat ID; needed when no recipient is given.
+            required:
+              - body
+        required:
+          - profile_id
+          - body
+    - id: GET /api/task/get
+      title: Get a queued task
+      read-only: true
+      description: |
+        Returns the state of one queued sending task.
+      input-schema:
+        type: object
+        properties:
+          profile_id:
+            type: string
+            description: ID of the Wappi profile (connected WhatsApp or Telegram account).
+          task_id:
+            type: string
+            description: ID of the task.
+        required:
+          - profile_id
+          - task_id
+    - id: GET /api/tasks/get
+      title: List queued tasks
+      read-only: true
+      description: |
+        Returns the sending tasks of a profile.
+      input-schema:
+        type: object
+        properties:
+          profile_id:
+            type: string
+            description: ID of the Wappi profile (connected WhatsApp or Telegram account).
+        required:
+          - profile_id
+    - id: GET /api/profile/queue/get
+      title: Get the sending queue
+      read-only: true
+      description: |
+        Returns the pending sending queue of a profile.
+      input-schema:
+        type: object
+        properties:
+          profile_id:
+            type: string
+            description: ID of the Wappi profile (connected WhatsApp or Telegram account).
+        required:
+          - profile_id
+    - id: POST /api/sync/chats/get
+      title: List chats
+      read-only: false
+      description: |
+        Returns the chats of a profile. Optionally limit the result to chosen chat IDs.
+      input-schema:
+        type: object
+        properties:
+          profile_id:
+            type: string
+            description: ID of the Wappi profile (connected WhatsApp or Telegram account).
+          limit:
+            type: integer
+            description: Maximum number of chats. Default 200.
+          offset:
+            type: integer
+            description: Number of chats to skip.
+          show_all:
+            type: boolean
+            description: Include all chats.
+          order:
+            type: string
+            description: Sort order, asc or desc.
+          body:
+            type: object
+            description: The JSON request body.
+            properties:
+              filter:
+                type: object
+                description: Optional filter with an ids list of chat IDs.
+        required:
+          - profile_id
+          - body
+    - id: GET /api/sync/chats/filter
+      title: Find chats by name
+      read-only: true
+      description: |
+        Returns chats whose contact name matches.
+      input-schema:
+        type: object
+        properties:
+          profile_id:
+            type: string
+            description: ID of the Wappi profile (connected WhatsApp or Telegram account).
+          client_name:
+            type: string
+            description: Name to look for.
+        required:
+          - profile_id
+    - id: POST /api/sync/chat/archive
+      title: Archive a chat
+      read-only: false
+      description: |
+        Moves a chat to the archive.
+      input-schema:
+        type: object
+        properties:
+          profile_id:
+            type: string
+            description: ID of the Wappi profile (connected WhatsApp or Telegram account).
+          body:
+            type: object
+            description: The JSON request body.
+            properties:
+              recipient:
+                type: string
+                description: Recipient of the chat.
+            required:
+              - recipient
+        required:
+          - profile_id
+          - body
+    - id: GET /api/sync/contacts/get
+      title: List contacts
+      read-only: true
+      description: |
+        Returns the contacts of a profile.
+      input-schema:
+        type: object
+        properties:
+          profile_id:
+            type: string
+            description: ID of the Wappi profile (connected WhatsApp or Telegram account).
+        required:
+          - profile_id
+    - id: GET /api/sync/contact/get
+      title: Get a contact
+      read-only: true
+      description: |
+        Returns one contact.
+      input-schema:
+        type: object
+        properties:
+          profile_id:
+            type: string
+            description: ID of the Wappi profile (connected WhatsApp or Telegram account).
+          recipient:
+            type: string
+            description: Contact phone number or ID.
+        required:
+          - profile_id
+          - recipient
+    - id: GET /api/sync/contact/check
+      title: Check a phone number
+      read-only: true
+      description: |
+        Checks whether a phone number is registered on the messenger.
+      input-schema:
+        type: object
+        properties:
+          profile_id:
+            type: string
+            description: ID of the Wappi profile (connected WhatsApp or Telegram account).
+          phone:
+            type: string
+            description: Phone number to check.
+        required:
+          - profile_id
+          - phone
+    - id: GET /api/sync/contact/info
+      title: Get contact or group info
+      read-only: true
+      description: |
+        Returns details of a contact or group.
+      input-schema:
+        type: object
+        properties:
+          profile_id:
+            type: string
+            description: ID of the Wappi profile (connected WhatsApp or Telegram account).
+          user_id:
+            type: string
+            description: Phone number or group ID.
+        required:
+          - profile_id
+          - user_id
+  x-operations-source: https://wappi.pro/api-documentation

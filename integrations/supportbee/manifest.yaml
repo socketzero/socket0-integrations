@@ -1,0 +1,761 @@
+vendor:
+  name: supportbee
+  description: 'SupportBee. Category: support.'
+
+provider:
+  name: supportbee
+  auth-type: api-key
+  description: |
+    The SupportBee API, authenticated with an API token sent as a Bearer header. Each account has its own
+    host. Alpha: written from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-token
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: |
+          The address of your own SupportBee account, for example `https://your-company.supportbee.com`.
+          Only that domain is accepted.
+        pattern: ^https://[a-z0-9-]+\.supportbee\.com$
+        x-scope: edge
+        x-sealed: false
+        x-source: user
+        x-order: 0
+      api-token:
+        type: string
+        title: API token
+        description: API token from your SupportBee profile. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: authorization
+      value: Bearer ${ref.api-token}
+    - type: set
+      in: header
+      name: accept
+      value: application/json
+  docs: https://supportbee.com/docs/api/reference
+  x-categories:
+    - support
+  x-maturity: alpha
+  scopes:
+    - id: tickets.read
+      title: Read tickets
+      description: Read-only operations on tickets.
+      operations:
+        - GET /tickets
+        - GET /tickets/search
+        - GET /tickets/{id}
+    - id: tickets.write
+      title: Change tickets
+      description: Create, change and delete operations on tickets.
+      operations:
+        - POST /tickets
+        - DELETE /tickets/{id}
+        - POST /tickets/{id}/archive
+        - DELETE /tickets/{id}/archive
+        - POST /tickets/{id}/trash
+        - DELETE /tickets/{id}/trash
+        - POST /tickets/{id}/answered
+        - DELETE /tickets/{id}/answered
+        - POST /tickets/{id}/spam
+        - DELETE /tickets/{id}/spam
+        - POST /tickets/{id}/user_assignment
+        - DELETE /tickets/{id}/user_assignment
+        - POST /tickets/{id}/team_assignment
+        - DELETE /tickets/{id}/team_assignment
+    - id: comments.read
+      title: Read comments
+      description: Read-only operations on comments.
+      operations:
+        - GET /tickets/{id}/comments
+    - id: comments.write
+      title: Change comments
+      description: Create, change and delete operations on comments.
+      operations:
+        - POST /tickets/{id}/comments
+    - id: replies.read
+      title: Read replies
+      description: Read-only operations on replies.
+      operations:
+        - GET /tickets/{id}/replies
+        - GET /tickets/{ticket_id}/replies/{id}
+    - id: replies.write
+      title: Change replies
+      description: Create, change and delete operations on replies.
+      operations:
+        - POST /tickets/{id}/replies
+    - id: drafts.read
+      title: Read drafts
+      description: Read-only operations on drafts.
+      operations:
+        - GET /tickets/{id}/draft
+    - id: drafts.write
+      title: Change drafts
+      description: Create, change and delete operations on drafts.
+      operations:
+        - POST /tickets/{id}/draft
+        - PUT /tickets/{id}/draft
+        - DELETE /tickets/{id}/draft
+    - id: labels.read
+      title: Read labels
+      description: Read-only operations on labels.
+      operations:
+        - GET /labels
+    - id: labels.write
+      title: Change labels
+      description: Create, change and delete operations on labels.
+      operations:
+        - POST /tickets/{ticket_id}/labels/{label_name}
+        - DELETE /tickets/{ticket_id}/labels/{label_name}
+    - id: users.read
+      title: Read users
+      description: Read-only operations on users.
+      operations:
+        - GET /users
+        - GET /users/{id}
+        - GET /users/{id}/members
+    - id: users.write
+      title: Change users
+      description: Create, change and delete operations on users.
+      operations:
+        - POST /users
+        - PUT /users/{id}
+        - POST /users/{id}/members
+    - id: teams.read
+      title: Read teams
+      description: Read-only operations on teams.
+      operations:
+        - GET /teams
+    - id: emails.read
+      title: Read forwarding addresses
+      description: Read-only operations on forwarding addresses.
+      operations:
+        - GET /emails
+    - id: emails.write
+      title: Change forwarding addresses
+      description: Create, change and delete operations on forwarding addresses.
+      operations:
+        - POST /emails
+    - id: snippets.read
+      title: Read snippets
+      description: Read-only operations on snippets.
+      operations:
+        - GET /snippets
+    - id: snippets.write
+      title: Change snippets
+      description: Create, change and delete operations on snippets.
+      operations:
+        - POST /snippets
+        - PUT /snippets/{id}
+        - DELETE /snippets/{id}
+    - id: reports.read
+      title: Read reports
+      description: Read-only operations on reports.
+      operations:
+        - GET /reports/avg_first_response_time
+        - GET /reports/tickets_count
+        - GET /reports/replies_count
+  operations:
+    - id: GET /tickets
+      title: List tickets
+      read-only: true
+      description: List tickets, filtered by state, label, assignee, team or date range.
+      input-schema:
+        type: object
+        properties:
+          per_page:
+            type: integer
+            description: Page size, below 100.
+          page:
+            type: integer
+          archived:
+            type: string
+          spam:
+            type: string
+          trash:
+            type: string
+          assigned_user:
+            type: string
+          assigned_team:
+            type: string
+          label:
+            type: string
+          since:
+            type: string
+          until:
+            type: string
+          sort_by:
+            type: string
+            description: last_activity or creation_time.
+          requester_emails:
+            type: string
+          total_only:
+            type: string
+    - id: GET /tickets/search
+      title: Search tickets
+      read-only: true
+      description: Search tickets by keywords.
+      input-schema:
+        type: object
+        properties:
+          query:
+            type: string
+            description: Keywords to search for.
+          per_page:
+            type: integer
+            description: Page size, below 100.
+          page:
+            type: integer
+          spam:
+            type: string
+          trash:
+            type: string
+        required:
+          - query
+    - id: GET /tickets/{id}
+      title: Get a ticket
+      read-only: true
+      description: Get one ticket by its id.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Ticket id.
+        required:
+          - id
+    - id: POST /tickets
+      title: Create a ticket
+      read-only: false
+      description: Create a ticket with a subject, requester and content.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: DELETE /tickets/{id}
+      title: Delete a trashed ticket
+      read-only: false
+      description: Permanently delete a ticket that is already in the trash. Admins only.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Ticket id.
+        required:
+          - id
+    - id: POST /tickets/{id}/archive
+      title: Archive a ticket
+      read-only: false
+      description: Archive a ticket.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Ticket id.
+        required:
+          - id
+    - id: DELETE /tickets/{id}/archive
+      title: Unarchive a ticket
+      read-only: false
+      description: Reverse the matching state of the ticket.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Ticket id.
+        required:
+          - id
+    - id: POST /tickets/{id}/trash
+      title: Move a ticket to the trash
+      read-only: false
+      description: Move a ticket to the trash.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Ticket id.
+        required:
+          - id
+    - id: DELETE /tickets/{id}/trash
+      title: Restore a ticket from the trash
+      read-only: false
+      description: Reverse the matching state of the ticket.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Ticket id.
+        required:
+          - id
+    - id: POST /tickets/{id}/answered
+      title: Mark a ticket answered
+      read-only: false
+      description: Mark a ticket answered.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Ticket id.
+        required:
+          - id
+    - id: DELETE /tickets/{id}/answered
+      title: Mark a ticket unanswered
+      read-only: false
+      description: Reverse the matching state of the ticket.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Ticket id.
+        required:
+          - id
+    - id: POST /tickets/{id}/spam
+      title: Mark a ticket as spam
+      read-only: false
+      description: Mark a ticket as spam.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Ticket id.
+        required:
+          - id
+    - id: DELETE /tickets/{id}/spam
+      title: Unmark a ticket as spam
+      read-only: false
+      description: Reverse the matching state of the ticket.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Ticket id.
+        required:
+          - id
+    - id: POST /tickets/{id}/user_assignment
+      title: Assign a ticket to a user
+      read-only: false
+      description: Assign the ticket to an agent by user id.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Ticket id.
+          user_assignment:
+            type: object
+            properties:
+              user_id:
+                type: integer
+        required:
+          - id
+    - id: DELETE /tickets/{id}/user_assignment
+      title: Unassign a ticket from its user
+      read-only: false
+      description: Remove the user assignment of the ticket.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Ticket id.
+        required:
+          - id
+    - id: POST /tickets/{id}/team_assignment
+      title: Assign a ticket to a team
+      read-only: false
+      description: Assign the ticket to a team by team id.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Ticket id.
+          team_assignment:
+            type: object
+            properties:
+              team_id:
+                type: integer
+        required:
+          - id
+    - id: DELETE /tickets/{id}/team_assignment
+      title: Unassign a ticket from its team
+      read-only: false
+      description: Remove the team assignment of the ticket.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Ticket id.
+        required:
+          - id
+    - id: GET /tickets/{id}/comments
+      title: List comments of a ticket
+      read-only: true
+      description: List the internal comments on a ticket.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Ticket id.
+        required:
+          - id
+    - id: POST /tickets/{id}/comments
+      title: Add a comment to a ticket
+      read-only: false
+      description: Add an internal comment to a ticket.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Ticket id.
+          comment:
+            type: object
+            description: Comment content.
+        required:
+          - id
+    - id: GET /tickets/{id}/replies
+      title: List replies of a ticket
+      read-only: true
+      description: List the replies sent on a ticket.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Ticket id.
+        required:
+          - id
+    - id: GET /tickets/{ticket_id}/replies/{id}
+      title: Get a reply
+      read-only: true
+      description: Get one reply of a ticket.
+      input-schema:
+        type: object
+        properties:
+          ticket_id:
+            type: string
+          id:
+            type: string
+        required:
+          - ticket_id
+          - id
+    - id: POST /tickets/{id}/replies
+      title: Reply to a ticket
+      read-only: false
+      description: Send a reply to the requester of a ticket.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Ticket id.
+          reply:
+            type: object
+            description: Reply content, cc and bcc.
+        required:
+          - id
+    - id: GET /tickets/{id}/draft
+      title: Get the draft of a ticket
+      read-only: true
+      description: Get the reply draft of a ticket.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Ticket id.
+        required:
+          - id
+    - id: POST /tickets/{id}/draft
+      title: Create a draft
+      read-only: false
+      description: Create a reply draft on a ticket.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Ticket id.
+          draft:
+            type: object
+        required:
+          - id
+    - id: PUT /tickets/{id}/draft
+      title: Update a draft
+      read-only: false
+      description: Change the reply draft of a ticket.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Ticket id.
+          draft:
+            type: object
+        required:
+          - id
+    - id: DELETE /tickets/{id}/draft
+      title: Delete a draft
+      read-only: false
+      description: Delete the reply draft of a ticket.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Ticket id.
+        required:
+          - id
+    - id: GET /labels
+      title: List labels
+      read-only: true
+      description: List the labels of the account.
+    - id: POST /tickets/{ticket_id}/labels/{label_name}
+      title: Add a label to a ticket
+      read-only: false
+      description: Put a label on a ticket.
+      input-schema:
+        type: object
+        properties:
+          ticket_id:
+            type: string
+          label_name:
+            type: string
+        required:
+          - ticket_id
+          - label_name
+    - id: DELETE /tickets/{ticket_id}/labels/{label_name}
+      title: Remove a label from a ticket
+      read-only: false
+      description: Take a label off a ticket.
+      input-schema:
+        type: object
+        properties:
+          ticket_id:
+            type: string
+          label_name:
+            type: string
+        required:
+          - ticket_id
+          - label_name
+    - id: GET /users
+      title: List users
+      read-only: true
+      description: List users and customer groups.
+      input-schema:
+        type: object
+        properties:
+          with_invited:
+            type: string
+          with_roles:
+            type: string
+            description: admin, agent, collaborator or customer.
+          type:
+            type: string
+            description: user or customer_group.
+    - id: GET /users/{id}
+      title: Get a user
+      read-only: true
+      description: Get one user with recent tickets.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+          max_tickets:
+            type: integer
+        required:
+          - id
+    - id: POST /users
+      title: Create a user
+      read-only: false
+      description: Invite a user or create a customer.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: PUT /users/{id}
+      title: Update a user
+      read-only: false
+      description: Change a user.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Ticket id.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: GET /users/{id}/members
+      title: List members of a customer group
+      read-only: true
+      description: List the members of a customer group.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Ticket id.
+        required:
+          - id
+    - id: POST /users/{id}/members
+      title: Add a member to a customer group
+      read-only: false
+      description: Add a user to a customer group.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Ticket id.
+          member:
+            type: object
+            properties:
+              id:
+                type: integer
+        required:
+          - id
+    - id: GET /teams
+      title: List teams
+      read-only: true
+      description: List the teams of the account.
+      input-schema:
+        type: object
+        properties:
+          with_users:
+            type: string
+          user:
+            type: string
+            description: Use me for the current user.
+    - id: GET /emails
+      title: List forwarding addresses
+      read-only: true
+      description: List the forwarding addresses of the account.
+    - id: POST /emails
+      title: Create a forwarding address
+      read-only: false
+      description: Create a forwarding address.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /snippets
+      title: List snippets
+      read-only: true
+      description: List the canned reply snippets.
+    - id: POST /snippets
+      title: Create a snippet
+      read-only: false
+      description: Create a snippet.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: PUT /snippets/{id}
+      title: Update a snippet
+      read-only: false
+      description: Change a snippet.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Ticket id.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: DELETE /snippets/{id}
+      title: Delete a snippet
+      read-only: false
+      description: Delete a snippet.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Ticket id.
+        required:
+          - id
+    - id: GET /reports/avg_first_response_time
+      title: Get average first response time
+      read-only: true
+      description: Report of average first response time. Admins only.
+      input-schema:
+        type: object
+        properties:
+          user:
+            type: string
+          team:
+            type: string
+          label:
+            type: string
+          since:
+            type: string
+    - id: GET /reports/tickets_count
+      title: Get ticket counts
+      read-only: true
+      description: Report of ticket counts. Admins only.
+      input-schema:
+        type: object
+        properties:
+          user:
+            type: string
+          team:
+            type: string
+          label:
+            type: string
+          since:
+            type: string
+    - id: GET /reports/replies_count
+      title: Get reply counts
+      read-only: true
+      description: Report of reply counts. Admins only.
+      input-schema:
+        type: object
+        properties:
+          user:
+            type: string
+          team:
+            type: string
+          label:
+            type: string
+          since:
+            type: string
+  x-operations-source: https://supportbee.com/docs/api/reference
