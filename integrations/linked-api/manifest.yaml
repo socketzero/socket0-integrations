@@ -1,0 +1,251 @@
+vendor:
+  name: linked-api
+  description: 'Linked API, a service that runs LinkedIn actions through an API. Category: social.'
+
+provider:
+  name: linked-api
+  auth-type: api-key
+  description: |
+    The Linked API, authenticated with two tokens sent as headers.
+    Alpha: written from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - linked-api-token
+      - identification-token
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.linkedapi.io
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      linked-api-token:
+        type: string
+        title: Linked API token
+        description: The main token that enables Linked API access. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+      identification-token:
+        type: string
+        title: Identification token
+        description: The token of one managed LinkedIn account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 2
+  filters:
+    - type: set
+      in: header
+      name: linked-api-token
+      value: ${ref.linked-api-token}
+    - type: set
+      in: header
+      name: identification-token
+      value: ${ref.identification-token}
+  docs: https://linkedapi.io/docs/making-requests
+  x-categories:
+    - social
+    - marketing
+  x-maturity: alpha
+  x-operations-source: https://linkedapi.io/docs/making-requests
+  operations:
+    - id: GET /account
+      title: Check the tokens
+      read-only: true
+      description: Returns the name and profile address of the LinkedIn account the identification token belongs to.
+    - id: POST /workflows
+      title: Start a workflow
+      read-only: false
+      description: Starts a workflow of LinkedIn actions on the managed account. Returns a workflow ID to poll for the result.
+      input-schema:
+        type: object
+        properties:
+          actionType:
+            type: string
+            description: Action name, for example st.searchPeople.
+          workflow:
+            type: object
+            description: Several chained actions, used instead of a single action.
+    - id: GET /workflows/{workflowId}
+      title: Get a workflow result
+      read-only: true
+      description: Returns the status and the result of a started workflow.
+      input-schema:
+        type: object
+        properties:
+          workflowId:
+            type: string
+        required:
+          - workflowId
+    - id: DELETE /workflows/{workflowId}
+      title: Cancel a workflow
+      read-only: false
+      description: Cancels a workflow that has not finished.
+      input-schema:
+        type: object
+        properties:
+          workflowId:
+            type: string
+        required:
+          - workflowId
+    - id: POST /inbox/poll
+      title: Poll the inbox
+      read-only: false
+      description: Returns new inbox messages and conversation events of the managed account.
+      input-schema:
+        type: object
+        properties:
+          since:
+            type: string
+            description: Only events after this timestamp.
+    - id: POST /network/poll
+      title: Poll the network
+      read-only: false
+      description: Returns new network events, such as connection and invitation changes.
+      input-schema:
+        type: object
+        properties:
+          since:
+            type: string
+            description: Only events after this timestamp.
+    - id: POST /signals/poll
+      title: Poll signal events
+      read-only: false
+      description: Returns events raised by the active signals.
+      input-schema:
+        type: object
+        properties:
+          since:
+            type: string
+            description: Only events after this timestamp.
+    - id: GET /stats/actions
+      title: Get usage statistics
+      read-only: true
+      description: Returns action counts for a period of at most 30 days.
+      input-schema:
+        type: object
+        properties:
+          start:
+            type: string
+            description: Start of the period, ISO timestamp.
+          end:
+            type: string
+            description: End of the period, ISO timestamp.
+        required:
+          - end
+          - start
+    - id: GET /signals
+      title: List signals
+      read-only: true
+      description: Lists signals, optionally filtered by type and status.
+      input-schema:
+        type: object
+        properties:
+          type:
+            type: string
+            description: Signal type, for example personPosts.
+          status:
+            type: string
+            description: Signal status, for example active.
+    - id: POST /signals
+      title: Create a signal
+      read-only: false
+      description: Creates a signal that watches a person, company or keyword and raises events.
+      input-schema:
+        type: object
+        properties:
+          type:
+            type: string
+            description: Signal type, for example personPosts.
+          personUrl:
+            type: string
+            description: Profile address, for person signals.
+          label:
+            type: string
+            description: Your own label, returned with events.
+        required:
+          - type
+    - id: POST /signals/{signalId}/pause
+      title: Pause a signal
+      read-only: false
+      description: Stops a signal from raising events until resumed.
+      input-schema:
+        type: object
+        properties:
+          signalId:
+            type: string
+        required:
+          - signalId
+    - id: POST /signals/{signalId}/resume
+      title: Resume a signal
+      read-only: false
+      description: Restarts a paused signal.
+      input-schema:
+        type: object
+        properties:
+          signalId:
+            type: string
+        required:
+          - signalId
+    - id: DELETE /signals/{signalId}
+      title: Delete a signal
+      read-only: false
+      description: Removes a signal.
+      input-schema:
+        type: object
+        properties:
+          signalId:
+            type: string
+        required:
+          - signalId
+  scopes:
+    - id: account.read
+      title: Read account
+      description: Read-only operations on the account.
+      operations:
+        - GET /account
+    - id: workflows.write
+      title: Run workflows
+      description: Start and cancel workflows that act on LinkedIn.
+      operations:
+        - POST /workflows
+        - DELETE /workflows/{workflowId}
+    - id: workflows.read
+      title: Read workflows
+      description: Read-only operations on workflows.
+      operations:
+        - GET /workflows/{workflowId}
+    - id: events.write
+      title: Poll events
+      description: Poll inbox, network and signal events.
+      operations:
+        - POST /inbox/poll
+        - POST /network/poll
+        - POST /signals/poll
+    - id: stats.read
+      title: Read statistics
+      description: Read-only operations on usage statistics.
+      operations:
+        - GET /stats/actions
+    - id: signals.read
+      title: Read signals
+      description: Read-only operations on signals.
+      operations:
+        - GET /signals
+    - id: signals.write
+      title: Change signals
+      description: Create, pause, resume and delete signals.
+      operations:
+        - POST /signals
+        - POST /signals/{signalId}/pause
+        - POST /signals/{signalId}/resume
+        - DELETE /signals/{signalId}

@@ -1,0 +1,393 @@
+vendor:
+  name: convo
+  description: 'Convo, an AI sales assistant that records and analyses sales calls. Category: communication.'
+
+provider:
+  name: convo
+  auth-type: api-key
+  description: |
+    The Convo, an AI sales assistant that records and analyses sales calls API, authenticated with an
+    API key. Alpha: written from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://www.itsconvo.com/api/v1
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API key
+        description: |
+          A Convo API key (starts with convo_) created in the Convo desktop app under Settings, Convo API.
+          Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: authorization
+      value: Bearer ${ref.api-key}
+  docs: https://docs.itsconvo.com
+  x-categories:
+    - communication
+  x-maturity: alpha
+  scopes:
+    - id: ai-generation.write
+      title: Change ai generation
+      description: Create, change and delete operations on ai generation.
+      operations:
+        - POST /conversations/{id}/keypoints
+        - POST /conversations/{id}/feedback
+        - POST /conversations/{id}/query
+        - POST /conversations/{id}/email
+    - id: calendar.read
+      title: Read calendar
+      description: Read-only operations on calendar.
+      operations:
+        - GET /calendar/events
+    - id: contacts.read
+      title: Read contacts
+      description: Read-only operations on contacts.
+      operations:
+        - GET /contacts
+        - GET /contacts/unresolved-threads
+        - GET /contacts/{id}/briefing
+    - id: conversations.write
+      title: Change conversations
+      description: Create, change and delete operations on conversations.
+      operations:
+        - POST /conversations/{id}/share
+        - PATCH /conversations/{id}
+        - DELETE /conversations/{id}
+    - id: conversations.read
+      title: Read conversations
+      description: Read-only operations on conversations.
+      operations:
+        - GET /conversations
+        - GET /conversations/{id}/transcript
+        - GET /conversations/{id}/keypoints
+        - GET /conversations/{id}/feedback
+    - id: user.read
+      title: Read user
+      description: Read-only operations on user.
+      operations:
+        - GET /user/profile
+    - id: webhooks.write
+      title: Change webhooks
+      description: Create, change and delete operations on webhooks.
+      operations:
+        - POST /webhooks
+        - DELETE /webhooks
+        - POST /webhooks/test
+    - id: webhooks-credentials.read
+      title: Read webhooks credentials
+      description: Read keys, tokens or secrets of webhooks. Grant with care.
+      operations:
+        - GET /webhooks
+  operations:
+    - id: GET /conversations
+      title: List conversations
+      read-only: true
+      description: |
+        Returns your recorded calls, newest first. search matches the title or any words in the transcript, case-
+        insensitive. since keeps only transcript from that time on, so for a call that started earlier, startTime,
+        duration and segmentCount cover only the later part. pagination.total counts every matching call.
+      input-schema:
+        type: object
+        properties:
+          limit:
+            type: integer
+            description: Calls per page, 1 to 100. Larger values are lowered to 100.
+          offset:
+            type: integer
+            description: Number of calls to skip
+          search:
+            type: string
+            description: Matches the title or transcript text, case-insensitive
+          since:
+            type: string
+            description: Only transcript from this time on (ISO 8601)
+    - id: GET /conversations/{id}/transcript
+      title: Get transcript
+      read-only: true
+      description: |
+        Returns the transcript recorded during the call, oldest segment first. Returns 404 for a call that doesn't
+        exist or was deleted.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Conversation ID from List conversations
+        required:
+          - id
+    - id: GET /conversations/{id}/keypoints
+      title: Get cached keypoints
+      read-only: true
+      description: |
+        Returns the saved key points. The desktop app generates them after each call. Returns 404 when the call has
+        none yet.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Conversation ID from List conversations
+        required:
+          - id
+    - id: POST /conversations/{id}/keypoints
+      title: Generate keypoints
+      read-only: false
+      description: |
+        Returns the saved key points, or generates them when there are none. forceRefresh: true generates them again.
+        Key points don't use AI credits. Generating fires conversation.keypoints.ready, plus
+        conversation.summary.ready when there are sections and conversation.action_items.ready when there are action
+        items.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Conversation ID from List conversations
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: GET /conversations/{id}/feedback
+      title: Get cached feedback
+      read-only: true
+      description: Returns the saved coaching feedback for the call. Returns 404 when none has been generated.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Conversation ID from List conversations
+        required:
+          - id
+    - id: POST /conversations/{id}/feedback
+      title: Generate feedback
+      read-only: false
+      description: |
+        Returns the saved feedback, or generates it when there is none. forceRefresh: true generates it again.
+        Generating uses one AI credit. It is counted before the transcript is checked, so a 404, or a 400 for a call
+        with fewer than 10 transcript segments, also uses one. Fires conversation.feedback.ready.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Conversation ID from List conversations
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: POST /conversations/{id}/query
+      title: Query conversation
+      read-only: false
+      description: |
+        Answers a question about one call from its transcript. Each request uses one AI credit. A call that doesn't
+        exist returns 404 without using one. suggestedQueries are fixed follow-up questions picked from words in your
+        question.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Conversation ID from List conversations
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: POST /conversations/{id}/email
+      title: Generate follow-up email
+      read-only: false
+      description: |
+        Drafts a follow-up email from the call. Each request uses one AI credit. A call that doesn't exist returns 404
+        without using one. The body is optional.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Conversation ID from List conversations
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: POST /conversations/{id}/share
+      title: Share conversation
+      read-only: false
+      description: Makes the call readable by anyone with the link and returns the link. Fires conversation.shared.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Conversation ID from List conversations
+        required:
+          - id
+    - id: PATCH /conversations/{id}
+      title: Update conversation
+      read-only: false
+      description: |
+        Renames the call. Spaces around the title are removed. The title is stored with the key points, so a call
+        without key points returns 404. Fires conversation.updated.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Conversation ID from List conversations
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: DELETE /conversations/{id}
+      title: Delete conversation
+      read-only: false
+      description: |
+        Deletes the call. It no longer appears in the API or the app, and it is unlinked from your Convo Memory
+        contacts. The API can't restore it. Fires conversation.deleted.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Conversation ID from List conversations
+        required:
+          - id
+    - id: GET /calendar/events
+      title: List calendar events
+      read-only: true
+      description: |
+        Returns upcoming events from the calendar connected in the Convo desktop app, Google or Outlook, by start
+        time. Events come in the provider's own format. Declined and cancelled events are left out. Without timeMax,
+        Outlook looks 7 days ahead and Google has no end.
+      input-schema:
+        type: object
+        properties:
+          maxResults:
+            type: integer
+            description: Events to return, 1 to 50
+          timeMin:
+            type: string
+            description: Start of the window (ISO 8601). Defaults to now.
+          timeMax:
+            type: string
+            description: End of the window (ISO 8601)
+    - id: GET /user/profile
+      title: Get profile and usage
+      read-only: true
+      description: Returns your profile, your plan and how many AI credits you have used this month.
+    - id: GET /webhooks
+      title: List webhooks
+      read-only: true
+      description: Lists your active webhooks, newest first. Secrets are not returned. Professional and Enterprise.
+    - id: POST /webhooks
+      title: Register webhook
+      read-only: false
+      description: |
+        Registers a URL for the events you choose. The URL must use HTTPS and can't point to localhost or a private
+        network. Professional plans can have 3 webhooks and Enterprise 999. The secret appears only in this response.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: DELETE /webhooks
+      title: Delete webhook
+      read-only: false
+      description: |
+        Deletes a webhook. Send its id in the JSON body. Works on any paid plan, so you can remove webhooks after a
+        downgrade.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /webhooks/test
+      title: Test a webhook
+      read-only: false
+      description: |
+        Sends a signed webhook.test event to one of your webhooks and returns your server's status code. delivered is
+        true whenever your server answered, whatever the status, so check statusCode. If your server doesn't answer
+        within 10 seconds, the response is 200 with delivered: false.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /contacts
+      title: List contacts
+      read-only: true
+      description: |
+        The people Convo Memory has met in your calendar meetings, most meetings first, then most recently seen.
+        Requires a Professional or Enterprise plan with Convo Memory enabled. Without Memory, the list is empty and
+        reason is no-brain.
+      input-schema:
+        type: object
+        properties:
+          limit:
+            type: integer
+            description: Max results to return
+          offset:
+            type: integer
+            description: Number of results to skip
+          search:
+            type: string
+            description: Matches email or display name, case-insensitive
+    - id: GET /contacts/unresolved-threads
+      title: List unresolved threads
+      read-only: true
+      description: |
+        Open action items from meetings with your contacts, oldest meeting first, so the ones waiting longest come
+        first. Items you marked resolved or dismissed are left out, and so are meetings not matched to a contact.
+        Requires a Professional or Enterprise plan with Convo Memory enabled. Without Memory, the list is empty and
+        reason is no-brain.
+      input-schema:
+        type: object
+        properties:
+          limit:
+            type: integer
+            description: Max results to return
+    - id: GET /contacts/{id}/briefing
+      title: Get a contact briefing
+      read-only: true
+      description: |
+        Everything Convo Memory has on one contact before your next call: the relationship summary, recent meetings,
+        open action items and recent decisions. Requires a Professional or Enterprise plan with Convo Memory enabled.
+        Without Memory, it returns 403. A contact from another account returns 404.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Contact ID from List contacts
+          historyLimit:
+            type: integer
+            description: How many recent meetings to read for the briefing
+        required:
+          - id
+  x-operations-source: https://www.itsconvo.com/openapi.json
