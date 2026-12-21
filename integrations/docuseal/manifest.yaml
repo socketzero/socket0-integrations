@@ -1,0 +1,496 @@
+vendor:
+  name: docuseal
+  description: DocuSeal
+
+provider:
+  name: docuseal
+  auth-type: api-key
+  description: |
+    The DocuSeal API, authenticated with an API key. Alpha: written from the vendor's public docs, not yet checked
+    against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.docuseal.com
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API key
+        description: API key for your DocuSeal account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: X-Auth-Token
+      value: ${ref.api-key}
+  docs: https://www.docuseal.com/docs/api
+  x-categories:
+    - legal
+  x-maturity: alpha
+  scopes:
+    - id: submissions.write
+      title: Change submissions
+      description: Create, change and delete operations on submissions.
+      operations:
+        - POST /submissions
+        - PUT /submissions/{id}
+        - DELETE /submissions/{id}
+        - POST /submissions/emails
+        - POST /submissions/pdf
+        - POST /submissions/docx
+        - POST /submissions/html
+    - id: submitters.write
+      title: Change submitters
+      description: Create, change and delete operations on submitters.
+      operations:
+        - PUT /submitters/{id}
+        - GET /submitters
+        - GET /submitters/{id}
+    - id: templates.write
+      title: Change templates
+      description: Create, change and delete operations on templates.
+      operations:
+        - PUT /templates/{id}
+        - DELETE /templates/{id}
+        - PUT /templates/{id}/documents
+        - POST /templates/{id}/clone
+        - POST /templates/html
+        - POST /templates/docx
+        - POST /templates/pdf
+        - POST /templates/merge
+    - id: templates.read
+      title: Read templates
+      description: Read-only operations on templates.
+      operations:
+        - GET /templates
+        - GET /templates/{id}
+    - id: signing-credentials.read
+      title: Read signing links and signed documents
+      description: Read submissions and submitters, whose responses carry signing links and document download links.
+      operations:
+        - GET /submissions
+        - GET /submissions/{id}
+        - GET /submissions/{id}/documents
+  operations:
+    - id: GET /templates
+      title: List all templates
+      read-only: true
+      description: The API endpoint provides the ability to retrieve a list of available document templates.
+      input-schema:
+        type: object
+        properties:
+          q:
+            type: string
+            description: Filter templates based on the name partial match.
+          slug:
+            type: string
+            description: Filter templates by unique slug.
+          external_id:
+            type: string
+            description: |
+              The unique application-specific identifier provided for the template via API or Embedded template form
+              builder. It allows you to receive only templates with your specified external ID.
+          folder:
+            type: string
+            description: Filter templates by folder name.
+          archived:
+            type: boolean
+            description: List only archived templates instead of active ones.
+          shared:
+            type: boolean
+            description: List templates shared with test mode.
+          limit:
+            type: integer
+            description: The number of templates to return. Default value is 10. Maximum value is 100.
+          after:
+            type: integer
+            description: |
+              The unique identifier of the template to start the list from. It allows you to receive only templates with an
+              ID less than the specified value. Pass ID value from the pagination.next response to load the next batch of
+              templates.
+          before:
+            type: integer
+            description: |
+              The unique identifier of the template to end the list with. It allows you to receive only templates with an ID
+              greater than the specified value.
+    - id: GET /templates/{id}
+      title: Get a template
+      read-only: true
+      description: The API endpoint provides the functionality to retrieve information about a document template.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: The unique identifier of the document template.
+        required:
+          - id
+    - id: PUT /templates/{id}
+      title: Update a template
+      read-only: false
+      description: |
+        The API endpoint provides the functionality to move a document template to a different folder and update the
+        name of the template.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: The unique identifier of the document template.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: DELETE /templates/{id}
+      title: Archive a template
+      read-only: false
+      description: The API endpoint allows you to archive a document template.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: The unique identifier of the document template.
+        required:
+          - id
+    - id: GET /submissions
+      title: List all submissions
+      read-only: true
+      description: The API endpoint provides the ability to retrieve a list of available submissions.
+      input-schema:
+        type: object
+        properties:
+          template_id:
+            type: integer
+            description: The template ID allows you to receive only the submissions created from that specific template.
+          status:
+            type: string
+            description: Filter submissions by status.
+          q:
+            type: string
+            description: Filter submissions based on submitter's name, email or phone partial match.
+          slug:
+            type: string
+            description: Filter submissions by unique slug.
+          template_folder:
+            type: string
+            description: Filter submissions by template folder name.
+          archived:
+            type: boolean
+            description: Returns only archived submissions when true and only active submissions when false.
+          limit:
+            type: integer
+            description: The number of submissions to return. Default value is 10. Maximum value is 100.
+          after:
+            type: integer
+            description: |
+              The unique identifier of the submission to start the list from. It allows you to receive only submissions with
+              an ID less than the specified value. Pass ID value from the pagination.next response to load the next batch of
+              submissions.
+          before:
+            type: integer
+            description: |
+              The unique identifier of the submission that marks the end of the list. It allows you to receive only
+              submissions with an ID greater than the specified value.
+    - id: POST /submissions
+      title: Create a submission
+      read-only: false
+      description: |
+        This API endpoint allows you to create signature requests (submissions) for a document template and send them
+        to the specified submitters (signers). Related Guides Send documents for signature via API Pre-fill PDF
+        document form fields with API
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /submissions/{id}
+      title: Get a submission
+      read-only: true
+      description: The API endpoint provides the functionality to retrieve information about a submission.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: The unique identifier of the submission.
+        required:
+          - id
+    - id: PUT /submissions/{id}
+      title: Update a submission
+      read-only: false
+      description: |
+        The API endpoint allows you to update a submission: change its name, expiration date, and archive or unarchive
+        it.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: The unique identifier of the submission.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: DELETE /submissions/{id}
+      title: Archive a submission
+      read-only: false
+      description: The API endpoint allows you to archive a submission.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: The unique identifier of the submission.
+        required:
+          - id
+    - id: GET /submissions/{id}/documents
+      title: Get submission documents
+      read-only: true
+      description: |
+        This endpoint returns a list of partially filled documents for a submission. If the submission has been
+        completed, the final signed documents are returned.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: The unique identifier of the submission.
+          merge:
+            type: boolean
+            description: When true, merges all documents into a single PDF.
+        required:
+          - id
+    - id: POST /submissions/emails
+      title: Create submissions from emails
+      read-only: false
+      description: |
+        This API endpoint allows you to create submissions for a document template and send them to the specified
+        email addresses. This is a simplified version of the POST /submissions API to be used with Zapier or other
+        automation tools.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /submissions/pdf
+      title: Create a submission from PDF
+      read-only: false
+      description: |
+        The API endpoint provides the functionality to create one-off submission request from a PDF. Use Field
+        Name;role=Signer1;type=date text tags to define fillable fields in the document. See for more text tag
+        formats. Or specify the exact pixel coordinates of the document fields using fields param. Related Guides Use
+        embedded text field tags to create a fillable form
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /submissions/docx
+      title: Create a submission from DOCX
+      read-only: false
+      description: |
+        The API endpoint provides functionality to create a one-off submission request from a DOCX file with dynamic
+        content variables. Use variable_name text tags to define dynamic content variables in the document. See for
+        the specific text variable syntax, including dynamic content tables and lists. You can also use the signature
+        field syntax to define fillable fields, as in a PDF. Related Guides Use dynamic content variables in DOCX to
+        create personalized documents
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /submissions/html
+      title: Create a submission from HTML
+      read-only: false
+      description: |
+        This API endpoint allows you to create a one-off submission request document using the provided HTML content,
+        with special field tags rendered as a fillable and signable form. Related Guides Create PDF document fillable
+        form with HTML
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /submitters/{id}
+      title: Get a submitter
+      read-only: false
+      description: Return one signer with their documents and filled-in field values.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: The unique identifier of the submitter.
+        required:
+          - id
+    - id: PUT /submitters/{id}
+      title: Update a submitter
+      read-only: false
+      description: |
+        The API endpoint allows you to update submitter details, pre-fill or update field values and re-send emails.
+        Related Guides Automatically sign documents via API
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: The unique identifier of the submitter.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: GET /submitters
+      title: List all submitters
+      read-only: false
+      description: List the signers across submissions, with filters for status, template and submission.
+      input-schema:
+        type: object
+        properties:
+          submission_id:
+            type: integer
+            description: The submission ID allows you to receive only the submitters related to that specific submission.
+          q:
+            type: string
+            description: Filter submitters on name, email or phone partial match.
+          slug:
+            type: string
+            description: Filter submitters by unique slug.
+          completed_after:
+            type: string
+            description: |
+              The date and time string value to filter submitters that completed the submission after the specified date and
+              time.
+          completed_before:
+            type: string
+            description: |
+              The date and time string value to filter submitters that completed the submission before the specified date
+              and time.
+          external_id:
+            type: string
+            description: |
+              The unique application-specific identifier provided for a submitter when initializing a signature request. It
+              allows you to receive only submitters with a specified external ID.
+          limit:
+            type: integer
+            description: The number of submitters to return. Default value is 10. Maximum value is 100.
+          after:
+            type: integer
+            description: |
+              The unique identifier of the submitter to start the list from. It allows you to receive only submitters with
+              an ID less than the specified value. Pass ID value from the pagination.next response to load the next batch of
+              submitters.
+          before:
+            type: integer
+            description: |
+              The unique identifier of the submitter to end the list with. It allows you to receive only submitters with an
+              ID greater than the specified value.
+    - id: PUT /templates/{id}/documents
+      title: Update template documents
+      read-only: false
+      description: |
+        The API endpoint allows you to add, remove or replace documents in the template with provided PDF/DOCX file or
+        HTML content.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: The unique identifier of the document template.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: POST /templates/{id}/clone
+      title: Clone a template
+      read-only: false
+      description: The API endpoint allows you to clone an existing template into a new template.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: The unique identifier of the document template.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: POST /templates/html
+      title: Create a template from HTML
+      read-only: false
+      description: |
+        The API endpoint provides the functionality to seamlessly generate a PDF document template by utilizing the
+        provided HTML content while incorporating pre-defined fields. Related Guides Create PDF document fillable form
+        with HTML
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /templates/docx
+      title: Create a template from DOCX
+      read-only: false
+      description: |
+        The API endpoint provides the functionality to create a fillable document template for an existing Microsoft
+        Word document. Use Field Name;role=Signer1;type=date text tags to define fillable fields in the document. See
+        for more text tag formats. Or specify the exact pixel coordinates of the document fields using fields param.
+        Related Guides Use embedded text field tags to create a fillable form
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /templates/pdf
+      title: Create a template from PDF
+      read-only: false
+      description: |
+        The API endpoint provides the functionality to create a fillable document template for a PDF file. Use Field
+        Name;role=Signer1;type=date text tags to define fillable fields in the document. See for more text tag
+        formats. Or specify the exact pixel coordinates of the document fields using fields param. Related Guides Use
+        embedded text field tags to create a fillable form
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /templates/merge
+      title: Merge templates
+      read-only: false
+      description: |
+        The API endpoint allows you to merge multiple templates with documents and fields into a new combined
+        template.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+  x-operations-source: https://console.docuseal.com/openapi.yml
