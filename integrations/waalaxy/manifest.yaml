@@ -1,0 +1,328 @@
+vendor:
+  name: waalaxy
+  description: 'Waalaxy. Category: marketing, social.'
+
+provider:
+  name: waalaxy
+  auth-type: api-key
+  description: |
+    The Waalaxy API, authenticated with an API key sent as a bearer token. Alpha: written from the vendor's public
+    docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.waalaxy.com
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API Key
+        description: API key for your Waalaxy account, created on the CRM Sync settings page. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: Authorization
+      value: Bearer ${ref.api-key}
+  docs: https://docs.waalaxy.com/introduction
+  x-categories:
+    - marketing
+    - social
+  x-maturity: alpha
+  scopes:
+    - id: account.read
+      title: Read account
+      description: Read-only operations on account.
+      operations:
+        - GET /v1/email-accounts
+        - GET /v1/working-settings
+    - id: campaigns.write
+      title: Change campaigns
+      description: Create, change and delete operations on campaigns.
+      operations:
+        - POST /v1/campaigns
+        - POST /v1/campaigns/{campaignId}/prospects
+        - POST /v1/campaigns/{campaignId}/pause
+        - POST /v1/campaigns/{campaignId}/resume
+        - POST /v1/campaigns/{campaignId}/archive
+    - id: campaigns.read
+      title: Read campaigns
+      description: Read-only operations on campaigns.
+      operations:
+        - GET /v1/campaigns
+        - GET /v1/campaigns/{campaignId}/prospects
+    - id: connection.read
+      title: Read connection
+      description: Read-only operations on connection.
+      operations:
+        - GET /v1/connection
+    - id: prospect-lists.write
+      title: Change prospect lists
+      description: Create, change and delete operations on prospect lists.
+      operations:
+        - POST /v1/prospect-lists
+    - id: prospect-lists.read
+      title: Read prospect lists
+      description: Read-only operations on prospect lists.
+      operations:
+        - GET /v1/prospect-lists
+    - id: prospects.write
+      title: Change prospects
+      description: Create, change and delete operations on prospects.
+      operations:
+        - POST /v1/prospects/import-by-url
+        - POST /v1/prospects/search
+    - id: stats.read
+      title: Read stats
+      description: Read-only operations on stats.
+      operations:
+        - GET /v1/stats
+        - GET /v1/stats/daily
+    - id: templates.write
+      title: Change templates
+      description: Create, change and delete operations on templates.
+      operations:
+        - POST /v1/message-templates
+    - id: templates.read
+      title: Read templates
+      description: Read-only operations on templates.
+      operations:
+        - GET /v1/sequence-templates
+        - GET /v1/message-templates
+  operations:
+    - id: GET /v1/connection
+      title: Check the connection
+      read-only: true
+      description: Check that the API key works. Returns the user id and whether the key can write.
+    - id: GET /v1/prospect-lists
+      title: List prospect lists
+      read-only: true
+      description: List the prospect lists of the account, page by page.
+      input-schema:
+        type: object
+        properties:
+          offset:
+            type: integer
+            description: Number of lists to skip.
+          limit:
+            type: integer
+            description: Page size, from 1 to 100.
+    - id: POST /v1/prospect-lists
+      title: Create a prospect list
+      read-only: false
+      description: Create a new, empty prospect list.
+      input-schema:
+        type: object
+        properties:
+          name:
+            type: string
+            description: Name of the list.
+        required:
+          - name
+    - id: POST /v1/prospects/import-by-url
+      title: Import prospects by LinkedIn URL
+      read-only: false
+      description: Add prospects to a list from their LinkedIn profile addresses.
+      input-schema:
+        type: object
+        properties:
+          prospects:
+            type: array
+            description: Prospects to import. Each item needs a linkedinUrl.
+          prospectListId:
+            type: string
+            description: Target list id.
+          campaignId:
+            type: string
+            description: Optional campaign to enroll the prospects in.
+          allowDuplicates:
+            type: boolean
+            description: Allow duplicates.
+          integrationName:
+            type: string
+            description: Label of the tool that sends the import.
+        required:
+          - prospects
+          - prospectListId
+    - id: POST /v1/prospects/search
+      title: Search prospects
+      read-only: false
+      description: Find prospects in a list, filtered by connection status or campaign membership.
+      input-schema:
+        type: object
+        properties:
+          prospectListId:
+            type: string
+            description: List to search.
+          filters:
+            type: object
+            description: Filters such as connectionStatus and inCampaign.
+          limit:
+            type: integer
+            description: Maximum results.
+    - id: GET /v1/campaigns
+      title: List campaigns
+      read-only: true
+      description: List campaigns. Running and paused ones are returned by default.
+    - id: POST /v1/campaigns
+      title: Create a campaign
+      read-only: false
+      description: Create a campaign from a sequence template and a prospect list.
+      input-schema:
+        type: object
+        properties:
+          name:
+            type: string
+            description: Campaign name.
+          sequenceTemplateId:
+            type: string
+            description: Sequence template id.
+          steps:
+            type: array
+            description: Steps, each with stepId and messageTemplateId.
+          prospectListId:
+            type: string
+            description: List of prospects to enroll.
+          prospectIds:
+            type: array
+            description: Optional prospect ids to enroll.
+        required:
+          - name
+          - sequenceTemplateId
+    - id: GET /v1/campaigns/{campaignId}/prospects
+      title: List campaign prospects
+      read-only: true
+      description: List the prospects enrolled in a campaign.
+      input-schema:
+        type: object
+        properties:
+          campaignId:
+            type: string
+            description: Campaign id.
+        required:
+          - campaignId
+    - id: POST /v1/campaigns/{campaignId}/prospects
+      title: Add prospects to a campaign
+      read-only: false
+      description: Enroll prospects, up to 1000 per call, in a campaign.
+      input-schema:
+        type: object
+        properties:
+          campaignId:
+            type: string
+            description: Campaign id.
+          prospectListId:
+            type: string
+            description: List holding the prospects.
+          prospectIds:
+            type: array
+            description: Prospect ids to enroll.
+        required:
+          - campaignId
+    - id: POST /v1/campaigns/{campaignId}/pause
+      title: Pause a campaign
+      read-only: false
+      description: Pause a running campaign.
+      input-schema:
+        type: object
+        properties:
+          campaignId:
+            type: string
+            description: Campaign id.
+        required:
+          - campaignId
+    - id: POST /v1/campaigns/{campaignId}/resume
+      title: Resume a campaign
+      read-only: false
+      description: Resume a paused campaign.
+      input-schema:
+        type: object
+        properties:
+          campaignId:
+            type: string
+            description: Campaign id.
+        required:
+          - campaignId
+    - id: POST /v1/campaigns/{campaignId}/archive
+      title: Archive a campaign
+      read-only: false
+      description: Archive a campaign.
+      input-schema:
+        type: object
+        properties:
+          campaignId:
+            type: string
+            description: Campaign id.
+        required:
+          - campaignId
+    - id: GET /v1/sequence-templates
+      title: List sequence templates
+      read-only: true
+      description: List the sequence templates available for campaigns.
+    - id: GET /v1/message-templates
+      title: List message templates
+      read-only: true
+      description: List the saved message templates.
+    - id: POST /v1/message-templates
+      title: Create a message template
+      read-only: false
+      description: Create a message template.
+      input-schema:
+        type: object
+        properties:
+          type:
+            type: string
+            description: Template type.
+          name:
+            type: string
+            description: Template name.
+          text:
+            type: string
+            description: Message text.
+        required:
+          - type
+          - name
+          - text
+    - id: GET /v1/email-accounts
+      title: List email accounts
+      read-only: true
+      description: List the email accounts linked to the account.
+    - id: GET /v1/working-settings
+      title: Get working settings
+      read-only: true
+      description: Read the working-hours settings of the account.
+    - id: GET /v1/stats
+      title: Get statistics
+      read-only: true
+      description: Read campaign statistics for a date range.
+      input-schema:
+        type: object
+        properties:
+          from:
+            type: string
+            description: Start of the range.
+          to:
+            type: string
+            description: End of the range.
+          campaignIds:
+            type: string
+            description: Optional campaign ids to limit the result.
+    - id: GET /v1/stats/daily
+      title: Get daily statistics
+      read-only: true
+      description: Read day-by-day campaign statistics.
+  x-operations-source: https://docs.waalaxy.com/usage-guide
