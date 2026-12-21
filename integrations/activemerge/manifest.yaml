@@ -1,0 +1,390 @@
+vendor:
+  name: activemerge
+  description: 'ActiveMerge. Category: productivity.'
+
+provider:
+  name: activemerge
+  auth-type: api-key
+  description: |
+    The ActiveMerge API, authenticated with an API key. Alpha: written from the vendor's public docs,
+    not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://app.activemerge.com
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API Key
+        description: API key for your ActiveMerge account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: API-KEY
+      value: ${ref.api-key}
+  docs: https://app.activemerge.com/api/documentation
+  x-categories:
+    - productivity
+  x-maturity: alpha
+  scopes:
+    - id: document-generation.write
+      title: Change document generation
+      description: Create, change and delete operations on document generation.
+      operations:
+        - POST /api/document-generation/generate
+    - id: document-merge.write
+      title: Change document merge
+      description: Create, change and delete operations on document merge.
+      operations:
+        - POST /api/document-merge/merge
+    - id: e-signatures.write
+      title: Change e signatures
+      description: Create, change and delete operations on e signatures.
+      operations:
+        - POST /api/signature-requests
+        - POST /api/signature-requests/{id}/cancel
+    - id: e-signatures.read
+      title: Read e signatures
+      description: Read-only operations on e signatures.
+      operations:
+        - GET /api/signature-requests
+        - GET /api/signature-requests/{id}
+    - id: files.write
+      title: Change files
+      description: Create, change and delete operations on files.
+      operations:
+        - POST /api/files/save
+    - id: files.read
+      title: Read files
+      description: Read-only operations on files.
+      operations:
+        - GET /api/files
+    - id: image-generation.write
+      title: Change image generation
+      description: Create, change and delete operations on image generation.
+      operations:
+        - POST /api/image-generation/generate
+    - id: image-templates.read
+      title: Read image templates
+      description: Read-only operations on image templates.
+      operations:
+        - GET /api/image-templates
+        - GET /api/image-templates/{id}
+    - id: templates.read
+      title: Read templates
+      description: Read-only operations on templates.
+      operations:
+        - GET /api/templates
+        - GET /api/templates/{id}/placeholders
+    - id: user.read
+      title: Read user
+      description: Read-only operations on user.
+      operations:
+        - GET /api/user/credits
+    - id: workflows.write
+      title: Change workflows
+      description: Create, change and delete operations on workflows.
+      operations:
+        - POST /api/workflows/generate
+    - id: workflows.read
+      title: Read workflows
+      description: Read-only operations on workflows.
+      operations:
+        - GET /api/workflows
+        - GET /api/workflows/{id}/placeholders
+    - id: download-links-credentials.read
+      title: Read download links
+      description: Read job results and files that return temporary download links. Grant with care.
+      operations:
+        - GET /api/files/download/{id}
+        - GET /api/signature-requests/{id}/download
+        - GET /api/image-generation/jobs/{id}/download
+        - GET /api/document-generation/status/{job_id}
+        - GET /api/image-generation/jobs/{id}
+        - GET /api/document-generation/history
+  operations:
+    - id: POST /api/document-generation/generate
+      title: Generate a document based on the provided request data
+      read-only: false
+      description: |
+        This endpoint processes the document generation request, validates the input, computes the summary, and
+        returns the generated document as a downloadable file.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /api/document-generation/status/{job_id}
+      title: Get the status of a single generation job
+      read-only: true
+      description: Returns the current status and, once completed, a temporary download URL valid for 72 hours.
+      input-schema:
+        type: object
+        properties:
+          job_id:
+            type: string
+            description: The job_id returned by POST /generate.
+        required:
+          - job_id
+    - id: GET /api/document-generation/history
+      title: List generation history with optional filters
+      read-only: true
+      description: |
+        Returns a paginated list of document generation jobs. Each job includes file details and a temporary download
+        URL (when the file is still available). Files are deleted 72 hours after generation unless saved via
+        /api/files/save.
+      input-schema:
+        type: object
+        properties:
+          job_id:
+            type: string
+            description: Filter by a specific job_id.
+          status:
+            type: string
+            description: Filter by status.
+          template_id:
+            type: string
+            description: Filter by template unique_id.
+          date_from:
+            type: string
+            description: Filter jobs created on or after this date (YYYY-MM-DD).
+          date_to:
+            type: string
+            description: Filter jobs created on or before this date (YYYY-MM-DD).
+          per_page:
+            type: integer
+            description: Results per page (1-100, default 20).
+          page:
+            type: integer
+            description: Page number.
+    - id: POST /api/document-merge/merge
+      title: Merge multiple documents into a single file
+      read-only: false
+      description: |
+        This endpoint merges multiple documents into a single file in the specified format and returns a temporary URL
+        to the merged file.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /api/files
+      title: List files and folders for the authenticated user
+      read-only: true
+      description: List files and folders for the authenticated user
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: Parent folder id to list (optional)
+    - id: POST /api/files/save
+      title: Save a generated document to permanent file storage
+      read-only: false
+      description: Save a generated document to permanent file storage
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /api/files/download/{id}
+      title: Get a temporary download URL for a file
+      read-only: true
+      description: Get a temporary download URL for a file
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: ID of the file to download
+        required:
+          - id
+    - id: POST /api/image-generation/generate
+      title: Generate images
+      read-only: false
+      description: |
+        Starts an asynchronous image generation job. Provide a template ID, field mapping, and data (either as inline
+        JSON or a CSV/XLSX file upload). The job processes in the background. Use webhooks or poll the job status
+        endpoint to know when it completes. Each image costs 1 credit. Maximum 2000 images per job.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /api/image-generation/jobs/{id}
+      title: Get job status
+      read-only: true
+      description: |
+        Returns the current status of an image generation job. When the job is completed, the response includes a
+        signed download URL valid for 24 hours. When failed, it includes the error message.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: The image generation job ID.
+        required:
+          - id
+    - id: GET /api/image-generation/jobs/{id}/download
+      title: Download job output
+      read-only: true
+      description: |
+        Returns a signed download URL for the completed job's ZIP file. The URL is valid for 24 hours. The ZIP
+        contains all generated PNG images.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: The image generation job ID.
+        required:
+          - id
+    - id: GET /api/image-templates
+      title: List image templates
+      read-only: true
+      description: Returns all saved image templates for the authenticated user, including their placeholder names and types.
+    - id: GET /api/image-templates/{id}
+      title: Get image template details
+      read-only: true
+      description: Returns a single image template with full placeholder details including font, position, and size properties.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: The image template ID.
+        required:
+          - id
+    - id: GET /api/signature-requests
+      title: List signature requests
+      read-only: true
+      description: Returns a paginated list of all e-signature requests for the authenticated user.
+      input-schema:
+        type: object
+        properties:
+          status:
+            type: string
+            description: Filter by status
+          page:
+            type: integer
+    - id: POST /api/signature-requests
+      title: Send an existing document for signing
+      read-only: false
+      description: |
+        Send a PDF for e-signature without generating it through ActiveMerge. Provide a publicly accessible
+        document_url, the job_id of a previously generated document, or the template_id of a saved signature template.
+        With template_id the signers must match the template's signer slots (same count, in order) and its saved
+        fields are used, so no editor step is needed.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /api/signature-requests/{id}
+      title: Get a signature request
+      read-only: true
+      description: Returns the full detail of a signature request including all signers and their individual signing URLs.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: UUID of the signature request
+        required:
+          - id
+    - id: POST /api/signature-requests/{id}/cancel
+      title: Cancel a signature request
+      read-only: false
+      description: |
+        Cancels an in-progress signing request. Cannot be called on requests that are already completed, declined,
+        expired, or cancelled.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: UUID of the signature request
+        required:
+          - id
+    - id: GET /api/signature-requests/{id}/download
+      title: Download the signed document
+      read-only: true
+      description: Streams the completed signed PDF. Only available when the signature request status is 'completed'.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: UUID of the signature request
+        required:
+          - id
+    - id: GET /api/templates
+      title: List all templates for the authenticated user
+      read-only: true
+      description: List all templates for the authenticated user
+    - id: GET /api/templates/{id}/placeholders
+      title: Get placeholders from a template
+      read-only: true
+      description: Get placeholders from a template
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Unique ID of the template
+        required:
+          - id
+    - id: GET /api/user/credits
+      title: Returns the credits details for the authenticated user.
+      read-only: true
+      description: Get the remaining credits for the authenticated user.
+    - id: GET /api/workflows
+      title: List all workflows for the authenticated user
+      read-only: true
+      description: List all workflows for the authenticated user
+    - id: POST /api/workflows/generate
+      title: Generate documents for a workflow based on the provided request data
+      read-only: false
+      description: |
+        This endpoint processes the workflow generation request, validates the input, and returns the generated
+        documents as downloadable files.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /api/workflows/{id}/placeholders
+      title: Get placeholders from a workflow
+      read-only: true
+      description: Get placeholders from a workflow
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Unique ID of the workflow
+        required:
+          - id
+  x-operations-source: https://app.activemerge.com/docs?api-docs.json
