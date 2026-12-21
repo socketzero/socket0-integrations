@@ -1,0 +1,252 @@
+vendor:
+  name: lifx
+  description: 'LIFX. Category: productivity.'
+
+provider:
+  name: lifx
+  auth-type: api-key
+  description: |
+    The LIFX HTTP remote control API, authenticated with a cloud token sent as a bearer token.
+    Alpha: written from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.lifx.com/v1
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: Access Token
+        description: Token generated in your LIFX Cloud account settings. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: Authorization
+      value: Bearer ${ref.api-key}
+  docs: https://api.developer.lifx.com/
+  x-categories:
+    - productivity
+  x-maturity: alpha
+  scopes:
+    - id: lights.read
+      title: Read lights
+      description: Read-only operations on lights.
+      operations:
+        - GET /lights/{selector}
+        - GET /color
+    - id: lights.write
+      title: Control lights
+      description: Change state and run effects on lights.
+      operations:
+        - PUT /lights/{selector}/state
+        - PUT /lights/states
+        - POST /lights/{selector}/state/delta
+        - POST /lights/{selector}/toggle
+        - POST /lights/{selector}/effects/breathe
+        - POST /lights/{selector}/effects/off
+    - id: scenes.read
+      title: Read scenes
+      description: Read-only operations on scenes.
+      operations:
+        - GET /scenes
+    - id: scenes.write
+      title: Activate scenes
+      description: Activate scenes.
+      operations:
+        - PUT /scenes/scene_id:{scene_uuid}/activate
+  operations:
+    - id: GET /lights/{selector}
+      title: List lights
+      read-only: true
+      description: List the state of lights matching a selector.
+      input-schema:
+        type: object
+        properties:
+          selector:
+            type: string
+            description: LIFX selector that limits which lights are used, for example all.
+        required:
+          - selector
+    - id: PUT /lights/{selector}/state
+      title: Set light state
+      read-only: false
+      description: Set power, color, brightness and other state on the selected lights.
+      input-schema:
+        type: object
+        properties:
+          selector:
+            type: string
+            description: LIFX selector that limits which lights are used, for example all.
+          power:
+            type: string
+            description: on or off.
+          color:
+            type: string
+            description: Color to set.
+          brightness:
+            type: number
+          duration:
+            type: number
+          infrared:
+            type: number
+          fast:
+            type: boolean
+        required:
+          - selector
+    - id: PUT /lights/states
+      title: Set several light states
+      read-only: false
+      description: Apply different states to different selectors in one request, up to 50 entries.
+      input-schema:
+        type: object
+        properties:
+          states:
+            type: array
+            items:
+              type: object
+          defaults:
+            type: object
+          fast:
+            type: boolean
+        required:
+          - states
+    - id: POST /lights/{selector}/state/delta
+      title: Change light state by delta
+      read-only: false
+      description: Change hue, saturation, brightness or kelvin relative to the current values.
+      input-schema:
+        type: object
+        properties:
+          selector:
+            type: string
+            description: LIFX selector that limits which lights are used, for example all.
+          power:
+            type: string
+            description: on or off.
+          duration:
+            type: number
+          infrared:
+            type: number
+          hue:
+            type: number
+          saturation:
+            type: number
+          brightness:
+            type: number
+          kelvin:
+            type: integer
+          fast:
+            type: boolean
+        required:
+          - selector
+    - id: POST /lights/{selector}/toggle
+      title: Toggle power
+      read-only: false
+      description: Switch the selected lights on if off and off if on.
+      input-schema:
+        type: object
+        properties:
+          selector:
+            type: string
+            description: LIFX selector that limits which lights are used, for example all.
+          duration:
+            type: number
+        required:
+          - selector
+    - id: POST /lights/{selector}/effects/breathe
+      title: Run the breathe effect
+      read-only: false
+      description: Make the selected lights fade between two colors.
+      input-schema:
+        type: object
+        properties:
+          selector:
+            type: string
+            description: LIFX selector that limits which lights are used, for example all.
+          color:
+            type: string
+            description: Color to use.
+          from_color:
+            type: string
+            description: Starting color.
+          period:
+            type: number
+          cycles:
+            type: number
+          persist:
+            type: boolean
+          power_on:
+            type: boolean
+          peak:
+            type: number
+        required:
+          - selector
+          - color
+    - id: POST /lights/{selector}/effects/off
+      title: Stop effects
+      read-only: false
+      description: Stop running effects on the selected lights.
+      input-schema:
+        type: object
+        properties:
+          selector:
+            type: string
+            description: LIFX selector that limits which lights are used, for example all.
+          power_off:
+            type: boolean
+        required:
+          - selector
+    - id: GET /scenes
+      title: List scenes
+      read-only: true
+      description: List the scenes of the account.
+    - id: PUT /scenes/scene_id:{scene_uuid}/activate
+      title: Activate a scene
+      read-only: false
+      description: Apply a stored scene to its lights.
+      input-schema:
+        type: object
+        properties:
+          scene_uuid:
+            type: string
+            description: Scene UUID.
+          duration:
+            type: number
+          ignore:
+            type: array
+            items:
+              type: string
+          overrides:
+            type: object
+          fast:
+            type: boolean
+        required:
+          - scene_uuid
+    - id: GET /color
+      title: Validate a color
+      read-only: true
+      description: Check a color string and get its parsed values.
+      input-schema:
+        type: object
+        properties:
+          string:
+            type: string
+            description: Color string to validate.
+        required:
+          - string
+  x-operations-source: https://api.developer.lifx.com/llms.txt

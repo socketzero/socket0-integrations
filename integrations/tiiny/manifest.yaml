@@ -1,0 +1,161 @@
+vendor:
+  name: tiiny
+  description: 'Tiiny Host. Category: cms.'
+
+provider:
+  name: tiiny
+  auth-type: api-key
+  description: |
+    The Tiiny Host API, authenticated with an API key.
+    Alpha: written from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://ext.tiiny.host
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API key
+        description: API key from the Manage Account page of your Tiiny Host account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: x-api-key
+      value: ${ref.api-key}
+  docs: https://tiiny.host/docs/
+  x-categories:
+    - cms
+    - storage
+  x-maturity: alpha
+  scopes:
+    - id: v1.write
+      title: Change v1
+      description: Create, change and delete operations on v1.
+      operations:
+        - POST /v1/upload
+        - PUT /v1/upload
+        - DELETE /v1/delete
+        - POST /v1/custom-domains
+        - DELETE /v1/custom-domains/{domain}
+        - POST /v1/custom-domains/{domain}/verify
+    - id: v1.read
+      title: Read v1
+      description: Read-only operations on v1.
+      operations:
+        - GET /v1/profile
+        - GET /v1/custom-domains
+        - GET /v1/custom-domains/{domain}
+  operations:
+    - id: POST /v1/upload
+      title: Create a project
+      read-only: false
+      description: |
+        Send an API key for an account upload or an x-email header for a temporary preview for an address without an
+        account. Supply only one credential header. With an API key and an existing owned domain, this operation
+        replaces that project's files. Omit domain to generate a hostname.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: PUT /v1/upload
+      title: Update a project
+      read-only: false
+      description: |
+        Sending files replaces the existing file set at the owned domain. A settings-only or image-only update
+        preserves the files. An unused or omitted domain with files can create a project.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v1/profile
+      title: Fetch profile
+      read-only: true
+      description: Lists project records and account limits. Use links.subdomain as the project hostname.
+    - id: DELETE /v1/delete
+      title: Delete a project
+      read-only: false
+      description: Deletes the entire project and its files. Confirm the exact hostname before calling.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v1/custom-domains
+      title: List custom domains
+      read-only: true
+      description: Lists the account's custom domains with the plan limit and how many are used.
+    - id: POST /v1/custom-domains
+      title: Connect a custom domain
+      read-only: false
+      description: |
+        Connects a domain and returns the DNS records to add. Send a subdomain such as docs.example.com, or the domain
+        itself to also redirect it to www. Repeating the request for a domain already connected to the account returns
+        200 without creating new records.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v1/custom-domains/{domain}
+      title: Get a custom domain
+      read-only: true
+      description: Returns the domain's status, its DNS records, and a live DNS check.
+      input-schema:
+        type: object
+        properties:
+          domain:
+            type: string
+            description: The domain or any hostname on it. Both refer to the same custom domain.
+        required:
+          - domain
+    - id: DELETE /v1/custom-domains/{domain}
+      title: Remove a custom domain
+      read-only: false
+      description: |
+        Removes the domain. Every project on it must be deleted first. Older domains return disconnecting; call again
+        after 5 to 10 minutes to finish. Domains bought through Tiiny Host are managed in the dashboard.
+      input-schema:
+        type: object
+        properties:
+          domain:
+            type: string
+            description: The domain or any hostname on it. Both refer to the same custom domain.
+        required:
+          - domain
+    - id: POST /v1/custom-domains/{domain}/verify
+      title: Verify a custom domain
+      read-only: false
+      description: |
+        Checks the DNS records and activates the domain once they are in place. While the domain is pending, the
+        response includes a live DNS check. Call again until status is active.
+      input-schema:
+        type: object
+        properties:
+          domain:
+            type: string
+            description: The domain or any hostname on it. Both refer to the same custom domain.
+        required:
+          - domain
+  x-operations-source: https://tiiny.host/docs/openapi.yaml
