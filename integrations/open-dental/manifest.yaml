@@ -1,0 +1,578 @@
+vendor:
+  name: open-dental
+  description: 'Open Dental. Category: healthcare.'
+
+provider:
+  name: open-dental
+  auth-type: api-key
+  description: |
+    The Open Dental API (dental practice management), authenticated with a developer key and a customer key.
+    Alpha: written from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - developer-key
+      - customer-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.opendental.com/api/v1
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      developer-key:
+        type: string
+        title: Developer key
+        description: Developer key issued by Open Dental to the developer. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+      customer-key:
+        type: string
+        title: Customer key
+        description: Customer key your office created for this developer in the Open Dental API setup. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 2
+  filters:
+    - type: set
+      in: header
+      name: authorization
+      value: ODFHIR ${ref.developer-key}/${ref.customer-key}
+  docs: https://www.opendental.com/site/apispecification.html
+  x-categories:
+    - healthcare
+  x-maturity: alpha
+  scopes:
+    - id: patients.read
+      title: Read patients
+      description: Read-only operations on patients.
+      operations:
+        - GET /patients/{PatNum}
+        - GET /patients/Simple
+        - GET /patients
+    - id: patients.write
+      title: Change patients
+      description: Create, change and delete operations on patients.
+      operations:
+        - POST /patients
+        - PUT /patients/{PatNum}
+    - id: appointments.read
+      title: Read appointments
+      description: Read-only operations on appointments.
+      operations:
+        - GET /appointments/{AptNum}
+        - GET /appointments
+        - GET /appointments/ASAP
+        - GET /appointments/Slots
+        - GET /appointments/SlotsWebSched
+        - GET /appointments/WebSched
+    - id: appointments.write
+      title: Change appointments
+      description: Create, change and delete operations on appointments.
+      operations:
+        - POST /appointments
+        - POST /appointments/Planned
+        - POST /appointments/SchedulePlanned
+        - POST /appointments/WebSched
+        - PUT /appointments/{AptNum}
+        - PUT /appointments/{AptNum}/Break
+        - PUT /appointments/{AptNum}/Note
+        - PUT /appointments/{AptNum}/Confirm
+    - id: providers.read
+      title: Read providers
+      description: Read-only operations on providers.
+      operations:
+        - GET /providers/{ProvNum}
+        - GET /providers
+    - id: providers.write
+      title: Change providers
+      description: Create, change and delete operations on providers.
+      operations:
+        - POST /providers
+        - PUT /providers/{ProvNum}
+    - id: procedurelogs.read
+      title: Read procedurelogs
+      description: Read-only operations on procedurelogs.
+      operations:
+        - GET /procedurelogs/{ProcNum}
+        - GET /procedurelogs
+        - GET /procedurelogs/InsuranceHistory
+        - GET /procedurelogs/GroupNotes
+    - id: procedurelogs.write
+      title: Change procedurelogs
+      description: Create, change and delete operations on procedurelogs.
+      operations:
+        - POST /procedurelogs
+        - POST /procedurelogs/GroupNote
+        - POST /procedurelogs/InsuranceHistory
+        - PUT /procedurelogs/{ProcNum}
+        - PUT /procedurelogs/{ProcNum}/GroupNote
+        - DELETE /procedurelogs/{ProcNum}
+        - DELETE /procedurelogs/{ProcNum}/GroupNote
+    - id: payments.read
+      title: Read payments
+      description: Read-only operations on payments.
+      operations:
+        - GET /payments
+    - id: payments.write
+      title: Change payments
+      description: Create, change and delete operations on payments.
+      operations:
+        - POST /payments
+        - POST /payments/Refund
+        - PUT /payments/{PayNum}
+        - PUT /payments/{PayNum}/Partial
+  operations:
+    - id: GET /patients/{PatNum}
+      title: Get a patient
+      read-only: true
+      description: Return one patient by number.
+      input-schema:
+        type: object
+        properties:
+          PatNum:
+            type: string
+        required:
+          - PatNum
+    - id: GET /patients/Simple
+      title: List patients (simple)
+      read-only: true
+      description: Faster patient list with simple filters.
+      input-schema:
+        type: object
+        properties:
+          LName:
+            type: string
+          FName:
+            type: string
+          PatStatus:
+            type: string
+          Gender:
+            type: string
+          Birthdate:
+            type: string
+          Guarantor:
+            type: string
+          PriProv:
+            type: string
+          ClinicNum:
+            type: string
+          DateTStamp:
+            type: string
+          Offset:
+            type: string
+    - id: GET /patients
+      title: Search patients
+      read-only: true
+      description: Patient-select style search; slower on large databases.
+      input-schema:
+        type: object
+        properties:
+          LName:
+            type: string
+          FName:
+            type: string
+          Phone:
+            type: string
+          Address:
+            type: string
+          City:
+            type: string
+          State:
+            type: string
+          Birthdate:
+            type: string
+          Email:
+            type: string
+          hideInactive:
+            type: string
+          Offset:
+            type: string
+    - id: POST /patients
+      title: Create a patient
+      read-only: false
+      description: Create a patient; the body needs a last and first name.
+    - id: PUT /patients/{PatNum}
+      title: Update a patient
+      read-only: false
+      description: Change fields of one patient.
+      input-schema:
+        type: object
+        properties:
+          PatNum:
+            type: string
+        required:
+          - PatNum
+    - id: GET /appointments/{AptNum}
+      title: Get an appointment
+      read-only: true
+      description: Return one appointment by number.
+      input-schema:
+        type: object
+        properties:
+          AptNum:
+            type: string
+        required:
+          - AptNum
+    - id: GET /appointments
+      title: List appointments
+      read-only: true
+      description: List appointments, filtered by patient, status, operatory, date or clinic.
+      input-schema:
+        type: object
+        properties:
+          PatNum:
+            type: string
+          AptStatus:
+            type: string
+          Op:
+            type: string
+          date:
+            type: string
+          dateStart:
+            type: string
+          dateEnd:
+            type: string
+          ClinicNum:
+            type: string
+          DateTStamp:
+            type: string
+          AppointmentTypeNum:
+            type: string
+          Offset:
+            type: string
+    - id: GET /appointments/ASAP
+      title: List ASAP appointments
+      read-only: true
+      description: List appointments on the ASAP list.
+      input-schema:
+        type: object
+        properties:
+          ClinicNum:
+            type: string
+          ProvNum:
+            type: string
+          Offset:
+            type: string
+    - id: GET /appointments/Slots
+      title: List open slots
+      read-only: true
+      description: Find open appointment time slots.
+      input-schema:
+        type: object
+        properties:
+          date:
+            type: string
+          dateStart:
+            type: string
+          dateEnd:
+            type: string
+          lengthMinutes:
+            type: string
+          ProvNum:
+            type: string
+          OpNum:
+            type: string
+    - id: GET /appointments/SlotsWebSched
+      title: List web scheduling slots
+      read-only: true
+      description: Find open slots offered to online scheduling.
+      input-schema:
+        type: object
+        properties:
+          ClinicNum:
+            type: string
+          date:
+            type: string
+          dateStart:
+            type: string
+          dateEnd:
+            type: string
+          defNumApptType:
+            type: string
+          isNewPatient:
+            type: string
+    - id: GET /appointments/WebSched
+      title: List web scheduled appointments
+      read-only: true
+      description: List appointments made through online scheduling.
+      input-schema:
+        type: object
+        properties:
+          date:
+            type: string
+          dateStart:
+            type: string
+          dateEnd:
+            type: string
+          DateTStamp:
+            type: string
+          ClinicNum:
+            type: string
+    - id: POST /appointments
+      title: Create an appointment
+      read-only: false
+      description: Schedule a new appointment.
+    - id: POST /appointments/Planned
+      title: Create a planned appointment
+      read-only: false
+      description: Create a planned appointment for a patient.
+    - id: POST /appointments/SchedulePlanned
+      title: Schedule a planned appointment
+      read-only: false
+      description: Put a planned appointment on the schedule.
+    - id: POST /appointments/WebSched
+      title: Create a web scheduled appointment
+      read-only: false
+      description: Create an appointment as online scheduling does.
+    - id: PUT /appointments/{AptNum}
+      title: Update an appointment
+      read-only: false
+      description: Change fields of one appointment.
+      input-schema:
+        type: object
+        properties:
+          AptNum:
+            type: string
+        required:
+          - AptNum
+    - id: PUT /appointments/{AptNum}/Break
+      title: Break an appointment
+      read-only: false
+      description: Mark an appointment as broken.
+      input-schema:
+        type: object
+        properties:
+          AptNum:
+            type: string
+        required:
+          - AptNum
+    - id: PUT /appointments/{AptNum}/Note
+      title: Set an appointment note
+      read-only: false
+      description: Replace the note of an appointment.
+      input-schema:
+        type: object
+        properties:
+          AptNum:
+            type: string
+        required:
+          - AptNum
+    - id: PUT /appointments/{AptNum}/Confirm
+      title: Confirm an appointment
+      read-only: false
+      description: Set the confirmation status of an appointment.
+      input-schema:
+        type: object
+        properties:
+          AptNum:
+            type: string
+        required:
+          - AptNum
+    - id: GET /providers/{ProvNum}
+      title: Get a provider
+      read-only: true
+      description: Return one provider by number.
+      input-schema:
+        type: object
+        properties:
+          ProvNum:
+            type: string
+        required:
+          - ProvNum
+    - id: GET /providers
+      title: List providers
+      read-only: true
+      description: List providers, optionally for one clinic.
+      input-schema:
+        type: object
+        properties:
+          ClinicNum:
+            type: string
+          DateTStamp:
+            type: string
+    - id: POST /providers
+      title: Create a provider
+      read-only: false
+      description: Create a provider, billing entity or dummy provider.
+    - id: PUT /providers/{ProvNum}
+      title: Update a provider
+      read-only: false
+      description: Change fields of one provider.
+      input-schema:
+        type: object
+        properties:
+          ProvNum:
+            type: string
+        required:
+          - ProvNum
+    - id: GET /procedurelogs/{ProcNum}
+      title: Get a procedure
+      read-only: true
+      description: Return one procedure log entry.
+      input-schema:
+        type: object
+        properties:
+          ProcNum:
+            type: string
+        required:
+          - ProcNum
+    - id: GET /procedurelogs
+      title: List procedures
+      read-only: true
+      description: List procedure log entries.
+      input-schema:
+        type: object
+        properties:
+          PatNum:
+            type: string
+          AptNum:
+            type: string
+          ProcDate:
+            type: string
+          ProcStatus:
+            type: string
+          PlannedAptNum:
+            type: string
+          ClinicNum:
+            type: string
+          CodeNum:
+            type: string
+          DateTStamp:
+            type: string
+          Offset:
+            type: string
+    - id: GET /procedurelogs/InsuranceHistory
+      title: Get insurance history
+      read-only: true
+      description: Return insurance history procedures for a subscriber.
+      input-schema:
+        type: object
+        properties:
+          PatNum:
+            type: string
+          InsSubNum:
+            type: string
+        required:
+          - PatNum
+          - InsSubNum
+    - id: GET /procedurelogs/GroupNotes
+      title: List group notes
+      read-only: true
+      description: List group notes of a patient.
+      input-schema:
+        type: object
+        properties:
+          PatNum:
+            type: string
+        required:
+          - PatNum
+    - id: POST /procedurelogs
+      title: Create a procedure
+      read-only: false
+      description: Add a procedure log entry for a patient.
+    - id: POST /procedurelogs/GroupNote
+      title: Create a group note
+      read-only: false
+      description: Add a group note procedure.
+    - id: POST /procedurelogs/InsuranceHistory
+      title: Create insurance history
+      read-only: false
+      description: Add an insurance history entry.
+    - id: PUT /procedurelogs/{ProcNum}
+      title: Update a procedure
+      read-only: false
+      description: Change fields of one procedure.
+      input-schema:
+        type: object
+        properties:
+          ProcNum:
+            type: string
+        required:
+          - ProcNum
+    - id: PUT /procedurelogs/{ProcNum}/GroupNote
+      title: Update a group note
+      read-only: false
+      description: Change a group note procedure.
+      input-schema:
+        type: object
+        properties:
+          ProcNum:
+            type: string
+        required:
+          - ProcNum
+    - id: DELETE /procedurelogs/{ProcNum}
+      title: Delete a procedure
+      read-only: false
+      description: Delete one procedure log entry.
+      input-schema:
+        type: object
+        properties:
+          ProcNum:
+            type: string
+        required:
+          - ProcNum
+    - id: DELETE /procedurelogs/{ProcNum}/GroupNote
+      title: Delete a group note
+      read-only: false
+      description: Delete a group note procedure.
+      input-schema:
+        type: object
+        properties:
+          ProcNum:
+            type: string
+        required:
+          - ProcNum
+    - id: GET /payments
+      title: List payments
+      read-only: true
+      description: List payments by type, patient or entry date.
+      input-schema:
+        type: object
+        properties:
+          PayType:
+            type: string
+          PatNum:
+            type: string
+          DateEntry:
+            type: string
+    - id: POST /payments
+      title: Create a payment
+      read-only: false
+      description: Record a payment for a patient.
+    - id: POST /payments/Refund
+      title: Refund a payment
+      read-only: false
+      description: Refund a payment by number.
+    - id: PUT /payments/{PayNum}
+      title: Update a payment
+      read-only: false
+      description: Change fields of one payment.
+      input-schema:
+        type: object
+        properties:
+          PayNum:
+            type: string
+        required:
+          - PayNum
+    - id: PUT /payments/{PayNum}/Partial
+      title: Update a partial payment
+      read-only: false
+      description: Change how a payment is split across procedures.
+      input-schema:
+        type: object
+        properties:
+          PayNum:
+            type: string
+        required:
+          - PayNum
+  x-operations-source: https://www.opendental.com/site/apispecification.html
