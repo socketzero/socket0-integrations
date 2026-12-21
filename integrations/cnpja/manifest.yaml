@@ -1,0 +1,1131 @@
+vendor:
+  name: cnpja
+  description: 'CNPJá. Brazilian company registry lookups. Category: legal.'
+
+provider:
+  name: cnpja
+  auth-type: api-key
+  description: |
+    The CNPJá API for Brazilian company, person and postal code lookups, authenticated with an API key.
+    Alpha: written from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.cnpja.com
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API Key
+        description: API key of your CNPJá organization. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: Authorization
+      value: ${ref.api-key}
+  docs: https://cnpja.com/en-us/docs/api
+  x-categories:
+    - legal
+  x-maturity: alpha
+  scopes:
+    - id: companies.read
+      title: Read companies
+      description: Read-only operations on companies.
+      operations:
+        - GET /v2/companies/{id}
+    - id: establishments.read
+      title: Read establishments
+      description: Read-only operations on establishments.
+      operations:
+        - GET /v2/establishments/{taxId}
+        - GET /v2/establishments
+        - GET /v2/establishments/{taxId}/dossier
+        - GET /v2/establishments/{taxId}/map
+        - GET /v2/establishments/{taxId}/street-view
+    - id: individuals.read
+      title: Read individuals
+      description: Read-only operations on individuals.
+      operations:
+        - GET /v2/individuals/{taxId}
+        - GET /v2/individuals/{taxId}/dossier
+    - id: lists.write
+      title: Change lists
+      description: Create, change and delete operations on lists.
+      operations:
+        - POST /v2/lists
+        - PATCH /v2/lists/{listId}
+        - DELETE /v2/lists/{listId}
+    - id: lists.read
+      title: Read lists
+      description: Read-only operations on lists.
+      operations:
+        - GET /v2/lists
+        - GET /v2/lists/{listId}
+    - id: people.read
+      title: Read people
+      description: Read-only operations on people.
+      operations:
+        - GET /v2/people/{id}
+        - GET /v2/people
+    - id: postal-codes.read
+      title: Read postal codes
+      description: Read-only operations on postal codes.
+      operations:
+        - GET /v2/postal-codes/{code}
+        - GET /v2/postal-codes
+  operations:
+    - id: GET /v2/companies/{id}
+      title: Lookup company
+      read-only: true
+      description: |
+        Returns the company of a CNPJ root, with its registration data, tax regime, partners and a summary of each
+        establishment. To find companies without knowing the root, use the company.* filters of Search CNPJ.
+
+        Datasources
+
+        Registration data, partners and establishments come from the CNPJ open data, updated with each Receita Federal
+        release, and from live queries of the company's CNPJs at the Receita Federal CNPJ registry. - In taxRegime,
+        the Simples Nacional and SIMEI option comes from CNPJ open data and from live queries at the Simples Nacional,
+        and the IBS and CBS regular regime option only from these live queries; when the company is not a Simples
+        Nacional optant, the declared regime, such as actual or presumed profit, comes from the latest release of the
+        Escrituração Contábil Fiscal (ECF).
+
+        Billing
+
+        Each 200 response consumes one cached query, regardless of how many partners and establishments are returned.
+        - A 404 COMPANY_NOT_FOUND also consumes one cached query.
+
+        Remarks
+
+        To update the company, or add it to cached data when it is not there yet, look up one of its CNPJs with Lookup
+        CNPJ: when the CNPJ's cached data is older than maxAge or does not exist yet, the live query updates the
+        company's registration data and partners, as well as the queried establishment. - The response can follow
+        personal data protection: CPFs are removed from legalName, the data of partners and legal representatives who
+        requested removal is abbreviated or set to null, and establishments whose owner requested removal have
+        tradeName and their street-level address set to null, which also abbreviates legalName when it is the head
+        office.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Company registration number, equivalent to the first 8 characters of the CNPJ.
+        required:
+          - id
+    - id: GET /v2/establishments/{taxId}
+      title: Lookup CNPJ
+      read-only: true
+      description: |
+        Returns the registration of a CNPJ with its company data and the optional resources requested in expand, from
+        cached data or live queries, according to maxAge. To find establishments without knowing the CNPJ, use Search
+        CNPJ.
+
+        !NOTE This operation also accepts public requests, without an API key, as described in public access, except
+        for recently incorporated establishments.
+
+        Datasources
+
+        Registration, company and partner data come from CNPJ open data, updated with each Receita Federal release,
+        and from live queries at the Receita Federal CNPJ registry, made according to maxAge or when the CNPJ is not
+        in cached data yet. - In company.taxRegime, the Simples Nacional and SIMEI option comes from CNPJ open data
+        and from live queries at the Simples Nacional, and the IBS and CBS regular regime option only from these live
+        queries; when the company is not a Simples Nacional optant, the declared regime, such as actual or presumed
+        profit, comes from the latest release of the Escrituração Contábil Fiscal (ECF). - With
+        company.taxRegime.view=DETAILED, company.taxRegime.regularIbsStartDate and
+        company.taxRegime.regularCbsStartDate come from live queries at the Simples Nacional, and
+        company.taxRegime.timeline from these live queries and from the Escrituração Contábil Fiscal (ECF) releases. -
+        stateRegistry comes from the Cadastro Centralizado de Contribuintes and is updated only by live queries. -
+        suframa comes from live queries at the SUFRAMA registry. - address.coordinates comes from live queries at
+        Google Maps for the registered address, or for its district when no address result is in the registered city,
+        centered on the municipality seat and kept only when they fall inside the municipality boundaries published by
+        IBGE; otherwise, the IBGE municipal seat is used. For addresses without a municipality, such as those located
+        abroad, the queries are biased towards the address country and kept only when they fall inside it, with no
+        seat fallback. address.coordinates.precision…
+      input-schema:
+        type: object
+        properties:
+          taxId:
+            type: string
+            description: National Registry of Legal Entities (CNPJ) registration number.
+          expand:
+            type: array
+            items:
+              type: string
+            description: Additional resources to include in the response, comma separated.
+          maxAge:
+            type: string
+            description: |
+              Maximum accepted age for cached data, expressed as a duration. If the cached information is older than this
+              limit, a live query is forced. Accepted suffixes: y (years), w (weeks), d (days), h (hours), m (minutes).
+              Examples: 1y, 4w, 14d, 8h, 45m.
+          company.taxRegime.view:
+            type: string
+            description: Level of detail of the information regarding the company tax regime.
+          company.taxRegime.maxAge:
+            type: string
+            description: |
+              Maximum accepted age for cached tax regime data, expressed as a duration. Overrides maxAge for this resource.
+              If omitted, the value of maxAge is adopted.
+          stateRegistry.states:
+            type: array
+            items:
+              type: string
+            description: |
+              States to be considered when obtaining the state registrations. Values add up: ORIGIN,SP requests the
+              establishment's state and also SP.
+          stateRegistry.view:
+            type: string
+            description: Level of detail of the information regarding the state registrations.
+          stateRegistry.maxAge:
+            type: string
+            description: |
+              Maximum accepted age for cached state registration data, expressed as a duration. Overrides maxAge for this
+              resource. If omitted, the value of maxAge is adopted.
+          suframa.maxAge:
+            type: string
+            description: |
+              Maximum accepted age for cached SUFRAMA registration data, expressed as a duration. Overrides maxAge for this
+              resource. If omitted, the value of maxAge is adopted.
+        required:
+          - taxId
+    - id: GET /v2/establishments
+      title: Search CNPJ
+      read-only: true
+      description: |
+        Returns, in pages, the establishments that match the given filters, from cached data. For a CNPJ you already
+        know, use Lookup CNPJ, which also accepts maxAge and optional resources.
+
+        Datasources
+
+        Returned data and the data used by filters and search combine CNPJ open data, updated with each Receita
+        Federal release, and the results of live CNPJ queries at the Receita Federal CNPJ registry. - The
+        company.taxRegime filters use the Simples Nacional and SIMEI option from CNPJ open data and from live queries
+        at the Simples Nacional, the IBS and CBS regular regime option only from these live queries and, for companies
+        that are not Simples Nacional optants, the regime declared in the latest release of the Escrituração Contábil
+        Fiscal (ECF).
+
+        Billing
+
+        One cached query per record returned, with a minimum of one per search, even when no record is found.
+
+        Remarks
+
+        lists.some and lists.none use the content of the lists at the time of each request: CNPJs added with Update
+        list take effect immediately. - lists.some and lists.none accept only lists of your organization. A list that
+        does not exist fails with 400 REQUEST_VALIDATION_FAILED. - With the default sort=relevance, records containing
+        the terms as an exact phrase come first when search has more than one word; then records follow a relevance
+        that favors head offices, active establishments and larger companies. With any sort, ties follow ascending
+        taxId. - Records can follow personal data protection: CPFs are removed from company.legalName, and the data of
+        an establishment, partner or legal representative who requested its removal is abbreviated, set to null or
+        emptied.
+      input-schema:
+        type: object
+        properties:
+          search:
+            type: string
+            description: |
+              Free-text search term. Matches records whose tax ID, legal name, trade name, phones, emails or address contain
+              the given value.
+          sort:
+            type: string
+            description: Field used to sort records.
+          order:
+            type: string
+            description: Sort direction. When omitted, follows the default direction of the field in sort.
+          names.some:
+            type: array
+            items:
+              type: string
+            description: |
+              Terms to be included in the legal name or trade name, separated by comma. Matches records containing any of
+              the given words.
+          names.none:
+            type: array
+            items:
+              type: string
+            description: |
+              Terms to be excluded from the legal name or trade name, separated by comma. Removes records containing any of
+              the given words.
+          incorporationDate.gte:
+            type: string
+            description: Incorporation date greater than or equal to the date specified.
+          incorporationDate.lte:
+            type: string
+            description: Incorporation date less than or equal to the date specified.
+          company.id.in:
+            type: array
+            items:
+              type: string
+            description: Company registration numbers to be included, separated by comma.
+          company.legalName.some:
+            type: array
+            items:
+              type: string
+            description: Terms to be included in the legal name, separated by comma. Matches records containing any of the given words.
+          company.legalName.none:
+            type: array
+            items:
+              type: string
+            description: |
+              Terms to be excluded from the legal name, separated by comma. Removes records containing any of the given
+              words.
+          company.shareCapital.gte:
+            type: number
+            description: Share capital greater than or equal to the value specified.
+          company.shareCapital.lte:
+            type: number
+            description: Share capital less than or equal to the value specified.
+          company.legalNature.code.in:
+            type: array
+            items:
+              type: string
+            description: Codes of legal natures to be included, separated by comma.
+          company.legalNature.code.nin:
+            type: array
+            items:
+              type: string
+            description: Codes of legal natures to be excluded, separated by comma.
+          company.size.code.in:
+            type: array
+            items:
+              type: string
+            description: Codes of company sizes to be included, separated by comma.
+          company.taxRegime.type.code.in:
+            type: array
+            items:
+              type: string
+            description: Codes of tax regime types to be included, separated by comma.
+          company.taxRegime.simplesNacionalStartDate.gte:
+            type: string
+            description: Date of inclusion of the current period in Simples Nacional greater than or equal to the date specified.
+          company.taxRegime.simplesNacionalStartDate.lte:
+            type: string
+            description: Date of inclusion of the current period in Simples Nacional less than or equal to the date specified.
+          company.taxRegime.simeiStartDate.gte:
+            type: string
+            description: Date of inclusion of the current period in SIMEI greater than or equal to the date specified.
+          company.taxRegime.simeiStartDate.lte:
+            type: string
+            description: Date of inclusion of the current period in SIMEI less than or equal to the date specified.
+          company.taxRegime.regularIbsStartDate.gte:
+            type: string
+            description: Date of inclusion of the current period in the IBS regular regime greater than or equal to the date specified.
+          company.taxRegime.regularIbsStartDate.lte:
+            type: string
+            description: Date of inclusion of the current period in the IBS regular regime less than or equal to the date specified.
+          company.taxRegime.regularCbsStartDate.gte:
+            type: string
+            description: Date of inclusion of the current period in the CBS regular regime greater than or equal to the date specified.
+          company.taxRegime.regularCbsStartDate.lte:
+            type: string
+            description: Date of inclusion of the current period in the CBS regular regime less than or equal to the date specified.
+          type.code.in:
+            type: array
+            items:
+              type: string
+            description: Codes of establishment types to be included, separated by comma.
+          tradeName.some:
+            type: array
+            items:
+              type: string
+            description: Terms to be included in the trade name, separated by comma. Matches records containing any of the given words.
+          tradeName.none:
+            type: array
+            items:
+              type: string
+            description: |
+              Terms to be excluded from the trade name, separated by comma. Removes records containing any of the given
+              words.
+          statusDate.gte:
+            type: string
+            description: Registration status date greater than or equal to the date specified.
+          statusDate.lte:
+            type: string
+            description: Registration status date less than or equal to the date specified.
+          status.code.in:
+            type: array
+            items:
+              type: string
+            description: Codes of registration statuses to be included, separated by comma.
+          statusReason.code.in:
+            type: array
+            items:
+              type: string
+            description: Codes of registration status reasons to be included, separated by comma.
+          specialStatusDate.gte:
+            type: string
+            description: Special status date greater than or equal to the date specified.
+          specialStatusDate.lte:
+            type: string
+            description: Special status date less than or equal to the date specified.
+          specialStatus.code.in:
+            type: array
+            items:
+              type: string
+            description: Codes of special registration statuses to be included, separated by comma.
+          address.street.in:
+            type: array
+            items:
+              type: string
+            description: Street names to be included, separated by comma.
+          address.street.nin:
+            type: array
+            items:
+              type: string
+            description: Street names to be excluded, separated by comma.
+          address.number.in:
+            type: array
+            items:
+              type: string
+            description: Street numbers to be included, separated by comma.
+          address.number.nin:
+            type: array
+            items:
+              type: string
+            description: Street numbers to be excluded, separated by comma.
+          address.details.in:
+            type: array
+            items:
+              type: string
+            description: Address complements to be included, separated by comma.
+          address.details.nin:
+            type: array
+            items:
+              type: string
+            description: Address complements to be excluded, separated by comma.
+          address.district.in:
+            type: array
+            items:
+              type: string
+            description: Districts to be included, separated by comma.
+          address.district.nin:
+            type: array
+            items:
+              type: string
+            description: Districts to be excluded, separated by comma.
+          address.state.in:
+            type: array
+            items:
+              type: string
+            description: Federal units to be included, separated by comma.
+          address.postalCode.in:
+            type: array
+            items:
+              type: string
+            description: Postal codes to be included, separated by comma.
+          address.postalCode.gte:
+            type: string
+            description: Postal code greater than or equal to the value specified.
+          address.postalCode.lte:
+            type: string
+            description: Postal code less than or equal to the value specified.
+          address.municipality.in:
+            type: array
+            items:
+              type: string
+            description: Codes of municipalities to be included, separated by comma.
+          address.municipality.nin:
+            type: array
+            items:
+              type: string
+            description: Codes of municipalities to be excluded, separated by comma.
+          address.country.code.in:
+            type: array
+            items:
+              type: string
+            description: Alpha-2 codes of countries to be included, separated by comma.
+          address.country.code.nin:
+            type: array
+            items:
+              type: string
+            description: Alpha-2 codes of countries to be excluded, separated by comma.
+          phones.gte:
+            type: integer
+            description: Number of phones greater than or equal to the value specified.
+          phones.lte:
+            type: integer
+            description: Number of phones less than or equal to the value specified.
+          phones.type.code.some:
+            type: array
+            items:
+              type: string
+            description: Codes of phone types to be included, separated by comma.
+          phones.area.some:
+            type: array
+            items:
+              type: string
+            description: Area codes (DDD) to be included, separated by comma.
+          phones.area.none:
+            type: array
+            items:
+              type: string
+            description: Area codes (DDD) to be excluded, separated by comma.
+          phones.number.some:
+            type: array
+            items:
+              type: string
+            description: Phone numbers in E.164 format to be included, separated by comma.
+          phones.number.none:
+            type: array
+            items:
+              type: string
+            description: Phone numbers in E.164 format to be excluded, separated by comma.
+          emails.gte:
+            type: integer
+            description: Number of emails greater than or equal to the value specified.
+          emails.lte:
+            type: integer
+            description: Number of emails less than or equal to the value specified.
+          emails.type.code.some:
+            type: array
+            items:
+              type: string
+            description: Codes of email types to be included, separated by comma.
+          emails.address.some:
+            type: array
+            items:
+              type: string
+            description: Email addresses to be included, separated by comma.
+          emails.address.none:
+            type: array
+            items:
+              type: string
+            description: Email addresses to be excluded, separated by comma.
+          emails.domain.some:
+            type: array
+            items:
+              type: string
+            description: Email domains to be included, separated by comma.
+          emails.domain.none:
+            type: array
+            items:
+              type: string
+            description: Email domains to be excluded, separated by comma.
+          economicActivities.code.some:
+            type: array
+            items:
+              type: string
+            description: Codes of primary or secondary economic activities to be included, separated by comma.
+          economicActivities.code.none:
+            type: array
+            items:
+              type: string
+            description: Codes of primary or secondary economic activities to be excluded, separated by comma.
+          primaryActivity.code.in:
+            type: array
+            items:
+              type: string
+            description: Codes of primary economic activities to be included, separated by comma.
+          primaryActivity.code.nin:
+            type: array
+            items:
+              type: string
+            description: Codes of primary economic activities to be excluded, separated by comma.
+          secondaryActivities.code.some:
+            type: array
+            items:
+              type: string
+            description: Codes of secondary economic activities to be included, separated by comma.
+          secondaryActivities.code.none:
+            type: array
+            items:
+              type: string
+            description: Codes of secondary economic activities to be excluded, separated by comma.
+          lists.some:
+            type: array
+            items:
+              type: string
+            description: Identifiers of tax ID lists whose establishments are to be included, separated by comma.
+          lists.none:
+            type: array
+            items:
+              type: string
+            description: Identifiers of tax ID lists whose establishments are to be excluded, separated by comma.
+          cursor:
+            type: string
+            description: Pagination token, mutually exclusive with other properties.
+          limit:
+            type: integer
+            description: Number of records to be read per page.
+    - id: GET /v2/establishments/{taxId}/dossier
+      title: Issue CNPJ dossier
+      read-only: true
+      description: |
+        Returns a single PDF file with the CNPJ certificates chosen in certificates. For a CPF, use Issue CPF dossier.
+
+        Datasources
+
+        RFB_REGISTRATION and RFB_PARTNERS come from the same live query at the Receita Federal CNPJ registry. -
+        SIMPLES_NACIONAL_OPTION comes from live queries at the Simples Nacional. - CCC_REGISTRATIONS comes from live
+        queries at the Cadastro Centralizado de Contribuintes, in a single state: the establishment's state or, if the
+        CNPJ has no registration there, a state where it has one. - SUFRAMA_REGISTRATION comes from live queries at
+        the SUFRAMA registry.
+
+        Billing
+
+        RFB_REGISTRATION: one query. - RFB_PARTNERS: one query. - SIMPLES_NACIONAL_OPTION: one query. -
+        CCC_REGISTRATIONS: one query. - SUFRAMA_REGISTRATION: one query. - Each query can be cached or live, according
+        to data freshness. - A CNPJ that is not in cached data yet also consumes one live query, made to look it up at
+        the Receita Federal. - A 404 with ESTABLISHMENT_NOT_FOUND consumes one live query, made to confirm that the
+        CNPJ is not registered with the Receita Federal. - A 404 with ESTABLISHMENT_DOSSIER_EMPTY is charged the same
+        as a PDF with the requested certificates.
+
+        !WARNING A certificate left out of the PDF because the official source has no record for the CNPJ is still
+        charged, even when no certificate is left and the response is a 404. For SIMPLES_NACIONAL_OPTION, the missing
+        record is not cached, so every request consumes a live query.
+
+        Remarks
+
+        The body of a 200 or 206 response is a PDF file (application/pdf). - A CNPJ that is not in cached data yet is
+        queried live at the Receita Federal before the dossier is issued. - RFB_REGISTRATION and RFB_PARTNERS are
+        updated only by live queries at the Receita Federal, including those made by Lookup CNPJ, and not by CNPJ open
+        data. So they can require a live query even when Lookup CNPJ would respond from cached data. - A certificate
+        served from cached data reflects the live query that produced it, not the date of the request.…
+      input-schema:
+        type: object
+        properties:
+          taxId:
+            type: string
+            description: National Registry of Legal Entities (CNPJ) registration number.
+          certificates:
+            type: array
+            items:
+              type: string
+            description: |
+              Certificates to be included in the dossier, comma separated. The order of the pages in the document follows
+              the order informed. CCC_REGISTRATIONS is issued for a single state: the establishment's state or, if the CNPJ
+              has no registration there, a state where it has one. SIMPLES_NACIONAL_OPTION…
+          maxAge:
+            type: string
+            description: |
+              Maximum accepted age for cached certificates, expressed as a duration. If the cached document is older than
+              this limit, a live render is forced. Accepted suffixes: y (years), w (weeks), d (days), h (hours), m
+              (minutes). Examples: 1y, 4w, 14d, 8h, 45m.
+        required:
+          - taxId
+          - certificates
+    - id: GET /v2/establishments/{taxId}/map
+      title: Render CNPJ map
+      read-only: true
+      description: |
+        Returns a map image centered on the establishment's registered address, with a marker at that point. To get
+        the latitude and longitude of the address, use expand=address.coordinates on Lookup CNPJ.
+
+        Datasources
+
+        The registered address comes from CNPJ open data releases and from live queries at the Receita Federal CNPJ
+        registry. - The map image is generated by Google Maps from the registered address.
+
+        Billing
+
+        Each generated image consumes one live query. - Images are not reused, so repeating the request generates and
+        charges a new image. - A CNPJ that is not in cached data yet also consumes one live query, made to look it up
+        at the Receita Federal. - A 404 consumes one live query, made to confirm that the CNPJ is not registered with
+        the Receita Federal.
+
+        Remarks
+
+        The body of a 200 response is a PNG image (image/png) of 640 × 640 pixels, with fixed size and zoom. - A CNPJ
+        that is not in cached data yet is queried live at the Receita Federal before the image is generated. - For an
+        establishment whose owner requested the removal of its data, the map and its marker can be centered on the
+        establishment's city instead of its registered address, as described in personal data protection.
+      input-schema:
+        type: object
+        properties:
+          taxId:
+            type: string
+            description: National Registry of Legal Entities (CNPJ) registration number.
+          type:
+            type: string
+            description: Type of the map to be rendered.
+        required:
+          - taxId
+    - id: GET /v2/establishments/{taxId}/street-view
+      title: Render CNPJ street view
+      read-only: true
+      description: |
+        Returns a street-level image of the establishment's registered address. For a map of the area, use Render CNPJ
+        map.
+
+        Datasources
+
+        The registered address comes from CNPJ open data releases and from live queries at the Receita Federal CNPJ
+        registry. - The street-level image is generated by Google Maps from the registered address.
+
+        Billing
+
+        Each generated image consumes one live query. - Images are not reused, so repeating the request generates and
+        charges a new image. - A CNPJ that is not in cached data yet also consumes one live query, made to look it up
+        at the Receita Federal. - A 404 with ESTABLISHMENT_NOT_FOUND consumes one live query, made to confirm that the
+        CNPJ is not registered with the Receita Federal. - A 404 with ESTABLISHMENT_STREET_VIEW_NOT_FOUND does not
+        charge an image, only the live query of a CNPJ that was not in cached data yet.
+
+        Remarks
+
+        The body of a 200 response is a JPEG image (image/jpeg) of 640 × 640 pixels, with a 90° horizontal field of
+        view. - A CNPJ that is not in cached data yet is queried live at the Receita Federal before the image is
+        generated. - When Google Maps has no street-level imagery near the registered address, the response is a 404
+        with ESTABLISHMENT_STREET_VIEW_NOT_FOUND. - For an establishment whose owner requested the removal of its
+        data, the response can be a 404 with ESTABLISHMENT_STREET_VIEW_NOT_FOUND, the same as when there is no street-
+        level imagery, as described in personal data protection.
+      input-schema:
+        type: object
+        properties:
+          taxId:
+            type: string
+            description: National Registry of Legal Entities (CNPJ) registration number.
+        required:
+          - taxId
+    - id: GET /v2/individuals/{taxId}
+      title: Lookup CPF
+      read-only: true
+      description: |
+        Returns the state registrations and SUFRAMA registrations of a CPF, according to the resources requested in
+        expand. To get the dossier as a PDF, use Issue CPF dossier.
+
+        Datasources
+
+        stateRegistry comes from the Cadastro Centralizado de Contribuintes (CCC), queried per state, and is updated
+        only by live queries. - suframa comes from live queries at the SUFRAMA registry. - legalName comes from the
+        CCC or SUFRAMA, whichever was updated most recently.
+
+        Billing
+
+        stateRegistry with SUMMARY: one query. - stateRegistry with DETAILED: one query per registration in each
+        requested state, with a minimum of one per state. - suframa: one query. - Each query can be cached or live,
+        according to data freshness. - A 404 consumes one live query per state in stateRegistry.states and one for
+        suframa, according to the resources requested.
+
+        Remarks
+
+        With stateRegistry.view=SUMMARY and a CPF that already has a known state registration, the age of the
+        registrations is that of stateRegistry.updatedAt, a single live query updates them when they are stale, and
+        stateRegistry.states only filters the registrations returned. - With DETAILED, or with SUMMARY while the CPF
+        has no known state registration, as on its first lookup, the age is checked in each state in
+        stateRegistry.states, and each stale state is queried live separately.
+      input-schema:
+        type: object
+        properties:
+          taxId:
+            type: string
+            description: National Registry of Individual Entities (CPF) registration number.
+          expand:
+            type: array
+            items:
+              type: string
+            description: Resources to include in the response, comma separated.
+          maxAge:
+            type: string
+            description: |
+              Maximum accepted age for cached data, expressed as a duration. If the cached information is older than this
+              limit, a live query is forced. Accepted suffixes: y (years), w (weeks), d (days), h (hours), m (minutes).
+              Examples: 1y, 4w, 14d, 8h, 45m.
+          stateRegistry.states:
+            type: array
+            items:
+              type: string
+            description: States to be considered when obtaining the state registrations. Required when expand includes stateRegistry.
+          stateRegistry.view:
+            type: string
+            description: Level of detail of the information regarding the state registrations.
+          stateRegistry.maxAge:
+            type: string
+            description: |
+              Maximum accepted age for cached state registration data, expressed as a duration. Overrides maxAge for this
+              resource. If omitted, the value of maxAge is adopted.
+          suframa.maxAge:
+            type: string
+            description: |
+              Maximum accepted age for cached SUFRAMA registration data, expressed as a duration. Overrides maxAge for this
+              resource. If omitted, the value of maxAge is adopted.
+        required:
+          - taxId
+          - expand
+    - id: GET /v2/individuals/{taxId}/dossier
+      title: Issue CPF dossier
+      read-only: true
+      description: |
+        Returns a single PDF file with the certificates requested in certificates, from the Cadastro Centralizado de
+        Contribuintes (CCC) and SUFRAMA. To get the registrations as JSON, use Lookup CPF.
+
+        Datasources
+
+        CCC_REGISTRATIONS comes from live queries at the Cadastro Centralizado de Contribuintes (CCC). -
+        SUFRAMA_REGISTRATION comes from live queries at the SUFRAMA registry.
+
+        Billing
+
+        CCC_REGISTRATIONS: one query. - SUFRAMA_REGISTRATION: one query. - Each query can be cached or live, according
+        to data freshness. - A 404 with INDIVIDUAL_NOT_FOUND consumes one live query when the live query for
+        SUFRAMA_REGISTRATION completes without finding a registration, and nothing otherwise. - A 404 with
+        INDIVIDUAL_DOSSIER_EMPTY is charged the same as a PDF with the requested certificates.
+
+        Remarks
+
+        The body of a 200 or 206 response is a PDF file (application/pdf). - CCC_REGISTRATIONS is issued for a single
+        state where the CPF has a known state registration, and the state cannot be chosen. - When the CPF has no
+        known state registration, the CCC is not queried. To fetch the registrations, first use Lookup CPF with
+        expand=stateRegistry and the states in stateRegistry.states. - CCC_REGISTRATIONS is left out of the PDF when
+        the CPF has no known state registration, and SUFRAMA_REGISTRATION when the CPF has no SUFRAMA registration. A
+        certificate left out because the official source has no record for the CPF is still charged. - When every
+        requested certificate is left out, the response is a 404 with INDIVIDUAL_DOSSIER_EMPTY instead of an empty
+        PDF.
+      input-schema:
+        type: object
+        properties:
+          taxId:
+            type: string
+            description: National Registry of Individual Entities (CPF) registration number.
+          certificates:
+            type: array
+            items:
+              type: string
+            description: |
+              Certificates to be included in the dossier, comma separated. The order of the pages in the document follows
+              the order informed.
+          maxAge:
+            type: string
+            description: |
+              Maximum accepted age for cached certificates, expressed as a duration. If the cached document is older than
+              this limit, a live render is forced. Accepted suffixes: y (years), w (weeks), d (days), h (hours), m
+              (minutes). Examples: 1y, 4w, 14d, 8h, 45m.
+        required:
+          - taxId
+          - certificates
+    - id: GET /v2/lists
+      title: Search lists
+      read-only: true
+      description: |
+        Returns your organization's lists in pages, optionally filtered by name. To get a single list by id, use
+        Lookup list.
+
+        Remarks
+
+        search only filters and does not change the order, which by default starts from the most recently created
+        list. With any sort, ties follow ascending id.
+      input-schema:
+        type: object
+        properties:
+          cursor:
+            type: string
+            description: Pagination token, mutually exclusive with other properties.
+          limit:
+            type: integer
+            description: Number of records to be read per page.
+          search:
+            type: string
+            description: |
+              Free-text search term. Matches records whose name has words starting with every given word, in any order,
+              ignoring case and accents.
+          sort:
+            type: string
+            description: Field used to sort records.
+          order:
+            type: string
+            description: Sort direction. When omitted, follows the default direction of the field in sort.
+    - id: POST /v2/lists
+      title: Create list
+      read-only: false
+      description: |
+        Creates a list with the given CNPJs and returns the created list, including the id used to reference it in
+        other operations. To change the CNPJs of an existing list, use Update list.
+
+        Remarks
+
+        Each organization can have up to 10,000 lists. - The operation is not idempotent: each request creates a new
+        list, even if another one already has the same name.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v2/lists/{listId}
+      title: Lookup list
+      read-only: true
+      description: Returns the name, type and number of CNPJs of a list. To find a list by name, use Search lists.
+      input-schema:
+        type: object
+        properties:
+          listId:
+            type: string
+            description: List unique identifier.
+        required:
+          - listId
+    - id: PATCH /v2/lists/{listId}
+      title: Update list
+      read-only: false
+      description: |
+        Updates the name of a list, its CNPJs or both, and returns the updated list, with the new number of CNPJs in
+        size.
+
+        Remarks
+
+        operation and items must be sent together. - To only rename the list, send just name: its CNPJs stay
+        unchanged. - REPLACE with an empty items removes every CNPJ, keeping the list and its id. - With ADD, the
+        list's current size plus the distinct CNPJs sent, including those already in it, cannot exceed 1,000,000. -
+        While an export of the list is pending or processing, operation is rejected with LIST_EXPORT_IN_PROGRESS, but
+        renaming still works.
+      input-schema:
+        type: object
+        properties:
+          listId:
+            type: string
+            description: List unique identifier.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - listId
+    - id: DELETE /v2/lists/{listId}
+      title: Delete list
+      read-only: false
+      description: |
+        Deletes a list and all of its CNPJs, with no way to recover it. To empty a list while keeping its id, use
+        REPLACE with an empty items in Update list.
+      input-schema:
+        type: object
+        properties:
+          listId:
+            type: string
+            description: List unique identifier.
+        required:
+          - listId
+    - id: GET /v2/people/{id}
+      title: Lookup person
+      read-only: true
+      description: |
+        Returns the person with the given id and all of their current participations. To find a person by name, CPF or
+        CNPJ, use Search people.
+
+        Datasources
+
+        ESTABLISHMENT people come from CNPJ open data and from live queries at the Receita Federal CNPJ registry. -
+        INDIVIDUAL people come from CNPJ open data, the Cadastro Centralizado de Contribuintes and the SUFRAMA
+        registry. - FOREIGNER people come from CNPJ open data. - UNKNOWN people come from live queries at the Receita
+        Federal CNPJ registry. - Participations come from CNPJ open data and from live queries at the Receita Federal
+        CNPJ registry, such as those made by Lookup CNPJ when cached data is older than maxAge or does not include the
+        CNPJ yet.
+
+        Billing
+
+        Each 200 response consumes one cached query, regardless of how many participations are returned. - A 404
+        PERSON_NOT_FOUND also consumes one cached query.
+
+        Remarks
+
+        A person's id is stable and can be stored. - A person's participations can take until the next open data
+        release to reflect partners updated by a live query. - In a live query, a partner whose name does not match
+        any partner already known for the company is added as an UNKNOWN person, and so is its legal representative. -
+        The response can follow personal data protection: a person or legal representative who requested the removal
+        of their data comes with type.code set to UNKNOWN, abbreviated legalName, taxId set to null and no ageGroup,
+        and CPFs are removed from the company legal names in participations.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Unique person identifier.
+        required:
+          - id
+    - id: GET /v2/people
+      title: Search people
+      read-only: true
+      description: |
+        Returns, in pages, the people who match the given filters, each with their current participations. To read a
+        person whose id you already have, use Lookup person.
+
+        Datasources
+
+        The people found by the filters and search are those in the latest release of CNPJ open data. - The people and
+        participations in each record come from CNPJ open data and from live queries at the Receita Federal CNPJ
+        registry, such as those made by Lookup CNPJ.
+
+        Billing
+
+        One cached query per record returned, with a minimum of one per search, even when no record is found.
+
+        Remarks
+
+        UNKNOWN people do not appear in the search, but can still be read in Lookup person. - A CPF in search or
+        taxId.in also matches other people with the same digits visible in the masked CPF. To narrow the result, send
+        the CPF and the name in the same search. - With the default sort=relevance, records come in ascending order of
+        legalName when there is no search or it has a single word. With more than one word, records that exactly match
+        the search term come first, then those containing it as an exact phrase, then the rest, each group in that
+        same order. With any sort, ties follow ascending legalName, then ascending id. - Records can follow personal
+        data protection: a person or legal representative who requested the removal of their data comes with type.code
+        set to UNKNOWN, abbreviated legalName, taxId set to null and no ageGroup, and CPFs are removed from the
+        company legal names in participations.
+      input-schema:
+        type: object
+        properties:
+          cursor:
+            type: string
+            description: Pagination token, mutually exclusive with other properties.
+          limit:
+            type: integer
+            description: Number of records to be read per page.
+          search:
+            type: string
+            description: |
+              Free-text search term. Matches records whose legal name or tax ID contain the given value. CPF matching is
+              performed by the digits between the fourth and ninth.
+          sort:
+            type: string
+            description: Field used to sort records.
+          order:
+            type: string
+            description: Sort direction. When omitted, follows the default direction of the field in sort.
+          type.code.in:
+            type: array
+            items:
+              type: string
+            description: Codes of person types to be included, separated by comma.
+          legalName.in:
+            type: array
+            items:
+              type: string
+            description: Legal names to be included, separated by comma.
+          legalName.nin:
+            type: array
+            items:
+              type: string
+            description: Legal names to be excluded, separated by comma.
+          taxId.in:
+            type: array
+            items:
+              type: string
+            description: |
+              CPFs or CNPJs to be included, separated by comma. CPF matching is performed by the digits between the fourth
+              and ninth.
+          ageGroup.in:
+            type: array
+            items:
+              type: string
+            description: Age groups to be included, separated by comma.
+          domicileCountry.code.in:
+            type: array
+            items:
+              type: string
+            description: Alpha-2 codes of domicile countries to be included, in uppercase and separated by comma.
+          domicileCountry.code.nin:
+            type: array
+            items:
+              type: string
+            description: Alpha-2 codes of domicile countries to be excluded, in uppercase and separated by comma.
+          participations.gte:
+            type: integer
+            description: Corporate participations greater than or equal to the value specified.
+          participations.lte:
+            type: integer
+            description: Corporate participations less than or equal to the value specified.
+    - id: GET /v2/postal-codes/{code}
+      title: Lookup CEP
+      read-only: true
+      description: |
+        Returns the address, type and registration status of a CEP from its 8 digits. To find CEPs by address or by
+        their first digits, use Search CEP.
+
+        !NOTE This operation also accepts public requests, without an API key, as described in public access.
+
+        Datasources
+
+        The address, type and registration status of the CEP come from the Correios National Address Directory (DNE).
+        - Data is updated with each new DNE edition published by Correios.
+
+        Billing
+
+        Each 200 response consumes one cached query. - A 404 POSTAL_CODE_NOT_FOUND also consumes one cached query.
+
+        Remarks
+
+        LOCALITY carries only city, state and municipality, with the other address fields null. When active, it is the
+        general CEP of a locality without street-level CEPs. - STREET covers a street or a stretch of it, which
+        details can delimit, as in até 610 - lado par. name and number are null. - LARGE_RECIPIENT, OPERATIONAL_UNIT
+        and COMMUNITY_PO_BOX belong to a single recipient, named in name, at the address in street and, when
+        available, number. In the first two, details describes the street stretch, not the recipient; in
+        COMMUNITY_PO_BOX, it is null.
+      input-schema:
+        type: object
+        properties:
+          code:
+            type: string
+            description: Postal code (CEP).
+        required:
+          - code
+    - id: GET /v2/postal-codes
+      title: Search CEP
+      read-only: true
+      description: |
+        Returns, in pages, the CEPs that match the given filters. For a CEP you already know, use Lookup CEP.
+
+        Datasources
+
+        The CEPs found by the search and the content of each record come from the National Address Directory (DNE),
+        updated with each new edition published by Correios.
+
+        Billing
+
+        One cached query per record returned, with a minimum of one per search, even when no record is found.
+
+        Remarks
+
+        With the default sort=relevance, records are sorted by CEP in ascending order, and with a multi-word search,
+        records containing the words as an exact phrase come first, each group following CEP order. With other sort
+        values, ties follow ascending CEP.
+      input-schema:
+        type: object
+        properties:
+          cursor:
+            type: string
+            description: Pagination token, mutually exclusive with other properties.
+          limit:
+            type: integer
+            description: Number of records to be read per page.
+          search:
+            type: string
+            description: |
+              Free-text search term. Matches records whose postal code, name, street, number, district, city or state
+              contain the given value.
+          sort:
+            type: string
+            description: Field used to sort records.
+          order:
+            type: string
+            description: Sort direction. When omitted, follows the default direction of the field in sort.
+          status.code.in:
+            type: array
+            items:
+              type: string
+            description: Codes of registration statuses to be included, separated by comma.
+          type.code.in:
+            type: array
+            items:
+              type: string
+            description: Codes of postal code types to be included, separated by comma.
+          state.in:
+            type: array
+            items:
+              type: string
+            description: Federal units to be included, separated by comma.
+          municipality.in:
+            type: array
+            items:
+              type: string
+            description: Codes of municipalities to be included, separated by comma.
+  x-operations-source: https://cnpja.com/en-us/docs/api/reference/openapi.json
