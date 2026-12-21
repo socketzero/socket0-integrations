@@ -1,0 +1,312 @@
+vendor:
+  name: telli
+  description: 'telli. Category: communication.'
+
+provider:
+  name: telli
+  auth-type: api-key
+  description: |
+    The telli API for contacts, calls and phone numbers, authenticated with an API key sent as a bearer token.
+    Alpha: written from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.telli.com
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API Key
+        description: API key from Settings in your telli dashboard. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: Authorization
+      value: Bearer ${ref.api-key}
+  docs: https://docs.telli.com/api-getting-started
+  x-categories:
+    - communication
+  x-maturity: alpha
+  scopes:
+    - id: v1.write
+      title: Change v1
+      description: Create, change and delete operations on v1.
+      operations:
+        - POST /v1/add-contact
+        - PATCH /v1/update-contact
+        - PATCH /v1/update-contacts-batch
+        - POST /v1/get-contacts-batch
+        - POST /v1/initiate-call
+        - POST /v1/schedule-call
+        - POST /v1/remove-from-auto-dialer
+        - POST /v1/remove-from-auto-dialer-batch
+        - POST /v1/add-contacts-batch
+        - POST /v1/schedule-calls-batch
+        - DELETE /v1/delete-contact/{contact_id}
+        - POST /v1/phone-numbers/{id}/replace
+        - POST /v1/phone-numbers/import
+        - DELETE /v1/phone-numbers/{id}
+    - id: v1.read
+      title: Read v1
+      description: Read-only operations on v1.
+      operations:
+        - GET /v1/get-contact/{contactId}
+        - GET /v1/get-contact-by-external-id/{external_contact_id}
+        - GET /v1/get-call/{id}
+        - GET /v1/list-calls
+        - GET /v1/phone-numbers
+    - id: v1-credentials.read
+      title: Read v1 credentials
+      description: Read keys, tokens or secrets of v1. Grant with care.
+      operations:
+        - GET /v1/verify-api-key
+  operations:
+    - id: GET /v1/verify-api-key
+      title: Verify API Key
+      read-only: true
+      description: Verifies if the provided API key is valid
+    - id: POST /v1/add-contact
+      title: Add Contact
+      read-only: false
+      description: Adds a new contact to the system
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: PATCH /v1/update-contact
+      title: Update Contact
+      read-only: false
+      description: Updates an existing contact. Only provided fields will be updated, others remain unchanged.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: PATCH /v1/update-contacts-batch
+      title: Update Contacts Batch
+      read-only: false
+      description: |
+        Updates multiple contacts in a single request. Limited to 1000 contacts per request. Only provided fields will
+        be updated, others remain unchanged.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v1/get-contact/{contactId}
+      title: Get Contact
+      read-only: true
+      description: Retrieves detailed contact information including current call status and history
+      input-schema:
+        type: object
+        properties:
+          contactId:
+            type: string
+            description: The telli contact ID
+        required:
+          - contactId
+    - id: POST /v1/get-contacts-batch
+      title: Get Contacts Batch
+      read-only: false
+      description: Gets multiple contacts in a single request. Limited to 1000 contacts per request.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v1/get-contact-by-external-id/{external_contact_id}
+      title: Get Contact by External ID
+      read-only: true
+      description: |
+        Retrieves detailed contact information including current call status and history using external contact id as
+        an identifier
+      input-schema:
+        type: object
+        properties:
+          external_contact_id:
+            type: string
+            description: The telli contact ID
+        required:
+          - external_contact_id
+    - id: GET /v1/get-call/{id}
+      title: Get Call
+      read-only: true
+      description: |
+        Retrieves detailed information about a specific call by its ID, including call metadata, transcript, analysis,
+        and the associated contact.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The call ID
+        required:
+          - id
+    - id: GET /v1/list-calls
+      title: List Calls
+      read-only: true
+      description: |
+        Returns a paginated list of calls for the authenticated account, ordered by triggered_at descending.
+        Optionally filter by contact_id to return only calls for a single contact, or by agent_id to return only calls
+        for a single agent. contact_id and agent_id cannot be used together. Each item is a lean call payload: the
+        response does not include a separate top-level contact object, and the external_contact_id and contact_details
+        fields are omitted from each call (unlike Get Call). Use the Contact endpoints if you need contact details.
+      input-schema:
+        type: object
+        properties:
+          contact_id:
+            type: string
+            description: Only return calls for this telli contact ID
+          agent_id:
+            type: string
+            description: Only return calls for this telli agent ID. Cannot be combined with contact_id.
+          limit:
+            type: integer
+            description: Maximum number of calls to return (1-100, default 50)
+          cursor:
+            type: string
+            description: Opaque cursor returned as next_cursor from a previous response. Pass unchanged to fetch the next page.
+    - id: POST /v1/initiate-call
+      title: Initiate Call
+      read-only: false
+      description: |
+        Not recommended Initiates an immediate call to a contact. Will call even outside business hours, which is why
+        we recommend using schedule-call instead. If contact cannot be reached and Auto Dialer is enabled, telli will
+        continue trying according to Auto Dialer settings.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /v1/schedule-call
+      title: Schedule Call
+      read-only: false
+      description: |
+        Schedules a call at the earliest opportunity within the dialer window. May occur immediately or on the next
+        business day depending on settings. Requires the auto dialer to be enabled.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /v1/remove-from-auto-dialer
+      title: Remove from Auto Dialer
+      read-only: false
+      description: Removes a contact from the auto dialer queue
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /v1/remove-from-auto-dialer-batch
+      title: Remove from Auto Dialer Batch
+      read-only: false
+      description: Removes multiple contacts from the auto dialer queue. Limited to 50 contacts per request.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /v1/add-contacts-batch
+      title: Add Contacts Batch
+      read-only: false
+      description: Adds multiple contacts in a single request. Limited to 1000 contacts per request.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /v1/schedule-calls-batch
+      title: Schedule Calls Batch
+      read-only: false
+      description: Schedules multiple calls in a single request. Limited to 50 contacts per request.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: DELETE /v1/delete-contact/{contact_id}
+      title: Delete Contact
+      read-only: false
+      description: |
+        Permanently deletes the contact and all data related to the contact from telli. This action cannot be undone.
+        If you want to stop calling a contact, use the v1/remove-from-auto-dialer endpoint instead.
+      input-schema:
+        type: object
+        properties:
+          contact_id:
+            type: string
+            description: The telli contact ID to delete
+        required:
+          - contact_id
+    - id: GET /v1/phone-numbers
+      title: List Phone Numbers
+      read-only: true
+      description: Retrieves all active phone numbers associated with the account
+    - id: POST /v1/phone-numbers/{id}/replace
+      title: Replace Phone Number
+      read-only: false
+      description: |
+        Replaces an existing phone number with a new one with the same configuration. The old number is scheduled for
+        deletion but remains active for callbacks for 30 days.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The phone number ID to replace
+        required:
+          - id
+    - id: POST /v1/phone-numbers/import
+      title: Import Phone Number
+      read-only: false
+      description: |
+        Imports a phone number from your own SIP trunk provider. This allows you to use existing phone numbers with
+        telli by configuring custom SIP termination settings.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: DELETE /v1/phone-numbers/{id}
+      title: Delete Phone Number
+      read-only: false
+      description: |
+        Schedules a phone number for deletion. The number remains active for callbacks for 30 days and can be restored
+        during this period.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The phone number ID to delete
+        required:
+          - id
+  x-operations-source: https://docs.telli.com/openapi.json

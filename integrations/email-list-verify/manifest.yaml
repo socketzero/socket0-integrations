@@ -1,0 +1,757 @@
+vendor:
+  name: email-list-verify
+  description: 'Email List Verify. Category: marketing.'
+
+provider:
+  name: email-list-verify
+  auth-type: api-key
+  description: |
+    The Email List Verify API for email verification and contact lookup, authenticated with an API key.
+    Alpha: written from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.emaillistverify.com
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API Key
+        description: API key from your Email List Verify account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: x-api-key
+      value: ${ref.api-key}
+  docs: https://api.emaillistverify.com/api-doc
+  x-categories:
+    - marketing
+  x-maturity: alpha
+  scopes:
+    - id: inbox-placement-test-endpoints.write
+      title: Change inbox placement test endpoints
+      description: Create, change and delete operations on inbox placement test endpoints.
+      operations:
+        - POST /api/inboxPlacementTests
+    - id: inbox-placement-test-endpoints.read
+      title: Read inbox placement test endpoints
+      description: Read-only operations on inbox placement test endpoints.
+      operations:
+        - GET /api/inboxPlacementTests/{code}
+    - id: obsolete-compatibility-endpoints.read
+      title: Read obsolete compatibility endpoints
+      description: Read-only operations on obsolete compatibility endpoints.
+      operations:
+        - GET /api/getApiFileInfo
+    - id: scheduled-verification-endpoints.write
+      title: Change scheduled verification endpoints
+      description: Create, change and delete operations on scheduled verification endpoints.
+      operations:
+        - PATCH /api/schedules/{id}
+        - DELETE /api/schedules/{id}
+        - POST /api/maillists/{id}/schedule
+        - POST /api/schedules/{id}/webhook-test
+    - id: scheduled-verification-endpoints.read
+      title: Read scheduled verification endpoints
+      description: Read-only operations on scheduled verification endpoints.
+      operations:
+        - GET /api/schedules
+        - GET /api/schedules/{id}
+        - GET /api/schedules/{id}/runs
+    - id: verification-endpoints.write
+      title: Change verification endpoints
+      description: Create, change and delete operations on verification endpoints.
+      operations:
+        - POST /api/emailJobs
+        - POST /api/verifyApiFile
+        - POST /api/findContact
+        - POST /api/checkDisposable
+        - POST /api/checkBlacklists
+        - POST /api/maillists/{id}/reverify
+        - DELETE /api/maillists/{id}
+    - id: verification-endpoints.read
+      title: Read verification endpoints
+      description: Read-only operations on verification endpoints.
+      operations:
+        - GET /api/verifyEmail
+        - GET /api/verifyEmailDetailed
+        - GET /api/emailJobs/{id}
+        - GET /api/maillists/{id}/progress
+        - GET /api/maillists/{id}
+        - GET /api/credits
+  operations:
+    - id: GET /api/verifyEmail
+      title: Verify email deliverability
+      read-only: true
+      description: |
+        Verify email deliverability
+
+        Rate limit: 10 requests in 1 second
+
+        Credits required: 1
+
+        This endpoint evaluates deliverability status of a single email address. The response body is a plain text
+        representing the deliverability status. Additionally, the value can be error_credit which denotes inadequate
+        credit balance for request execution.
+      input-schema:
+        type: object
+        properties:
+          email:
+            type: string
+            description: The email address that will be verified
+        required:
+          - email
+    - id: GET /api/verifyEmailDetailed
+      title: Verify email deliverability
+      read-only: true
+      description: |
+        Verify email deliverability
+
+        Rate limit: 10 requests in 1 second
+
+        Credits required: 1
+
+        This endpoint determines the deliverability status of an individual email address, providing information on
+        evaluated metadata as part of the evaluation process.
+      input-schema:
+        type: object
+        properties:
+          email:
+            type: string
+            description: The email address that will be verified
+        required:
+          - email
+    - id: POST /api/emailJobs
+      title: Create asynchronous job that verifies email deliverability
+      read-only: false
+      description: |
+        Create asynchronous job that verifies email deliverability
+
+        Rate limit: 100 requests in 1 second
+
+        Credits required: 1 credit
+
+        This API endpoint initiates an asynchronous task to assess the deliverability status of an individual email
+        address. Additionally, the result includes details on the processed metadata during the evaluation. Users need
+        to query the job later to check its progress or access the final outcome. A job may require up to 1 minute for
+        completion.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /api/emailJobs/{id}
+      title: Verify email deliverability
+      read-only: true
+      description: |
+        Verify email deliverability
+
+        Rate limit: 100 requests in 1 second
+
+        This endpoint retrieves status of an asynchronous email job including result and information on evaluated
+        metadata if it's already finished.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: POST /api/verifyApiFile
+      title: Upload email list
+      read-only: false
+      description: |
+        Upload email list
+
+        Rate limit: 5 requests in 1 second
+
+        Credits required: 1 credit per valid and unique email found in the file Deep Scan (optional, deepScan
+        parameter) costs 3 credits per re-verified email (2 on the Pro and Business plans).
+
+        Before you begin the upload, make sure your email list file meets these formatting requirements: - The file
+        format is *.csv*, *.txt*, or *.xlsx* - One email address per row - File does not exceed 100 MB - Email
+        addresses are placed in the same column - The spreadsheet should not have more than 1,000,000 rows
+
+        For example, this is a valid email list: First Name Last Name Email Company Phone Added ---------- ----------
+        ---------- ---------- ---------- ---------- Sienna Schuster (address removed) Haley and Bechtelar (719)
+        472-6351 x8875 Apr 3rd 2025 Kale Parker (address removed) Kub LLC 790.549.8766 x9145 Feb 6th 2024 Florine
+        Sipes (address removed) Marquardt LLC (881) 624-2788 x120 Mar 6th 2025 Rebeca Grady (address removed)
+        Buckridge - Kshlerin (245) 226-4323 May 1st 2025 Jeanie McGlynn-Dicki (address removed) O'Connell Group
+        1-773-534-2564 Dec 12th 2024 Adela Franey (address removed) Connelly Inc 1-638-484-8311 x2970 Dec 14th 2023
+        Carmela Sipes (address removed) Lubowitz and Schowalter 507-649-5761 x31543 Mar 30th 2024 Ladarius Metz
+        (address removed) Glover - Ziemann (871) 854-6314 x525 Oct 29th 2025 Allen Hirthe (address removed) Schuppe -
+        Lemke 1-462-480-1998 x9315 May 22nd 2024
+
+        And its corresponding raw *.csv* file ready for upload:
+
+        First Name,Last Name,Email,Company,Phone,Added Sienna,Schuster,(address removed),Haley and Bechtelar,(719)
+        472-6351 x8875,Apr 3rd 2025 Kale,Parker,(address removed),Kub LLC,790.549.8766 x9145,Feb 6th 2024
+        Florine,Sipes,(address removed),Marquardt LLC,(881) 624-2788 x120,Mar 6th 2025 Rebeca,Grady,(address
+        removed),Buckridge - Kshlerin,(245) 226-4323,May 1st 2025 Jeanie,McGlynn-Dicki,(address removed),O'Connell
+        Group,1-773-534-2564,Dec 12th 2024 Adela,Franey,(address removed),Connelly…
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /api/findContact
+      title: Search for email address of a contact
+      read-only: false
+      description: |
+        Search for email address of a contact
+
+        Rate limit: 5 requests in 1 second
+
+        Credits required: - **5:** If the first name, the last name, or both are provided. - **10:** If only the
+        domain is provided.
+
+        This endpoint is specifically configured to facilitate the discovery of a contact's **business email
+        address**. By supplying the contact's optional first name, optional last name, and mandatory company email
+        domain, a series of potential email addresses will be generated. These addresses will then undergo
+        verification for deliverability, following which our **level of confidence** in each email will be assessed to
+        identify the most appropriate match for the contact's primary email address.
+
+        The variety and quantity of emails generated will be dependent on the presence of optional parameters: -
+        **Both First Name and Last Name:** A search will be conducted for several potential combinations of the name
+        format (e.g., *(address removed)*, *(address removed)*). - **Only One of the Names:** A search will be carried
+        out for one potential email address (e.g., *(address removed)*). - **Only Domain:** A search will be conducted
+        for around twenty business-related emails associated with the company (e.g., *(address removed)*, *(address
+        removed)*).
+
+        Given that the number of emails generated for verification may vary, distinct credit amounts are charged
+        accordingly.
+
+        Lastly, the confidence levels assigned to each generated email will fall into one of the following categories:
+        - **high:** The email is deliverable and precisely aligns with the contact's name or the role within the
+        company. It is expected to reach the intended recipient securely. - **medium:** The email is deliverable,
+        although the contact's name may only be partially matched. The email might lead to a different person with a
+        similar name within the company. - **low:** The email is deliverable, but the domain is associated with a free
+        email service provider (e.g., _gmail.com_). This email may not reach the expected…
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /api/checkDisposable
+      title: Verify if a domain is disposable
+      read-only: false
+      description: |
+        Verify if a domain is disposable
+
+        Rate limit: 50 requests in 1 second
+
+        Credits required: 1
+
+        This API endpoint serves to determine if an email domain is associated with the generation of temporary email
+        addresses. The purpose of this verification is to provide a faster alternative to the verifyEmail
+        deliverability check, specifically for safeguarding registration endpoints. In addition to the disposability
+        check, this operation includes the verification of the domain's DNS records for correct configuration. The
+        response generated by this endpoint is formatted as a JSON object, with the result field indicating the
+        disposability status of the domain. The result value can be one of the following:
+
+        Result Description -------- ------- disposable The email domain is recognized for issuing temporary email
+        addresses, which may result in bounced emails, non-receipt, or delivery to unintended recipients. ok The email
+        domain hosts legitimate email addresses and is capable of receiving incoming emails without issue. dead_server
+        Denotes that the email domain is nonexistent or lacks the appropriate MX server configuration, resulting in
+        bounced emails back to the sender. invalid_mx Indicates misconfigured MX servers for the email domain, leading
+        to bounced emails returned to the sender. unknown The presence of an unknown error prevents verification of
+        the disposability status of the email domain, with no deduction of credits for the verification request.
+      input-schema:
+        type: object
+        properties:
+          domain:
+            type: string
+            description: The email domain to check
+        required:
+          - domain
+    - id: POST /api/checkBlacklists
+      title: Check IP or domain against blacklists
+      read-only: false
+      description: |
+        Check IP or domain against blacklists
+
+        Rate limit: 10 requests in 1 second
+
+        Credits required: 10 (8 on the Pro plan, 5 on the Business plan)
+
+        This API endpoint checks an IP address (IPv4 or IPv6) or domain against multiple DNS-based blacklists (DNSBLs)
+        to determine if it has been listed for spam, malicious activity, or other reputation issues. The endpoint
+        automatically detects the type of value provided (IPv4, IPv6, or domain) and queries the appropriate blacklist
+        providers.
+
+        This check is useful for monitoring IP reputation, preventing spam, and ensuring email deliverability.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /api/maillists/{id}/progress
+      title: Retrieve progress information of email list
+      read-only: true
+      description: |
+        Retrieve progress information of email list
+
+        Rate limit: 100 requests in 1 second
+
+        Retrieve real-time progress updates for an uploaded email list. This endpoint offers insights into the
+        verification process, with the status enum conveying the following values:
+
+        Status Description ------ ----------- uploaded The email list has been successfully uploaded and is awaiting
+        processing. processing Verification of the email list is currently underway. Utilize the 'progress' property
+        to monitor its completion. finished Verification of the email list is complete. Access the download URL to
+        obtain the results. inQueue The maximum limit for concurrent email list verifications has been reached, set to
+        5 by default. The list will commence processing automatically as existing verifications are finalized.
+        starting The verification process for the email list is commencing. Emails are being queued for verification.
+        error Verification of the email list encountered an unknown error. **All credits have been returned** for this
+        email list.
+
+        When a Deep Scan pass runs on the email list (see the /api/maillists/id/reverify endpoint), the status leaves
+        finished (via starting or inQueue, then processing) and progress starts again from 0. Use the deepScan object
+        to distinguish the verification phases.
+
+        Additionally, details regarding credit handling for the email list are provided, comprising two distinct
+        values: - **charged:** The number of credits deducted based on the quantity of valid email addresses
+        identified in the file. **Duplicate email addresses are not charged.** - **returned:** The number of credits
+        returned when the email list is finished, for emails with non-chargeable verification results (e.g.
+        _antispam_system_).
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: POST /api/maillists/{id}/reverify
+      title: Start Deep Scan of finished email list
+      read-only: false
+      description: |
+        Start Deep Scan of finished email list
+
+        Rate limit: 1 requests in 1 second
+
+        Deep Scan re-verifies emails from a finished email list that could not be resolved during the first pass
+        (results like _unknown_ or _antispam_system_). The re-verification runs with more attempts from different IP
+        addresses and greylisting handling, which typically recovers a significant portion of unresolved emails.
+
+        Key details: - The email list must be in the finished status. - Deep Scan can be run **only once** per email
+        list. - The cost is **3 credits per re-verified email** (2 on the Pro and Business plans). Only unresolved
+        emails are re-verified and charged. - The ID of the email list **does not change** — keep polling the same
+        /api/maillists/id/progress endpoint. The status changes to starting (or inQueue when the concurrent list limit
+        is reached), then processing, and progress starts again from 0 for the Deep Scan pass. - A backup copy of the
+        original results is stored in your account as a new list prefixed with reverify_.
+
+        Alternatively, you can schedule Deep Scan automatically when uploading a file by setting the deepScan
+        parameter of the upload endpoint — the Deep Scan pass then starts as soon as the first pass finishes.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: ID of the finished email list
+        required:
+          - id
+    - id: GET /api/maillists/{id}
+      title: Download finished email list
+      read-only: true
+      description: |
+        Download finished email list
+
+        Rate limit: 5 requests in 1 second
+
+        Once the verification of the email list is completed, you have the option to download the result file, which
+        includes the verification outcomes in a distinct column. By default, a single column is added on the far left,
+        identified by the custom header 'ELV Result'. This column showcases the verification status of each row's
+        email address. If a row contains either no email addresses or more than two, making it challenging to select
+        valid input for verification, the result field displays a blank value (-). Here is an example of the
+        downloaded result without utilizing any query parameters:
+
+        ELV Result First Name Last Name Email Company Phone Added ---------- ---------- ---------- ----------
+        ---------- ---------- ---------- ok Sienna Schuster (address removed) Haley and Bechtelar (719) 472-6351 x8875
+        Apr 3rd 2025 ok Kale Parker (address removed) Kub LLC 790.549.8766 x9145 Feb 6th 2024 dead_server Florine
+        Sipes (address removed) Marquardt LLC (881) 624-2788 x120 Mar 6th 2025 invalid_mx Rebeca Grady (address
+        removed) Buckridge - Kshlerin (245) 226-4323 May 1st 2025 antispam_system Jeanie McGlynn-Dicki (address
+        removed) O'Connell Group 1-773-534-2564 Dec 12th 2024 email_disabled Adela Franey (address removed) Connelly
+        Inc 1-638-484-8311 x2970 Dec 14th 2023 dead_server Carmela Sipes (address removed) Lubowitz and Schowalter
+        507-649-5761 x31543 Mar 30th 2024 unknown Ladarius Metz (address removed) Glover - Ziemann (871) 854-6314 x525
+        Oct 29th 2025 unknown Allen Hirthe (address removed) Schuppe - Lemke 1-462-480-1998 x9315 May 22nd 2024
+
+        Nevertheless, this endpoint provides a range of query parameters to customize the columns and rows of the
+        email list file extensively.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: ID of the finished email list
+          addFirstName:
+            type: string
+            description: |
+              Adds a column 'ELV First Name' with an estimation of the first name of the person associated with the email
+              address.
+          addLastName:
+            type: string
+            description: |
+              Adds a column named 'ELV Last Name' with an estimation of the last name of the person associated with the
+              email address.
+          addGender:
+            type: string
+            description: |
+              Adds a column named 'ELV Gender' with an estimation of the gender of the person associated with the email
+              address.
+          addIsNoReply:
+            type: string
+            description: |
+              Adds a column named 'ELV Is No Reply' with values denoting whether the email's inbox is actively monitored for
+              incoming messages. Typically, these emails feature names such as 'noreply' or 'no-reply'.
+          addIsFree:
+            type: string
+            description: |
+              Adds a column named 'ELV Is Free' containing values that indicate the potential for creating a free email
+              account using the same domain.
+          addIsRole:
+            type: string
+            description: |
+              Adds a column named 'ELV Is Role' to signify if the email pertains to a specific business-related role within
+              a company rather than an individual. Such emails typically feature names such as 'info' or 'support'.
+          addResult:
+            type: string
+            description: Adds a column named 'ELV Result' displaying the result of the verification process of the row's email.
+          addEmail:
+            type: string
+            description: |
+              Adds a column named 'ELV Email' displaying the exact email that was used as an input during the verification
+              process.
+          addOriginal:
+            type: string
+            description: Includes all columns from the uploaded file that do not contain email information (e.g., Phone, Address).
+          addNoEmailRows:
+            type: string
+            description: |
+              Adds rows that do not contain precisely one email and cannot undergo verification due to insufficient input.
+              These rows are assigned a blank deliverability status (-)
+          addDuplicates:
+            type: string
+            description: Eliminates duplicate emails from the email list, retaining only the first occurrence of each email.
+          addMxServer:
+            type: string
+            description: Adds a column named 'ELV MX Server' displaying the MX server associated with the domain of the email.
+          addEsp:
+            type: string
+            description: Adds a column named 'ELV ESP' displaying the Email Service Provider associated with the domain of the email.
+          addInternalResult:
+            type: string
+            description: Adds a column named 'ELV Internal Result' displaying the internal verification result given by the system.
+          format:
+            type: string
+            description: Select the format of the downloaded email list file.
+          results:
+            type: string
+            description: |
+              Adds rows containing the verification result within this parameter. The parameter's value comprises a list of
+              deliverability statuses separated by commas.
+        required:
+          - id
+    - id: DELETE /api/maillists/{id}
+      title: Delete finished email list
+      read-only: false
+      description: |
+        Delete finished email list
+
+        Rate limit: 100 requests in 1 second
+
+        Once the verification of the email list is completed, you have the option to delete it.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: ID of the finished email list
+        required:
+          - id
+    - id: GET /api/credits
+      title: Retrieve details regarding your available credits
+      read-only: true
+      description: |
+        Retrieve details regarding your available credits
+
+        Rate limit: 10 requests in 1 second
+
+        Description of the available on-demand and daily credit allocations. On-demand credits retain their validity
+        indefinitely, allowing flexibility in their utilization at any time. Daily credits are replenished on a daily
+        basis and are accessible solely during the active subscription period. No credits are charged for this
+        request.
+    - id: POST /api/inboxPlacementTests
+      title: Create inbox placement test
+      read-only: false
+      description: |
+        Create inbox placement test
+
+        Rate limit: 20 requests in 1 second
+
+        Credits required: 10
+
+        This endpoint creates a new inbox placement test to evaluate where your emails land across different email
+        service providers (Gmail, Yahoo, Outlook, etc.).
+
+        How it works:
+
+        Call this endpoint** to create a test. Optionally provide: - A name for the test (for easier identification) -
+        A webhook URL to receive results automatically when the test completes 2. **You will receive**: - A unique
+        tracking code (e.g., ELV-A1B2C3D4E5) - A list of seed email addresses to send your test email to - A test ID
+        for polling results 3. **Send a test email** from your production email system (the one you want to test) to
+        **all** the provided seed email addresses 4. **Include the tracking code** in your email subject or body so
+        the system can identify your test 5. **Get results** either by: - Polling the GET
+        /api/inboxPlacementTests/code endpoint every 30-60 seconds - Waiting for automatic webhook notification (if
+        webhook URL was provided)
+
+        Important notes:
+
+        The test typically completes within **5-10 minutes** after you send the emails - 10 credits (8 on the Pro
+        plan, 5 on the Business plan) are charged upfront - The tests included in your plan (1 per month on Pro, 4 per
+        month on Business) cost 0 credits; only tests beyond them are charged - If no placement is detected (all
+        emails missing/waiting), **the charged credits are refunded automatically** (an included test is given back to
+        your plan) - If at least one email is detected (inbox/spam/promotions), the test is considered billable and
+        credits are kept - Webhook notifications are sent as POST requests with the complete test results when status
+        becomes "complete"
+
+        Example workflow:
+
+        POST /api/inboxPlacementTests with optional name and webhookUrl parameters 2. Receive tracking code and list
+        of seed email addresses 3. Send email from YOUR production system to all seed emails with tracking code in
+        subject/body 4. Get results via polling or webhook…
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /api/inboxPlacementTests/{code}
+      title: Get placement test results
+      read-only: true
+      description: |
+        Get placement test results
+
+        Rate limit: 20 requests in 1 second
+
+        This endpoint retrieves the current status and results of a placement test.
+
+        Response includes:
+
+        Status**: running or complete - **Recipients**: List of all seed emails with their current placement status: -
+        inbox - Email landed in primary inbox - category - Email landed in promotions/social/updates folder - spam -
+        Email landed in spam folder - waiting - Email not yet detected (test still running) - missing - Email not
+        found (may have bounced or blocked) - **Sender**: The email address that sent the test (detected
+        automatically) - **ESP breakdown**: Results grouped by email service provider (Google, Yahoo, Outlook, etc.)
+
+        Polling recommendations:
+
+        Poll every **30-60 seconds** while status is running - Stop polling when status becomes complete - Tests
+        typically complete within 5-10 minutes
+      input-schema:
+        type: object
+        properties:
+          code:
+            type: string
+            description: Tracking code of the placement test
+        required:
+          - code
+    - id: GET /api/getApiFileInfo
+      title: Retrieve progress information of email list
+      read-only: true
+      description: |
+        Retrieve progress information of email list
+
+        Rate limit: 100 requests in 1 second
+
+        This endpoint furnishes progress updates for an uploaded email list encoded in plain text. Depending on the
+        processing state of the email list, the response body may display:
+
+        errored : An unknown error occurred during the verification of the email list. **No credits were deducted**
+        for this email list.
+
+        waiting : You have reached the maximum limit of concurrently verifying email lists. The email list will
+        initiate automatically once some of the ongoing verifications are completed.
+
+        idfilenamenototal_emailsprocessed_emailsprogresscreated_timestamp : The email list verification is in
+        progress.
+
+        idfilenamenototal_emailstotal_emailsfinishedcreated_timestampok_urlall_url : The email list verification is
+        finished.
+
+        The response bodies in steps 3 and 4 adhere to a custom format where the variables are defined as follows: -
+        id : ID of the uploaded email list
+
+        filename : Name of the uploaded email list
+
+        total_emails : The total count of emails identified within the uploaded email list
+
+        processed_emails : Total count of emails that have already been verified
+
+        created_timestamp : Unix timestamp indicating the time of upload
+
+        ok_url : Download URL containing deduplicated emails with ok status
+
+        all_url : Download URL containing all emails and their corresponding statuses
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: ID of the successfully uploaded email list
+        required:
+          - id
+    - id: GET /api/schedules
+      title: List schedules
+      read-only: true
+      description: |
+        List schedules
+
+        Rate limit: 10 requests in 1 second
+
+        Returns the schedules of your API key's user that are not deleted, the newest first.
+    - id: GET /api/schedules/{id}
+      title: Get schedule
+      read-only: true
+      description: |
+        Get schedule
+
+        Rate limit: 10 requests in 1 second
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: ID of the schedule
+        required:
+          - id
+    - id: PATCH /api/schedules/{id}
+      title: Update, pause or resume a schedule
+      read-only: false
+      description: |
+        Update, pause or resume a schedule
+
+        Rate limit: 10 requests in 1 second
+
+        A field you leave out keeps its value. status: paused stops the runs, active resumes them from the next
+        scheduled time (missed runs are not made up). A pending schedule cannot be paused yet (SCHEDULE_PENDING, 400).
+        An empty webhookUrl removes the webhook. When the change gives the schedule its first webhook URL, the answer
+        carries webhookSecret, the new secret its events are signed with.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: ID of the schedule
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: DELETE /api/schedules/{id}
+      title: Delete a schedule
+      read-only: false
+      description: |
+        Delete a schedule
+
+        Rate limit: 10 requests in 1 second
+
+        The schedule stops; the email lists of its earlier runs stay in your account.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: ID of the schedule
+        required:
+          - id
+    - id: GET /api/schedules/{id}/runs
+      title: List runs of a schedule
+      read-only: true
+      description: |
+        List runs of a schedule
+
+        Rate limit: 10 requests in 1 second
+
+        Returns the newest 20 runs, the newest first. Download the results of a run with GET /api/maillists/listId.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: ID of the schedule
+        required:
+          - id
+    - id: POST /api/maillists/{id}/schedule
+      title: Schedule an email list
+      read-only: false
+      description: |
+        Schedule an email list
+
+        Rate limit: 1 requests in 1 second
+
+        Verifies the list again on a schedule. A finished list gets an active schedule with its first run at the next
+        scheduled time. A list that is still verifying (inQueue, starting, processing, e.g. right after POST
+        /api/verifyApiFile) gets a pending schedule that becomes active once the verification finishes; if the
+        verification ends in an error, the schedule is deleted.
+
+        Timing: frequency daily, weekly (with dayOfWeek 1 = Monday ... 7 = Sunday) or monthly (with dayOfMonth 1-31;
+        in a shorter month the run is on its last day), hour 0-23 and timezone (IANA name, e.g. Europe/Prague).
+        deepScan defaults to whether the list was verified with Deep Scan.
+
+        When you set webhookUrl, the answer carries webhookSecret, the secret the events are signed with. Store it.
+
+        Errors (id of the error body): - SCHEDULE_SOURCE_NOT_ELIGIBLE (400): the list is not a regular email list that
+        finished or is verifying (e.g. it ended in an error or was not started) - SCHEDULE_SOURCE_UNAVAILABLE (400):
+        the result file of the list is no longer available - SCHEDULE_LIMIT_REACHED (400): the account has reached its
+        limit of active and waiting schedules (10 by default; paused ones do not count) - INVALID_SCHEDULE (400): the
+        timing fields do not fit together (e.g. weekly without dayOfWeek) - INVALID_WEBHOOK_URL (400): not a public
+        address - SCHEDULE_ALREADY_EXISTS (409): the list already has a schedule
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: ID of the email list to verify again on a schedule
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: POST /api/schedules/{id}/webhook-test
+      title: Send a test webhook event
+      read-only: false
+      description: |
+        Send a test webhook event
+
+        Rate limit: 1 requests in 1 second
+
+        Queues a scheduled_verification.test event for the schedule's webhook URL; it is delivered within a minute,
+        signed and retried like any other event. INVALID_WEBHOOK_URL (400) when the schedule has no webhook URL.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: ID of the schedule
+        required:
+          - id
+  x-operations-source: https://api.emaillistverify.com/api-doc
