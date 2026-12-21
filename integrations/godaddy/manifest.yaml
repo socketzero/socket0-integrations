@@ -1,0 +1,582 @@
+vendor:
+  name: godaddy
+  description: 'GoDaddy. Category: dev-tools.'
+
+provider:
+  name: godaddy
+  auth-type: api-key
+  description: |
+    The GoDaddy Domain Lifecycle Management API (v3), authenticated with a personal access token. Alpha: written
+    from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.godaddy.com/v3/domains
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: Personal access token
+        description: Personal access token from the GoDaddy developer dashboard. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: Authorization
+      value: Bearer ${ref.api-key}
+  docs: https://developer.godaddy.com/doc/endpoint/domains
+  x-categories:
+    - dev-tools
+  x-maturity: alpha
+  scopes:
+    - id: discovery.write
+      title: Change discovery
+      description: Create, change and delete operations on discovery.
+      operations:
+        - POST /check-availability
+    - id: discovery.read
+      title: Read discovery
+      description: Read-only operations on discovery.
+      operations:
+        - GET /suggestions
+        - GET /check-availability
+    - id: domain-management.write
+      title: Change domain management
+      description: Create, change and delete operations on domain management.
+      operations:
+        - PUT /domain-names/{domain-name}/nameservers
+        - POST /domain-names/{domain-name}/auto-renew
+        - POST /domain-names/{domain-name}/transfer-lock
+    - id: domains.read
+      title: Read domains
+      description: Read-only operations on domains.
+      operations:
+        - GET /domain-names
+        - GET /domain-names/{domain-name}
+    - id: operations.read
+      title: Read operations
+      description: Read-only operations on operations.
+      operations:
+        - GET /operations/{operationId}
+    - id: records.write
+      title: Change records
+      description: Create, change and delete operations on records.
+      operations:
+        - POST /zones/{zone}/dns-records
+        - PUT /zones/{zone}/dns-records/{recordId}
+        - DELETE /zones/{zone}/dns-records/{recordId}
+    - id: records.read
+      title: Read records
+      description: Read-only operations on records.
+      operations:
+        - GET /zones/{zone}/dns-records
+    - id: registration-profiles.read
+      title: Read registration profiles
+      description: Read-only operations on registration profiles.
+      operations:
+        - GET /profile-schemas/{tld}
+    - id: registration-quotes.write
+      title: Change registration quotes
+      description: Create, change and delete operations on registration quotes.
+      operations:
+        - POST /registration-quotes
+    - id: registrations.write
+      title: Change registrations
+      description: Create, change and delete operations on registrations.
+      operations:
+        - POST /registrations
+    - id: registrations.read
+      title: Read registrations
+      description: Read-only operations on registrations.
+      operations:
+        - GET /registrations/{registrationId}
+    - id: renewal-quotes.write
+      title: Change renewal quotes
+      description: Create, change and delete operations on renewal quotes.
+      operations:
+        - POST /renewal-quotes
+    - id: renewals.write
+      title: Change renewals
+      description: Create, change and delete operations on renewals.
+      operations:
+        - POST /renewals
+    - id: renewals.read
+      title: Read renewals
+      description: Read-only operations on renewals.
+      operations:
+        - GET /renewals/{renewalId}
+  operations:
+    - id: GET /suggestions
+      title: Suggest available domains for a query
+      read-only: true
+      description: |
+        Returns available domain name suggestions for a natural-language query or keyword set. All results are
+        available (available-only contract). Prices are indicative and exclude taxes and fees; the authoritative price
+        and availability check is at quote time.
+      input-schema:
+        type: object
+        properties:
+          query:
+            type: string
+            description: |
+              Natural-language query or keywords describing the desired domain, e.g. "sunrise bakery". Used to generate
+              creative and keyword-spin suggestions.
+          tlds:
+            type: array
+            items:
+              type: string
+            description: Top-level domains to be included in suggestions.
+          lengthMax:
+            type: integer
+            description: Maximum length of second-level domain.
+          lengthMin:
+            type: integer
+            description: Minimum length of second-level domain.
+          pageSize:
+            type: integer
+            description: Maximum number of suggestions in the response. Defaults to 10 when omitted.
+          sources:
+            type: array
+            items:
+              type: string
+            description: Suggestion source strategies to activate.
+    - id: GET /check-availability
+      title: Check availability of a single domain
+      read-only: true
+      description: |
+        Returns an indicative availability and pricing result for a single domain. Prices exclude taxes and fees.
+        Best-effort only; the authoritative check runs at quote time. Unavailable or uncheckable domains return 200
+        with an error object; request-level failures use 4xx.
+      input-schema:
+        type: object
+        properties:
+          domain:
+            type: string
+            description: The domain name to check, in punycode A-label form for IDNs.
+          optimizeFor:
+            type: string
+            description: |
+              Optional. When omitted, defaults to SPEED. Availability is always re-verified authoritatively at quote time
+              regardless of this setting.
+          iscCode:
+            type: string
+            description: |
+              ISC (International Shopper Code) for pricing context. When provided, prices reflect the applicable rates for
+              this ISC.
+        required:
+          - domain
+    - id: POST /check-availability
+      title: Check availability of one or more specific domains
+      read-only: false
+      description: |
+        Batch availability check for 1-25 domains. Returns one availability result per domain in input order. Domains
+        that cannot be checked carry an error object on that item; the overall request still returns 200. Results are
+        indicative and prices exclude taxes and fees; the authoritative check runs at quote time.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /registration-quotes
+      title: Quote a single-domain registration (no commitment)
+      read-only: false
+      description: |
+        Prices the registration, resolves contact settings, and returns required legal agreements alongside a single-
+        use quoteToken (10-minute TTL). The quoted price excludes taxes and fees. Free and read-only; safe to call
+        speculatively. Returns 422 with field-level detail when required contacts are missing.
+      input-schema:
+        type: object
+        properties:
+          iscCode:
+            type: string
+            description: |
+              ISC (International Shopper Code) for pricing context. When provided, prices reflect the applicable rates for
+              this ISC.
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /registrations
+      title: Register a domain (requires quoteToken)
+      read-only: false
+      description: |
+        Executes a previously quoted domain registration. Irreversible once accepted; creates a charge. Requires a
+        valid unexpired quoteToken, an Idempotency-Key header, and a consent record. Returns a Registration entity;
+        poll linksrel=self until status is COMPLETED or FAILED.
+      input-schema:
+        type: object
+        properties:
+          iscCode:
+            type: string
+            description: |
+              ISC (International Shopper Code) for pricing context. When provided, prices reflect the applicable rates for
+              this ISC.
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /registrations/{registrationId}
+      title: Get a registration record
+      read-only: true
+      description: |
+        Returns a single registration record by its server-assigned registrationId, including the current execution
+        status and the domain expiry date once the registration completes. This is the concrete poll endpoint for
+        registration operations; the abstract equivalent is GET /operations/operationId.
+      input-schema:
+        type: object
+        properties:
+          registrationId:
+            type: string
+            description: Server-assigned registration identifier.
+        required:
+          - registrationId
+    - id: GET /profile-schemas/{tld}
+      title: Retrieve the profile schema for a TLD
+      read-only: true
+      description: |
+        Returns the TLD-specific JSON Schema describing the fields required when calling POST /registration-quotes or
+        POST /registrations for the given TLD. The schema shape varies by TLD; clients should call this endpoint
+        before quoting or registering to discover required contact and eligibility fields.
+      input-schema:
+        type: object
+        properties:
+          tld:
+            type: string
+            description: The Top-Level Domain (e.g. com, net, io) whose registration schema should be retrieved.
+        required:
+          - tld
+    - id: POST /renewal-quotes
+      title: Quote a single-domain renewal (no commitment)
+      read-only: false
+      description: |
+        Prices the renewal, checks domain eligibility and ownership, computes the projected new expiry date, and mints
+        a single-use quoteToken with a 10-minute TTL. Free and read-only; safe to call speculatively. A 200 is
+        returned only when a quoteToken is issued.
+
+        Attached add-on products (e.g. Domain Protection, Privacy) that are active on the domain at quote time renew
+        with the domain; their cost is included in the quoted price. Add-on renewal is automatic and cannot be
+        suppressed via this endpoint. To exclude an add-on from the renewal, cancel its subscription before quoting.
+        If add-on subscriptions change after quoting, obtain a fresh quote to reflect the updated state.
+
+        Evaluation order: (1) Unsupported TLD: 422. (2) Domain not found or not owned by the caller: 404 (collapsed to
+        avoid ownership enumeration). (3) Domain found but cannot be renewed as requested: 422; the issue field names
+        the specific constraint: period out of range, too early in the renewal window, or domain status prevents
+        renewal (e.g. expired, in RGP redemption, or pending deletion). (4) Otherwise: 200 with a locked quoteToken.
+
+        The quoteToken hash binds domain + period + price + currency + currentExpiresAt + iscCode (empty string when
+        not supplied). The currentExpiresAt binding serves as the expiry guard: if the domain is renewed by another
+        operation between quote and execute, the re-hash mismatches and execute returns QUOTE_MISMATCH, preventing a
+        double renewal.
+      input-schema:
+        type: object
+        properties:
+          iscCode:
+            type: string
+            description: |
+              ISC (International Shopper Code) for pricing context. When provided, prices reflect the applicable rates for
+              this ISC.
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /renewals
+      title: Renew a domain (requires quoteToken)
+      read-only: false
+      description: |
+        Executes a previously quoted domain renewal. Irreversible once accepted; creates a charge and extends the
+        domain expiry. Requires a valid unexpired quoteToken from quoteRenewal, an Idempotency-Key header, and a
+        consent record. The target domain and period are in the request body alongside the quoteToken.
+
+        Attached add-on products active at quote time renew with the domain; their cost is locked into the quoteToken
+        and included in the charged price. Add-on renewal is automatic and cannot be suppressed via this endpoint.
+
+        Idempotency takes precedence over the single-use check: retrying with the same Idempotency-Key replays the
+        original operation even after the token is consumed.
+
+        Returns a Renewal entity. Poll linksrel=self (GET /renewals/renewalId) until status is COMPLETED or FAILED.
+        The operationId field is also provided for clients that prefer GET /operations/operationId; both resolve the
+        same resource.
+
+        On execute, supply consent.agreedAt. agreedBy is server-derived. Period must match the preceding quote; if
+        omitted it defaults to 1.
+
+        Evaluation order (after auth and structural validation): (1) Quote lifecycle: expired or already-consumed
+        token returns 409. (2) Domain not found or not owned by the caller: 404. (3) Re-hash the quoteToken: any
+        bound-value drift returns 422 (quote mismatch). Obtain a fresh quote and retry. (4) Domain still owned but no
+        longer renewable as requested: 422 (validation error). (5) Otherwise: 202 with the Renewal entity.
+      input-schema:
+        type: object
+        properties:
+          iscCode:
+            type: string
+            description: |
+              ISC (International Shopper Code) for pricing context. When provided, prices reflect the applicable rates for
+              this ISC.
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /renewals/{renewalId}
+      title: Get a renewal record
+      read-only: true
+      description: |
+        Returns a single renewal record by its server-assigned renewalId, including the current execution status and
+        the domain's new expiry date once the renewal completes. This is the concrete poll endpoint for renewal
+        operations; the abstract equivalent is GET /operations/operationId. Poll until status is COMPLETED or FAILED.
+        Non-terminal statuses (CONFIRMED, EXECUTING) indicate the operation is still in progress; use the Retry-After
+        response header to pace polling.
+      input-schema:
+        type: object
+        properties:
+          renewalId:
+            type: string
+            description: Server-assigned renewal identifier.
+        required:
+          - renewalId
+    - id: GET /domain-names
+      title: List registered domains
+      read-only: true
+      description: |
+        Returns a paginated collection of domain names owned by the authenticated account. Supports filtering by
+        statuses or lifecycleGroups (mutually exclusive; supplying both returns 400). An unrecognized status or
+        lifecycle group value also returns 400.
+      input-schema:
+        type: object
+        properties:
+          pageToken:
+            type: string
+            description: |
+              Opaque cursor from the linksrel=next or rel=prev href of the previous page. When present, the response begins
+              immediately after the item that produced the token. Omit to start from the beginning of the collection.
+          pageTokenDirection:
+            type: string
+            description: Optional token direction when pageToken is set; ignored otherwise.
+          pageSize:
+            type: integer
+            description: |
+              Maximum number of domains in the response. Defaults to 100 when omitted. Offset-based "page" parameter is not
+              supported, only cursor-based "pageToken".
+          statuses:
+            type: array
+            items:
+              type: string
+            description: |
+              Filter results to domains with one or more lifecycle statuses. Supply multiple values as a single comma-
+              separated list, e.g. ?statuses=ACTIVE,EXPIRED. Multiple values are combined with logical OR — returns domains
+              matching ANY of the specified statuses. See DomainStatus for accepted values…
+          lifecycleGroups:
+            type: array
+            items:
+              type: string
+            description: |
+              Filter results to domains belonging to one or more status groups. Supply multiple values as a single comma-
+              separated list, e.g. ?lifecycleGroups=REGISTERED,PENDING. Multiple values are combined with logical OR. Cannot
+              be combined with the statuses parameter. Use this for coarse lifecycle phases…
+          updatedAfter:
+            type: string
+            description: Return only domains last updated after this timestamp (exclusive). Must be a valid RFC 3339 date-time.
+          expiresBefore:
+            type: string
+            description: |
+              Return only domains whose registration expires before this timestamp (exclusive). Must be a valid RFC 3339
+              date-time.
+    - id: GET /domain-names/{domain-name}
+      title: Get a registered domain
+      read-only: true
+      description: |
+        Returns the management view of a single registered domain owned by the authenticated account, including
+        status, nameservers, privacy and auto-renew preferences, and expiry date.
+      input-schema:
+        type: object
+        properties:
+          domain-name:
+            type: string
+            description: The domain name in punycode A-label form (e.g., example.com). For IDNs, use the punycode representation.
+        required:
+          - domain-name
+    - id: PUT /domain-names/{domain-name}/nameservers
+      title: Replace the nameservers for a domain
+      read-only: false
+      description: |
+        Replaces the authoritative nameservers for the domain with the provided list. Minimum 2, maximum 13. Returns a
+        DomainOperation; propagation to the registry is asynchronous.
+      input-schema:
+        type: object
+        properties:
+          domain-name:
+            type: string
+            description: The domain name in punycode A-label form (e.g., example.com). For IDNs, use the punycode representation.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - domain-name
+    - id: POST /domain-names/{domain-name}/auto-renew
+      title: Set auto-renew setting for a domain
+      read-only: false
+      description: |
+        Sets the auto-renewal preference for the domain. When enabled, the domain will be automatically renewed before
+        expiration using the payment method on file. Returns a DomainOperation; propagation to the registry is
+        asynchronous.
+      input-schema:
+        type: object
+        properties:
+          domain-name:
+            type: string
+            description: The domain name in punycode A-label form (e.g., example.com). For IDNs, use the punycode representation.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - domain-name
+    - id: POST /domain-names/{domain-name}/transfer-lock
+      title: Set transfer-lock setting for a domain
+      read-only: false
+      description: |
+        Sets the transfer lock (also known as registrar lock) for the domain. When enabled, the domain cannot be
+        transferred to another registrar without first unlocking it. Disabling transfer lock is typically a
+        prerequisite step for initiating an outbound domain transfer. Returns a DomainOperation; propagation to the
+        registry is asynchronous.
+      input-schema:
+        type: object
+        properties:
+          domain-name:
+            type: string
+            description: The domain name in punycode A-label form (e.g., example.com). For IDNs, use the punycode representation.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - domain-name
+    - id: GET /zones/{zone}/dns-records
+      title: List DNS records in a zone
+      read-only: true
+      description: |
+        Returns a paginated collection of DNS records for the zone. Supports filtering by record type and name
+        (combined with AND), field projection, and page-based pagination. Pass totalRequired=true to include
+        totalItems and totalPages in the response.
+      input-schema:
+        type: object
+        properties:
+          zone:
+            type: string
+            description: |
+              The domain name in punycode A-label form (for example, example.com). For IDNs, use the punycode
+              representation.
+          page:
+            type: integer
+            description: One-based page number for offset-based pagination. Defaults to 1.
+          pageSize:
+            type: integer
+            description: Maximum number of items to return per page.
+          totalRequired:
+            type: boolean
+            description: |
+              When true, the response includes totalItems and totalPages for the current filter when at least one record
+              matches. Both are omitted when the result set is empty. Defaults to false; omitting totals avoids the cost of
+              a count query on large collections.
+          fields:
+            type: string
+            description: |
+              Comma-separated list of fields to include in each item of the response. Omitted fields are excluded from the
+              payload. When absent, all fields are returned. Field names must match properties defined on the item schema
+              for the operation; any unknown or invalid name returns 400 Bad Request.
+          type:
+            type: string
+            description: Filter results to records of this DNS type.
+          name:
+            type: string
+            description: Filter results to records with this host name relative to the zone. Use @ for the zone apex.
+        required:
+          - zone
+    - id: POST /zones/{zone}/dns-records
+      title: Create a DNS record for a zone
+      read-only: false
+      description: |
+        Creates a new DNS record in the GoDaddy-managed zone. Changes are applied synchronously; no operation polling
+        required.
+      input-schema:
+        type: object
+        properties:
+          zone:
+            type: string
+            description: |
+              The domain name in punycode A-label form (for example, example.com). For IDNs, use the punycode
+              representation.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - zone
+    - id: PUT /zones/{zone}/dns-records/{recordId}
+      title: Replace a DNS record
+      read-only: false
+      description: |
+        Fully replaces an existing DNS record identified by recordId. All writable fields (name, type, data, ttl) must
+        be supplied; partial updates are not supported. Changes are applied synchronously. GoDaddy-managed records
+        (SOA, NS) are read-only and return 409 when targeted.
+      input-schema:
+        type: object
+        properties:
+          zone:
+            type: string
+            description: |
+              The domain name in punycode A-label form (for example, example.com). For IDNs, use the punycode
+              representation.
+          recordId:
+            type: string
+            description: Server-assigned DNS record identifier within the zone.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - zone
+          - recordId
+    - id: DELETE /zones/{zone}/dns-records/{recordId}
+      title: Delete a DNS record
+      read-only: false
+      description: |
+        Permanently removes a DNS record from the zone. The recordId must refer to an existing record in the specified
+        zone. Changes are applied synchronously. GoDaddy-managed records (SOA, NS) are read-only and return 409 when
+        targeted.
+      input-schema:
+        type: object
+        properties:
+          zone:
+            type: string
+            description: |
+              The domain name in punycode A-label form (for example, example.com). For IDNs, use the punycode
+              representation.
+          recordId:
+            type: string
+            description: Server-assigned DNS record identifier within the zone.
+        required:
+          - zone
+          - recordId
+    - id: GET /operations/{operationId}
+      title: Poll an async domain operation
+      read-only: true
+      description: |
+        Universal poll endpoint for all asynchronous domain mutations. Non-terminal responses include a Retry-After
+        header. Terminal statuses are COMPLETED (result field present) and FAILED (error field present). Poll using
+        the URL from the initiating 202 Location header or linksrel=self.
+      input-schema:
+        type: object
+        properties:
+          operationId:
+            type: string
+            description: The server-assigned operation identifier returned in the 202 response of any async domain mutation.
+        required:
+          - operationId
+  x-operations-source: https://developer.godaddy.com/openapi/domains-v3.json
