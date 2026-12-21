@@ -1,0 +1,614 @@
+vendor:
+  name: callin
+  description: 'Callin. Category: communication.'
+
+provider:
+  name: callin
+  auth-type: api-key
+  description: |
+    The Callin API for AI voice agents, conversations, contacts and campaigns, authenticated with an API key.
+    Alpha: written from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.callin.io/api
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API Key
+        description: API key from the Callin dashboard profile page. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: x-api-key
+      value: ${ref.api-key}
+  docs: https://support.callin.io/api-reference/introduction
+  x-categories:
+    - communication
+  x-maturity: alpha
+  scopes:
+    - id: agents.write
+      title: Change agents
+      description: Create, change and delete operations on agents.
+      operations:
+        - PATCH /public/v1/agents/{agentId}
+        - POST /public/v1/agents/create
+    - id: agents.read
+      title: Read agents
+      description: Read-only operations on agents.
+      operations:
+        - GET /public/v1/agents
+        - GET /public/v1/agents/{agentId}
+    - id: campaigns.write
+      title: Change campaigns
+      description: Create, change and delete operations on campaigns.
+      operations:
+        - POST /public/v1/campaigns
+        - POST /public/v1/campaigns/csv
+        - PATCH /public/v1/campaigns/{campaignId}
+        - DELETE /public/v1/campaigns/{campaignId}
+        - POST /public/v1/campaigns/{campaignId}/launch
+        - POST /public/v1/campaigns/{campaignId}/schedule
+        - POST /public/v1/campaigns/{campaignId}/stop
+    - id: campaigns.read
+      title: Read campaigns
+      description: Read-only operations on campaigns.
+      operations:
+        - GET /public/v1/campaigns
+        - GET /public/v1/campaigns/{campaignId}
+        - GET /public/v1/campaigns/{campaignId}/calls
+    - id: contacts.write
+      title: Change contacts
+      description: Create, change and delete operations on contacts.
+      operations:
+        - POST /public/v1/contacts
+        - POST /public/v1/contacts/csv/verify
+        - POST /public/v1/contacts/csv
+        - POST /public/v1/contacts/import
+        - POST /public/v1/contacts/delete
+        - PATCH /public/v1/contacts/{contactId}
+        - DELETE /public/v1/contacts/{contactId}
+    - id: contacts.read
+      title: Read contacts
+      description: Read-only operations on contacts.
+      operations:
+        - GET /public/v1/contacts
+        - GET /public/v1/contacts/{contactId}
+    - id: conversations.read
+      title: Read conversations
+      description: Read-only operations on conversations.
+      operations:
+        - GET /public/v1/conversations
+        - GET /public/v1/conversations/{conversationId}
+        - GET /public/v1/conversations/{conversationId}/audio
+    - id: health.read
+      title: Read health
+      description: Read-only operations on health.
+      operations:
+        - GET /public/health
+    - id: identity.read
+      title: Read identity
+      description: Read-only operations on identity.
+      operations:
+        - GET /public/v1/me
+    - id: knowledge-base.write
+      title: Change knowledge base
+      description: Create, change and delete operations on knowledge base.
+      operations:
+        - PATCH /public/v1/knowledge-base/groups/{groupId}
+        - POST /public/v1/knowledge-base/documents/url
+        - POST /public/v1/knowledge-base/documents/file
+    - id: knowledge-base.read
+      title: Read knowledge base
+      description: Read-only operations on knowledge base.
+      operations:
+        - GET /public/v1/knowledge-base/documents
+        - GET /public/v1/knowledge-base/documents/{documentId}
+        - GET /public/v1/knowledge-base/groups
+  operations:
+    - id: GET /public/health
+      title: Health check
+      read-only: true
+      description: |
+        Returns 200 OK when the service is running. No authentication required. Use this to verify connectivity or
+        monitor uptime.
+    - id: GET /public/v1/me
+      title: Get current identity
+      read-only: true
+      description: |
+        Returns the userId and email associated with the API key in the request. Useful for confirming which account a
+        key belongs to.
+    - id: GET /public/v1/agents
+      title: List agents
+      read-only: true
+      description: |
+        Returns a paginated list of AI voice agents in your account. Use search to filter by name, sortBy and
+        sortDirection to control ordering, and cursor and pageSize to page through results.
+      input-schema:
+        type: object
+        properties:
+          search:
+            type: string
+            description: Filter agents by name (case-insensitive partial match).
+          sortBy:
+            type: string
+            description: Field to sort by. Defaults to created_at.
+          sortDirection:
+            type: string
+            description: Sort order. Defaults to desc.
+          cursor:
+            type: string
+            description: |
+              Pagination cursor from the previous response nextCursor. Pass an ISO timestamp when sorting by created_at, or
+              a name string when sorting by name.
+          pageSize:
+            type: integer
+            description: Number of agents per page. Min 1, max 100, default 30.
+    - id: GET /public/v1/agents/{agentId}
+      title: Get agent
+      read-only: true
+      description: Returns the full configuration and metadata for a single agent by its ID.
+      input-schema:
+        type: object
+        properties:
+          agentId:
+            type: string
+            description: The unique identifier of the agent.
+        required:
+          - agentId
+    - id: PATCH /public/v1/agents/{agentId}
+      title: Update agent
+      read-only: false
+      description: |
+        Partially updates an agent. Only fields included in the request body are changed; omitted fields remain
+        unchanged. Returns the full updated agent on success.
+      input-schema:
+        type: object
+        properties:
+          agentId:
+            type: string
+            description: The unique identifier of the agent to update.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - agentId
+    - id: POST /public/v1/agents/create
+      title: Create agent
+      read-only: false
+      description: |
+        Creates a new AI voice agent. name and conversationConfig are required, and
+        conversationConfig.agent.prompt.prompt must be a non-empty string. Voice, primary language, and model fall
+        back to defaults when omitted: voice cjVigY5qzO86Huf0OWal, primaryLanguage "en", llm "gemini-2.5-flash",
+        temperature 0, maxDurationSeconds 300, and recordVoice false.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /public/v1/conversations
+      title: List conversations
+      read-only: true
+      description: |
+        Returns a paginated list of call conversations. Filter by agent, status, date range, or minimum call duration.
+        Use cursor and pageSize to page through large result sets.
+      input-schema:
+        type: object
+        properties:
+          agentId:
+            type: string
+            description: Filter conversations to a specific agent.
+          status:
+            type: string
+            description: 'Filter by conversation status: completed, in_progress, cancelled, failed, or scheduled.'
+          startBeforeUnix:
+            type: number
+            description: Return conversations that started before this Unix timestamp (seconds or milliseconds).
+          startAfterUnix:
+            type: number
+            description: Return conversations that started after this Unix timestamp (seconds or milliseconds).
+          minCallDuration:
+            type: number
+            description: Return only conversations with a duration of at least this many seconds.
+          maxCallDuration:
+            type: number
+            description: Duration in seconds
+          cursor:
+            type: string
+            description: ISO timestamp
+          pageSize:
+            type: integer
+    - id: GET /public/v1/conversations/{conversationId}
+      title: Get conversation
+      read-only: true
+      description: |
+        Returns full details for a single conversation including the transcript, sentiment analysis, key moments,
+        collected data, and call metadata.
+      input-schema:
+        type: object
+        properties:
+          conversationId:
+            type: string
+            description: The unique identifier of the conversation.
+        required:
+          - conversationId
+    - id: GET /public/v1/conversations/{conversationId}/audio
+      title: Get call recording
+      read-only: true
+      description: Returns the audio recording for a conversation. Only available when call recording is enabled on the agent.
+      input-schema:
+        type: object
+        properties:
+          conversationId:
+            type: string
+            description: The unique identifier of the conversation.
+        required:
+          - conversationId
+    - id: GET /public/v1/knowledge-base/documents
+      title: List documents
+      read-only: true
+      description: Returns a paginated list of knowledge base documents available to your agents.
+      input-schema:
+        type: object
+        properties:
+          cursor:
+            type: string
+            description: Used for fetching next page. Cursor is returned in the response.
+          pageSize:
+            type: integer
+            description: How many documents to return at maximum. Can not exceed 100, defaults to 30.
+          search:
+            type: string
+            description: Search for documents by name
+          sortBy:
+            type: string
+            description: The field to sort the results by
+          sortDirection:
+            type: string
+            description: The direction to sort the results
+    - id: GET /public/v1/knowledge-base/documents/{documentId}
+      title: Get document
+      read-only: true
+      description: Returns the content and metadata for a single knowledge base document.
+      input-schema:
+        type: object
+        properties:
+          documentId:
+            type: string
+            description: The ID of the document
+        required:
+          - documentId
+    - id: GET /public/v1/knowledge-base/groups
+      title: List groups
+      read-only: true
+      description: Returns a paginated list of knowledge base groups used to organise documents.
+      input-schema:
+        type: object
+        properties:
+          cursor:
+            type: string
+            description: Used for fetching next page. Cursor is returned in the response.
+          pageSize:
+            type: integer
+            description: How many groups to return at maximum. Can not exceed 100, defaults to 30.
+          search:
+            type: string
+            description: Search for groups by name
+          sortBy:
+            type: string
+            description: The field to sort the results by
+          sortDirection:
+            type: string
+            description: The direction to sort the results
+    - id: PATCH /public/v1/knowledge-base/groups/{groupId}
+      title: Update group
+      read-only: false
+      description: Partially updates a knowledge base group.
+      input-schema:
+        type: object
+        properties:
+          groupId:
+            type: string
+            description: The ID of the group
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - groupId
+    - id: POST /public/v1/knowledge-base/documents/url
+      title: Create document from URL
+      read-only: false
+      description: Fetches content from the provided URL and creates a new knowledge base document from it.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /public/v1/knowledge-base/documents/file
+      title: Upload document file
+      read-only: false
+      description: Uploads a file (PDF, DOCX, TXT, etc.) and creates a new knowledge base document from its contents.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /public/v1/campaigns
+      title: List campaigns
+      read-only: true
+      description: |
+        Returns campaigns for the API key account. Contacts are omitted; use the campaign detail route for the contact
+        list.
+      input-schema:
+        type: object
+        properties:
+          search:
+            type: string
+            description: Case-insensitive match on the campaign name.
+          status:
+            type: string
+          agentId:
+            type: string
+          cursor:
+            type: string
+            description: createdAt of the last campaign from the previous page.
+          pageSize:
+            type: integer
+          includeDeleted:
+            type: string
+    - id: POST /public/v1/campaigns
+      title: Create a campaign
+      read-only: false
+      description: |
+        Saves a campaign for an agent that already has a phone number. Every phone number must be E.164, like
+        +14155552671. Set launch to dial immediately, or scheduled with a future window. Omit both to save a draft.
+        Extra contact fields are passed to the agent as dynamic variables. Follow-up calls run when a call ends as
+        busy or no-answer.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /public/v1/campaigns/csv
+      title: Create a campaign from a CSV
+      read-only: false
+      description: |
+        Creates or starts a campaign only when every CSV row is valid. A file with an invalid phone, invalid email, or
+        a duplicate number is rejected and nothing is saved or dialed. Phone numbers must be E.164, like +14155552671.
+        Spaces and punctuation are removed, and a leading 00 is converted to +. Send multipart field file plus name
+        and agentId. Set launch to true to dial immediately, or scheduled with startTime, endTime, and timezone.
+        Optional phoneColumn, nameColumn, and emailColumn override the headers.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /public/v1/campaigns/{campaignId}
+      title: Get a campaign
+      read-only: true
+      description: Get a campaign
+      input-schema:
+        type: object
+        properties:
+          campaignId:
+            type: string
+        required:
+          - campaignId
+    - id: PATCH /public/v1/campaigns/{campaignId}
+      title: Update a campaign
+      read-only: false
+      description: Rejected while the campaign is running. Changing contacts, the agent, or the schedule replaces a waiting job.
+      input-schema:
+        type: object
+        properties:
+          campaignId:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - campaignId
+    - id: DELETE /public/v1/campaigns/{campaignId}
+      title: Delete a campaign
+      read-only: false
+      description: Soft-deletes the campaign and removes a waiting job. A running campaign must be stopped first.
+      input-schema:
+        type: object
+        properties:
+          campaignId:
+            type: string
+        required:
+          - campaignId
+    - id: POST /public/v1/campaigns/{campaignId}/launch
+      title: Launch a campaign now
+      read-only: false
+      description: |
+        Dials contacts from startIndex, or from the saved resume index when a scheduled job is replaced. Requires an
+        active subscription with minutes remaining.
+      input-schema:
+        type: object
+        properties:
+          campaignId:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - campaignId
+    - id: POST /public/v1/campaigns/{campaignId}/schedule
+      title: Schedule a campaign
+      read-only: false
+      description: |
+        Queues dialing at startTime in the given IANA timezone, and pauses until the next day's startTime after
+        endTime. A paused or stopped campaign resumes from its saved contact index.
+      input-schema:
+        type: object
+        properties:
+          campaignId:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - campaignId
+    - id: POST /public/v1/campaigns/{campaignId}/stop
+      title: Stop a campaign
+      read-only: false
+      description: Removes a waiting or paused job immediately. A running job stops before the next contact.
+      input-schema:
+        type: object
+        properties:
+          campaignId:
+            type: string
+        required:
+          - campaignId
+    - id: GET /public/v1/campaigns/{campaignId}/calls
+      title: List calls for a campaign
+      read-only: true
+      description: List calls for a campaign
+      input-schema:
+        type: object
+        properties:
+          campaignId:
+            type: string
+          status:
+            type: string
+          cursor:
+            type: string
+          pageSize:
+            type: integer
+        required:
+          - campaignId
+    - id: GET /public/v1/contacts
+      title: List contacts
+      read-only: true
+      description: Returns contacts saved on the API key account. Use contactId values with POST /public/v1/campaigns.
+      input-schema:
+        type: object
+        properties:
+          search:
+            type: string
+            description: Matches phone number, name, or email.
+          cursor:
+            type: string
+            description: createdAt of the last contact from the previous page.
+          pageSize:
+            type: integer
+    - id: POST /public/v1/contacts
+      title: Create a contact
+      read-only: false
+      description: |
+        Stores one contact. Phone numbers are saved without spaces or punctuation. A duplicate phone number returns
+        409. Extra fields are kept and can be used as campaign dynamic variables.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /public/v1/contacts/csv/verify
+      title: Verify a contact CSV
+      read-only: false
+      description: |
+        Parses one UTF-8 .csv file and checks every row without saving. Phone numbers must be E.164, like
+        +14155552671. Send multipart form field file. Optional phoneColumn, nameColumn, and emailColumn override the
+        header mapping when the file does not use phoneNumber, name, or email. A phone column is required. Each row is
+        valid, invalid, duplicate, or already on the account. The maximum is 2000 data rows and 10MB.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /public/v1/contacts/csv
+      title: Upload a contact CSV
+      read-only: false
+      description: |
+        Verifies the CSV, then creates the valid rows that are not already on the account. Invalid and duplicate rows
+        are reported and not saved. The same file field and column overrides as verification are accepted.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /public/v1/contacts/import
+      title: Import contacts
+      read-only: false
+      description: |
+        Creates up to 2000 contacts. Numbers already on the account are skipped. Duplicate numbers in the same request
+        keep the last row. The created contactId values can be passed to a campaign as contactIds.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /public/v1/contacts/delete
+      title: Delete contacts
+      read-only: false
+      description: Deletes the given contacts owned by the API key account. Unknown ids are ignored.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /public/v1/contacts/{contactId}
+      title: Get a contact
+      read-only: true
+      description: Get a contact
+      input-schema:
+        type: object
+        properties:
+          contactId:
+            type: string
+        required:
+          - contactId
+    - id: PATCH /public/v1/contacts/{contactId}
+      title: Update a contact
+      read-only: false
+      description: Merges the sent fields into the contact. Omitted fields are left as they are.
+      input-schema:
+        type: object
+        properties:
+          contactId:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - contactId
+    - id: DELETE /public/v1/contacts/{contactId}
+      title: Delete a contact
+      read-only: false
+      description: Delete a contact
+      input-schema:
+        type: object
+        properties:
+          contactId:
+            type: string
+        required:
+          - contactId
+  x-operations-source: https://support.callin.io/openapi.json

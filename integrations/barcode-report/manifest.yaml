@@ -1,0 +1,316 @@
+vendor:
+  name: barcode-report
+  description: Barcode Report, a product barcode lookup service with a public API.
+
+provider:
+  name: barcode-report
+  auth-type: api-key
+  description: |
+    The Barcode Report API, authenticated with an API key sent in a header. Alpha: written from the vendor's public
+    docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://barcodereport.com/api
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API Key
+        description: API key from your Barcode Report dashboard. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: X-API-Key
+      value: ${ref.api-key}
+  docs: https://barcodereport.com/api/documentation
+  x-categories:
+    - e-commerce
+    - search
+  x-maturity: alpha
+  scopes:
+    - id: account.read
+      title: Read account
+      description: Read-only operations on account.
+      operations:
+        - GET /v2/account
+        - GET /v1/account
+    - id: barcode-check-v2.write
+      title: Change barcode check v2
+      description: Create, change and delete operations on barcode check v2.
+      operations:
+        - POST /v2/validate
+    - id: barcode-check-v2.read
+      title: Read barcode check v2
+      description: Read-only operations on barcode check v2.
+      operations:
+        - GET /v2/validate/{barcode}
+        - GET /v2/validate
+    - id: coverage-test-v2.write
+      title: Change coverage test v2
+      description: Create, change and delete operations on coverage test v2.
+      operations:
+        - POST /v2/coverage
+    - id: coverage-test-v2.read
+      title: Read coverage test v2
+      description: Read-only operations on coverage test v2.
+      operations:
+        - GET /v2/coverage
+    - id: lookup.write
+      title: Change lookup
+      description: Create, change and delete operations on lookup.
+      operations:
+        - POST /v1/lookup
+    - id: lookup.read
+      title: Read lookup
+      description: Read-only operations on lookup.
+      operations:
+        - GET /v1/search_barcode
+    - id: products-v2.write
+      title: Change products v2
+      description: Create, change and delete operations on products v2.
+      operations:
+        - POST /v2/products
+    - id: products-v2.read
+      title: Read products v2
+      description: Read-only operations on products v2.
+      operations:
+        - GET /v2/products/{barcode}
+        - GET /v2/products/asin/{asin}
+        - GET /v2/products
+    - id: search.read
+      title: Read search
+      description: Read-only operations on search.
+      operations:
+        - GET /v2/search
+        - GET /v1/search
+  operations:
+    - id: GET /v2/products/{barcode}
+      title: Look up one product
+      read-only: true
+      description: |
+        One lookup when the product is found. Free when it is not found, when the input is not a barcode, and when the
+        failure is on our side.
+      input-schema:
+        type: object
+        properties:
+          barcode:
+            type: string
+            description: |
+              The code in any form: UPC-A, UPC-E, EAN-13, EAN-8, GTIN-14, ISBN-10 or ISBN-13. Spaces and dashes are ignored.
+              Send web addresses (Digital Links) and element strings through ?barcode= instead, URL-encoded.
+        required:
+          - barcode
+    - id: GET /v2/products/asin/{asin}
+      title: Look up products by Amazon ASIN
+      read-only: true
+      description: |
+        The barcodes on record for an ASIN, each returned as a barcode lookup returns it, so an ASIN can be turned
+        into its UPC or EAN. Usually one product; an ASIN can cover several barcodes (a UPC and an EAN of the same
+        item, or pack sizes Amazon lists together), and up to ten are returned. One lookup when the ASIN is found,
+        however many barcodes it has. Free when it is not found and when the text is not an ASIN. The ASIN of a
+        printed book is its ISBN-10: those are found through the ISBN.
+      input-schema:
+        type: object
+        properties:
+          asin:
+            type: string
+            description: |
+              Ten characters: B0 and eight letters or digits, or ten digits (the last may be X) for a book. Lower case is
+              accepted.
+        required:
+          - asin
+    - id: GET /v2/products
+      title: Look up one or several products
+      read-only: true
+      description: |
+        Send barcode for one product (the same answer as /v2/products/barcode; use this form for Digital Link
+        addresses and element strings), or barcodes for up to 100, comma-separated. For a list, each code that is
+        found uses one lookup and the list must fit in your remaining allowance.
+      input-schema:
+        type: object
+        properties:
+          barcode:
+            type: string
+            description: One code, in any form.
+          barcodes:
+            type: string
+            description: Up to 100 codes, comma-separated.
+    - id: POST /v2/products
+      title: Look up up to 100 products
+      read-only: false
+      description: |
+        Each distinct code that is found uses one lookup. The batch must fit in your remaining allowance: if it has
+        more distinct codes than that, nothing is looked up or charged.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v2/search
+      title: Search products by name (v2)
+      read-only: true
+      description: |
+        As /v1/search, with blanks returned as null and image addresses on other barcode databases left out. One
+        lookup per call that returns results.
+      input-schema:
+        type: object
+        properties:
+          q:
+            type: string
+          page:
+            type: integer
+          per_page:
+            type: integer
+        required:
+          - q
+    - id: GET /v2/account
+      title: Plan and remaining allowance (v2)
+      read-only: true
+      description: Your plan, allowance and usage this period. Does not consume a lookup. Limited to 30 requests a minute.
+    - id: GET /v2/validate/{barcode}
+      title: Check one barcode number
+      read-only: true
+      description: |
+        Says what the number is: its type, whether the check digit is right and what it should be, the same number in
+        every other form, where its prefix was issued, and whether it is an in-store or coupon number. Nothing is
+        looked up, so the answer does not say whether a product exists. No key, no charge; 60 requests a minute per
+        address.
+      input-schema:
+        type: object
+        properties:
+          barcode:
+            type: string
+            description: |
+              The code in any form: UPC-A, UPC-E, EAN-13, EAN-8, GTIN-14, ISBN-10 or ISBN-13. Spaces and dashes are ignored.
+              Send web addresses (Digital Links) and element strings through ?barcode= instead, URL-encoded.
+        required:
+          - barcode
+    - id: GET /v2/validate
+      title: Check one or several numbers
+      read-only: true
+      description: |
+        barcode for one (use this form for Digital Link addresses and element strings), or barcodes for up to 100,
+        comma-separated. No key, no charge.
+      input-schema:
+        type: object
+        properties:
+          barcode:
+            type: string
+          barcodes:
+            type: string
+    - id: POST /v2/validate
+      title: Check up to 100 numbers
+      read-only: false
+      description: No key, no charge.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v2/coverage
+      title: Test coverage of a few barcodes
+      read-only: true
+      description: |
+        The same test for a short list in the address. Up to 1,000 barcodes per request. With an API key (any plan,
+        the free one included): 10,000 barcodes a day. Without a key: 100 a day per address. 12 requests a minute, and
+        one coverage test runs at a time.
+      input-schema:
+        type: object
+        properties:
+          barcodes:
+            type: string
+            description: Barcodes, comma-separated.
+          details:
+            type: string
+            description: leaves the per-code results list out of the answer.
+        required:
+          - barcodes
+    - id: POST /v2/coverage
+      title: Test coverage of your own barcodes
+      read-only: false
+      description: |
+        Send a list of your own barcodes and get back how many have a record, how often each field is filled on those
+        records, and the same split by kind of code and by where the prefix was issued. Counts only: no product data
+        is returned and no lookups are used. Up to 1,000 barcodes per request. With an API key (any plan, the free one
+        included): 10,000 barcodes a day. Without a key: 100 a day per address. 12 requests a minute, and one coverage
+        test runs at a time.
+      input-schema:
+        type: object
+        properties:
+          details:
+            type: string
+            description: leaves the per-code results list out of the answer.
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v1/search_barcode
+      title: Look up one barcode
+      read-only: true
+      description: |
+        Returns the product for a UPC-A, UPC-E, EAN-13, EAN-8, GTIN-14, ISBN-10 or ISBN-13. Matches every stored form
+        of the code, so an ISBN-10 resolves to the same record as its ISBN-13. Costs one lookup when the code is
+        found; a 404 is free.
+      input-schema:
+        type: object
+        properties:
+          barcode:
+            type: string
+            description: The code to look up. Separators are ignored. At most 32 characters.
+        required:
+          - barcode
+    - id: POST /v1/lookup
+      title: Look up up to 100 barcodes
+      read-only: false
+      description: |
+        Resolves up to 100 codes in one request. Each distinct code that is found costs one lookup; codes we have no
+        record for are free. The batch must fit in your remaining allowance: one with more distinct codes than that is
+        refused and nothing is consumed. Empty values and duplicates are ignored.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v1/search
+      title: Search products by name
+      read-only: true
+      description: |
+        Full-text search over product title, brand and category, for when you have a name rather than a barcode. Words
+        shorter than 3 characters are ignored. Costs one lookup per call that returns results, whatever the page size.
+      input-schema:
+        type: object
+        properties:
+          q:
+            type: string
+            description: Search text, up to 120 characters.
+          page:
+            type: integer
+            description: Page number.
+          per_page:
+            type: integer
+            description: Results per page.
+        required:
+          - q
+    - id: GET /v1/account
+      title: Plan and remaining allowance
+      read-only: true
+      description: Your plan, allowance and usage this period. Does not consume a lookup. Limited to 30 requests a minute.
+  x-operations-source: https://barcodereport.com/api/openapi.json

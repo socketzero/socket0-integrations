@@ -1,0 +1,122 @@
+vendor:
+  name: chatnode
+  description: 'ChatNode. Category: support.'
+
+provider:
+  name: chatnode
+  auth-type: api-key
+  description: |
+    The ChatNode API for talking to trained chatbot agents, authenticated with an API key sent as a bearer token.
+    Alpha: written from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.public.chatnode.ai/v1
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API Key
+        description: API key from the Settings section of your ChatNode dashboard. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: Authorization
+      value: Bearer ${ref.api-key}
+  docs: https://docs.chatnode.ai/docs/developer-guides/api/introduction
+  x-categories:
+    - support
+    - communication
+  x-maturity: alpha
+  scopes:
+    - id: account.read
+      title: Read account
+      description: Read-only operations on the account.
+      operations:
+        - GET /auth_me
+    - id: messages.write
+      title: Send messages
+      description: Send prompts to a trained agent and receive its replies.
+      operations:
+        - POST /{bot_id}
+    - id: conversations.write
+      title: Query conversations and leads
+      description: Query calls that return leads and chat history. They use POST but do not change data.
+      operations:
+        - POST /get-conversation-ids/{bot_id}
+        - POST /get-chats/{bot_id}
+  operations:
+    - id: GET /auth_me
+      title: Check the API key
+      read-only: true
+      description: Checks whether the API key in use is valid.
+    - id: POST /{bot_id}
+      title: Send a message to an agent
+      read-only: false
+      description: Sends a prompt to a trained agent and returns its reply. A chat session id keeps a conversation together.
+      input-schema:
+        type: object
+        properties:
+          bot_id:
+            type: string
+            description: The id of the trained agent.
+          message:
+            type: string
+            description: The message to send to the agent.
+          chat_session_id:
+            type: string
+            description: Session id of an existing conversation. A new one is generated when left out.
+          streaming:
+            type: boolean
+            description: Whether to stream the response.
+        required:
+          - bot_id
+          - message
+    - id: POST /get-conversation-ids/{bot_id}
+      title: Get leads
+      read-only: false
+      description: Returns leads for an agent with their session ids and the contact details they left.
+      input-schema:
+        type: object
+        properties:
+          bot_id:
+            type: string
+            description: The id of the trained agent.
+        required:
+          - bot_id
+    - id: POST /get-chats/{bot_id}
+      title: Get chat history
+      read-only: false
+      description: Returns the conversations between customers and an agent, either the latest k or the listed session ids.
+      input-schema:
+        type: object
+        properties:
+          bot_id:
+            type: string
+            description: The id of the trained agent.
+          k:
+            type: integer
+            description: How many past conversations to look at. Ignored when session ids are given.
+          conversation_ids:
+            type: array
+            description: Session ids of the conversations to return.
+            items:
+              type: string
+        required:
+          - bot_id
+  x-operations-source: https://docs.chatnode.ai/docs/openapi.json
