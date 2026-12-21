@@ -1,0 +1,197 @@
+vendor:
+  name: inoreader
+  description: 'Inoreader. Category: productivity.'
+
+provider:
+  name: inoreader
+  auth-type: oauth2
+  description: |
+    The Inoreader API, authenticated with an OAuth 2.0 access token from the authorization-code flow.
+    Alpha: written from the vendor's public docs, not yet checked
+    against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://www.inoreader.com/reader/api/0
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      access-token:
+        type: string
+        title: Access token
+        description: Written by the authorization flow, never typed. The relay presents it on every call.
+        x-sealed: true
+        x-scope: edge
+        x-source: oauth
+      refresh-token:
+        type: string
+        title: Refresh token
+        description: 'Broker scope: never compiled into a bundle. Used only to renew the access token.'
+        x-sealed: true
+        x-scope: broker
+        x-source: oauth
+      expires-at:
+        type: integer
+        title: Access token expiry
+        description: 'UNIX seconds. Not secret: the relay reads it to decide when to renew.'
+        x-sealed: false
+        x-scope: edge
+        x-source: oauth
+  filters:
+    - type: set
+      in: header
+      name: authorization
+      value: Bearer ${ref.access-token}
+  authorization-url: https://www.inoreader.com/oauth2/auth
+  token-url: https://www.inoreader.com/oauth2/token
+  token-auth-method: client_secret_post
+  default-scopes:
+    - read
+  docs: https://www.inoreader.com/developers/
+  x-categories:
+    - productivity
+  x-maturity: alpha
+  scopes:
+    - id: account.read
+      title: Read account
+      description: Read-only operations on account.
+      operations:
+        - GET /user-info
+    - id: subscriptions.read
+      title: Read subscriptions
+      description: Read-only operations on subscriptions.
+      operations:
+        - GET /subscription/list
+        - GET /unread-count
+        - GET /tag/list
+    - id: subscriptions.write
+      title: Change subscriptions
+      description: Create, change and delete operations on subscriptions.
+      operations:
+        - POST /subscription/quickadd
+    - id: items.read
+      title: Read items
+      description: Read-only operations on items.
+      operations:
+        - GET /stream/contents/{streamId}
+        - GET /stream/items/ids
+    - id: items.write
+      title: Change items
+      description: Create, change and delete operations on items.
+      operations:
+        - POST /mark-all-as-read
+  operations:
+    - id: GET /user-info
+      title: Get user info
+      read-only: true
+      description: Return basic information about the signed-in user.
+    - id: GET /subscription/list
+      title: List subscriptions
+      read-only: true
+      description: Return the feeds the user is subscribed to.
+      input-schema:
+        type: object
+        properties:
+          team_assets:
+            type: string
+    - id: POST /subscription/quickadd
+      title: Subscribe to a feed
+      read-only: false
+      description: Subscribe the user to a feed given its stream id, for example a feed address prefixed with `feed/`.
+      input-schema:
+        type: object
+        properties:
+          quickadd:
+            type: string
+        required:
+          - quickadd
+    - id: GET /unread-count
+      title: Get unread counts
+      read-only: true
+      description: Return unread counters for feeds, folders and tags.
+    - id: GET /tag/list
+      title: List folders and tags
+      read-only: true
+      description: Return the folders and tags of the user, optionally with types and unread counts.
+      input-schema:
+        type: object
+        properties:
+          types:
+            type: string
+          counts:
+            type: string
+          team_assets:
+            type: string
+    - id: GET /stream/contents/{streamId}
+      title: Get stream contents
+      read-only: true
+      description: Return the articles of a stream such as a feed, folder or tag. The stream id in the path must be URL-encoded.
+      input-schema:
+        type: object
+        properties:
+          streamId:
+            type: string
+          n:
+            type: integer
+          r:
+            type: string
+          ot:
+            type: integer
+          xt:
+            type: string
+          it:
+            type: string
+          c:
+            type: string
+          annotations:
+            type: string
+          summaries:
+            type: string
+        required:
+          - streamId
+    - id: GET /stream/items/ids
+      title: List item ids
+      read-only: true
+      description: Return only the ids of the articles in a stream, which suits large syncs.
+      input-schema:
+        type: object
+        properties:
+          s:
+            type: string
+          n:
+            type: integer
+          r:
+            type: string
+          ot:
+            type: integer
+          xt:
+            type: string
+          it:
+            type: string
+          c:
+            type: string
+          output:
+            type: string
+    - id: POST /mark-all-as-read
+      title: Mark a stream as read
+      read-only: false
+      description: Mark the items of a stream as read up to a given timestamp.
+      input-schema:
+        type: object
+        properties:
+          s:
+            type: string
+          ts:
+            type: integer
+        required:
+          - s
+  x-operations-source: https://www.inoreader.com/developers/
