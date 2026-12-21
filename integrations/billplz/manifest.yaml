@@ -1,0 +1,366 @@
+vendor:
+  name: billplz
+  description: 'Billplz. Category: payment.'
+
+provider:
+  name: billplz
+  auth-type: basic
+  description: |
+    The Billplz API, authenticated with an API secret key sent as the basic-auth user name with an empty
+    password. Alpha: written from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - username
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://www.billplz.com/api
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      username:
+        type: string
+        title: API Key
+        description: API key of your Billplz account, sent as the basic-auth user name. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+      password:
+        type: string
+        title: Password
+        description: Not used by Billplz; the edge sends the fixed value.
+        x-sealed: true
+        x-scope: edge
+        x-source: derived
+        default: ''
+  docs: https://www.billplz.com/api
+  x-categories:
+    - payment
+  x-maturity: alpha
+  scopes:
+    - id: collections.read
+      title: Read collections
+      description: Read-only operations on collections.
+      operations:
+        - GET /v3/collections
+        - GET /v3/collections/{collection_id}
+        - GET /v3/collections/{collection_id}/payment_methods
+        - GET /v4/collections
+        - GET /v4/collections/{collection_id}
+        - GET /v4/collections/{collection_id}/customer_receipt_delivery
+    - id: collections.write
+      title: Change collections
+      description: Create, change and delete operations on collections.
+      operations:
+        - POST /v3/collections
+        - POST /v3/collections/{collection_id}/activate
+        - POST /v3/collections/{collection_id}/deactivate
+        - PUT /v3/collections/{collection_id}/payment_methods
+        - POST /v4/collections
+        - POST /v4/collections/{collection_id}/customer_receipt_delivery/activate
+        - POST /v4/collections/{collection_id}/customer_receipt_delivery/deactivate
+        - POST /v4/collections/{collection_id}/customer_receipt_delivery/global
+    - id: bills.read
+      title: Read bills
+      description: Read-only operations on bills.
+      operations:
+        - GET /v3/bills/{bill_id}
+        - GET /v3/bills/{bill_id}/transactions
+    - id: bills.write
+      title: Change bills
+      description: Create and delete operations on bills.
+      operations:
+        - POST /v3/bills
+        - DELETE /v3/bills/{bill_id}
+    - id: reference.read
+      title: Read payment reference data
+      description: Read-only operations on banks, gateways and webhook rank.
+      operations:
+        - GET /v3/fpx_banks
+        - GET /v4/webhook_rank
+        - GET /v4/payment_gateways
+  operations:
+    - id: POST /v3/collections
+      title: Create a collection
+      read-only: false
+      description: Create a collection that groups bills and holds their payment settings.
+      input-schema:
+        type: object
+        properties:
+          title:
+            type: string
+          logo:
+            type: string
+            description: Logo image file.
+        required:
+          - title
+    - id: GET /v3/collections
+      title: List collections
+      read-only: true
+      description: List the collections of the account, optionally filtered by status.
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+            description: Page number.
+          status:
+            type: string
+            description: Filter by collection status, for example active or inactive.
+    - id: GET /v3/collections/{collection_id}
+      title: Get a collection
+      read-only: true
+      description: Fetch one collection by its identifier.
+      input-schema:
+        type: object
+        properties:
+          collection_id:
+            type: string
+        required:
+          - collection_id
+    - id: POST /v3/collections/{collection_id}/activate
+      title: Activate a collection
+      read-only: false
+      description: Turn on a collection so it accepts new bills.
+      input-schema:
+        type: object
+        properties:
+          collection_id:
+            type: string
+        required:
+          - collection_id
+    - id: POST /v3/collections/{collection_id}/deactivate
+      title: Deactivate a collection
+      read-only: false
+      description: Turn off a collection so it stops accepting new bills.
+      input-schema:
+        type: object
+        properties:
+          collection_id:
+            type: string
+        required:
+          - collection_id
+    - id: GET /v3/collections/{collection_id}/payment_methods
+      title: List payment methods of a collection
+      read-only: true
+      description: List the payment methods enabled for a collection.
+      input-schema:
+        type: object
+        properties:
+          collection_id:
+            type: string
+        required:
+          - collection_id
+    - id: PUT /v3/collections/{collection_id}/payment_methods
+      title: Update payment methods of a collection
+      read-only: false
+      description: Replace the payment methods enabled for a collection.
+      input-schema:
+        type: object
+        properties:
+          collection_id:
+            type: string
+          payment_methods:
+            type: array
+            items:
+              type: object
+              properties:
+                code:
+                  type: string
+        required:
+          - collection_id
+    - id: POST /v3/bills
+      title: Create a bill
+      read-only: false
+      description: Create a bill in a collection for a payer, identified by email or mobile number.
+      input-schema:
+        type: object
+        properties:
+          collection_id:
+            type: string
+          email:
+            type: string
+          mobile:
+            type: string
+          name:
+            type: string
+          amount:
+            type: integer
+            description: Amount in the smallest currency unit.
+          callback_url:
+            type: string
+          description:
+            type: string
+          due_at:
+            type: string
+            description: Due date, YYYY-MM-DD.
+          redirect_url:
+            type: string
+          deliver:
+            type: boolean
+          reference_1_label:
+            type: string
+          reference_1:
+            type: string
+          reference_2_label:
+            type: string
+          reference_2:
+            type: string
+        required:
+          - collection_id
+          - name
+          - amount
+          - callback_url
+    - id: GET /v3/bills/{bill_id}
+      title: Get a bill
+      read-only: true
+      description: Fetch one bill and its payment state.
+      input-schema:
+        type: object
+        properties:
+          bill_id:
+            type: string
+        required:
+          - bill_id
+    - id: DELETE /v3/bills/{bill_id}
+      title: Delete a bill
+      read-only: false
+      description: Delete a bill that is still due.
+      input-schema:
+        type: object
+        properties:
+          bill_id:
+            type: string
+        required:
+          - bill_id
+    - id: GET /v3/bills/{bill_id}/transactions
+      title: List transactions of a bill
+      read-only: true
+      description: List the payment attempts made against a bill.
+      input-schema:
+        type: object
+        properties:
+          bill_id:
+            type: string
+          page:
+            type: integer
+            description: Page number.
+          status:
+            type: string
+            description: Filter by transaction status.
+        required:
+          - bill_id
+    - id: GET /v3/fpx_banks
+      title: List FPX banks
+      read-only: true
+      description: List the banks available for FPX online banking payments.
+    - id: POST /v4/collections
+      title: Create a collection with split payments
+      read-only: false
+      description: Create a collection that can split each payment with up to two recipients.
+      input-schema:
+        type: object
+        properties:
+          title:
+            type: string
+          split_header:
+            type: boolean
+          split_payments:
+            type: array
+            items:
+              type: object
+              properties:
+                email:
+                  type: string
+                fixed_cut:
+                  type: integer
+                variable_cut:
+                  type: integer
+                stack_order:
+                  type: integer
+        required:
+          - title
+    - id: GET /v4/collections
+      title: List collections (v4)
+      read-only: true
+      description: List the collections of the account, including their split rules.
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+            description: Page number.
+          status:
+            type: string
+    - id: GET /v4/collections/{collection_id}
+      title: Get a collection (v4)
+      read-only: true
+      description: Fetch one collection, including its split rules.
+      input-schema:
+        type: object
+        properties:
+          collection_id:
+            type: string
+        required:
+          - collection_id
+    - id: GET /v4/collections/{collection_id}/customer_receipt_delivery
+      title: Get receipt delivery setting
+      read-only: true
+      description: Read whether customer receipt emails are sent for a collection.
+      input-schema:
+        type: object
+        properties:
+          collection_id:
+            type: string
+        required:
+          - collection_id
+    - id: POST /v4/collections/{collection_id}/customer_receipt_delivery/activate
+      title: Always send receipts
+      read-only: false
+      description: Send receipt emails for every payment in this collection.
+      input-schema:
+        type: object
+        properties:
+          collection_id:
+            type: string
+        required:
+          - collection_id
+    - id: POST /v4/collections/{collection_id}/customer_receipt_delivery/deactivate
+      title: Never send receipts
+      read-only: false
+      description: Stop sending receipt emails for this collection.
+      input-schema:
+        type: object
+        properties:
+          collection_id:
+            type: string
+        required:
+          - collection_id
+    - id: POST /v4/collections/{collection_id}/customer_receipt_delivery/global
+      title: Use account receipt setting
+      read-only: false
+      description: Make the collection follow the receipt setting of the account.
+      input-schema:
+        type: object
+        properties:
+          collection_id:
+            type: string
+        required:
+          - collection_id
+    - id: GET /v4/webhook_rank
+      title: Get webhook rank
+      read-only: true
+      description: Read the priority rank of webhook callbacks.
+    - id: GET /v4/payment_gateways
+      title: List payment gateways
+      read-only: true
+      description: List the payment gateway codes.
+  x-operations-source: https://www.billplz.com/api

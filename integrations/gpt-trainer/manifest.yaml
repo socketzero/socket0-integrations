@@ -1,0 +1,424 @@
+vendor:
+  name: gpt-trainer
+  description: 'GPT-trainer. Category: support.'
+
+provider:
+  name: gpt-trainer
+  auth-type: api-key
+  description: |
+    The GPT-trainer chatbot API, authenticated with an API key sent as a Bearer token.
+    Alpha: written from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://app.gpt-trainer.com/api/v1
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API key
+        description: API key generated under Account, API Keys. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: Authorization
+      value: Bearer ${ref.api-key}
+  docs: https://guide.gpt-trainer.com/api-reference
+  x-categories:
+    - support
+    - productivity
+  x-maturity: alpha
+  scopes:
+    - id: chatbots.read
+      title: Read chatbots
+      description: Read-only operations on chatbots.
+      operations:
+        - GET /chatbots
+        - GET /chatbot/{uuid}
+    - id: chatbots.write
+      title: Change chatbots
+      description: Create, change and delete operations on chatbots.
+      operations:
+        - POST /chatbot/create
+        - POST /chatbot/{uuid}/update
+        - DELETE /chatbot/{uuid}/delete
+    - id: agents.read
+      title: Read agents
+      description: Read-only operations on agents.
+      operations:
+        - GET /chatbot/{uuid}/agents
+    - id: agents.write
+      title: Change agents
+      description: Create, change and delete operations on agents.
+      operations:
+        - POST /chatbot/{uuid}/agent/create
+        - POST /agent/{uuid}/update
+    - id: sessions.read
+      title: Read chat sessions
+      description: Read-only operations on chat sessions.
+      operations:
+        - GET /session/{uuid}
+        - GET /chatbot/{uuid}/sessions
+    - id: sessions.write
+      title: Change chat sessions
+      description: Create, change and delete operations on chat sessions.
+      operations:
+        - POST /chatbot/{uuid}/session/create
+        - POST /session/{uuid}/delete
+    - id: messages.read
+      title: Read messages
+      description: Read-only operations on messages.
+      operations:
+        - GET /session/{uuid}/messages
+        - GET /session/{uuid}/messages/plain-text
+    - id: messages.write
+      title: Send and delete messages
+      description: Create, change and delete operations on and delete messages.
+      operations:
+        - POST /session/{uuid}/message/stream
+        - POST /message/{uuid}/delete
+    - id: data-sources.read
+      title: Read data sources
+      description: Read-only operations on data sources.
+      operations:
+        - GET /chatbot/{uuid}/data-sources
+        - GET /chatbot/{uuid}/source-tags
+    - id: data-sources.write
+      title: Change data sources
+      description: Create, change and delete operations on data sources.
+      operations:
+        - POST /chatbot/{uuid}/data-source/url
+        - POST /chatbot/{uuid}/data-source/qa
+        - POST /data-source/{uuid}/delete
+  operations:
+    - id: GET /chatbots
+      title: List chatbots
+      read-only: true
+      description: Lists the chatbots that belong to the account.
+    - id: GET /chatbot/{uuid}
+      title: Get a chatbot
+      read-only: true
+      description: Returns the settings of one chatbot.
+      input-schema:
+        type: object
+        properties:
+          uuid:
+            type: string
+            description: The chatbot UUID
+        required:
+          - uuid
+    - id: POST /chatbot/create
+      title: Create a chatbot
+      read-only: false
+      description: Creates a new chatbot in the account.
+      input-schema:
+        type: object
+        properties:
+          name:
+            type: string
+            description: Chatbot name
+          rate_limit:
+            type: array
+            description: Messages allowed and time window in seconds, as a pair
+          rate_limit_message:
+            type: string
+            description: Message shown when the rate limit is reached
+          show_citations:
+            type: boolean
+            description: Whether answers show their sources
+          visibility:
+            type: string
+            description: One of private, public or hybrid
+        required:
+          - name
+    - id: POST /chatbot/{uuid}/update
+      title: Update a chatbot
+      read-only: false
+      description: Changes settings of an existing chatbot.
+      input-schema:
+        type: object
+        properties:
+          uuid:
+            type: string
+            description: The chatbot UUID
+          name:
+            type: string
+            description: Chatbot name
+          rate_limit_message:
+            type: string
+            description: Message shown when the rate limit is reached
+          show_citations:
+            type: boolean
+            description: Whether answers show their sources
+          visibility:
+            type: string
+            description: One of private, public or hybrid
+        required:
+          - uuid
+    - id: DELETE /chatbot/{uuid}/delete
+      title: Delete a chatbot
+      read-only: false
+      description: Deletes a chatbot and its data.
+      input-schema:
+        type: object
+        properties:
+          uuid:
+            type: string
+            description: The chatbot UUID
+        required:
+          - uuid
+    - id: GET /chatbot/{uuid}/agents
+      title: List agents of a chatbot
+      read-only: true
+      description: Lists the agents configured on a chatbot.
+      input-schema:
+        type: object
+        properties:
+          uuid:
+            type: string
+            description: The chatbot UUID
+        required:
+          - uuid
+    - id: POST /chatbot/{uuid}/agent/create
+      title: Create an agent
+      read-only: false
+      description: Adds a new agent to a chatbot.
+      input-schema:
+        type: object
+        properties:
+          uuid:
+            type: string
+            description: The chatbot UUID
+          name:
+            type: string
+            description: Agent name
+          description:
+            type: string
+            description: What the agent is for
+          prompt:
+            type: string
+            description: Instructions for the agent
+          model:
+            type: string
+            description: Model name to use
+        required:
+          - uuid
+    - id: POST /agent/{uuid}/update
+      title: Update an agent
+      read-only: false
+      description: Changes the name, prompt, model or other settings of an agent.
+      input-schema:
+        type: object
+        properties:
+          uuid:
+            type: string
+            description: The agent UUID
+          name:
+            type: string
+            description: Agent name
+          description:
+            type: string
+            description: What the agent is for
+          prompt:
+            type: string
+            description: Instructions for the agent
+          model:
+            type: string
+            description: Model name to use
+          enabled:
+            type: boolean
+            description: Whether the agent is active
+        required:
+          - uuid
+    - id: GET /session/{uuid}
+      title: Get a session
+      read-only: true
+      description: Returns one chat session.
+      input-schema:
+        type: object
+        properties:
+          uuid:
+            type: string
+            description: The session UUID
+        required:
+          - uuid
+    - id: GET /chatbot/{uuid}/sessions
+      title: List sessions of a chatbot
+      read-only: true
+      description: Lists chat sessions of a chatbot within a time range.
+      input-schema:
+        type: object
+        properties:
+          uuid:
+            type: string
+            description: The chatbot UUID
+          start_timestamp:
+            type: string
+            description: Start of the time range
+          end_timestamp:
+            type: string
+            description: End of the time range
+        required:
+          - uuid
+    - id: POST /chatbot/{uuid}/session/create
+      title: Create a session
+      read-only: false
+      description: Starts a new chat session with a chatbot.
+      input-schema:
+        type: object
+        properties:
+          uuid:
+            type: string
+            description: The chatbot UUID
+        required:
+          - uuid
+    - id: POST /session/{uuid}/delete
+      title: Delete a session
+      read-only: false
+      description: Deletes a chat session.
+      input-schema:
+        type: object
+        properties:
+          uuid:
+            type: string
+            description: The session UUID
+        required:
+          - uuid
+    - id: GET /session/{uuid}/messages
+      title: List messages of a session
+      read-only: true
+      description: Lists the messages of a chat session.
+      input-schema:
+        type: object
+        properties:
+          uuid:
+            type: string
+            description: The session UUID
+        required:
+          - uuid
+    - id: GET /session/{uuid}/messages/plain-text
+      title: Get a session history as text
+      read-only: true
+      description: Returns the message history of a session as plain text.
+      input-schema:
+        type: object
+        properties:
+          uuid:
+            type: string
+            description: The session UUID
+        required:
+          - uuid
+    - id: POST /session/{uuid}/message/stream
+      title: Send a message
+      read-only: false
+      description: Sends a message to the chatbot in a session and streams the answer back.
+      input-schema:
+        type: object
+        properties:
+          uuid:
+            type: string
+            description: The session UUID
+          query:
+            type: string
+            description: The message text
+        required:
+          - uuid
+          - query
+    - id: POST /message/{uuid}/delete
+      title: Delete a message
+      read-only: false
+      description: Deletes one message.
+      input-schema:
+        type: object
+        properties:
+          uuid:
+            type: string
+            description: The message UUID
+        required:
+          - uuid
+    - id: GET /chatbot/{uuid}/data-sources
+      title: List data sources
+      read-only: true
+      description: Lists the knowledge sources attached to a chatbot.
+      input-schema:
+        type: object
+        properties:
+          uuid:
+            type: string
+            description: The chatbot UUID
+        required:
+          - uuid
+    - id: GET /chatbot/{uuid}/source-tags
+      title: List source tags
+      read-only: true
+      description: Lists the tags used to group the sources of a chatbot.
+      input-schema:
+        type: object
+        properties:
+          uuid:
+            type: string
+            description: The chatbot UUID
+        required:
+          - uuid
+    - id: POST /chatbot/{uuid}/data-source/url
+      title: Add a URL source
+      read-only: false
+      description: Adds a web page as a knowledge source for a chatbot.
+      input-schema:
+        type: object
+        properties:
+          uuid:
+            type: string
+            description: The chatbot UUID
+          url:
+            type: string
+            description: Address of the page
+        required:
+          - uuid
+          - url
+    - id: POST /chatbot/{uuid}/data-source/qa
+      title: Add a question and answer source
+      read-only: false
+      description: Adds a question and answer pair as a knowledge source.
+      input-schema:
+        type: object
+        properties:
+          uuid:
+            type: string
+            description: The chatbot UUID
+          question:
+            type: string
+            description: The question
+          answer:
+            type: string
+            description: The answer
+        required:
+          - uuid
+    - id: POST /data-source/{uuid}/delete
+      title: Delete a data source
+      read-only: false
+      description: Deletes one knowledge source.
+      input-schema:
+        type: object
+        properties:
+          uuid:
+            type: string
+            description: The data source UUID
+        required:
+          - uuid
+  x-operations-source: https://guide.gpt-trainer.com/llms.txt
