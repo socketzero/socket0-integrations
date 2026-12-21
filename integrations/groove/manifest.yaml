@@ -1,0 +1,369 @@
+vendor:
+  name: groove
+  description: 'Groove, a help desk and shared inbox. Category: support.'
+
+provider:
+  name: groove
+  auth-type: api-key
+  description: |
+    The Groove REST API v1, authenticated with an access token sent as a Bearer header.
+    Alpha: written from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.groovehq.com/v1
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: Access token
+        description: Access token from the API section of your Groove account settings. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: Authorization
+      value: Bearer ${ref.api-key}
+  docs: https://doc.groovehq.com
+  x-categories:
+    - support
+  x-maturity: alpha
+  scopes:
+    - id: tickets.read
+      title: Read tickets
+      description: Read-only operations on tickets.
+      operations:
+        - GET /tickets
+        - GET /tickets/{ticket_number}
+        - GET /tickets/{ticket_number}/state
+        - GET /tickets/{ticket_number}/assignee
+    - id: tickets.write
+      title: Change tickets
+      description: Create, change and delete operations on tickets.
+      operations:
+        - POST /tickets
+        - PUT /tickets/{ticket_number}/state
+        - PUT /tickets/{ticket_number}/assignee
+        - PUT /tickets/{ticket_number}/assigned_group
+        - POST /tickets/{ticket_number}/tags
+        - PUT /tickets/{ticket_number}/tags
+    - id: messages.read
+      title: Read messages
+      description: Read-only operations on messages.
+      operations:
+        - GET /tickets/{ticket_number}/messages
+        - GET /messages/{id}
+    - id: messages.write
+      title: Change messages
+      description: Create, change and delete operations on messages.
+      operations:
+        - POST /tickets/{ticket_number}/messages
+    - id: customers.read
+      title: Read customers
+      description: Read-only operations on customers.
+      operations:
+        - GET /customers
+        - GET /customers/{customer_email}
+    - id: customers.write
+      title: Change customers
+      description: Create, change and delete operations on customers.
+      operations:
+        - PUT /customers/{customer_email}
+    - id: agents.read
+      title: Read agents
+      description: Read-only operations on agents.
+      operations:
+        - GET /agents
+        - GET /agents/{agent_email}
+    - id: groups.read
+      title: Read groups
+      description: Read-only operations on groups.
+      operations:
+        - GET /groups
+  operations:
+    - id: GET /tickets
+      title: List tickets
+      read-only: true
+      description: List tickets, optionally filtered by assignee, customer, state or folder.
+      input-schema:
+        type: object
+        properties:
+          assignee:
+            type: string
+          customer:
+            type: string
+          state:
+            type: string
+          folder:
+            type: string
+          page:
+            type: integer
+          per_page:
+            type: integer
+    - id: GET /tickets/{ticket_number}
+      title: Get a ticket
+      read-only: true
+      description: Fetch one ticket by its number.
+      input-schema:
+        type: object
+        properties:
+          ticket_number:
+            type: string
+        required:
+          - ticket_number
+    - id: GET /tickets/{ticket_number}/state
+      title: Get ticket state
+      read-only: true
+      description: Read the current state of a ticket.
+      input-schema:
+        type: object
+        properties:
+          ticket_number:
+            type: string
+        required:
+          - ticket_number
+    - id: GET /tickets/{ticket_number}/assignee
+      title: Get ticket assignee
+      read-only: true
+      description: Read the agent a ticket is assigned to.
+      input-schema:
+        type: object
+        properties:
+          ticket_number:
+            type: string
+        required:
+          - ticket_number
+    - id: POST /tickets
+      title: Create a ticket
+      read-only: false
+      description: Create a ticket from a message body, sender and recipient.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: string
+          from:
+            type: string
+          to:
+            type: string
+          mailbox:
+            type: string
+          subject:
+            type: string
+          state:
+            type: string
+          note:
+            type: boolean
+        required:
+          - body
+          - from
+          - to
+    - id: PUT /tickets/{ticket_number}/state
+      title: Set ticket state
+      read-only: false
+      description: Change the state of a ticket.
+      input-schema:
+        type: object
+        properties:
+          ticket_number:
+            type: string
+          state:
+            type: string
+        required:
+          - ticket_number
+          - state
+    - id: PUT /tickets/{ticket_number}/assignee
+      title: Assign a ticket
+      read-only: false
+      description: Assign a ticket to an agent.
+      input-schema:
+        type: object
+        properties:
+          ticket_number:
+            type: string
+          assignee:
+            type: string
+          skip_notifications:
+            type: boolean
+        required:
+          - ticket_number
+          - assignee
+    - id: PUT /tickets/{ticket_number}/assigned_group
+      title: Assign a ticket to a group
+      read-only: false
+      description: Assign a ticket to a group.
+      input-schema:
+        type: object
+        properties:
+          ticket_number:
+            type: string
+          group:
+            type: string
+          skip_notifications:
+            type: boolean
+        required:
+          - ticket_number
+          - group
+    - id: POST /tickets/{ticket_number}/tags
+      title: Add ticket labels
+      read-only: false
+      description: Add labels to a ticket, keeping existing ones.
+      input-schema:
+        type: object
+        properties:
+          ticket_number:
+            type: string
+          tags:
+            type: string
+        required:
+          - ticket_number
+          - tags
+    - id: PUT /tickets/{ticket_number}/tags
+      title: Replace ticket labels
+      read-only: false
+      description: Replace all labels on a ticket.
+      input-schema:
+        type: object
+        properties:
+          ticket_number:
+            type: string
+          tags:
+            type: string
+        required:
+          - ticket_number
+          - tags
+    - id: GET /tickets/{ticket_number}/messages
+      title: List ticket messages
+      read-only: true
+      description: List the messages of a ticket.
+      input-schema:
+        type: object
+        properties:
+          ticket_number:
+            type: string
+          page:
+            type: integer
+          per_page:
+            type: integer
+        required:
+          - ticket_number
+    - id: GET /messages/{id}
+      title: Get a message
+      read-only: true
+      description: Fetch one message by id.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: POST /tickets/{ticket_number}/messages
+      title: Add a message to a ticket
+      read-only: false
+      description: Post a reply or note on a ticket.
+      input-schema:
+        type: object
+        properties:
+          ticket_number:
+            type: string
+          body:
+            type: string
+          author:
+            type: string
+          note:
+            type: boolean
+          send_copy_to_customer:
+            type: boolean
+          skip_notifications:
+            type: boolean
+        required:
+          - ticket_number
+          - body
+    - id: GET /customers
+      title: List customers
+      read-only: true
+      description: List customers.
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+          per_page:
+            type: integer
+    - id: GET /customers/{customer_email}
+      title: Get a customer
+      read-only: true
+      description: Fetch one customer by email address.
+      input-schema:
+        type: object
+        properties:
+          customer_email:
+            type: string
+        required:
+          - customer_email
+    - id: PUT /customers/{customer_email}
+      title: Update a customer
+      read-only: false
+      description: Update the profile fields of a customer.
+      input-schema:
+        type: object
+        properties:
+          customer_email:
+            type: string
+          email:
+            type: string
+          name:
+            type: string
+          about:
+            type: string
+          title:
+            type: string
+          company_name:
+            type: string
+          phone_number:
+            type: string
+          location:
+            type: string
+        required:
+          - customer_email
+          - email
+    - id: GET /agents
+      title: List agents
+      read-only: true
+      description: List agents, optionally limited to one group.
+      input-schema:
+        type: object
+        properties:
+          group:
+            type: string
+    - id: GET /agents/{agent_email}
+      title: Get an agent
+      read-only: true
+      description: Fetch one agent by email address.
+      input-schema:
+        type: object
+        properties:
+          agent_email:
+            type: string
+        required:
+          - agent_email
+    - id: GET /groups
+      title: List groups
+      read-only: true
+      description: List agent groups.
+  x-operations-source: https://doc.groovehq.com

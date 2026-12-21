@@ -1,0 +1,676 @@
+vendor:
+  name: pickaxe
+  description: 'Pickaxe. Category: productivity.'
+
+provider:
+  name: pickaxe
+  auth-type: api-key
+  description: |
+    The Pickaxe API, authenticated with a workspace API token sent as a bearer token.
+    Alpha: written from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.pickaxe.co/v1
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API token
+        description: Workspace API token for your Pickaxe account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: authorization
+      value: Bearer ${ref.api-key}
+  docs: https://pickaxe.co/v1/documentation/introduction
+  x-categories:
+    - productivity
+  x-maturity: alpha
+  scopes:
+    - id: workspace.read
+      title: Read workspace
+      description: Read-only operations on workspace.
+      operations:
+        - GET /studio/whoami
+        - GET /studio/workspace/list
+        - GET /studio/models
+        - GET /studio/collaborator/list
+    - id: workspace.write
+      title: Change workspace
+      description: Create, change and delete operations on workspace.
+      operations:
+        - POST /studio/collaborator/invite
+        - PATCH /studio/update
+    - id: conversations.write
+      title: Change conversations
+      description: Create, change and delete operations on conversations.
+      operations:
+        - POST /studio/workspace/history
+        - POST /studio/pickaxe/history
+    - id: conversations.read
+      title: Read conversations
+      description: Read-only operations on conversations.
+      operations:
+        - GET /studio/insights/sessions/{sessionId}/messages/{messageIndex}
+    - id: pickaxe.read
+      title: Read Pickaxes
+      description: Read-only operations on Pickaxes.
+      operations:
+        - GET /studio/pickaxe/list
+        - GET /studio/pickaxe/{pickaxe_id}
+        - GET /studio/pickaxe/{pickaxe_id}/documents
+    - id: pickaxe.write
+      title: Change Pickaxes
+      description: Create, change and delete operations on Pickaxes.
+      operations:
+        - POST /studio/pickaxe/create
+        - POST /studio/pickaxe/build
+        - PATCH /studio/pickaxe/{pickaxe_id}
+        - DELETE /studio/pickaxe/{pickaxe_id}
+    - id: document.read
+      title: Read documents
+      description: Read-only operations on documents.
+      operations:
+        - GET /studio/document/list
+        - GET /studio/document/{document_id}
+    - id: document.write
+      title: Change documents
+      description: Create, change and delete operations on documents.
+      operations:
+        - POST /studio/document/create
+        - POST /studio/document/connect
+        - POST /studio/document/disconnect
+        - PATCH /studio/document/{document_id}
+        - DELETE /studio/document/{document_id}
+    - id: user.read
+      title: Read users
+      description: Read-only operations on users.
+      operations:
+        - GET /studio/user/list
+        - GET /studio/user/{email}
+    - id: user.write
+      title: Change users
+      description: Create, change and delete operations on users.
+      operations:
+        - POST /studio/user/create
+        - POST /studio/user/invite
+        - PATCH /studio/user/{email}
+        - DELETE /studio/user/{email}
+    - id: memory.read
+      title: Read memories
+      description: Read-only operations on memories.
+      operations:
+        - GET /studio/memory/list
+        - GET /studio/memory/{memory_id}
+        - GET /studio/memory/user/{user_id}
+    - id: memory.write
+      title: Change memories
+      description: Create, change and delete operations on memories.
+      operations:
+        - POST /studio/memory/create
+        - POST /studio/memory/user/create
+        - PATCH /studio/memory/{memory_id}
+        - PATCH /studio/memory/user/{email}/{memory_id}
+        - DELETE /studio/memory/{memory_id}
+        - DELETE /studio/memory/user/{email}
+  operations:
+    - id: GET /studio/whoami
+      title: Get API key context
+      read-only: true
+      description: Return the user, workspace and capabilities tied to the API key.
+    - id: GET /studio/workspace/list
+      title: List workspaces
+      read-only: true
+      description: List the workspaces visible to the API key.
+    - id: GET /studio/models
+      title: List models
+      read-only: true
+      description: List model slugs and capabilities available for the workspace plan.
+      input-schema:
+        type: object
+        properties:
+          all:
+            type: boolean
+          availableOnly:
+            type: boolean
+    - id: GET /studio/collaborator/list
+      title: List collaborators
+      read-only: true
+      description: List collaborators and pending invitations of the workspace.
+    - id: POST /studio/collaborator/invite
+      title: Invite collaborators
+      read-only: false
+      description: Create pending invitations and send invitation emails.
+      input-schema:
+        type: object
+        properties:
+          emails:
+            type: array
+            items:
+              type: string
+          role:
+            type: string
+            enum:
+              - member
+              - viewer
+          scope:
+            type: array
+            items:
+              type: string
+          restrictions:
+            type: array
+            items:
+              type: string
+        required:
+          - emails
+          - role
+    - id: PATCH /studio/update
+      title: Update studio usage settings
+      read-only: false
+      description: Partially update the usage and billing settings of the workspace studio.
+      input-schema:
+        type: object
+        properties:
+          data:
+            type: object
+        required:
+          - data
+    - id: POST /studio/workspace/history
+      title: Get workspace conversation history
+      read-only: false
+      description: Fetch conversation history across the workspace with filters, sorting and paging.
+      input-schema:
+        type: object
+        properties:
+          pickaxeIds:
+            type: array
+            items:
+              type: string
+          skip:
+            type: integer
+          limit:
+            type: integer
+          lastDays:
+            type: integer
+          format:
+            type: string
+            enum:
+              - raw
+              - messages
+          sortBy:
+            type: string
+          users:
+            type: array
+            items:
+              type: string
+          originTypes:
+            type: array
+            items:
+              type: string
+          search:
+            type: string
+          createdAfter:
+            type: string
+          createdBefore:
+            type: string
+          updatedAfter:
+            type: string
+          updatedBefore:
+            type: string
+    - id: POST /studio/pickaxe/history
+      title: Get Pickaxe chat history
+      read-only: false
+      description: Fetch chat history for one Pickaxe, one user, or both.
+      input-schema:
+        type: object
+        properties:
+          pickaxeId:
+            type: string
+          userId:
+            type: string
+          skip:
+            type: integer
+          limit:
+            type: integer
+          lastDays:
+            type: integer
+          format:
+            type: string
+            enum:
+              - raw
+              - messages
+    - id: GET /studio/insights/sessions/{sessionId}/messages/{messageIndex}
+      title: Get message insights
+      read-only: true
+      description: Return usage, feedback and performance details for one generated response.
+      input-schema:
+        type: object
+        properties:
+          sessionId:
+            type: string
+          messageIndex:
+            type: integer
+          feedbackIndex:
+            type: integer
+        required:
+          - sessionId
+          - messageIndex
+    - id: GET /studio/pickaxe/list
+      title: List Pickaxes
+      read-only: true
+      description: List the Pickaxes of the workspace.
+    - id: GET /studio/pickaxe/{pickaxe_id}
+      title: Get a Pickaxe
+      read-only: true
+      description: Get the full studio representation of a Pickaxe, including its configuration.
+      input-schema:
+        type: object
+        properties:
+          pickaxe_id:
+            type: string
+        required:
+          - pickaxe_id
+    - id: GET /studio/pickaxe/{pickaxe_id}/documents
+      title: List Pickaxe documents
+      read-only: true
+      description: List the knowledge-base documents attached to a Pickaxe.
+      input-schema:
+        type: object
+        properties:
+          pickaxe_id:
+            type: string
+        required:
+          - pickaxe_id
+    - id: POST /studio/pickaxe/create
+      title: Create a Pickaxe
+      read-only: false
+      description: Create a chat, form or form-chat Pickaxe and optionally attach documents.
+      input-schema:
+        type: object
+        properties:
+          pickaxeId:
+            type: string
+          documentIds:
+            type: array
+            items:
+              type: string
+          data:
+            type: object
+    - id: POST /studio/pickaxe/build
+      title: Build a Pickaxe with AI
+      read-only: false
+      description: Propose or apply configuration changes to a Pickaxe through the experimental AI builder.
+      input-schema:
+        type: object
+        properties:
+          pickaxeId:
+            type: string
+          prompt:
+            type: string
+          apply:
+            type: boolean
+        required:
+          - pickaxeId
+          - prompt
+    - id: PATCH /studio/pickaxe/{pickaxe_id}
+      title: Update a Pickaxe
+      read-only: false
+      description: Update the configuration and document attachments of a Pickaxe.
+      input-schema:
+        type: object
+        properties:
+          pickaxe_id:
+            type: string
+          documentIds:
+            type: array
+            items:
+              type: string
+          addDocumentIds:
+            type: array
+            items:
+              type: string
+          removeDocumentIds:
+            type: array
+            items:
+              type: string
+          data:
+            type: object
+        required:
+          - pickaxe_id
+    - id: DELETE /studio/pickaxe/{pickaxe_id}
+      title: Delete a Pickaxe
+      read-only: false
+      description: Soft-delete a Pickaxe and clean up its related resources.
+      input-schema:
+        type: object
+        properties:
+          pickaxe_id:
+            type: string
+        required:
+          - pickaxe_id
+    - id: GET /studio/document/list
+      title: List documents
+      read-only: true
+      description: List knowledge-base documents with paging.
+      input-schema:
+        type: object
+        properties:
+          skip:
+            type: integer
+          take:
+            type: integer
+    - id: GET /studio/document/{document_id}
+      title: Get a document
+      read-only: true
+      description: Retrieve one knowledge-base document.
+      input-schema:
+        type: object
+        properties:
+          document_id:
+            type: string
+        required:
+          - document_id
+    - id: POST /studio/document/create
+      title: Create a document
+      read-only: false
+      description: Create a text or website document, optionally attached to a Pickaxe.
+      input-schema:
+        type: object
+        properties:
+          name:
+            type: string
+          website:
+            type: string
+          rawContent:
+            type: string
+          pickaxeId:
+            type: string
+          title:
+            type: string
+          description:
+            type: string
+          documentType:
+            type: string
+        required:
+          - name
+    - id: POST /studio/document/connect
+      title: Attach a document
+      read-only: false
+      description: Attach a document to a Pickaxe or a user.
+      input-schema:
+        type: object
+        properties:
+          documentId:
+            type: string
+          pickaxeId:
+            type: string
+          user:
+            type: string
+        required:
+          - documentId
+    - id: POST /studio/document/disconnect
+      title: Detach a document
+      read-only: false
+      description: Detach a document from a Pickaxe or a user.
+      input-schema:
+        type: object
+        properties:
+          documentId:
+            type: string
+          pickaxeId:
+            type: string
+          user:
+            type: string
+        required:
+          - documentId
+    - id: PATCH /studio/document/{document_id}
+      title: Update a document
+      read-only: false
+      description: Update the metadata of a document, including whether it can be cited.
+      input-schema:
+        type: object
+        properties:
+          document_id:
+            type: string
+          title:
+            type: string
+          description:
+            type: string
+          documentType:
+            type: string
+          isCitable:
+            type: boolean
+        required:
+          - document_id
+    - id: DELETE /studio/document/{document_id}
+      title: Delete a document
+      read-only: false
+      description: Delete one document.
+      input-schema:
+        type: object
+        properties:
+          document_id:
+            type: string
+        required:
+          - document_id
+    - id: GET /studio/user/list
+      title: List users
+      read-only: true
+      description: List workspace end users with paging.
+      input-schema:
+        type: object
+        properties:
+          skip:
+            type: integer
+          take:
+            type: integer
+    - id: GET /studio/user/{email}
+      title: Get a user
+      read-only: true
+      description: Retrieve one user by email address.
+      input-schema:
+        type: object
+        properties:
+          email:
+            type: string
+        required:
+          - email
+    - id: POST /studio/user/create
+      title: Create a user
+      read-only: false
+      description: Create a new end user.
+      input-schema:
+        type: object
+        properties:
+          email:
+            type: string
+          name:
+            type: string
+          image:
+            type: string
+          accessGroupId:
+            type: string
+          isEmailVerified:
+            type: boolean
+        required:
+          - email
+    - id: POST /studio/user/invite
+      title: Invite users
+      read-only: false
+      description: Send invitation emails to new users.
+      input-schema:
+        type: object
+        properties:
+          emails:
+            type: array
+            items:
+              type: string
+          accessGroupId:
+            type: string
+        required:
+          - emails
+    - id: PATCH /studio/user/{email}
+      title: Update a user
+      read-only: false
+      description: Update a user identified by email address.
+      input-schema:
+        type: object
+        properties:
+          email:
+            type: string
+          data:
+            type: object
+        required:
+          - email
+          - data
+    - id: DELETE /studio/user/{email}
+      title: Delete a user
+      read-only: false
+      description: Delete a user identified by email address.
+      input-schema:
+        type: object
+        properties:
+          email:
+            type: string
+        required:
+          - email
+    - id: GET /studio/memory/list
+      title: List memories
+      read-only: true
+      description: List memory types with paging.
+      input-schema:
+        type: object
+        properties:
+          skip:
+            type: integer
+          take:
+            type: integer
+    - id: GET /studio/memory/{memory_id}
+      title: Get a memory
+      read-only: true
+      description: Retrieve one memory type.
+      input-schema:
+        type: object
+        properties:
+          memory_id:
+            type: string
+        required:
+          - memory_id
+    - id: GET /studio/memory/user/{user_id}
+      title: Get user memories
+      read-only: true
+      description: Retrieve the memory values collected for a user.
+      input-schema:
+        type: object
+        properties:
+          user_id:
+            type: string
+          memoryId:
+            type: string
+          skip:
+            type: integer
+          take:
+            type: integer
+        required:
+          - user_id
+    - id: POST /studio/memory/create
+      title: Create a memory
+      read-only: false
+      description: Create a memory type to collect from users.
+      input-schema:
+        type: object
+        properties:
+          memory:
+            type: string
+          prompt:
+            type: string
+        required:
+          - memory
+          - prompt
+    - id: POST /studio/memory/user/create
+      title: Store a user memory
+      read-only: false
+      description: Store a collected memory value for a user.
+      input-schema:
+        type: object
+        properties:
+          userId:
+            type: string
+          memoryId:
+            type: string
+          value:
+            type: string
+        required:
+          - userId
+          - memoryId
+          - value
+    - id: PATCH /studio/memory/{memory_id}
+      title: Update a memory
+      read-only: false
+      description: Enable or disable a memory type.
+      input-schema:
+        type: object
+        properties:
+          memory_id:
+            type: string
+          data:
+            type: object
+        required:
+          - memory_id
+    - id: PATCH /studio/memory/user/{email}/{memory_id}
+      title: Update a user memory
+      read-only: false
+      description: Change the stored memory value of a user.
+      input-schema:
+        type: object
+        properties:
+          email:
+            type: string
+          memory_id:
+            type: string
+          data:
+            type: object
+        required:
+          - email
+          - memory_id
+    - id: DELETE /studio/memory/{memory_id}
+      title: Delete a memory
+      read-only: false
+      description: Delete a memory type.
+      input-schema:
+        type: object
+        properties:
+          memory_id:
+            type: string
+        required:
+          - memory_id
+    - id: DELETE /studio/memory/user/{email}
+      title: Delete user memories
+      read-only: false
+      description: Delete the memories collected for a user.
+      input-schema:
+        type: object
+        properties:
+          email:
+            type: string
+          memoryId:
+            type: string
+        required:
+          - email
+  x-operations-source: https://pickaxe.co/v1/documentation

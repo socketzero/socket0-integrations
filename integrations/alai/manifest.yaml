@@ -1,0 +1,361 @@
+vendor:
+  name: alai
+  description: Alai, an AI presentation maker.
+
+provider:
+  name: alai
+  auth-type: api-key
+  description: |
+    The Alai slides API, authenticated with an API key sent as a bearer token. Alpha: written from the vendor's public
+    docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://slides-api.getalai.com
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API key
+        description: Your Alai API key, created in your account settings. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: authorization
+      value: Bearer ${ref.api-key}
+  docs: https://docs.getalai.com
+  x-categories:
+    - productivity
+    - design
+  x-maturity: alpha
+  scopes:
+    - id: external-api.write
+      title: Change external api
+      description: Create, change and delete operations on external api.
+      operations:
+        - POST /api/v1/upload-images
+        - POST /api/v1/generations
+        - POST /api/v1/presentations/{presentation_id}/slides
+        - DELETE /api/v1/presentations/{presentation_id}/slides/{slide_id}
+        - POST /api/v1/presentations/{presentation_id}/exports
+        - POST /api/v1/presentations/{presentation_id}/transcripts
+        - DELETE /api/v1/presentations/{presentation_id}
+    - id: external-api.read
+      title: Read external api
+      description: Read-only operations on external api.
+      operations:
+        - GET /api/v1/ping
+        - GET /api/v1/presentations
+        - GET /api/v1/themes
+        - GET /api/v1/vibes
+        - GET /api/v1/generations/{generation_id}
+    - id: modern-slides-api.write
+      title: Change modern slides api
+      description: Create, change and delete operations on modern slides api.
+      operations:
+        - POST /api/modern/v1/presentations
+        - DELETE /api/modern/v1/presentations/{presentation_id}
+        - POST /api/modern/v1/presentations/{presentation_id}/assets
+        - POST /api/modern/v1/presentations/{presentation_id}/generate
+        - POST /api/modern/v1/presentations/{presentation_id}/edits
+        - POST /api/modern/v1/presentations/{presentation_id}/exports
+        - POST /api/modern/v1/operations/{operation_id}/cancel
+    - id: modern-slides-api.read
+      title: Read modern slides api
+      description: Read-only operations on modern slides api.
+      operations:
+        - GET /api/modern/v1/ping
+        - GET /api/modern/v1/models
+        - GET /api/modern/v1/design-systems
+        - GET /api/modern/v1/presentations
+        - GET /api/modern/v1/presentations/{presentation_id}
+        - GET /api/modern/v1/operations/{operation_id}
+  operations:
+    - id: GET /api/v1/ping
+      title: Verify API key
+      read-only: true
+      description: Validates your API key and returns your user ID. Use this to test authentication before making other requests.
+    - id: GET /api/v1/presentations
+      title: List all presentations
+      read-only: true
+      description: Returns a list of all presentations owned by the authenticated user, including their IDs and titles.
+    - id: GET /api/v1/themes
+      title: List available themes
+      read-only: true
+      description: Returns theme IDs and names for all system themes and user themes accessible to the authenticated user.
+    - id: GET /api/v1/vibes
+      title: List available vibes
+      read-only: true
+      description: |
+        Returns vibe IDs and names for all system vibes and custom user vibes accessible to the authenticated user.
+        Pass the id as presentation_options.vibe_id on a generation request.
+    - id: POST /api/v1/upload-images
+      title: Upload images for use in presentations
+      read-only: false
+      description: |
+        Upload images to be used in presentation generation. Returns image IDs that can be referenced in subsequent
+        requests.
+
+        Limits:** Max 10 images per request, 10MB per file. Supported formats: PNG, JPEG, WebP, GIF, AVIF, SVG.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /api/v1/generations
+      title: Generate a presentation
+      read-only: false
+      description: |
+        Create a new presentation from text content. This is an async operation.
+
+        Workflow:** 1. Submit your content and options 2. Receive a generation_id immediately 3. Poll GET
+        /generations/generation_id until status is completed or failed 4. Access your presentation via the URLs in the
+        response
+
+        Rate limit:** Max 5 concurrent generations per user.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /api/v1/generations/{generation_id}
+      title: Check generation status
+      read-only: true
+      description: |
+        Poll this endpoint to check the status of any async operation (presentation generation, slide creation,
+        export, or transcript generation).
+
+        Status values:** - pending - Queued, not yet started - in_progress - Currently processing - completed -
+        Finished successfully; results available in response - failed - Error occurred; check error field for details
+
+        Recommended polling:** Every 2-5 seconds. Most generations complete within 30-120 seconds.
+      input-schema:
+        type: object
+        properties:
+          generation_id:
+            type: string
+        required:
+          - generation_id
+    - id: POST /api/v1/presentations/{presentation_id}/slides
+      title: Add a slide to an existing presentation
+      read-only: false
+      description: |
+        Add a new slide to an existing presentation. This is an async operation—poll the returned generation_id for
+        completion.
+
+        The slide content will be transformed into a professionally designed slide with AI-generated layout and
+        optional images.
+      input-schema:
+        type: object
+        properties:
+          presentation_id:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - presentation_id
+    - id: DELETE /api/v1/presentations/{presentation_id}/slides/{slide_id}
+      title: Delete a slide from a presentation
+      read-only: false
+      description: Delete a slide from a presentation
+      input-schema:
+        type: object
+        properties:
+          presentation_id:
+            type: string
+          slide_id:
+            type: string
+        required:
+          - presentation_id
+          - slide_id
+    - id: POST /api/v1/presentations/{presentation_id}/exports
+      title: Export a presentation
+      read-only: false
+      description: |
+        Export an existing presentation to one or more formats (PDF, PPTX). This is an async operation.
+
+        Poll GET /generations/generation_id until status is completed, then access download URLs in the formats field.
+      input-schema:
+        type: object
+        properties:
+          presentation_id:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - presentation_id
+    - id: POST /api/v1/presentations/{presentation_id}/transcripts
+      title: Generate slide transcripts
+      read-only: false
+      description: |
+        Extract slide content and layout information using AI. This is an async operation.
+
+        Returns a structured description of each slide's text content and layout. You can process all slides or
+        specify particular slide IDs.
+      input-schema:
+        type: object
+        properties:
+          presentation_id:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - presentation_id
+    - id: DELETE /api/v1/presentations/{presentation_id}
+      title: Delete Presentation
+      read-only: false
+      description: Delete Presentation
+      input-schema:
+        type: object
+        properties:
+          presentation_id:
+            type: string
+        required:
+          - presentation_id
+    - id: GET /api/modern/v1/ping
+      title: Ping
+      read-only: true
+      description: Ping
+    - id: GET /api/modern/v1/models
+      title: List Models
+      read-only: true
+      description: List Models
+    - id: GET /api/modern/v1/design-systems
+      title: List Design Systems
+      read-only: true
+      description: List Design Systems
+    - id: GET /api/modern/v1/presentations
+      title: List Presentations
+      read-only: true
+      description: List Presentations
+    - id: POST /api/modern/v1/presentations
+      title: Create Presentation
+      read-only: false
+      description: Create Presentation
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /api/modern/v1/presentations/{presentation_id}
+      title: Get Presentation
+      read-only: true
+      description: Get Presentation
+      input-schema:
+        type: object
+        properties:
+          presentation_id:
+            type: string
+        required:
+          - presentation_id
+    - id: DELETE /api/modern/v1/presentations/{presentation_id}
+      title: Delete Presentation
+      read-only: false
+      description: Delete Presentation
+      input-schema:
+        type: object
+        properties:
+          presentation_id:
+            type: string
+        required:
+          - presentation_id
+    - id: POST /api/modern/v1/presentations/{presentation_id}/assets
+      title: Upload Assets
+      read-only: false
+      description: Upload Assets
+      input-schema:
+        type: object
+        properties:
+          presentation_id:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - presentation_id
+    - id: POST /api/modern/v1/presentations/{presentation_id}/generate
+      title: Generate Presentation
+      read-only: false
+      description: Generate Presentation
+      input-schema:
+        type: object
+        properties:
+          presentation_id:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - presentation_id
+    - id: POST /api/modern/v1/presentations/{presentation_id}/edits
+      title: Edit Presentation
+      read-only: false
+      description: Edit Presentation
+      input-schema:
+        type: object
+        properties:
+          presentation_id:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - presentation_id
+    - id: POST /api/modern/v1/presentations/{presentation_id}/exports
+      title: Export Presentation
+      read-only: false
+      description: Export Presentation
+      input-schema:
+        type: object
+        properties:
+          presentation_id:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - presentation_id
+    - id: GET /api/modern/v1/operations/{operation_id}
+      title: Get Operation
+      read-only: true
+      description: Get Operation
+      input-schema:
+        type: object
+        properties:
+          operation_id:
+            type: string
+        required:
+          - operation_id
+    - id: POST /api/modern/v1/operations/{operation_id}/cancel
+      title: Cancel Operation
+      read-only: false
+      description: Cancel Operation
+      input-schema:
+        type: object
+        properties:
+          operation_id:
+            type: string
+        required:
+          - operation_id
+  x-operations-source: https://docs.getalai.com/openapi.json
