@@ -1,0 +1,510 @@
+vendor:
+  name: contractbook
+  description: 'Contractbook. Category: legal.'
+
+provider:
+  name: contractbook
+  auth-type: api-key
+  description: |
+    The Contractbook public API v3, authenticated with an API key sent as a bearer token. Alpha: written from the
+    vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.contractbook.com/v3
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API Key
+        description: API key created in your Contractbook account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: Authorization
+      value: Bearer ${ref.api-key}
+  docs: https://api.contractbook.com/v3/docs
+  x-categories:
+    - legal
+  x-maturity: alpha
+  scopes:
+    - id: attachments.write
+      title: Change attachments
+      description: Create, change and delete operations on attachments.
+      operations:
+        - POST /upload
+    - id: automations.write
+      title: Change automations
+      description: Create, change and delete operations on automations.
+      operations:
+        - POST /automations/{id}/run
+    - id: automations.read
+      title: Read automations
+      description: Read-only operations on automations.
+      operations:
+        - GET /automations
+    - id: document-sharing.write
+      title: Change document sharing
+      description: Create, change and delete operations on document sharing.
+      operations:
+        - POST /documents/{id}/share
+        - DELETE /documents/{id}/share
+    - id: documents.write
+      title: Change documents
+      description: Create, change and delete operations on documents.
+      operations:
+        - PATCH /documents/{id}
+        - DELETE /documents/{id}
+        - POST /documents/{id}/data_fields/assign
+        - POST /documents/{id}/send
+        - POST /documents/{id}/withdraw
+        - POST /templates/{id}/create_document
+    - id: documents.read
+      title: Read documents
+      description: Read-only operations on documents.
+      operations:
+        - GET /documents
+        - GET /documents/{id}
+        - GET /documents/{id}/pdf
+    - id: linked-contracts.write
+      title: Change linked contracts
+      description: Create, change and delete operations on linked contracts.
+      operations:
+        - POST /documents/{id}/links
+        - POST /documents/{id}/links/reorder
+        - DELETE /documents/{id}/links/{link_id}
+    - id: linked-contracts.read
+      title: Read linked contracts
+      description: Read-only operations on linked contracts.
+      operations:
+        - GET /documents/{id}/links
+    - id: spaces.write
+      title: Change spaces
+      description: Create, change and delete operations on spaces.
+      operations:
+        - POST /spaces/{id}
+    - id: spaces.read
+      title: Read spaces
+      description: Read-only operations on spaces.
+      operations:
+        - GET /spaces/{id}/tree
+    - id: templates.read
+      title: Read templates
+      description: Read-only operations on templates.
+      operations:
+        - GET /templates
+        - GET /templates/{id}
+  operations:
+    - id: GET /automations
+      title: Get a list of automations
+      read-only: true
+      description: Get a list of automations
+      input-schema:
+        type: object
+        properties:
+          trigger_type:
+            type: string
+          trigger_filter:
+            type: object
+        required:
+          - trigger_type
+    - id: POST /automations/{id}/run
+      title: Runs a specific automation
+      read-only: false
+      description: |
+        Note: Currently for this endpoint we only support those automations that have "Salesforce flow is executed" as
+        a trigger
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Automation ID
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: GET /documents
+      title: Get a list of documents
+      read-only: true
+      description: |
+        Gets a paginated and filtered list of documents.
+
+        This endpoint supports cursor-based pagination. To fetch several pages of documents, repeat the following
+        steps:
+
+        fetch a page of documents, without specifying a cursor value, 2. if there's a next page, the response will
+        contain a non-empty cursor value:
+
+        json
+
+        "documents": ..., "pagination_meta": "cursor": "c3RyaW5nCg"
+
+        make a subsequent GET /v3/documents request while including a parameter cursor=c3RyaW5nCg, e.g.
+
+        json GET /v3/documents?cursor=c3RyaW5nCg
+
+        Repeat steps 2 and 3 until you fetch all documents. Use page_size parameter to control the number of items in
+        the response list.
+      input-schema:
+        type: object
+        properties:
+          context[]:
+            type: array
+            items:
+              type: string
+            description: |
+              Filters contracts by context.
+
+              Possible values: - my_documents - returns only contracts that are directly accessible by the user (contracts
+              owned by the user, contracts directly shared with the user or contracts where the user is a signee). -
+              team_documents - returns contracts of the users the…
+          full:
+            type: boolean
+            description: Adds extra document data to the response, such as data_fields and full party details
+          title:
+            type: string
+            description: Filter by document title (case insensitive partial match)
+          states[]:
+            type: array
+            items:
+              type: string
+            description: Filter by document states
+          types[]:
+            type: array
+            items:
+              type: string
+            description: Filter by document types
+          tags[]:
+            type: array
+            items:
+              type: string
+            description: Filter by tags
+          owned:
+            type: boolean
+            description: Whether to look for documents owned by the requester or not
+          cursor:
+            type: string
+            description: Page identifier. The next page identifier will be found in the response body
+          signed_at_lt:
+            type: string
+            description: Filter by maximum date when the documents were signed (non-inclusive)
+          signed_at_gte:
+            type: string
+            description: Filter by minimum date when the documents were signed (inclusive)
+          updated_at_lt:
+            type: string
+            description: Filter by maximum date when the documents were updated (non-inclusive)
+          updated_at_gte:
+            type: string
+            description: Filter by minimum date when the documents were updated (inclusive)
+          page_size:
+            type: integer
+            description: Page size. The default is 25 and the max value is 100
+          sort_column:
+            type: string
+            description: Column to use for sorting the documents (defaults to created_at)
+          sort_direction:
+            type: string
+            description: Order direction when sorting the documents
+          integration_object_id:
+            type: string
+            description: Filter by the ID of the integration object which the document is related to (e.g. Salesforce Opportunity ID)
+          workspace_id:
+            type: string
+            description: |
+              Workspace ID where documents are contained. It should be used in combination with context parameter with value
+              workspace
+    - id: GET /documents/{id}
+      title: Get a document
+      read-only: true
+      description: Gets a document by ID
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Document ID
+        required:
+          - id
+    - id: PATCH /documents/{id}
+      title: Update a document
+      read-only: false
+      description: Updates a document. Only drafts and stored contracts can be updated.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Document ID
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: DELETE /documents/{id}
+      title: Delete a document
+      read-only: false
+      description: Deletes a document specified by ID
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Document ID
+        required:
+          - id
+    - id: POST /documents/{id}/data_fields/assign
+      title: Assign data fields to a user
+      read-only: false
+      description: |
+        Assigns data fields to a party or collaborator specified by email. Fields can be given by ID, by name, or
+        both; the combined list replaces the current assignment and an empty list unassigns all.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Document ID
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: GET /documents/{id}/links
+      title: List the linked contracts of a document
+      read-only: true
+      description: |
+        Returns the whole family of linked contracts the document belongs to: its ancestors, their descendants, every
+        link between them and every document in the tree that the API user can access.
+
+        Each document carries a level relative to the requested one: 0 for the document itself, negative for documents
+        above it and positive for documents below it. Links whose other end the API user cannot access are left out.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Document ID
+        required:
+          - id
+    - id: POST /documents/{id}/links
+      title: Link child contracts to a document
+      read-only: false
+      description: |
+        Links each given child document to the document in the path, which becomes the main (parent) contract. The
+        request is all or nothing: any pair that fails a permission, cap, cycle, depth or single-parent rule, or going
+        over the company's plan limit of links, refuses the whole request. Pairs already linked in either direction
+        are skipped and reported.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: ID of the main (parent) document to link children to
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: POST /documents/{id}/links/reorder
+      title: Reorder the linked children of a document
+      read-only: false
+      description: |
+        Puts the given children of the document in the requested order. Children left out of the list, including ones
+        the API user cannot access, keep their places.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: ID of the main (parent) document
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: DELETE /documents/{id}/links/{link_id}
+      title: Unlink a linked contract
+      read-only: false
+      description: Removes the link by its ID. The link must connect the document in the path to another document.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Document ID
+          link_id:
+            type: string
+            description: Link ID
+        required:
+          - id
+          - link_id
+    - id: GET /documents/{id}/pdf
+      title: Get a PDF copy of a document
+      read-only: true
+      description: Gets a PDF copy of a document by ID
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Document ID
+        required:
+          - id
+    - id: POST /documents/{id}/send
+      title: Send a document for signature
+      read-only: false
+      description: Sends a document in a draft state specified by ID
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Document ID
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: POST /documents/{id}/share
+      title: Share a document
+      read-only: false
+      description: Shares a document to a user specified by email
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Document ID
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: DELETE /documents/{id}/share
+      title: Unshare a document
+      read-only: false
+      description: Unshares a document from a user specified by profile ID
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Document ID
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: POST /documents/{id}/withdraw
+      title: Withdraw a document from signing
+      read-only: false
+      description: |
+        Withdraws a contract that is pending signatures and turns it back into a draft. Returns the draft with its new
+        version, which the next update needs.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Document ID
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: POST /spaces/{id}
+      title: Create a child space
+      read-only: false
+      description: Creates a child space within a parent space
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Parent Space ID
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: GET /spaces/{id}/tree
+      title: Get a space tree
+      read-only: true
+      description: Gets a space tree by ID
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Space ID
+        required:
+          - id
+    - id: GET /templates
+      title: Get a list of templates
+      read-only: true
+      description: Gets a list of templates
+      input-schema:
+        type: object
+        properties:
+          exclude_spaces:
+            type: boolean
+            description: Exclude templates from Spaces
+          integration_filter:
+            type: object
+            description: Exclude templates not connected to an external application according to the given rules
+    - id: GET /templates/{id}
+      title: Get a template
+      read-only: true
+      description: Gets a template by ID
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Template ID
+        required:
+          - id
+    - id: POST /templates/{id}/create_document
+      title: Create a new document from a template
+      read-only: false
+      description: Creates a new document from a template. The template must be specified by ID.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Template ID
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: POST /upload
+      title: Upload an attachment
+      read-only: false
+      description: Uploads an attachment
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+  x-operations-source: https://api.contractbook.com/v3/docs/public/v3/openapi-v3.json
