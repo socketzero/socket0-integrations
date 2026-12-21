@@ -1,0 +1,741 @@
+vendor:
+  name: fakturoid
+  description: 'Fakturoid. Category: invoicing.'
+
+provider:
+  name: fakturoid
+  auth-type: oauth2
+  description: |
+    The Fakturoid API v3, authenticated with an OAuth 2.0 access token from the authorization-code flow. Alpha:
+    written from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://app.fakturoid.cz/api/v3
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      access-token:
+        type: string
+        title: Access token
+        description: Written by the authorization flow, never typed. The relay presents it on every call.
+        x-sealed: true
+        x-scope: edge
+        x-source: oauth
+      refresh-token:
+        type: string
+        title: Refresh token
+        description: 'Broker scope: never compiled into a bundle. Used only to renew the access token.'
+        x-sealed: true
+        x-scope: broker
+        x-source: oauth
+      expires-at:
+        type: integer
+        title: Access token expiry
+        description: 'UNIX seconds. Not secret: the relay reads it to decide when to renew.'
+        x-sealed: false
+        x-scope: edge
+        x-source: oauth
+  filters:
+    - type: set
+      in: header
+      name: authorization
+      value: Bearer ${ref.access-token}
+  authorization-url: https://app.fakturoid.cz/api/v3/oauth
+  token-url: https://app.fakturoid.cz/api/v3/oauth/token
+  token-auth-method: client_secret_basic
+  docs: https://www.fakturoid.cz/api/v3
+  x-categories:
+    - invoicing
+    - accounting
+  x-maturity: alpha
+  scopes:
+    - id: user.read
+      title: Read user
+      description: Read-only operations on user.
+      operations:
+        - GET /user.json
+        - GET /accounts/{slug}/users.json
+    - id: account.read
+      title: Read account
+      description: Read-only operations on account.
+      operations:
+        - GET /accounts/{slug}/account.json
+    - id: subjects.read
+      title: Read subjects
+      description: Read-only operations on subjects.
+      operations:
+        - GET /accounts/{slug}/subjects.json
+        - GET /accounts/{slug}/subjects/search.json
+        - GET /accounts/{slug}/subjects/{id}.json
+    - id: subjects.write
+      title: Change subjects
+      description: Create, change and delete operations on subjects.
+      operations:
+        - POST /accounts/{slug}/subjects.json
+        - PATCH /accounts/{slug}/subjects/{id}.json
+        - DELETE /accounts/{slug}/subjects/{id}.json
+    - id: invoices.read
+      title: Read invoices
+      description: Read-only operations on invoices.
+      operations:
+        - GET /accounts/{slug}/invoices.json
+        - GET /accounts/{slug}/invoices/search.json
+        - GET /accounts/{slug}/invoices/{id}.json
+        - GET /accounts/{slug}/invoices/{id}/download.pdf
+        - GET /accounts/{slug}/invoices/{invoice_id}/attachments/{id}/download
+    - id: invoices.write
+      title: Change invoices
+      description: Create, change and delete operations on invoices.
+      operations:
+        - POST /accounts/{slug}/invoices.json
+        - PATCH /accounts/{slug}/invoices/{id}.json
+        - DELETE /accounts/{slug}/invoices/{id}.json
+        - POST /accounts/{slug}/invoices/{id}/fire.json
+        - POST /accounts/{slug}/invoices/{invoice_id}/payments.json
+        - POST /accounts/{slug}/invoices/{invoice_id}/payments/{id}/create_tax_document.json
+        - DELETE /accounts/{slug}/invoices/{invoice_id}/payments/{id}.json
+    - id: expenses.read
+      title: Read expenses
+      description: Read-only operations on expenses.
+      operations:
+        - GET /accounts/{slug}/expenses.json
+        - GET /accounts/{slug}/expenses/search.json
+        - GET /accounts/{slug}/expenses/{id}.json
+        - GET /accounts/{slug}/expenses/{expense_id}/attachments/{id}/download
+    - id: expenses.write
+      title: Change expenses
+      description: Create, change and delete operations on expenses.
+      operations:
+        - POST /accounts/{slug}/expenses.json
+        - PATCH /accounts/{slug}/expenses/{id}.json
+        - DELETE /accounts/{slug}/expenses/{id}.json
+        - POST /accounts/{slug}/expenses/{id}/fire.json
+    - id: generators.read
+      title: Read generators
+      description: Read-only operations on generators.
+      operations:
+        - GET /accounts/{slug}/generators.json
+        - GET /accounts/{slug}/generators/{id}.json
+    - id: generators.write
+      title: Change generators
+      description: Create, change and delete operations on generators.
+      operations:
+        - POST /accounts/{slug}/generators.json
+        - PATCH /accounts/{slug}/generators/{id}.json
+        - DELETE /accounts/{slug}/generators/{id}.json
+    - id: events.read
+      title: Read events
+      description: Read-only operations on events.
+      operations:
+        - GET /accounts/{slug}/events.json
+        - GET /accounts/{slug}/events/paid.json
+  operations:
+    - id: GET /user.json
+      title: Get current user
+      read-only: true
+      description: Return the signed-in user, including the accounts they can reach.
+    - id: GET /accounts/{slug}/users.json
+      title: List account users
+      read-only: true
+      description: List users of an account with their permissions.
+      input-schema:
+        type: object
+        properties:
+          slug:
+            type: string
+        required:
+          - slug
+    - id: GET /accounts/{slug}/account.json
+      title: Get account
+      read-only: true
+      description: Return account details such as plan, quota, company data and invoice defaults.
+      input-schema:
+        type: object
+        properties:
+          slug:
+            type: string
+        required:
+          - slug
+    - id: GET /accounts/{slug}/subjects.json
+      title: List subjects
+      read-only: true
+      description: List contacts (subjects) of the account.
+      input-schema:
+        type: object
+        properties:
+          slug:
+            type: string
+          page:
+            type: integer
+            description: Page number, 40 records per page.
+          since:
+            type: string
+            description: Only subjects created after this date.
+          updated_since:
+            type: string
+            description: Only subjects created or updated after this date.
+          custom_id:
+            type: string
+            description: Filter by your own identifier.
+        required:
+          - slug
+    - id: GET /accounts/{slug}/subjects/search.json
+      title: Search subjects
+      read-only: true
+      description: Full-text search across subjects.
+      input-schema:
+        type: object
+        properties:
+          slug:
+            type: string
+          page:
+            type: integer
+            description: Page number, 40 records per page.
+          query:
+            type: string
+            description: Search text.
+        required:
+          - slug
+    - id: GET /accounts/{slug}/subjects/{id}.json
+      title: Get a subject
+      read-only: true
+      description: Return one subject by its id.
+      input-schema:
+        type: object
+        properties:
+          slug:
+            type: string
+          id:
+            type: string
+        required:
+          - slug
+          - id
+    - id: POST /accounts/{slug}/subjects.json
+      title: Create a subject
+      read-only: false
+      description: Create a new contact in the account.
+      input-schema:
+        type: object
+        properties:
+          slug:
+            type: string
+        required:
+          - slug
+    - id: PATCH /accounts/{slug}/subjects/{id}.json
+      title: Update a subject
+      read-only: false
+      description: Change fields of an existing subject.
+      input-schema:
+        type: object
+        properties:
+          slug:
+            type: string
+          id:
+            type: string
+        required:
+          - slug
+          - id
+    - id: DELETE /accounts/{slug}/subjects/{id}.json
+      title: Delete a subject
+      read-only: false
+      description: Remove a subject from the account.
+      input-schema:
+        type: object
+        properties:
+          slug:
+            type: string
+          id:
+            type: string
+        required:
+          - slug
+          - id
+    - id: GET /accounts/{slug}/invoices.json
+      title: List invoices
+      read-only: true
+      description: List invoices, proformas, corrections and tax documents.
+      input-schema:
+        type: object
+        properties:
+          slug:
+            type: string
+          page:
+            type: integer
+            description: Page number, 40 records per page.
+          since:
+            type: string
+            description: Only invoices created after this date.
+          until:
+            type: string
+            description: Only invoices created before this date.
+          updated_since:
+            type: string
+            description: Only invoices changed after this date.
+          updated_until:
+            type: string
+            description: Only invoices changed before this date.
+          subject_id:
+            type: integer
+            description: Filter by subject id.
+          custom_id:
+            type: string
+            description: Filter by your own identifier.
+          number:
+            type: string
+            description: Filter by document number.
+          status:
+            type: string
+            description: Filter by status.
+          document_type:
+            type: string
+            description: Filter by document type.
+        required:
+          - slug
+    - id: GET /accounts/{slug}/invoices/search.json
+      title: Search invoices
+      read-only: true
+      description: Full-text search across invoice numbers, clients, notes and lines.
+      input-schema:
+        type: object
+        properties:
+          slug:
+            type: string
+          page:
+            type: integer
+            description: Page number, 40 records per page.
+          query:
+            type: string
+            description: Search text.
+          tags:
+            type: string
+            description: Filter by tags.
+        required:
+          - slug
+    - id: GET /accounts/{slug}/invoices/{id}.json
+      title: Get an invoice
+      read-only: true
+      description: Return one invoice by its id.
+      input-schema:
+        type: object
+        properties:
+          slug:
+            type: string
+          id:
+            type: string
+        required:
+          - slug
+          - id
+    - id: GET /accounts/{slug}/invoices/{id}/download.pdf
+      title: Download invoice PDF
+      read-only: true
+      description: Download the invoice as a PDF. Returns no content until the file is generated.
+      input-schema:
+        type: object
+        properties:
+          slug:
+            type: string
+          id:
+            type: string
+        required:
+          - slug
+          - id
+    - id: GET /accounts/{slug}/invoices/{invoice_id}/attachments/{id}/download
+      title: Download invoice attachment
+      read-only: true
+      description: Download a file attached to an invoice.
+      input-schema:
+        type: object
+        properties:
+          slug:
+            type: string
+          invoice_id:
+            type: string
+          id:
+            type: string
+        required:
+          - slug
+          - invoice_id
+          - id
+    - id: POST /accounts/{slug}/invoices.json
+      title: Create an invoice
+      read-only: false
+      description: Issue a new invoice. Fakturoid has no draft state.
+      input-schema:
+        type: object
+        properties:
+          slug:
+            type: string
+        required:
+          - slug
+    - id: PATCH /accounts/{slug}/invoices/{id}.json
+      title: Update an invoice
+      read-only: false
+      description: Change fields of an existing invoice.
+      input-schema:
+        type: object
+        properties:
+          slug:
+            type: string
+          id:
+            type: string
+        required:
+          - slug
+          - id
+    - id: DELETE /accounts/{slug}/invoices/{id}.json
+      title: Delete an invoice
+      read-only: false
+      description: Remove an invoice from the account.
+      input-schema:
+        type: object
+        properties:
+          slug:
+            type: string
+          id:
+            type: string
+        required:
+          - slug
+          - id
+    - id: POST /accounts/{slug}/invoices/{id}/fire.json
+      title: Run an invoice action
+      read-only: false
+      description: Run a state action such as mark as sent, cancel, lock or unlock.
+      input-schema:
+        type: object
+        properties:
+          slug:
+            type: string
+          id:
+            type: string
+          event:
+            type: string
+            description: Action name, for example mark_as_sent, cancel, undo_cancel, lock, unlock.
+        required:
+          - slug
+          - id
+          - event
+    - id: POST /accounts/{slug}/invoices/{invoice_id}/payments.json
+      title: Create an invoice payment
+      read-only: false
+      description: Record a payment on an invoice.
+      input-schema:
+        type: object
+        properties:
+          slug:
+            type: string
+          invoice_id:
+            type: string
+        required:
+          - slug
+          - invoice_id
+    - id: POST /accounts/{slug}/invoices/{invoice_id}/payments/{id}/create_tax_document.json
+      title: Create a tax document for a payment
+      read-only: false
+      description: Create a tax document from an existing invoice payment.
+      input-schema:
+        type: object
+        properties:
+          slug:
+            type: string
+          invoice_id:
+            type: string
+          id:
+            type: string
+        required:
+          - slug
+          - invoice_id
+          - id
+    - id: DELETE /accounts/{slug}/invoices/{invoice_id}/payments/{id}.json
+      title: Delete an invoice payment
+      read-only: false
+      description: Remove a payment from an invoice.
+      input-schema:
+        type: object
+        properties:
+          slug:
+            type: string
+          invoice_id:
+            type: string
+          id:
+            type: string
+        required:
+          - slug
+          - invoice_id
+          - id
+    - id: GET /accounts/{slug}/expenses.json
+      title: List expenses
+      read-only: true
+      description: List expenses of the account.
+      input-schema:
+        type: object
+        properties:
+          slug:
+            type: string
+          page:
+            type: integer
+            description: Page number, 40 records per page.
+          since:
+            type: string
+            description: Only expenses created after this date.
+          until:
+            type: string
+            description: Only expenses created before this date.
+          updated_since:
+            type: string
+            description: Only expenses changed after this date.
+          updated_until:
+            type: string
+            description: Only expenses changed before this date.
+          subject_id:
+            type: integer
+            description: Filter by subject id.
+          custom_id:
+            type: string
+            description: Filter by your own identifier.
+          number:
+            type: string
+            description: Filter by document number.
+          variable_symbol:
+            type: string
+            description: Filter by variable symbol.
+          status:
+            type: string
+            description: Filter by status.
+          document_type:
+            type: string
+            description: Filter by document type.
+        required:
+          - slug
+    - id: GET /accounts/{slug}/expenses/search.json
+      title: Search expenses
+      read-only: true
+      description: Full-text search across expenses and their lines.
+      input-schema:
+        type: object
+        properties:
+          slug:
+            type: string
+          page:
+            type: integer
+            description: Page number, 40 records per page.
+          query:
+            type: string
+            description: Search text.
+          tags:
+            type: string
+            description: Filter by tags.
+        required:
+          - slug
+    - id: GET /accounts/{slug}/expenses/{id}.json
+      title: Get an expense
+      read-only: true
+      description: Return one expense by its id.
+      input-schema:
+        type: object
+        properties:
+          slug:
+            type: string
+          id:
+            type: string
+        required:
+          - slug
+          - id
+    - id: GET /accounts/{slug}/expenses/{expense_id}/attachments/{id}/download
+      title: Download expense attachment
+      read-only: true
+      description: Download a file attached to an expense.
+      input-schema:
+        type: object
+        properties:
+          slug:
+            type: string
+          expense_id:
+            type: string
+          id:
+            type: string
+        required:
+          - slug
+          - expense_id
+          - id
+    - id: POST /accounts/{slug}/expenses.json
+      title: Create an expense
+      read-only: false
+      description: Create a new expense.
+      input-schema:
+        type: object
+        properties:
+          slug:
+            type: string
+        required:
+          - slug
+    - id: PATCH /accounts/{slug}/expenses/{id}.json
+      title: Update an expense
+      read-only: false
+      description: Change fields of an unlocked expense.
+      input-schema:
+        type: object
+        properties:
+          slug:
+            type: string
+          id:
+            type: string
+        required:
+          - slug
+          - id
+    - id: DELETE /accounts/{slug}/expenses/{id}.json
+      title: Delete an expense
+      read-only: false
+      description: Remove an expense from the account.
+      input-schema:
+        type: object
+        properties:
+          slug:
+            type: string
+          id:
+            type: string
+        required:
+          - slug
+          - id
+    - id: POST /accounts/{slug}/expenses/{id}/fire.json
+      title: Run an expense action
+      read-only: false
+      description: Lock or unlock an expense.
+      input-schema:
+        type: object
+        properties:
+          slug:
+            type: string
+          id:
+            type: string
+          event:
+            type: string
+            description: 'Action name: lock or unlock.'
+        required:
+          - slug
+          - id
+          - event
+    - id: GET /accounts/{slug}/generators.json
+      title: List generators
+      read-only: true
+      description: List recurring invoice templates.
+      input-schema:
+        type: object
+        properties:
+          slug:
+            type: string
+          page:
+            type: integer
+            description: Page number, 40 records per page.
+          since:
+            type: string
+            description: Only generators created after this date.
+          updated_since:
+            type: string
+            description: Only generators changed after this date.
+          subject_id:
+            type: integer
+            description: Filter by subject id.
+        required:
+          - slug
+    - id: GET /accounts/{slug}/generators/{id}.json
+      title: Get a generator
+      read-only: true
+      description: Return one recurring invoice template.
+      input-schema:
+        type: object
+        properties:
+          slug:
+            type: string
+          id:
+            type: string
+        required:
+          - slug
+          - id
+    - id: POST /accounts/{slug}/generators.json
+      title: Create a generator
+      read-only: false
+      description: Create a recurring invoice template.
+      input-schema:
+        type: object
+        properties:
+          slug:
+            type: string
+        required:
+          - slug
+    - id: PATCH /accounts/{slug}/generators/{id}.json
+      title: Update a generator
+      read-only: false
+      description: Change a recurring invoice template.
+      input-schema:
+        type: object
+        properties:
+          slug:
+            type: string
+          id:
+            type: string
+        required:
+          - slug
+          - id
+    - id: DELETE /accounts/{slug}/generators/{id}.json
+      title: Delete a generator
+      read-only: false
+      description: Remove a recurring invoice template.
+      input-schema:
+        type: object
+        properties:
+          slug:
+            type: string
+          id:
+            type: string
+        required:
+          - slug
+          - id
+    - id: GET /accounts/{slug}/events.json
+      title: List events
+      read-only: true
+      description: List account events.
+      input-schema:
+        type: object
+        properties:
+          slug:
+            type: string
+          page:
+            type: integer
+            description: Page number, 40 records per page.
+          since:
+            type: string
+            description: Only events created after this time (ISO 8601).
+          subject_id:
+            type: integer
+            description: Filter by subject id.
+        required:
+          - slug
+    - id: GET /accounts/{slug}/events/paid.json
+      title: List paid events
+      read-only: true
+      description: List paid events for invoices and expenses.
+      input-schema:
+        type: object
+        properties:
+          slug:
+            type: string
+          page:
+            type: integer
+            description: Page number, 40 records per page.
+          since:
+            type: string
+            description: Only events created after this time (ISO 8601).
+          subject_id:
+            type: integer
+            description: Filter by subject id.
+        required:
+          - slug
+  x-operations-source: https://www.fakturoid.cz/api/v3

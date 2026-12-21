@@ -1,0 +1,480 @@
+vendor:
+  name: textline
+  description: 'Textline. Category: communication.'
+
+provider:
+  name: textline
+  auth-type: api-key
+  description: |
+    The Textline REST API for business texting, authenticated with an access token. Alpha: written from the
+    vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://application.textline.com
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: Access token
+        description: Access token from Settings, Tools and Integrations, Developer API in Textline. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: X-TGP-ACCESS-TOKEN
+      value: ${ref.api-key}
+  docs: https://reference.textline.com
+  x-categories:
+    - communication
+  x-maturity: alpha
+  scopes:
+    - id: account.write
+      title: Change account
+      description: Create, change and delete operations on account.
+      operations:
+        - POST /api/users/{uuid}/on_call.json
+        - DELETE /api/users/{uuid}/on_call.json
+    - id: account.read
+      title: Read account
+      description: Read-only operations on account.
+      operations:
+        - GET /api/organization.json
+        - GET /api/groups.json
+        - GET /api/users.json
+    - id: conversations.write
+      title: Change conversations
+      description: Create, change and delete operations on conversations.
+      operations:
+        - POST /api/conversations.json
+        - POST /api/conversation/{uuid}.json
+        - POST /api/new_customer_post.json
+        - POST /api/conversation/{uuid}/resolve.json
+        - POST /api/conversation/{uuid}/transfer.json
+    - id: conversations.read
+      title: Read conversations
+      description: Read-only operations on conversations.
+      operations:
+        - GET /api/conversations.json
+        - GET /api/conversation/{uuid}.json
+    - id: customers.write
+      title: Change customers
+      description: Create, change and delete operations on customers.
+      operations:
+        - POST /api/customers.json
+        - PUT /api/customer/{uuid}.json
+        - POST /api/customers/request_consent.json
+        - POST /api/customers/set_consent.json
+    - id: customers.read
+      title: Read customers
+      description: Read-only operations on customers.
+      operations:
+        - GET /api/customers.json
+        - GET /api/customer/{uuid}.json
+        - GET /api/address_book/custom_fields.json
+        - GET /api/address_book/saved_searches.json
+    - id: messaging-tools.write
+      title: Change messaging tools
+      description: Create, change and delete operations on messaging tools.
+      operations:
+        - POST /api/conversation/{uuid}/schedule.json
+        - POST /api/conversations/schedule.json
+        - POST /api/announcements.json
+    - id: messaging-tools.read
+      title: Read messaging tools
+      description: Read-only operations on messaging tools.
+      operations:
+        - GET /api/dispositions.json
+    - id: reporting-api.read
+      title: Read reporting api
+      description: Read-only operations on reporting api.
+      operations:
+        - GET /api/reporting/conversations.json
+        - GET /api/reporting/conversation/{uuid}/posts.json
+    - id: surveys.write
+      title: Change surveys
+      description: Create, change and delete operations on surveys.
+      operations:
+        - POST /api/survey/{uuid}/send.json
+    - id: surveys.read
+      title: Read surveys
+      description: Read-only operations on surveys.
+      operations:
+        - GET /api/surveys.json
+        - GET /api/survey/{uuid}/responses.json
+  operations:
+    - id: GET /api/conversations.json
+      title: List Conversations
+      read-only: true
+      description: |
+        Retrieve a paginated list of conversations.
+
+        Also: Retrieve a Conversation by Phone Number** — pass phone_number to return conversation, posts for that
+        contact instead of a list. Optional after_uuid / before_uuid page posts in that mode.
+      input-schema:
+        type: object
+        properties:
+          after_uuid:
+            type: string
+            description: The uuid of a post to use as non inclusive lower bound of post results
+          before_uuid:
+            type: string
+            description: The uuid of a post to use as non inclusive upper bound of post results
+          group_uuid:
+            type: string
+            description: The uuid of the department from which you want to retrieve conversations
+          page:
+            type: number
+            description: 'Page of results (list mode) or page of posts (by phone). Default: 0.'
+          page_size:
+            type: number
+            description: 'Number of results to return (max: 50). Default: 30.'
+          phone_number:
+            type: string
+            description: If set, retrieve that contact's conversation and posts instead of listing conversations.
+    - id: POST /api/conversations.json
+      title: Message a Phone Number
+      read-only: false
+      description: |
+        Send an outbound message to a phone number. A comment must be specified in the request.
+
+        Also supported on this endpoint:**
+
+        Whisper a Phone Number** — use whisper / whisper_attachments instead of comment / attachments. - **Message a
+        Group Conversation** — pass phone_number as an **array** plus required group_uuid for a group-messaging
+        department.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /api/conversation/{uuid}.json
+      title: Retrieve a Conversation
+      read-only: true
+      description: Retrieve a single conversation and its posts
+      input-schema:
+        type: object
+        properties:
+          uuid:
+            type: string
+            description: Identifier of the Conversation to perform action with.
+          after_uuid:
+            type: string
+            description: The uuid of a post to use as non inclusive lower bound of post results
+          before_uuid:
+            type: string
+            description: The uuid of a post to use as non inclusive upper bound of post results
+          page:
+            type: number
+            description: The page of posts you want to retrieve
+          page_size:
+            type: number
+            description: 'The number of posts to be returned (max: 50) + Default: 30'
+        required:
+          - uuid
+    - id: POST /api/conversation/{uuid}.json
+      title: Message a Conversation
+      read-only: false
+      description: |
+        Send an outbound message to a conversation. A comment must be specified in the request.
+
+        Also: Whisper a Conversation** — send an internal whisper by providing whisper (and optional
+        whisper_attachments) instead of comment.
+      input-schema:
+        type: object
+        properties:
+          uuid:
+            type: string
+            description: Identifier of the Conversation to perform action with.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - uuid
+    - id: POST /api/new_customer_post.json
+      title: Import a Message as a Customer
+      read-only: false
+      description: |
+        This endpoint allows you to import a post into Textline as if the Customer sent an SMS to your account. This
+        is useful for initiating conversations using another tool, like web chat, and then continuing over SMS.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /api/conversation/{uuid}/resolve.json
+      title: Resolve a Conversation
+      read-only: false
+      description: |
+        Change a conversation to the resolved state. You are also able to set a disposition when resolved (if on a pro
+        plan and configured).
+      input-schema:
+        type: object
+        properties:
+          uuid:
+            type: string
+            description: Identifier of the Conversation to perform action with.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - uuid
+    - id: POST /api/conversation/{uuid}/transfer.json
+      title: Transfer a Conversation
+      read-only: false
+      description: |
+        Transfer a conversation to another agent using their user_uuid or email address (only one is required). The
+        specified agent must belong to the same department as the conversation
+      input-schema:
+        type: object
+        properties:
+          uuid:
+            type: string
+            description: Identifier of the Conversation to perform action with.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - uuid
+    - id: POST /api/conversation/{uuid}/schedule.json
+      title: Schedule a Message to a Conversation
+      read-only: false
+      description: Schedule an outbound message to a conversation.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /api/conversations/schedule.json
+      title: Schedule a Message to a Phone Number
+      read-only: false
+      description: Schedule an outbound message given a phone number.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /api/announcements.json
+      title: Send an Announcement
+      read-only: false
+      description: |
+        Send an Announcement to a group of contacts. selection_type must be one of: tags, saved-searches, or
+        phone_numbers. Variables are supported.
+
+        Also supported on this endpoint:**
+
+        Send an Announcement to Uploaded Contacts** — selection_type: csv with recipients.csv_data (base64 CSV). -
+        **Schedule an Announcement** — set scheduled: true and mass_text.timestamp (unix seconds).
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /api/dispositions.json
+      title: List Dispositions
+      read-only: true
+      description: Retrieve a list of dispositions set up in the account
+    - id: GET /api/surveys.json
+      title: List Surveys
+      read-only: true
+      description: Get a list of surveys, their type (NPS, CSAT, or Custom), and their UUID.
+    - id: POST /api/survey/{uuid}/send.json
+      title: Send a Survey
+      read-only: false
+      description: |
+        Send a survey to a customer(s). The selection type must be one of: _tags, saved-searches,_ or _phone_numbers_
+        .
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /api/survey/{uuid}/responses.json
+      title: List Responses
+      read-only: true
+      description: |
+        Get a list of responses to a survey. By default it will return responses from the last 30 days. Date range can
+        be adjusted in the request parameters.
+    - id: GET /api/customers.json
+      title: List Customers
+      read-only: true
+      description: |
+        Retrieve a paginated list of customers.
+
+        Also: Retrieve a Customer by Phone Number** — pass phone_number to return that contact's details.
+      input-schema:
+        type: object
+        properties:
+          phone_number:
+            type: string
+            description: If set, retrieve that contact instead of listing customers.
+    - id: POST /api/customers.json
+      title: Create a Customer
+      read-only: false
+      description: Create a new customer record in the address book
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /api/customer/{uuid}.json
+      title: Retrieve a Customer
+      read-only: true
+      description: Retrieve the details for a single customer
+      input-schema:
+        type: object
+        properties:
+          uuid:
+            type: string
+            description: Identifier of the Customer to perform action with.
+        required:
+          - uuid
+    - id: PUT /api/customer/{uuid}.json
+      title: Update a Customer
+      read-only: false
+      description: |
+        Update a record in the address book. To include custom fields and their values, add the custom_fields object
+        and use the custom field's uuid (found here) and the value you want to set within the object.
+      input-schema:
+        type: object
+        properties:
+          uuid:
+            type: string
+            description: Identifier of the Customer to perform action with.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - uuid
+    - id: POST /api/customers/request_consent.json
+      title: Request Contact Consent
+      read-only: false
+      description: |
+        For HIPAA and Pro accounts setup with Contact Consent, this endpoint can send a request to a Contact to
+        collect consent to have conversations over text messages. A group UUID (department) is a required parameter
+        along wtih one of the following: Contact UUID or phone number.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /api/customers/set_consent.json
+      title: Set Contact Consent
+      read-only: false
+      description: |
+        For HIPAA and Pro accounts setup with Contact Consent, this endpoint can set contact's consent status. To do
+        this, your account must have API import allowed and the user making the API request must have the "Can
+        manually set consent" permission on for their role. You must then use the Contact's phone number or UUID (only
+        1 is needed in the body) and their consent status (true or false).
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /api/address_book/custom_fields.json
+      title: Retrieve a List of Custom Fields
+      read-only: true
+      description: |
+        Retrieve a list of custom Address Book fields currently setup in your organization. This returns the name,
+        type, and UUID for the field. The UUID can then be used to update Customers' info other calls.
+    - id: GET /api/address_book/saved_searches.json
+      title: Retrieve a list of Saved Searches
+      read-only: true
+      description: |
+        Retrieve a list of Saved Searches and their parameters currently setup in your organization. This returns the
+        name, description, and UUID for the Saved Search. The UUID can then be used as a recipient in other API calls.
+    - id: GET /api/organization.json
+      title: Organization Details
+      read-only: true
+      description: Retrieve information about your organization
+      input-schema:
+        type: object
+        properties:
+          include_groups:
+            type: boolean
+            description: If true, the response will include details about the departments in the organization
+          include_users:
+            type: boolean
+            description: If true, the response will include details about the users/agents in the organization
+    - id: GET /api/groups.json
+      title: Department Details
+      read-only: true
+      description: |
+        Retrieve information about the departments in your account. Similar to the organization call, except with more
+        detail and without nesting.
+    - id: GET /api/users.json
+      title: Agent Details
+      read-only: true
+      description: |
+        Retrieve information about the agents in your account. Similar to the organization call, except with more
+        detail and without nesting.
+    - id: POST /api/users/{uuid}/on_call.json
+      title: Turn on availability
+      read-only: false
+      description: Make the agent available in your account. Important for turning on notifications.
+      input-schema:
+        type: object
+        properties:
+          uuid:
+            type: string
+            description: Identifier of the User to perform action with.
+        required:
+          - uuid
+    - id: DELETE /api/users/{uuid}/on_call.json
+      title: Turn off availability
+      read-only: false
+      description: Make the agent unavailable in your account. Important for turning off notifications.
+      input-schema:
+        type: object
+        properties:
+          uuid:
+            type: string
+            description: Identifier of the User to perform action with.
+        required:
+          - uuid
+    - id: GET /api/reporting/conversations.json
+      title: List Conversations
+      read-only: true
+      description: |
+        This will list all conversations in the group (department). You can set other parameters to filter the
+        response. By default, this call responds conversations associated with contacts that are archived and/or
+        blocked. This is different from the other APIs, so make sure to adjust your parameters as desired.
+    - id: GET /api/reporting/conversation/{uuid}/posts.json
+      title: List Posts for a Conversation
+      read-only: true
+      description: |
+        This will list all posts for the specified conversation. You can set other parameters to filter the response.
+        By default, this call responds conversations associated with contacts that are archived and/or blocked. This
+        is different from the other APIs, so make sure to adjust your parameters as desired.
+      input-schema:
+        type: object
+        properties:
+          uuid:
+            type: string
+            description: Identifier of the conversation of which to get the posts.
+        required:
+          - uuid
+  x-operations-source: https://reference.textline.com/source.json
