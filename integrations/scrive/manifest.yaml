@@ -1,0 +1,537 @@
+vendor:
+  name: scrive
+  description: Scrive, an electronic signing and e-ID service.
+
+provider:
+  name: scrive
+  auth-type: oauth2
+  description: |
+    The Scrive eSign API on scrive.com, authenticated with an OAuth 2.0 access token from the authorization-code flow.
+    The customer registers an OAuth2 client with Scrive. Alpha: written from the vendor's public docs, not yet checked
+    against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://scrive.com/api/v2
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      access-token:
+        type: string
+        title: Access token
+        description: Written by the authorization flow, never typed. The relay presents it on every call.
+        x-sealed: true
+        x-scope: edge
+        x-source: oauth
+      refresh-token:
+        type: string
+        title: Refresh token
+        description: 'Broker scope: never compiled into a bundle. Used only to renew the access token.'
+        x-sealed: true
+        x-scope: broker
+        x-source: oauth
+      expires-at:
+        type: integer
+        title: Access token expiry
+        description: 'UNIX seconds. Not secret: the relay reads it to decide when to renew.'
+        x-sealed: false
+        x-scope: edge
+        x-source: oauth
+  filters:
+    - type: set
+      in: header
+      name: authorization
+      value: Bearer ${ref.access-token}
+  authorization-url: https://oauth2.scrive.com/oauth2/auth
+  token-url: https://oauth2.scrive.com/oauth2/token
+  token-auth-method: client_secret_post
+  default-scopes:
+    - full
+    - offline_access
+  docs: https://apidocs.scrive.com
+  x-categories:
+    - legal
+  x-maturity: alpha
+  scopes:
+    - id: system.read
+      title: Read system status
+      description: Read-only operations on system status.
+      operations:
+        - GET /monitor/status
+    - id: documents.write
+      title: Change documents
+      description: Create, change and delete operations on documents.
+      operations:
+        - POST /documents/new
+        - POST /documents/newfromtemplate/{document_id}
+        - POST /documents/{document_id}/clone
+        - POST /documents/{document_id}/update
+        - POST /documents/{document_id}/setfile
+        - POST /documents/{document_id}/appendfile
+        - POST /documents/{document_id}/removepages
+        - POST /documents/{document_id}/trash
+        - POST /documents/{document_id}/delete
+        - POST /documents/{document_id}/tags/update
+    - id: signing.write
+      title: Run the signing process
+      description: Create, change and delete operations on the signing process.
+      operations:
+        - POST /documents/{document_id}/start
+        - POST /documents/{document_id}/callback
+        - POST /documents/{document_id}/remind
+        - POST /documents/{document_id}/prolong
+        - POST /documents/{document_id}/cancel
+        - POST /documents/{document_id}/forward
+        - POST /documents/{document_id}/setautoreminder
+        - POST /documents/{document_id}/restart
+        - POST /documents/{document_id}/{signatory_id}/resend
+        - POST /documents/{document_id}/{signatory_id}/changeemailandmobile
+        - POST /documents/{document_id}/bulk_send/start
+    - id: documents.read
+      title: Read documents
+      description: Read-only operations on documents.
+      operations:
+        - GET /documents/{document_id}/canbestarted
+        - GET /documents/validation_errors
+        - GET /documents/{document_id}/get
+        - GET /documents/{short_document_id}/getbyshortid
+        - GET /documents/{document_id}/{signatory_id}/signingdata
+        - GET /documents/list
+        - GET /documents/{document_id}/files/main/{filename}
+        - GET /documents/{document_id}/files/zip/{filename}
+        - GET /documents/{document_id}/history
+    - id: attachments.read
+      title: Read attachments
+      description: Read-only operations on attachments.
+      operations:
+        - GET /attachments/list
+        - GET /attachments/{attachment_id}/download/{filename}
+    - id: account.read
+      title: Read account data
+      description: Read-only operations on account data.
+      operations:
+        - GET /usertags
+        - GET /usagestats/days
+        - GET /usagestats/months
+        - GET /usergroups/list
+        - GET /usergroups/{user_group_id}
+        - GET /usergroups/{user_group_id}/users
+        - GET /folders/{folder_id}
+        - GET /folders/{folder_id}/list
+  operations:
+    - id: GET /monitor/status
+      title: Get the system status
+      read-only: true
+      description: Check whether the Scrive service is up.
+    - id: POST /documents/new
+      title: Create a document
+      read-only: false
+      description: Create a new draft document.
+    - id: POST /documents/newfromtemplate/{document_id}
+      title: Create a document from a template
+      read-only: false
+      description: Create a new draft document from an existing template.
+      input-schema:
+        type: object
+        properties:
+          document_id:
+            type: string
+        required:
+          - document_id
+    - id: POST /documents/{document_id}/clone
+      title: Clone a document
+      read-only: false
+      description: Create a copy of a document as a new draft.
+      input-schema:
+        type: object
+        properties:
+          document_id:
+            type: string
+        required:
+          - document_id
+    - id: POST /documents/{document_id}/update
+      title: Update a document
+      read-only: false
+      description: Change the settings and parties of a draft document.
+      input-schema:
+        type: object
+        properties:
+          document_id:
+            type: string
+        required:
+          - document_id
+    - id: POST /documents/{document_id}/setfile
+      title: Set the main file
+      read-only: false
+      description: Set or replace the main PDF file of a draft document.
+      input-schema:
+        type: object
+        properties:
+          document_id:
+            type: string
+        required:
+          - document_id
+    - id: POST /documents/{document_id}/appendfile
+      title: Append a PDF file
+      read-only: false
+      description: Append another PDF file to the main file of a draft document.
+      input-schema:
+        type: object
+        properties:
+          document_id:
+            type: string
+        required:
+          - document_id
+    - id: POST /documents/{document_id}/removepages
+      title: Remove pages
+      read-only: false
+      description: Remove pages from the main file of a draft document.
+      input-schema:
+        type: object
+        properties:
+          document_id:
+            type: string
+        required:
+          - document_id
+    - id: POST /documents/{document_id}/start
+      title: Start the signing process
+      read-only: false
+      description: Send a prepared document to its signatories.
+      input-schema:
+        type: object
+        properties:
+          document_id:
+            type: string
+        required:
+          - document_id
+    - id: GET /documents/{document_id}/canbestarted
+      title: Check that signing can start
+      read-only: true
+      description: Check whether a draft document is ready to be started.
+      input-schema:
+        type: object
+        properties:
+          document_id:
+            type: string
+        required:
+          - document_id
+    - id: GET /documents/validation_errors
+      title: List validation error templates
+      read-only: true
+      description: List the error templates that document validation can return.
+    - id: GET /documents/{document_id}/get
+      title: Get a document
+      read-only: true
+      description: Fetch a document with its parties, status and settings.
+      input-schema:
+        type: object
+        properties:
+          document_id:
+            type: string
+        required:
+          - document_id
+    - id: GET /documents/{short_document_id}/getbyshortid
+      title: Get a document by short id
+      read-only: true
+      description: Fetch a document using its short id.
+      input-schema:
+        type: object
+        properties:
+          short_document_id:
+            type: string
+        required:
+          - short_document_id
+    - id: GET /documents/{document_id}/{signatory_id}/signingdata
+      title: Get signing data
+      read-only: true
+      description: Fetch the signing data of one signatory of a document.
+      input-schema:
+        type: object
+        properties:
+          document_id:
+            type: string
+          signatory_id:
+            type: string
+        required:
+          - document_id
+          - signatory_id
+    - id: GET /documents/list
+      title: List documents
+      read-only: true
+      description: List documents visible to the authorized user.
+    - id: GET /documents/{document_id}/files/main/{filename}
+      title: Get the main file
+      read-only: true
+      description: Download the main file of a document.
+      input-schema:
+        type: object
+        properties:
+          document_id:
+            type: string
+          filename:
+            type: string
+        required:
+          - document_id
+          - filename
+    - id: GET /documents/{document_id}/files/zip/{filename}
+      title: Get all files as a ZIP
+      read-only: true
+      description: Download all files of a document as one ZIP archive.
+      input-schema:
+        type: object
+        properties:
+          document_id:
+            type: string
+          filename:
+            type: string
+        required:
+          - document_id
+          - filename
+    - id: GET /documents/{document_id}/history
+      title: Get the document history
+      read-only: true
+      description: Fetch the event history of a document.
+      input-schema:
+        type: object
+        properties:
+          document_id:
+            type: string
+        required:
+          - document_id
+    - id: POST /documents/{document_id}/callback
+      title: Trigger an API callback
+      read-only: false
+      description: Ask Scrive to call the document's callback address again.
+      input-schema:
+        type: object
+        properties:
+          document_id:
+            type: string
+        required:
+          - document_id
+    - id: POST /documents/{document_id}/remind
+      title: Remind signatories
+      read-only: false
+      description: Send reminders to signatories who have not signed yet.
+      input-schema:
+        type: object
+        properties:
+          document_id:
+            type: string
+        required:
+          - document_id
+    - id: POST /documents/{document_id}/prolong
+      title: Prolong a document
+      read-only: false
+      description: Extend the time limit of a pending document.
+      input-schema:
+        type: object
+        properties:
+          document_id:
+            type: string
+        required:
+          - document_id
+    - id: POST /documents/{document_id}/cancel
+      title: Cancel a document
+      read-only: false
+      description: Cancel a pending document.
+      input-schema:
+        type: object
+        properties:
+          document_id:
+            type: string
+        required:
+          - document_id
+    - id: POST /documents/{document_id}/trash
+      title: Move a document to trash
+      read-only: false
+      description: Move one document to the trash.
+      input-schema:
+        type: object
+        properties:
+          document_id:
+            type: string
+        required:
+          - document_id
+    - id: POST /documents/{document_id}/delete
+      title: Delete a document
+      read-only: false
+      description: Delete one document that is already in the trash.
+      input-schema:
+        type: object
+        properties:
+          document_id:
+            type: string
+        required:
+          - document_id
+    - id: POST /documents/{document_id}/forward
+      title: Forward a document
+      read-only: false
+      description: Send a signed document to another email address.
+      input-schema:
+        type: object
+        properties:
+          document_id:
+            type: string
+        required:
+          - document_id
+    - id: POST /documents/{document_id}/setautoreminder
+      title: Set an auto-reminder
+      read-only: false
+      description: Set the number of days after which signatories are reminded.
+      input-schema:
+        type: object
+        properties:
+          document_id:
+            type: string
+        required:
+          - document_id
+    - id: POST /documents/{document_id}/restart
+      title: Restart a document
+      read-only: false
+      description: Restart a document that was canceled, rejected or timed out.
+      input-schema:
+        type: object
+        properties:
+          document_id:
+            type: string
+        required:
+          - document_id
+    - id: POST /documents/{document_id}/tags/update
+      title: Update document tags
+      read-only: false
+      description: Change the tags of a document.
+      input-schema:
+        type: object
+        properties:
+          document_id:
+            type: string
+        required:
+          - document_id
+    - id: POST /documents/{document_id}/{signatory_id}/resend
+      title: Resend a signed document
+      read-only: false
+      description: Resend the signed document to one signatory.
+      input-schema:
+        type: object
+        properties:
+          document_id:
+            type: string
+          signatory_id:
+            type: string
+        required:
+          - document_id
+          - signatory_id
+    - id: POST /documents/{document_id}/{signatory_id}/changeemailandmobile
+      title: Change signatory contact details
+      read-only: false
+      description: Change the email address and mobile number of a signatory.
+      input-schema:
+        type: object
+        properties:
+          document_id:
+            type: string
+          signatory_id:
+            type: string
+        required:
+          - document_id
+          - signatory_id
+    - id: POST /documents/{document_id}/bulk_send/start
+      title: Start a bulk send
+      read-only: false
+      description: Start the signing process for a template using bulk send parameters.
+      input-schema:
+        type: object
+        properties:
+          document_id:
+            type: string
+        required:
+          - document_id
+    - id: GET /attachments/list
+      title: List attachments
+      read-only: true
+      description: List the attachments of the authorized user.
+    - id: GET /attachments/{attachment_id}/download/{filename}
+      title: Download an attachment
+      read-only: true
+      description: Download one attachment file.
+      input-schema:
+        type: object
+        properties:
+          attachment_id:
+            type: string
+          filename:
+            type: string
+        required:
+          - attachment_id
+          - filename
+    - id: GET /usertags
+      title: Get user tags
+      read-only: true
+      description: Fetch the tags set on the authorized user.
+    - id: GET /usagestats/days
+      title: Get usage stats by day
+      read-only: true
+      description: Fetch daily usage statistics.
+    - id: GET /usagestats/months
+      title: Get usage stats by month
+      read-only: true
+      description: Fetch monthly usage statistics.
+    - id: GET /usergroups/list
+      title: List user groups
+      read-only: true
+      description: List short information about user groups.
+    - id: GET /usergroups/{user_group_id}
+      title: Get a user group
+      read-only: true
+      description: Fetch one user group.
+      input-schema:
+        type: object
+        properties:
+          user_group_id:
+            type: string
+        required:
+          - user_group_id
+    - id: GET /usergroups/{user_group_id}/users
+      title: List users in a user group
+      read-only: true
+      description: List the users that belong to a user group.
+      input-schema:
+        type: object
+        properties:
+          user_group_id:
+            type: string
+        required:
+          - user_group_id
+    - id: GET /folders/{folder_id}
+      title: Get a folder
+      read-only: true
+      description: Fetch one folder.
+      input-schema:
+        type: object
+        properties:
+          folder_id:
+            type: string
+        required:
+          - folder_id
+    - id: GET /folders/{folder_id}/list
+      title: List documents in a folder
+      read-only: true
+      description: List the documents stored in a folder.
+      input-schema:
+        type: object
+        properties:
+          folder_id:
+            type: string
+        required:
+          - folder_id
+  x-operations-source: https://apidocs.scrive.com
