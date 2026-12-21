@@ -1,0 +1,878 @@
+vendor:
+  name: opsgenie
+  description: 'Opsgenie. Category: ticketing, communication.'
+
+provider:
+  name: opsgenie
+  auth-type: api-key
+  description: |
+    The Opsgenie API for alerts, incidents, schedules and teams, authenticated with an API key. Only the
+    US instance is covered. Alpha: written from the vendor's public docs, not yet checked against the
+    live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.opsgenie.com
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API key
+        description: API key of your Opsgenie account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: authorization
+      value: GenieKey ${ref.api-key}
+  docs: https://docs.opsgenie.com/docs/api-overview
+  x-categories:
+    - ticketing
+    - communication
+  x-maturity: alpha
+  scopes:
+    - id: alerts.read
+      title: Read alerts
+      description: Read-only operations on alerts.
+      operations:
+        - GET /v2/alerts
+        - GET /v2/alerts/count
+        - GET /v2/alerts/{identifier}
+        - GET /v2/alerts/requests/{requestId}
+    - id: alerts.write
+      title: Change alerts
+      description: Create, change and delete operations on alerts.
+      operations:
+        - POST /v2/alerts
+        - DELETE /v2/alerts/{identifier}
+        - POST /v2/alerts/{identifier}/acknowledge
+        - POST /v2/alerts/{identifier}/unacknowledge
+        - POST /v2/alerts/{identifier}/close
+        - POST /v2/alerts/{identifier}/notes
+        - POST /v2/alerts/{identifier}/snooze
+        - POST /v2/alerts/{identifier}/assign
+        - POST /v2/alerts/{identifier}/tags
+    - id: incidents.read
+      title: Read incidents
+      description: Read-only operations on incidents.
+      operations:
+        - GET /v1/incidents
+        - GET /v1/incidents/{identifier}
+        - GET /v1/incidents/{identifier}/logs
+        - GET /v1/incidents/{identifier}/notes
+    - id: incidents.write
+      title: Change incidents
+      description: Create, change and delete operations on incidents.
+      operations:
+        - POST /v1/incidents/create
+        - POST /v1/incidents/{identifier}/close
+        - POST /v1/incidents/{identifier}/resolve
+        - POST /v1/incidents/{identifier}/reopen
+        - POST /v1/incidents/{identifier}/notes
+    - id: schedules.read
+      title: Read schedules
+      description: Read-only operations on schedules.
+      operations:
+        - GET /v2/schedules
+        - GET /v2/schedules/{identifier}
+        - GET /v2/schedules/{identifier}/timeline
+        - GET /v2/schedules/{scheduleIdentifier}/on-calls
+        - GET /v2/schedules/{scheduleIdentifier}/next-on-calls
+    - id: schedules.write
+      title: Change schedules
+      description: Create, change and delete operations on schedules.
+      operations:
+        - DELETE /v2/schedules/{identifier}
+    - id: teams.read
+      title: Read teams
+      description: Read-only operations on teams.
+      operations:
+        - GET /v2/teams
+        - GET /v2/teams/{identifier}
+        - GET /v2/teams/{identifier}/logs
+    - id: teams.write
+      title: Change teams
+      description: Create, change and delete operations on teams.
+      operations:
+        - POST /v2/teams
+        - DELETE /v2/teams/{identifier}
+    - id: users.read
+      title: Read users
+      description: Read-only operations on users.
+      operations:
+        - GET /v2/users
+        - GET /v2/users/{identifier}
+        - GET /v2/users/{identifier}/teams
+        - GET /v2/users/{identifier}/escalations
+        - GET /v2/users/{identifier}/schedules
+    - id: escalations.read
+      title: Read escalations
+      description: Read-only operations on escalations.
+      operations:
+        - GET /v2/escalations
+        - GET /v2/escalations/{identifier}
+    - id: heartbeats.read
+      title: Read heartbeats
+      description: Read-only operations on heartbeats.
+      operations:
+        - GET /v2/heartbeats
+        - GET /v2/heartbeats/{heartbeatName}
+    - id: heartbeats.write
+      title: Change heartbeats
+      description: Create, change and delete operations on heartbeats.
+      operations:
+        - POST /v2/heartbeats/{heartbeatName}/enable
+        - POST /v2/heartbeats/{heartbeatName}/disable
+        - POST /v2/heartbeats/{heartbeatName}/ping
+  operations:
+    - id: GET /v2/alerts
+      title: List alerts
+      read-only: true
+      description: Lists alerts, optionally filtered by a search query and paged.
+      input-schema:
+        type: object
+        properties:
+          query:
+            type: string
+          offset:
+            type: integer
+          limit:
+            type: integer
+          sort:
+            type: string
+          order:
+            type: string
+            enum:
+              - asc
+              - desc
+    - id: GET /v2/alerts/count
+      title: Count alerts
+      read-only: true
+      description: Returns how many alerts match a search query.
+      input-schema:
+        type: object
+        properties:
+          query:
+            type: string
+    - id: GET /v2/alerts/{identifier}
+      title: Get an alert
+      read-only: true
+      description: Fetches one alert by id, tiny id or alias.
+      input-schema:
+        type: object
+        properties:
+          identifier:
+            type: string
+          identifierType:
+            type: string
+            enum:
+              - id
+              - tiny
+              - alias
+            description: How the identifier is interpreted.
+        required:
+          - identifier
+    - id: GET /v2/alerts/requests/{requestId}
+      title: Get alert request status
+      read-only: true
+      description: Checks the outcome of an asynchronous alert request.
+      input-schema:
+        type: object
+        properties:
+          requestId:
+            type: string
+        required:
+          - requestId
+    - id: POST /v2/alerts
+      title: Create an alert
+      read-only: false
+      description: Creates a new alert. The request is processed asynchronously.
+      input-schema:
+        type: object
+        properties:
+          message:
+            type: string
+          alias:
+            type: string
+          description:
+            type: string
+          priority:
+            type: string
+            enum:
+              - P1
+              - P2
+              - P3
+              - P4
+              - P5
+          tags:
+            type: array
+            items:
+              type: string
+        required:
+          - message
+    - id: DELETE /v2/alerts/{identifier}
+      title: Delete an alert
+      read-only: false
+      description: Deletes an alert. The request is processed asynchronously.
+      input-schema:
+        type: object
+        properties:
+          identifier:
+            type: string
+          identifierType:
+            type: string
+            enum:
+              - id
+              - tiny
+              - alias
+            description: How the identifier is interpreted.
+        required:
+          - identifier
+    - id: POST /v2/alerts/{identifier}/acknowledge
+      title: Acknowledge an alert
+      read-only: false
+      description: Marks an alert as acknowledged.
+      input-schema:
+        type: object
+        properties:
+          identifier:
+            type: string
+          identifierType:
+            type: string
+            enum:
+              - id
+              - tiny
+              - alias
+            description: How the identifier is interpreted.
+          note:
+            type: string
+        required:
+          - identifier
+    - id: POST /v2/alerts/{identifier}/unacknowledge
+      title: Unacknowledge an alert
+      read-only: false
+      description: Removes the acknowledged state from an alert.
+      input-schema:
+        type: object
+        properties:
+          identifier:
+            type: string
+          identifierType:
+            type: string
+            enum:
+              - id
+              - tiny
+              - alias
+            description: How the identifier is interpreted.
+          note:
+            type: string
+        required:
+          - identifier
+    - id: POST /v2/alerts/{identifier}/close
+      title: Close an alert
+      read-only: false
+      description: Closes an alert.
+      input-schema:
+        type: object
+        properties:
+          identifier:
+            type: string
+          identifierType:
+            type: string
+            enum:
+              - id
+              - tiny
+              - alias
+            description: How the identifier is interpreted.
+          note:
+            type: string
+        required:
+          - identifier
+    - id: POST /v2/alerts/{identifier}/notes
+      title: Add a note to an alert
+      read-only: false
+      description: Adds a note to an alert.
+      input-schema:
+        type: object
+        properties:
+          identifier:
+            type: string
+          identifierType:
+            type: string
+            enum:
+              - id
+              - tiny
+              - alias
+            description: How the identifier is interpreted.
+          note:
+            type: string
+        required:
+          - identifier
+          - note
+    - id: POST /v2/alerts/{identifier}/snooze
+      title: Snooze an alert
+      read-only: false
+      description: Snoozes an alert until the given time.
+      input-schema:
+        type: object
+        properties:
+          identifier:
+            type: string
+          identifierType:
+            type: string
+            enum:
+              - id
+              - tiny
+              - alias
+            description: How the identifier is interpreted.
+          endTime:
+            type: string
+            description: End of the snooze period, ISO 8601.
+        required:
+          - identifier
+          - endTime
+    - id: POST /v2/alerts/{identifier}/assign
+      title: Assign an alert
+      read-only: false
+      description: Sets the owner of an alert.
+      input-schema:
+        type: object
+        properties:
+          identifier:
+            type: string
+          identifierType:
+            type: string
+            enum:
+              - id
+              - tiny
+              - alias
+            description: How the identifier is interpreted.
+          owner:
+            type: object
+        required:
+          - identifier
+          - owner
+    - id: POST /v2/alerts/{identifier}/tags
+      title: Add tags to an alert
+      read-only: false
+      description: Adds tags to an alert.
+      input-schema:
+        type: object
+        properties:
+          identifier:
+            type: string
+          identifierType:
+            type: string
+            enum:
+              - id
+              - tiny
+              - alias
+            description: How the identifier is interpreted.
+          tags:
+            type: array
+            items:
+              type: string
+        required:
+          - identifier
+          - tags
+    - id: GET /v1/incidents
+      title: List incidents
+      read-only: true
+      description: Lists incidents, optionally filtered by a search query and paged.
+      input-schema:
+        type: object
+        properties:
+          query:
+            type: string
+          offset:
+            type: integer
+          limit:
+            type: integer
+          sort:
+            type: string
+          order:
+            type: string
+            enum:
+              - asc
+              - desc
+    - id: GET /v1/incidents/{identifier}
+      title: Get an incident
+      read-only: true
+      description: Fetches one incident by id or tiny id.
+      input-schema:
+        type: object
+        properties:
+          identifier:
+            type: string
+          identifierType:
+            type: string
+            enum:
+              - id
+              - tiny
+        required:
+          - identifier
+    - id: GET /v1/incidents/{identifier}/logs
+      title: List incident logs
+      read-only: true
+      description: Lists the log entries of an incident.
+      input-schema:
+        type: object
+        properties:
+          identifier:
+            type: string
+          offset:
+            type: string
+          limit:
+            type: integer
+          order:
+            type: string
+            enum:
+              - asc
+              - desc
+        required:
+          - identifier
+    - id: GET /v1/incidents/{identifier}/notes
+      title: List incident notes
+      read-only: true
+      description: Lists the notes added to an incident.
+      input-schema:
+        type: object
+        properties:
+          identifier:
+            type: string
+          offset:
+            type: string
+          limit:
+            type: integer
+          order:
+            type: string
+            enum:
+              - asc
+              - desc
+        required:
+          - identifier
+    - id: POST /v1/incidents/create
+      title: Create an incident
+      read-only: false
+      description: Creates a new incident. The request is processed asynchronously.
+      input-schema:
+        type: object
+        properties:
+          message:
+            type: string
+          description:
+            type: string
+          priority:
+            type: string
+            enum:
+              - P1
+              - P2
+              - P3
+              - P4
+              - P5
+          tags:
+            type: array
+            items:
+              type: string
+        required:
+          - message
+    - id: POST /v1/incidents/{identifier}/close
+      title: Close an incident
+      read-only: false
+      description: Closes an incident.
+      input-schema:
+        type: object
+        properties:
+          identifier:
+            type: string
+          note:
+            type: string
+        required:
+          - identifier
+    - id: POST /v1/incidents/{identifier}/resolve
+      title: Resolve an incident
+      read-only: false
+      description: Marks an incident as resolved.
+      input-schema:
+        type: object
+        properties:
+          identifier:
+            type: string
+          note:
+            type: string
+        required:
+          - identifier
+    - id: POST /v1/incidents/{identifier}/reopen
+      title: Reopen an incident
+      read-only: false
+      description: Reopens a closed incident.
+      input-schema:
+        type: object
+        properties:
+          identifier:
+            type: string
+          note:
+            type: string
+        required:
+          - identifier
+    - id: POST /v1/incidents/{identifier}/notes
+      title: Add a note to an incident
+      read-only: false
+      description: Adds a note to an incident.
+      input-schema:
+        type: object
+        properties:
+          identifier:
+            type: string
+          note:
+            type: string
+        required:
+          - identifier
+          - note
+    - id: GET /v2/schedules
+      title: List schedules
+      read-only: true
+      description: Lists on-call schedules.
+      input-schema:
+        type: object
+        properties:
+          expand:
+            type: string
+            enum:
+              - rotation
+    - id: GET /v2/schedules/{identifier}
+      title: Get a schedule
+      read-only: true
+      description: Fetches one schedule by id or name.
+      input-schema:
+        type: object
+        properties:
+          identifier:
+            type: string
+          identifierType:
+            type: string
+            enum:
+              - id
+              - name
+            description: How the identifier is interpreted.
+        required:
+          - identifier
+    - id: GET /v2/schedules/{identifier}/timeline
+      title: Get a schedule timeline
+      read-only: true
+      description: Returns the timeline of a schedule for a chosen period.
+      input-schema:
+        type: object
+        properties:
+          identifier:
+            type: string
+          identifierType:
+            type: string
+            enum:
+              - id
+              - name
+            description: How the identifier is interpreted.
+          interval:
+            type: integer
+          intervalUnit:
+            type: string
+            enum:
+              - days
+              - weeks
+              - months
+          date:
+            type: string
+        required:
+          - identifier
+    - id: GET /v2/schedules/{scheduleIdentifier}/on-calls
+      title: Get who is on call
+      read-only: true
+      description: Returns the participants currently on call for a schedule.
+      input-schema:
+        type: object
+        properties:
+          scheduleIdentifier:
+            type: string
+          scheduleIdentifierType:
+            type: string
+            enum:
+              - id
+              - name
+            description: How the identifier is interpreted.
+          flat:
+            type: boolean
+          date:
+            type: string
+        required:
+          - scheduleIdentifier
+    - id: GET /v2/schedules/{scheduleIdentifier}/next-on-calls
+      title: Get who is on call next
+      read-only: true
+      description: Returns the participants who go on call next for a schedule.
+      input-schema:
+        type: object
+        properties:
+          scheduleIdentifier:
+            type: string
+          scheduleIdentifierType:
+            type: string
+            enum:
+              - id
+              - name
+            description: How the identifier is interpreted.
+          flat:
+            type: boolean
+          date:
+            type: string
+        required:
+          - scheduleIdentifier
+    - id: DELETE /v2/schedules/{identifier}
+      title: Delete a schedule
+      read-only: false
+      description: Deletes an on-call schedule.
+      input-schema:
+        type: object
+        properties:
+          identifier:
+            type: string
+          identifierType:
+            type: string
+            enum:
+              - id
+              - name
+            description: How the identifier is interpreted.
+        required:
+          - identifier
+    - id: GET /v2/teams
+      title: List teams
+      read-only: true
+      description: Lists all teams.
+    - id: GET /v2/teams/{identifier}
+      title: Get a team
+      read-only: true
+      description: Fetches one team by id or name.
+      input-schema:
+        type: object
+        properties:
+          identifier:
+            type: string
+          identifierType:
+            type: string
+            enum:
+              - id
+              - name
+            description: How the identifier is interpreted.
+        required:
+          - identifier
+    - id: GET /v2/teams/{identifier}/logs
+      title: List team logs
+      read-only: true
+      description: Lists the log entries of a team.
+      input-schema:
+        type: object
+        properties:
+          identifier:
+            type: string
+          identifierType:
+            type: string
+            enum:
+              - id
+              - name
+            description: How the identifier is interpreted.
+          limit:
+            type: integer
+          order:
+            type: string
+            enum:
+              - asc
+              - desc
+          offset:
+            type: string
+        required:
+          - identifier
+    - id: POST /v2/teams
+      title: Create a team
+      read-only: false
+      description: Creates a team.
+      input-schema:
+        type: object
+        properties:
+          name:
+            type: string
+          description:
+            type: string
+        required:
+          - name
+    - id: DELETE /v2/teams/{identifier}
+      title: Delete a team
+      read-only: false
+      description: Deletes a team.
+      input-schema:
+        type: object
+        properties:
+          identifier:
+            type: string
+          identifierType:
+            type: string
+            enum:
+              - id
+              - name
+            description: How the identifier is interpreted.
+        required:
+          - identifier
+    - id: GET /v2/users
+      title: List users
+      read-only: true
+      description: Lists users of the account.
+      input-schema:
+        type: object
+        properties:
+          limit:
+            type: integer
+          offset:
+            type: integer
+          sort:
+            type: string
+            enum:
+              - username
+              - fullName
+              - createdAt
+          order:
+            type: string
+            enum:
+              - asc
+              - desc
+          query:
+            type: string
+    - id: GET /v2/users/{identifier}
+      title: Get a user
+      read-only: true
+      description: Fetches one user by id or username.
+      input-schema:
+        type: object
+        properties:
+          identifier:
+            type: string
+          expand:
+            type: string
+            enum:
+              - contact
+        required:
+          - identifier
+    - id: GET /v2/users/{identifier}/teams
+      title: List a user's teams
+      read-only: true
+      description: Lists the teams a user belongs to.
+      input-schema:
+        type: object
+        properties:
+          identifier:
+            type: string
+        required:
+          - identifier
+    - id: GET /v2/users/{identifier}/escalations
+      title: List a user's escalations
+      read-only: true
+      description: Lists the escalations a user is part of.
+      input-schema:
+        type: object
+        properties:
+          identifier:
+            type: string
+        required:
+          - identifier
+    - id: GET /v2/users/{identifier}/schedules
+      title: List a user's schedules
+      read-only: true
+      description: Lists the schedules a user takes part in.
+      input-schema:
+        type: object
+        properties:
+          identifier:
+            type: string
+        required:
+          - identifier
+    - id: GET /v2/escalations
+      title: List escalations
+      read-only: true
+      description: Lists escalation policies.
+    - id: GET /v2/escalations/{identifier}
+      title: Get an escalation
+      read-only: true
+      description: Fetches one escalation by id or name.
+      input-schema:
+        type: object
+        properties:
+          identifier:
+            type: string
+          identifierType:
+            type: string
+            enum:
+              - id
+              - name
+            description: How the identifier is interpreted.
+        required:
+          - identifier
+    - id: GET /v2/heartbeats
+      title: List heartbeats
+      read-only: true
+      description: Lists heartbeat monitors.
+    - id: GET /v2/heartbeats/{heartbeatName}
+      title: Get a heartbeat
+      read-only: true
+      description: Fetches one heartbeat monitor by name.
+      input-schema:
+        type: object
+        properties:
+          heartbeatName:
+            type: string
+        required:
+          - heartbeatName
+    - id: POST /v2/heartbeats/{heartbeatName}/enable
+      title: Enable a heartbeat
+      read-only: false
+      description: Turns a heartbeat monitor on.
+      input-schema:
+        type: object
+        properties:
+          heartbeatName:
+            type: string
+        required:
+          - heartbeatName
+    - id: POST /v2/heartbeats/{heartbeatName}/disable
+      title: Disable a heartbeat
+      read-only: false
+      description: Turns a heartbeat monitor off.
+      input-schema:
+        type: object
+        properties:
+          heartbeatName:
+            type: string
+        required:
+          - heartbeatName
+    - id: POST /v2/heartbeats/{heartbeatName}/ping
+      title: Ping a heartbeat
+      read-only: false
+      description: Sends a heartbeat ping so the monitor stays healthy.
+      input-schema:
+        type: object
+        properties:
+          heartbeatName:
+            type: string
+        required:
+          - heartbeatName
+  x-operations-source: https://docs.opsgenie.com/docs/alert-api
