@@ -1,0 +1,534 @@
+vendor:
+  name: sparkpost
+  description: SparkPost email delivery.
+
+provider:
+  name: sparkpost-api-key
+  auth-type: api-key
+  description: |
+    The SparkPost API for the US region, authenticated with an API key sent in the Authorization header. EU
+    accounts use a different host and are not covered. Alpha: written from the vendor's public docs, not yet
+    checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.sparkpost.com/api/v1
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API key
+        description: API key of your SparkPost account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: authorization
+      value: ${ref.api-key}
+  docs: https://developers.sparkpost.com/api/
+  x-categories:
+    - marketing
+    - communication
+  x-maturity: alpha
+  scopes:
+    - id: transmissions.write
+      title: Change transmissions
+      description: Create, change and delete operations on transmissions.
+      operations:
+        - POST /transmissions
+        - DELETE /transmissions
+    - id: templates.read
+      title: Read templates
+      description: Read-only operations on templates.
+      operations:
+        - GET /templates
+        - GET /templates/{id}
+    - id: templates.write
+      title: Change templates
+      description: Create, change and delete operations on templates.
+      operations:
+        - POST /templates
+        - PUT /templates/{id}
+        - DELETE /templates/{id}
+        - POST /templates/{id}/preview
+    - id: utils.write
+      title: Change utils
+      description: Create, change and delete operations on utils.
+      operations:
+        - POST /utils/content-previewer
+    - id: suppression-list.read
+      title: Read suppression list
+      description: Read-only operations on suppression list.
+      operations:
+        - GET /suppression-list
+        - GET /suppression-list/summary
+        - GET /suppression-list/{recipient}
+    - id: suppression-list.write
+      title: Change suppression list
+      description: Create, change and delete operations on suppression list.
+      operations:
+        - PUT /suppression-list
+        - PUT /suppression-list/{recipient}
+        - DELETE /suppression-list/{recipient}
+    - id: recipient-lists.read
+      title: Read recipient lists
+      description: Read-only operations on recipient lists.
+      operations:
+        - GET /recipient-lists
+        - GET /recipient-lists/{id}
+    - id: recipient-lists.write
+      title: Change recipient lists
+      description: Create, change and delete operations on recipient lists.
+      operations:
+        - POST /recipient-lists
+        - PUT /recipient-lists/{id}
+        - DELETE /recipient-lists/{id}
+    - id: sending-domains.read
+      title: Read sending domains
+      description: Read-only operations on sending domains.
+      operations:
+        - GET /sending-domains
+        - GET /sending-domains/{domain}
+    - id: sending-domains.write
+      title: Change sending domains
+      description: Create, change and delete operations on sending domains.
+      operations:
+        - POST /sending-domains
+        - PUT /sending-domains/{domain}
+        - DELETE /sending-domains/{domain}
+        - POST /sending-domains/{domain}/verify
+    - id: metrics.read
+      title: Read metrics
+      description: Read-only operations on metrics.
+      operations:
+        - GET /metrics/deliverability
+        - GET /metrics/deliverability/time-series
+        - GET /metrics/deliverability/domain
+        - GET /metrics/deliverability/campaign
+        - GET /metrics/deliverability/template
+        - GET /metrics/deliverability/bounce-reason
+  operations:
+    - id: POST /transmissions
+      title: Send a transmission
+      read-only: false
+      description: Create a transmission that sends email with inline content, a stored template or a raw message to a list of recipients.
+    - id: DELETE /transmissions
+      title: Delete scheduled transmissions of a campaign
+      read-only: false
+      description: Remove all scheduled transmissions that belong to one campaign.
+      input-schema:
+        type: object
+        properties:
+          campaign_id:
+            type: string
+            description: Campaign to clear.
+        required:
+          - campaign_id
+    - id: GET /templates
+      title: List templates
+      read-only: true
+      description: List templates of the account, optionally only drafts or published versions.
+      input-schema:
+        type: object
+        properties:
+          draft:
+            type: string
+            description: true for drafts, false for published versions.
+          shared_with_subaccounts:
+            type: string
+            description: Filter by sharing with subaccounts.
+    - id: POST /templates
+      title: Create a template
+      read-only: false
+      description: Create a template as a draft.
+    - id: GET /templates/{id}
+      title: Get a template
+      read-only: true
+      description: Return the draft or the published version of a template.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Template id, case-sensitive.
+          draft:
+            type: string
+            description: true for the draft, false for the published version.
+        required:
+          - id
+    - id: PUT /templates/{id}
+      title: Update a template
+      read-only: false
+      description: Update the draft version of a template.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Template id, case-sensitive.
+          update_published:
+            type: string
+            description: true to overwrite the published version.
+        required:
+          - id
+    - id: DELETE /templates/{id}
+      title: Delete a template
+      read-only: false
+      description: Delete the draft and the published version of a template.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Template id, case-sensitive.
+        required:
+          - id
+    - id: POST /templates/{id}/preview
+      title: Preview a template
+      read-only: false
+      description: Fill a template with substitution data and return the result.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Template id, case-sensitive.
+          draft:
+            type: string
+            description: true to preview the draft.
+        required:
+          - id
+    - id: POST /utils/content-previewer
+      title: Preview inline content
+      read-only: false
+      description: Fill inline template content with substitution data without saving a template.
+    - id: GET /suppression-list
+      title: Search the suppression list
+      read-only: true
+      description: Search suppression entries with filters such as type, source, domain and date range.
+      input-schema:
+        type: object
+        properties:
+          to:
+            type: string
+            description: End of the date range.
+          from:
+            type: string
+            description: Start of the date range.
+          domain:
+            type: string
+            description: Recipient domain.
+          sources:
+            type: string
+            description: Comma-separated sources.
+          types:
+            type: string
+            description: Comma-separated types, for example transactional or non_transactional.
+          per_page:
+            type: string
+            description: Page size.
+          cursor:
+            type: string
+            description: Pagination cursor.
+    - id: PUT /suppression-list
+      title: Bulk add suppressions
+      read-only: false
+      description: Create or update many suppression entries in one call.
+    - id: GET /suppression-list/summary
+      title: Get suppression summary
+      read-only: true
+      description: Return the total number of suppressions and counts by source.
+    - id: GET /suppression-list/{recipient}
+      title: Get suppressions of a recipient
+      read-only: true
+      description: Return all suppression entries of one recipient address.
+      input-schema:
+        type: object
+        properties:
+          recipient:
+            type: string
+            description: Recipient address.
+          types:
+            type: string
+            description: Comma-separated types.
+        required:
+          - recipient
+    - id: PUT /suppression-list/{recipient}
+      title: Suppress a recipient
+      read-only: false
+      description: Create or update the suppression entry of one recipient.
+      input-schema:
+        type: object
+        properties:
+          recipient:
+            type: string
+            description: Recipient address.
+        required:
+          - recipient
+    - id: DELETE /suppression-list/{recipient}
+      title: Remove a suppression
+      read-only: false
+      description: Delete the suppression entries of one recipient.
+      input-schema:
+        type: object
+        properties:
+          recipient:
+            type: string
+            description: Recipient address.
+          list_id:
+            type: string
+            description: Suppression list id.
+        required:
+          - recipient
+    - id: GET /recipient-lists
+      title: List recipient lists
+      read-only: true
+      description: Return short records of all recipient lists, without recipients.
+    - id: POST /recipient-lists
+      title: Create a recipient list
+      read-only: false
+      description: Create a recipient list from a set of recipients.
+      input-schema:
+        type: object
+        properties:
+          num_rcpt_errors:
+            type: string
+            description: Maximum number of recipient errors to return.
+    - id: GET /recipient-lists/{id}
+      title: Get a recipient list
+      read-only: true
+      description: Return one recipient list, with its recipients when requested.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: List id, case-sensitive.
+          show_recipients:
+            type: string
+            description: true to include all recipients.
+        required:
+          - id
+    - id: PUT /recipient-lists/{id}
+      title: Update a recipient list
+      read-only: false
+      description: Change the name, description, attributes or recipients of a list. A recipients array replaces all recipients.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: List id, case-sensitive.
+          num_rcpt_errors:
+            type: string
+            description: Maximum number of recipient errors to return.
+        required:
+          - id
+    - id: DELETE /recipient-lists/{id}
+      title: Delete a recipient list
+      read-only: false
+      description: Delete a recipient list.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: List id, case-sensitive.
+        required:
+          - id
+    - id: GET /sending-domains
+      title: List sending domains
+      read-only: true
+      description: List the sending domains of the account, optionally filtered by verification status.
+      input-schema:
+        type: object
+        properties:
+          ownership_verified:
+            type: string
+            description: Filter by ownership verification.
+          dkim_status:
+            type: string
+            description: Filter by DKIM status.
+    - id: POST /sending-domains
+      title: Create a sending domain
+      read-only: false
+      description: Register a sending domain, optionally with a generated DKIM key pair.
+    - id: GET /sending-domains/{domain}
+      title: Get a sending domain
+      read-only: true
+      description: Return the full record of a sending domain.
+      input-schema:
+        type: object
+        properties:
+          domain:
+            type: string
+            description: Domain name.
+        required:
+          - domain
+    - id: PUT /sending-domains/{domain}
+      title: Update a sending domain
+      read-only: false
+      description: Change the tracking domain, DKIM settings, sharing or default bounce flag of a domain.
+      input-schema:
+        type: object
+        properties:
+          domain:
+            type: string
+            description: Domain name.
+        required:
+          - domain
+    - id: DELETE /sending-domains/{domain}
+      title: Delete a sending domain
+      read-only: false
+      description: Remove a sending domain.
+      input-schema:
+        type: object
+        properties:
+          domain:
+            type: string
+            description: Domain name.
+        required:
+          - domain
+    - id: POST /sending-domains/{domain}/verify
+      title: Verify a sending domain
+      read-only: false
+      description: Request verification of a domain by DKIM, CNAME or mailbox, or check a verification token.
+      input-schema:
+        type: object
+        properties:
+          domain:
+            type: string
+            description: Domain name.
+        required:
+          - domain
+    - id: GET /metrics/deliverability
+      title: Get deliverability summary
+      read-only: true
+      description: Return aggregate deliverability metrics for a time range.
+      input-schema:
+        type: object
+        properties:
+          from:
+            type: string
+            description: Start of the range.
+          to:
+            type: string
+            description: End of the range.
+          metrics:
+            type: string
+            description: Comma-separated metric names.
+        required:
+          - from
+          - metrics
+    - id: GET /metrics/deliverability/time-series
+      title: Get deliverability over time
+      read-only: true
+      description: Return deliverability metrics split by time interval.
+      input-schema:
+        type: object
+        properties:
+          from:
+            type: string
+            description: Start of the range.
+          to:
+            type: string
+            description: End of the range.
+          metrics:
+            type: string
+            description: Comma-separated metric names.
+          precision:
+            type: string
+            description: Interval size.
+        required:
+          - from
+          - metrics
+    - id: GET /metrics/deliverability/domain
+      title: Get metrics by recipient domain
+      read-only: true
+      description: Return deliverability metrics grouped by recipient domain.
+      input-schema:
+        type: object
+        properties:
+          from:
+            type: string
+            description: Start of the range.
+          to:
+            type: string
+            description: End of the range.
+          metrics:
+            type: string
+            description: Comma-separated metric names.
+        required:
+          - from
+          - metrics
+    - id: GET /metrics/deliverability/campaign
+      title: Get metrics by campaign
+      read-only: true
+      description: Return deliverability metrics grouped by campaign.
+      input-schema:
+        type: object
+        properties:
+          from:
+            type: string
+            description: Start of the range.
+          to:
+            type: string
+            description: End of the range.
+          metrics:
+            type: string
+            description: Comma-separated metric names.
+        required:
+          - from
+          - metrics
+    - id: GET /metrics/deliverability/template
+      title: Get metrics by template
+      read-only: true
+      description: Return deliverability metrics grouped by template.
+      input-schema:
+        type: object
+        properties:
+          from:
+            type: string
+            description: Start of the range.
+          to:
+            type: string
+            description: End of the range.
+          metrics:
+            type: string
+            description: Comma-separated metric names.
+        required:
+          - from
+          - metrics
+    - id: GET /metrics/deliverability/bounce-reason
+      title: Get bounces by reason
+      read-only: true
+      description: Return bounce metrics grouped by reason.
+      input-schema:
+        type: object
+        properties:
+          from:
+            type: string
+            description: Start of the range.
+          to:
+            type: string
+            description: End of the range.
+          metrics:
+            type: string
+            description: Comma-separated metric names.
+        required:
+          - from
+  x-operations-source: https://developers.sparkpost.com/api/
