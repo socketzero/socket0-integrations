@@ -11,7 +11,7 @@ from pathlib import Path
 
 import yaml
 
-from importers.nango.__main__ import hand_written, vendor_of
+from importers.nango.__main__ import hand_written, vendors_by_key
 from importers.nango.catalog import load_providers
 from importers.nango.categories import catalog_categories, with_categories
 from importers.nango.naming import slug
@@ -24,16 +24,17 @@ def main() -> int:
     parser.add_argument("--nango", type=Path, required=True)
     args = parser.parse_args()
     providers = load_providers(args.nango / "packages" / "providers" / "providers.yaml")
+    vendor_by_key = vendors_by_key(providers)
     raw: dict[str, list] = collections.defaultdict(list)
     for key in sorted(providers):
-        raw[vendor_of(key, providers[key])] += providers[key].get("categories") or []
+        raw[vendor_by_key[key]] += providers[key].get("categories") or []
     changed = 0
-    for key, entry in sorted(providers.items()):
+    for key in sorted(providers):
         path = INTEGRATIONS / slug(key) / "manifest.yaml"
         if not path.is_file() or hand_written(path.parent):
             continue
         manifest = yaml.safe_load(path.read_text(encoding="utf-8"))
-        manifest["version"] = with_categories(manifest["version"], catalog_categories(raw[vendor_of(key, entry)]))
+        manifest["version"] = with_categories(manifest["version"], catalog_categories(raw[vendor_by_key[key]]))
         text = canonical(manifest)
         if text != path.read_text(encoding="utf-8"):
             path.write_text(text, encoding="utf-8")
