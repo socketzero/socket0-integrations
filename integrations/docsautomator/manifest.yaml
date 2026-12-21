@@ -40,3 +40,312 @@ version:
       value: Bearer ${ref.api-key}
   docs: https://docsautomator.co/docs/api-reference/introduction
   x-maturity: alpha
+  scopes:
+    - id: automations.write
+      title: Change automations
+      description: Create, change and delete operations on automations.
+      operations:
+        - POST /createAutomation
+        - PUT /updateAutomation
+        - DELETE /deleteAutomation
+        - POST /duplicateAutomation
+    - id: automations.read
+      title: Read automations
+      description: Read-only operations on automations.
+      operations:
+        - GET /automations
+        - GET /automation
+    - id: documents.write
+      title: Change documents
+      description: Create, change and delete operations on documents.
+      operations:
+        - POST /createDocument
+    - id: documents.read
+      title: Read documents
+      description: Read-only operations on documents.
+      operations:
+        - GET /job/{jobId}
+        - GET /queue/stats
+    - id: e-signatures.write
+      title: Change e signatures
+      description: Create, change and delete operations on e signatures.
+      operations:
+        - POST /esign/sessions/{sessionId}/cancel
+        - POST /esign/sessions/{sessionId}/resend/{signerIndex}
+    - id: e-signatures.read
+      title: Read e signatures
+      description: Read-only operations on e signatures.
+      operations:
+        - GET /esign/sessions
+        - GET /esign/sessions/{sessionId}
+        - GET /esign/sessions/{sessionId}/links
+        - GET /esign/sessions/{sessionId}/audit
+    - id: email.write
+      title: Change email
+      description: Create, change and delete operations on email.
+      operations:
+        - POST /sendTestEmail
+    - id: templates.write
+      title: Change templates
+      description: Create, change and delete operations on templates.
+      operations:
+        - POST /duplicateGoogleDocTemplate
+    - id: templates.read
+      title: Read templates
+      description: Read-only operations on templates.
+      operations:
+        - GET /listPlaceholdersV2
+  operations:
+    - id: POST /createDocument
+      title: Create a document
+      read-only: false
+      description: |
+        Triggers document generation from an automation template (Google Doc or PDF). Supports sync mode (waits for
+        result) and async mode (returns a job ID for polling). The response includes PDF and optional Google Doc URLs.
+
+        When the automation has e-signatures enabled and the template contains e-sign placeholders, a signing session
+        is automatically created and included in the response.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /job/{jobId}
+      title: Get job status
+      read-only: true
+      description: |
+        Check the status of an async document creation job. Poll this endpoint after receiving a jobId from POST
+        /createDocument with async: true.
+
+        Progress values: 10% (queued) → 20% (fetching data) → 30% (processing template) → 40% (generating PDF) → 100%
+        (complete).
+      input-schema:
+        type: object
+        properties:
+          jobId:
+            type: string
+            description: The job ID returned from async document creation.
+        required:
+          - jobId
+    - id: GET /queue/stats
+      title: Get queue statistics
+      read-only: true
+      description: |
+        Returns the number of your workspace's document generation jobs in each state. Every count covers your
+        workspace only. The queue keeps completed jobs for a few hours and failed jobs for 7 days, so older jobs are
+        not counted.
+    - id: GET /automations
+      title: List automations
+      read-only: true
+      description: Retrieves all automations in the workspace with their configuration details.
+    - id: GET /automation
+      title: Get automation
+      read-only: true
+      description: Retrieves a single automation by ID with full configuration details.
+      input-schema:
+        type: object
+        properties:
+          automationId:
+            type: string
+            description: The automation ID. Either automationId or docId is required.
+          docId:
+            type: string
+            description: Alternative to automationId.
+    - id: POST /createAutomation
+      title: Create automation
+      read-only: false
+      description: |
+        Creates a new automation with the specified data source and optional Google Doc template. PDF templates are
+        uploaded through the DocsAutomator app. A new automation starts in test mode (isPreview: true): its documents
+        are watermarked and free. To make live documents, switch it to live with updateAutomation and "isPreview":
+        false.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: PUT /updateAutomation
+      title: Update automation
+      read-only: false
+      description: |
+        Updates an existing automation's settings. Send only the settings you want to change. Settings you leave out
+        keep their values. A text, number, true-or-false or list setting is replaced by the value you send. An object
+        setting is merged: keys you send change, and keys you leave out stay. Some settings inside an object are
+        always replaced whole; their descriptions say so. GET /automation returns every setting with its current
+        value.
+      input-schema:
+        type: object
+        properties:
+          docId:
+            type: string
+            description: The automation ID to update.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - docId
+    - id: DELETE /deleteAutomation
+      title: Delete automation
+      read-only: false
+      description: Permanently deletes an automation and all its settings. This action cannot be undone.
+      input-schema:
+        type: object
+        properties:
+          docId:
+            type: string
+            description: The automation ID to delete.
+        required:
+          - docId
+    - id: POST /duplicateAutomation
+      title: Duplicate automation
+      read-only: false
+      description: |
+        Creates a copy of an existing automation with ' COPY' appended to the title. The copy starts in test mode
+        (isPreview: true).
+      input-schema:
+        type: object
+        properties:
+          automationId:
+            type: string
+            description: The automation ID to duplicate.
+        required:
+          - automationId
+    - id: GET /listPlaceholdersV2
+      title: List template placeholders
+      read-only: true
+      description: |
+        Extracts and returns all placeholders from the automation's Google Doc template. Placeholders are grouped into
+        main (top-level) and line item groups (line_items_1, line_items_2, etc.).
+      input-schema:
+        type: object
+        properties:
+          automationId:
+            type: string
+            description: The automation ID. The automation must have a template configured. Either automationId or docId is required.
+          docId:
+            type: string
+            description: Alternative to automationId.
+    - id: POST /duplicateGoogleDocTemplate
+      title: Duplicate template
+      read-only: false
+      description: |
+        Creates a copy of the Google Doc template associated with an automation. The new template is saved to your
+        Google Drive.
+      input-schema:
+        type: object
+        properties:
+          automationId:
+            type: string
+            description: The automation ID.
+          newTemplateName:
+            type: string
+            description: Custom name for the duplicated template. Defaults to the automation title.
+        required:
+          - automationId
+    - id: POST /sendTestEmail
+      title: Send test email
+      read-only: false
+      description: |
+        Sends a test email with a sample PDF attachment to verify your email configuration. Rate limited to 25 emails
+        per hour per automation.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /esign/sessions
+      title: List signing sessions
+      read-only: true
+      description: Retrieves signing sessions with optional filtering by status or signer email. Returns paginated results.
+      input-schema:
+        type: object
+        properties:
+          status:
+            type: string
+            description: Filter by session status.
+          email:
+            type: string
+            description: Filter by signer email (partial match, case-insensitive).
+          page:
+            type: integer
+            description: Page number.
+          limit:
+            type: integer
+            description: Results per page (max 250).
+    - id: GET /esign/sessions/{sessionId}
+      title: Get session details
+      read-only: true
+      description: |
+        Returns comprehensive signing session information including signer statuses, e-sign fields with positions,
+        document hashes, and completion timestamps.
+      input-schema:
+        type: object
+        properties:
+          sessionId:
+            type: string
+            description: The signing session ID.
+        required:
+          - sessionId
+    - id: GET /esign/sessions/{sessionId}/links
+      title: Get signing links
+      read-only: true
+      description: Retrieves signing links for all signers in a session. Useful for manual delivery mode or resending links.
+      input-schema:
+        type: object
+        properties:
+          sessionId:
+            type: string
+            description: The signing session ID.
+        required:
+          - sessionId
+    - id: GET /esign/sessions/{sessionId}/audit
+      title: Get audit trail
+      read-only: true
+      description: |
+        Returns the complete chronological audit trail for a signing session, including all events like invitations,
+        views, signatures, and completions.
+      input-schema:
+        type: object
+        properties:
+          sessionId:
+            type: string
+            description: The signing session ID.
+        required:
+          - sessionId
+    - id: POST /esign/sessions/{sessionId}/cancel
+      title: Cancel signing session
+      read-only: false
+      description: Cancels an active signing session. Cannot cancel sessions that are already completed.
+      input-schema:
+        type: object
+        properties:
+          sessionId:
+            type: string
+            description: The signing session ID.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - sessionId
+    - id: POST /esign/sessions/{sessionId}/resend/{signerIndex}
+      title: Resend signing invitation
+      read-only: false
+      description: |
+        Resends the signing invitation email to a specific signer. Useful when the original email was missed or
+        expired.
+      input-schema:
+        type: object
+        properties:
+          sessionId:
+            type: string
+            description: The signing session ID.
+          signerIndex:
+            type: integer
+            description: The signer index (1-based).
+        required:
+          - sessionId
+          - signerIndex
+  x-operations-source: https://docs.docsautomator.co/openapi.json

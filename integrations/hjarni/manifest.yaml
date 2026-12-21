@@ -40,3 +40,853 @@ version:
       value: Bearer ${ref.api-key}
   docs: https://hjarni.com/docs/api
   x-maturity: alpha
+  scopes:
+    - id: containers.write
+      title: Change containers
+      description: Create, change and delete operations on containers.
+      operations:
+        - POST /api/v1/containers
+        - PATCH /api/v1/containers/update_root_instructions
+        - PATCH /api/v1/containers/reorder
+        - PUT /api/v1/containers/{id}
+        - PATCH /api/v1/containers/{id}
+        - DELETE /api/v1/containers/{id}
+        - PATCH /api/v1/containers/{id}/archive
+        - PATCH /api/v1/containers/{id}/unarchive
+        - PATCH /api/v1/containers/{id}/restore
+    - id: containers.read
+      title: Read containers
+      description: Read-only operations on containers.
+      operations:
+        - GET /api/v1/containers
+        - GET /api/v1/containers/root_instructions
+        - GET /api/v1/containers/{id}
+        - GET /api/v1/containers/{id}/children
+        - GET /api/v1/containers/{id}/notes
+        - GET /api/v1/containers/{id}/tree
+    - id: dashboard.read
+      title: Read dashboard
+      description: Read-only operations on dashboard.
+      operations:
+        - GET /api/v1/dashboard
+    - id: files.write
+      title: Change files
+      description: Create, change and delete operations on files.
+      operations:
+        - POST /api/v1/notes/{note_id}/files
+    - id: me.read
+      title: Read me
+      description: Read-only operations on me.
+      operations:
+        - GET /api/v1/me
+    - id: notes.write
+      title: Change notes
+      description: Create, change and delete operations on notes.
+      operations:
+        - POST /api/v1/notes
+        - PUT /api/v1/notes/{id}
+        - PATCH /api/v1/notes/{id}
+        - DELETE /api/v1/notes/{id}
+        - PATCH /api/v1/notes/{id}/archive
+        - PATCH /api/v1/notes/{id}/unarchive
+        - PATCH /api/v1/notes/{id}/move
+        - PATCH /api/v1/notes/{id}/favorite
+        - PATCH /api/v1/notes/{id}/unfavorite
+        - POST /api/v1/notes/{id}/link
+        - DELETE /api/v1/notes/{id}/unlink
+        - POST /api/v1/notes/{id}/revert
+        - POST /api/v1/notes/{id}/restore
+    - id: notes.read
+      title: Read notes
+      description: Read-only operations on notes.
+      operations:
+        - GET /api/v1/notes
+        - GET /api/v1/notes/inbox
+        - GET /api/v1/notes/trash
+        - GET /api/v1/notes/{id}
+        - GET /api/v1/notes/{id}/linked
+        - GET /api/v1/notes/{id}/history
+    - id: search.read
+      title: Read search
+      description: Read-only operations on search.
+      operations:
+        - GET /api/v1/search
+    - id: tags.write
+      title: Change tags
+      description: Create, change and delete operations on tags.
+      operations:
+        - POST /api/v1/tags
+        - PUT /api/v1/tags/{id}
+        - PATCH /api/v1/tags/{id}
+        - DELETE /api/v1/tags/{id}
+        - PATCH /api/v1/tags/{id}/merge
+    - id: tags.read
+      title: Read tags
+      description: Read-only operations on tags.
+      operations:
+        - GET /api/v1/tags
+        - GET /api/v1/tags/{id}
+        - GET /api/v1/tags/{id}/notes
+  operations:
+    - id: GET /api/v1/me
+      title: Get the account and token
+      read-only: true
+      description: |
+        Returns the account behind the token (user, with plan) and a token block describing the token itself. A full-
+        access token also gets onboarding, teams, limits and suggestions; an agent token gets only user and token, and
+        its token block adds the grants it holds, the instructions written for that agent, and
+        follows_brain_instructions. Call it first to learn what the token can reach.
+    - id: GET /api/v1/dashboard
+      title: Get counts and recent notes
+      read-only: true
+      description: |
+        Returns note, folder and tag counts plus the five most recently created active notes, with bodies. A full-
+        access token counts the person's personal notes and folders; an agent token counts what its grants reach,
+        across spaces (inbox_count stays personal-only). Not paginated.
+    - id: GET /api/v1/search
+      title: Search notes
+      read-only: true
+      description: |
+        Full-text search over active notes (archived and trashed notes are left out), ranked by relevance when q is
+        given. With a full-access token search_scope chooses personal notes, one team's notes, or both (all, the
+        default); an agent token searches what its grants reach and is refused with 403 when it names a team it
+        reaches nothing in. Paginated.
+      input-schema:
+        type: object
+        properties:
+          q:
+            type: string
+            description: |
+              Search terms. Omitted, blank, or punctuation only, the scope is returned unfiltered and in no particular
+              order.
+          search_scope:
+            type: string
+            description: |
+              personal for personal notes only, team: for one team's notes, or all for personal notes plus every team the
+              person belongs to. Any other value is treated as all. A team: the person is not a member of answers 404.
+          exclude_body:
+            type: boolean
+            description: |
+              true leaves body out of every note, so a sync client can page through metadata cheaply and fetch bodies one at
+              a time with GET /notes/id.
+          page:
+            type: integer
+            description: Page number, starting at 1. Values below 1 are treated as 1.
+          per_page:
+            type: integer
+            description: Items per page. Values outside 1-100 are clamped.
+    - id: GET /api/v1/notes
+      title: List notes
+      read-only: true
+      description: |
+        Lists active notes (not archived, not trashed) by position, then newest first; notes with no position come
+        after positioned ones. A full-access token lists the person's personal notes; an agent token lists every note
+        its grants reach, team notes included. Filter with scope, container_id, tag and q. Paginated.
+      input-schema:
+        type: object
+        properties:
+          scope:
+            type: string
+            description: |
+              archived for archived notes, inbox for notes in no folder, favorited for favorited notes (with a full-access
+              token this includes favorited notes in the person's teams). Omit for active notes. Trashed notes are listed by
+              GET /notes/trash.
+          container_id:
+            type: integer
+            description: Only notes filed directly in this folder.
+          tag:
+            type: string
+            description: Only notes carrying a tag with exactly this name.
+          q:
+            type: string
+            description: |
+              Full-text search within the listed notes; results are then ordered by relevance. With q, only the person's own
+              personal notes match, also for an agent token.
+          exclude_body:
+            type: boolean
+            description: |
+              true leaves body out of every note, so a sync client can page through metadata cheaply and fetch bodies one at
+              a time with GET /notes/id.
+          page:
+            type: integer
+            description: Page number, starting at 1. Values below 1 are treated as 1.
+          per_page:
+            type: integer
+            description: Items per page. Values outside 1-100 are clamped.
+    - id: POST /api/v1/notes
+      title: Create a note
+      read-only: false
+      description: |
+        Creates a note and returns it with 201. Without container_id it lands in the inbox. A full-access token always
+        creates a personal note; an agent token creates in the space of the folder it names (or its one writable
+        inbox) and needs write access there. Refused with 403 and an upgrade_url when the Free plan's note limit is
+        reached. Search first and update an existing note on the same topic rather than creating a duplicate.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /api/v1/notes/inbox
+      title: List inbox notes
+      read-only: true
+      description: |
+        Lists active personal notes that sit in no folder, in the same shape and order as GET /notes. Personal notes
+        only, for agent tokens too. Supports exclude_body. Paginated.
+      input-schema:
+        type: object
+        properties:
+          exclude_body:
+            type: boolean
+            description: |
+              true leaves body out of every note, so a sync client can page through metadata cheaply and fetch bodies one at
+              a time with GET /notes/id.
+          page:
+            type: integer
+            description: Page number, starting at 1. Values below 1 are treated as 1.
+          per_page:
+            type: integer
+            description: Items per page. Values outside 1-100 are clamped.
+    - id: GET /api/v1/notes/trash
+      title: List notes in the Trash
+      read-only: true
+      description: |
+        Lists notes deleted one at a time, most recently deleted first, each with deleted_at, purge_after and
+        deleted_by. Notes deleted along with their folder are not listed here; they come back when the folder is
+        restored. Paginated.
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+            description: Page number, starting at 1. Values below 1 are treated as 1.
+          per_page:
+            type: integer
+            description: Items per page. Values outside 1-100 are clamped.
+    - id: GET /api/v1/notes/{id}
+      title: Get a note
+      read-only: true
+      description: |
+        Returns one note with its full body, tags, folder, attachments (each with a download URL that expires 15
+        minutes after the response) and linked_note_ids. A full-access token reaches the person's personal notes here
+        and gets 404 for a team note; an agent token reaches every note its grants cover. Trashed notes answer 404.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: The note's id.
+        required:
+          - id
+    - id: PUT /api/v1/notes/{id}
+      title: Update a note (PUT)
+      read-only: false
+      description: |
+        The same action as PATCH /notes/id: a partial update that changes only the fields sent, not a replacement of
+        the whole note. Prefer PATCH.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: The note's id.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: PATCH /api/v1/notes/{id}
+      title: Update a note
+      read-only: false
+      description: |
+        Changes only the fields sent. Replace the body with body, or edit it in place with exactly one surgical mode
+        (append_body, insert_body, replace_find, replace_section, append_to_section, rename_heading, check_item,
+        uncheck_item), which is safer on long notes. Pass expected_lock_version (the lock_version you read) to get 409
+        instead of overwriting someone else's edit. Unknown or misplaced keys are refused with 422 and nothing is
+        changed. An agent token needs write access to the note.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: The note's id.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: DELETE /api/v1/notes/{id}
+      title: Move a note to the Trash
+      read-only: false
+      description: |
+        Moves the note to the Trash and answers 204. It stays restorable with POST /notes/id/restore for 30 days, then
+        is purged. Allowed even while the account is read-only over its note limit. An agent token needs write access
+        to the note.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: The note's id.
+        required:
+          - id
+    - id: PATCH /api/v1/notes/{id}/archive
+      title: Archive a note
+      read-only: false
+      description: |
+        Sets archived to true and returns the note. Archived notes leave the default lists and search but stay
+        readable (GET /notes?scope=archived). An agent token needs write access.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: The note's id.
+        required:
+          - id
+    - id: PATCH /api/v1/notes/{id}/unarchive
+      title: Unarchive a note
+      read-only: false
+      description: Sets archived to false and returns the note. An agent token needs write access.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: The note's id.
+        required:
+          - id
+    - id: PATCH /api/v1/notes/{id}/move
+      title: Move a note to another folder
+      read-only: false
+      description: |
+        Files the note in the folder named by container_id, or in the inbox when it is null or omitted, and returns
+        the note. The folder must be a kept folder in the note's own space; one elsewhere or in the Trash is refused
+        (422, or 403 when the token or a team role is what stands in the way). An agent token needs write access to
+        the note and to the destination.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: The note's id.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: PATCH /api/v1/notes/{id}/favorite
+      title: Favorite a note
+      read-only: false
+      description: |
+        Sets favorited to true and returns the note. Unlike the other note actions, a full-access token can also
+        favorite notes in the person's teams. An agent token needs write access.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: The note's id.
+        required:
+          - id
+    - id: PATCH /api/v1/notes/{id}/unfavorite
+      title: Unfavorite a note
+      read-only: false
+      description: |
+        Sets favorited to false and returns the note. A full-access token can also unfavorite notes in the person's
+        teams. An agent token needs write access.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: The note's id.
+        required:
+          - id
+    - id: POST /api/v1/notes/{id}/link
+      title: Link two notes
+      read-only: false
+      description: |
+        Links this note and target_note_id (links have no direction) and returns this note, whose linked_note_ids then
+        includes the target. Linking an already linked pair is a no-op. Both notes must be reachable by the token (404
+        otherwise), and an agent token needs write access to both.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: The note's id.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: DELETE /api/v1/notes/{id}/unlink
+      title: Remove the link between two notes
+      read-only: false
+      description: |
+        Removes the link between this note and target_note_id, in either direction, and answers 204. The parameter is
+        read from the query string or a JSON body. Allowed while the account is read-only. An agent token needs write
+        access to both notes.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: The note's id.
+          target_note_id:
+            type: integer
+            description: 'The other note. Also accepted as "target_note_id": 42 in a JSON body. Missing or unknown answers 404.'
+        required:
+          - id
+          - target_note_id
+    - id: GET /api/v1/notes/{id}/linked
+      title: List linked notes
+      read-only: true
+      description: Returns every note linked to this one that the token can read, with bodies, as one array. Not paginated.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: The note's id.
+        required:
+          - id
+    - id: GET /api/v1/notes/{id}/history
+      title: List a note's revisions
+      read-only: true
+      description: |
+        Without seq, lists revisions newest first with who made each one and what changed; page back with before_seq
+        and limit (this endpoint does not use page). With seq, returns that one revision with its body as it stood
+        then. Use it before POST /notes/id/revert.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: The note's id.
+          seq:
+            type: integer
+            description: |
+              Return only this revision, with its reconstructed body, instead of the listing. An unknown seq answers 404;
+              one whose stored history fails verification answers 422.
+          limit:
+            type: integer
+            description: Revisions per listing. Values outside 1-100 are clamped.
+          before_seq:
+            type: integer
+            description: Cursor. Lists only revisions with a seq lower than this one.
+          include_body:
+            type: boolean
+            description: |
+              true adds each listed revision's reconstructed body. A row that cannot be reconstructed gets body: null and a
+              body_error instead of failing the request.
+        required:
+          - id
+    - id: POST /api/v1/notes/{id}/revert
+      title: Revert a note to an earlier revision
+      read-only: false
+      description: |
+        Restores the body of revision seq as a new revision (history is never rewritten) and returns the note. Pass
+        expected_lock_version to get 409 if the note changed since you read it. Find seq values with GET
+        /notes/id/history. An agent token needs write access.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: The note's id.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: POST /api/v1/notes/{id}/restore
+      title: Restore a note from the Trash
+      read-only: false
+      description: |
+        Brings a note deleted on its own back from the Trash and returns it. A note deleted along with its folder
+        answers 404 here; restore the folder with PATCH /containers/id/restore instead. Refused with 403 and an
+        upgrade_url when restoring would go over the note limit. An agent token needs write access.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: The note's id.
+        required:
+          - id
+    - id: POST /api/v1/notes/{note_id}/files
+      title: Attach a file to a note from a URL
+      read-only: false
+      description: |
+        Hjarni downloads url (http or https, up to 3 redirects, no private or internal addresses, 25 MB at most) and
+        attaches the result to the note, answering 201. Personal notes only, for agent tokens too. On the Free plan,
+        personal attachments are limited to 20 MB and five files; going over is refused with 403 and an upgrade_url. A
+        URL that cannot be fetched answers 422 with the reason.
+      input-schema:
+        type: object
+        properties:
+          note_id:
+            type: integer
+            description: The id of the personal note to attach to.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - note_id
+    - id: GET /api/v1/containers
+      title: List folders
+      read-only: true
+      description: |
+        Lists active folders by position, then name; folders with no position come after positioned ones. With a full-
+        access token the default is the person's top-level personal folders; an agent token gets every folder its
+        grants reach, flat. scope=all lists every active folder flat and scope=archived the archived ones. Paginated.
+      input-schema:
+        type: object
+        properties:
+          scope:
+            type: string
+            description: all for every active folder at any depth, archived for archived folders. Omit for the default described above.
+          page:
+            type: integer
+            description: Page number, starting at 1. Values below 1 are treated as 1.
+          per_page:
+            type: integer
+            description: Items per page. Values outside 1-100 are clamped.
+    - id: POST /api/v1/containers
+      title: Create a folder
+      read-only: false
+      description: |
+        Creates a folder, at the top level or under parent_id, and returns it with 201. A full-access token creates
+        personal folders; an agent token creates in the space of the parent it names and needs write access there.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /api/v1/containers/root_instructions
+      title: Get personal root AI instructions
+      read-only: true
+      description: |
+        Returns the person's personal root instructions, the AI instructions that apply to their whole personal space.
+        Agent tokens are refused with 403.
+    - id: PATCH /api/v1/containers/update_root_instructions
+      title: Replace personal root AI instructions
+      read-only: false
+      description: |
+        Sets the personal root instructions to personal_llm_instructions and returns them. The value replaces what is
+        there; sending null or leaving the key out clears them. Agent tokens are refused with 403.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: PATCH /api/v1/containers/reorder
+      title: Reorder folders
+      read-only: false
+      description: |
+        Sets folder positions to the order of ordered_ids and answers 204. The list must name every active top-level
+        personal folder, or with parent_id every active child of that folder, and nothing else (422 otherwise;
+        repeated ids are ignored). Agent tokens are refused with 403.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /api/v1/containers/{id}
+      title: Get a folder
+      read-only: true
+      description: |
+        Returns one folder with its note and child counts and its parent. A full-access token reaches the person's
+        personal folders; an agent token reaches what its grants cover. Folders in the Trash answer 404.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: The folder's id.
+        required:
+          - id
+    - id: PUT /api/v1/containers/{id}
+      title: Update a folder (PUT)
+      read-only: false
+      description: 'The same action as PATCH /containers/id: a partial update that changes only the fields sent. Prefer PATCH.'
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: The folder's id.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: PATCH /api/v1/containers/{id}
+      title: Update a folder
+      read-only: false
+      description: |
+        Changes only the fields sent (name, description, parent, position, AI instructions) and returns the folder. A
+        space's root folder (root: true) refuses every change with 422. An agent token needs write access to the
+        folder, and to the new parent when moving it.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: The folder's id.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: DELETE /api/v1/containers/{id}
+      title: Move a folder to the Trash
+      read-only: false
+      description: |
+        Moves the folder, its sub-folders and their notes to the Trash as one unit and answers 204. Restorable with
+        PATCH /containers/id/restore for 30 days, then purged. Answers 409 if the folder was deleted by a concurrent
+        request, and 422 for a space's root folder. An agent token needs write access to every folder in the subtree.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: The folder's id.
+        required:
+          - id
+    - id: PATCH /api/v1/containers/{id}/archive
+      title: Archive a folder
+      read-only: false
+      description: |
+        Archives the folder and returns it with containers_changed and notes_changed counts. include_notes=true also
+        archives the notes filed in it, and include_nested=true extends the change to every sub-folder (and with both,
+        their notes). An agent token needs write access to every folder it touches. A space's root folder answers 422.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: The folder's id.
+          include_notes:
+            type: boolean
+            description: |
+              true also changes the archived state of the notes filed in the folder (and, with include_nested, in its sub-
+              folders). Also accepted in a JSON body.
+          include_nested:
+            type: boolean
+            description: true extends the change to every sub-folder at any depth. Also accepted in a JSON body.
+        required:
+          - id
+    - id: PATCH /api/v1/containers/{id}/unarchive
+      title: Unarchive a folder
+      read-only: false
+      description: |
+        Unarchives the folder, and any archived ancestors so it stays reachable, and returns it with
+        containers_changed and notes_changed counts. Takes the same include_notes and include_nested options as
+        archive; they reactivate everything they touch, including items archived on their own before. An agent token
+        needs write access.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: The folder's id.
+          include_notes:
+            type: boolean
+            description: |
+              true also changes the archived state of the notes filed in the folder (and, with include_nested, in its sub-
+              folders). Also accepted in a JSON body.
+          include_nested:
+            type: boolean
+            description: true extends the change to every sub-folder at any depth. Also accepted in a JSON body.
+        required:
+          - id
+    - id: PATCH /api/v1/containers/{id}/restore
+      title: Restore a folder from the Trash
+      read-only: false
+      description: |
+        Brings a deleted folder back with everything its delete took, plus any trashed ancestors, and returns it. A
+        folder that is not in the Trash answers 404; 409 means it left the Trash mid-request; 422 means the restore
+        would go over the note limit. An agent token needs write access to every folder it brings back.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: The folder's id.
+        required:
+          - id
+    - id: GET /api/v1/containers/{id}/children
+      title: List a folder's sub-folders
+      read-only: true
+      description: Returns the folder's active direct children that the token can reach, as one array. Not paginated.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: The folder's id.
+        required:
+          - id
+    - id: GET /api/v1/containers/{id}/notes
+      title: List a folder's notes
+      read-only: true
+      description: |
+        Lists the active notes filed directly in this folder (not in its sub-folders), with bodies, in the same order
+        as GET /notes. Paginated.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: The folder's id.
+          page:
+            type: integer
+            description: Page number, starting at 1. Values below 1 are treated as 1.
+          per_page:
+            type: integer
+            description: Items per page. Values outside 1-100 are clamped.
+        required:
+          - id
+    - id: GET /api/v1/containers/{id}/tree
+      title: Get a folder with its ancestors and children
+      read-only: true
+      description: |
+        Returns the folder plus its ancestor chain (top level first) and its active direct children, limited to what
+        the token can reach. Useful for breadcrumbs and one level of navigation in a single call.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: The folder's id.
+        required:
+          - id
+    - id: GET /api/v1/tags
+      title: List tags
+      read-only: true
+      description: |
+        Lists the person's tags by name, each with the number of non-trashed notes carrying it. An agent token sees
+        only tags on notes it can read, counted over those notes. Paginated.
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+            description: Page number, starting at 1. Values below 1 are treated as 1.
+          per_page:
+            type: integer
+            description: Items per page. Values outside 1-100 are clamped.
+    - id: POST /api/v1/tags
+      title: Create a tag
+      read-only: false
+      description: |
+        Creates a tag and returns it with 201. Names are unique per person (422 for a duplicate). To tag a note, set
+        the note's tag_list instead, which also creates missing tags. Agent tokens are refused with 403.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /api/v1/tags/{id}
+      title: Get a tag
+      read-only: true
+      description: |
+        Returns one tag with its note count. An agent token can read only tags on notes it can read; others answer
+        404.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: The tag's id.
+        required:
+          - id
+    - id: PUT /api/v1/tags/{id}
+      title: Rename a tag (PUT)
+      read-only: false
+      description: The same action as PATCH /tags/id. Prefer PATCH.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: The tag's id.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: PATCH /api/v1/tags/{id}
+      title: Rename a tag
+      read-only: false
+      description: Renames the tag everywhere it is used and returns it. Agent tokens are refused with 403.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: The tag's id.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: DELETE /api/v1/tags/{id}
+      title: Delete a tag
+      read-only: false
+      description: |
+        Deletes the tag and answers 204. Notes keep their content; only the tag is removed from them. This cannot be
+        undone. Agent tokens are refused with 403.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: The tag's id.
+        required:
+          - id
+    - id: PATCH /api/v1/tags/{id}/merge
+      title: Merge a tag into another
+      read-only: false
+      description: |
+        Moves every note carrying this tag onto target_id, deletes this tag, and returns the target tag. Merging a tag
+        into itself is not handled and fails with a 500. Agent tokens are refused with 403.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: The tag's id.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: GET /api/v1/tags/{id}/notes
+      title: List a tag's notes
+      read-only: true
+      description: |
+        Lists the active notes carrying this tag, with bodies, in the same order as GET /notes. An agent token sees
+        only the notes it can read. Paginated.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: The tag's id.
+          page:
+            type: integer
+            description: Page number, starting at 1. Values below 1 are treated as 1.
+          per_page:
+            type: integer
+            description: Items per page. Values outside 1-100 are clamped.
+        required:
+          - id
+  x-operations-source: https://hjarni.com/openapi.json

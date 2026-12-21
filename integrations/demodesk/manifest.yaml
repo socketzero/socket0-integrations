@@ -40,3 +40,926 @@ version:
       value: ${ref.api-key}
   docs: https://help.demodesk.com/en/articles/8518816-api-reference
   x-maturity: alpha
+  scopes:
+    - id: feedback.write
+      title: Change feedback
+      description: Create, change and delete operations on feedback.
+      operations:
+        - POST /api/v2/feedback_submissions
+    - id: groups.write
+      title: Change groups
+      description: Create, change and delete operations on groups.
+      operations:
+        - POST /api/v2/groups
+        - PATCH /api/v2/groups/{groupId}
+        - DELETE /api/v2/groups/{groupId}
+        - PUT /api/v2/groups/{groupId}/members/{userId}
+        - DELETE /api/v2/groups/{groupId}/members/{userId}
+        - PATCH /api/v2/groups/{groupId}/recording-settings
+    - id: groups.read
+      title: Read groups
+      description: Read-only operations on groups.
+      operations:
+        - GET /api/v2/groups
+        - GET /api/v2/groups/{groupId}
+    - id: meetings.read
+      title: Read meetings
+      description: Read-only operations on meetings.
+      operations:
+        - GET /api/v2/meetings
+    - id: recordings.write
+      title: Change recordings
+      description: Create, change and delete operations on recordings.
+      operations:
+        - DELETE /api/v2/recordings/{token}
+        - POST /api/v2/transcripts/batch
+        - POST /api/v2/recordings/{token}/clips
+        - PATCH /api/v2/recording_clips/{clipId}
+        - DELETE /api/v2/recording_clips/{clipId}
+        - POST /api/v2/recording_clips/{clipId}/render
+        - POST /api/v2/recording_clips/{clipId}/share_externally
+        - POST /api/v2/recording_clips/{clipId}/stop_sharing_externally
+    - id: recordings.read
+      title: Read recordings
+      description: Read-only operations on recordings.
+      operations:
+        - GET /api/v2/recordings
+        - GET /api/v2/recordings/{token}
+        - GET /api/v2/recordings/{token}/transcript
+        - GET /api/v2/recordings/{token}/summaries
+        - GET /api/v2/recordings/{token}/scorecards
+        - GET /api/v2/recordings/{token}/clips
+        - GET /api/v2/recording_clips/{clipId}
+    - id: settings.write
+      title: Change settings
+      description: Create, change and delete operations on settings.
+      operations:
+        - PATCH /api/v2/me/settings
+        - PATCH /api/v2/users/{userId}/settings
+        - PATCH /api/v2/company/settings
+    - id: settings.read
+      title: Read settings
+      description: Read-only operations on settings.
+      operations:
+        - GET /api/v2/me/settings
+        - GET /api/v2/users/{userId}/settings
+        - GET /api/v2/company/settings
+    - id: users.read
+      title: Read users
+      description: Read-only operations on users.
+      operations:
+        - GET /api/v2/me
+        - GET /api/v2/users
+        - GET /api/v2/me/feature-access
+        - GET /api/v2/users/{userId}/feature-access
+        - GET /api/v2/users/lookup
+  operations:
+    - id: GET /api/v2/me
+      title: Get current user
+      read-only: true
+      description: |
+        Returns the user represented by the provided API key or OAuth token.
+
+        Rate limits: - Global: 120 requests per minute per API key.
+    - id: GET /api/v2/users
+      title: List users
+      read-only: true
+      description: |
+        Returns active users visible to the authenticated user.
+
+        Rate limits: - Global: 120 requests per minute per API key.
+      input-schema:
+        type: object
+        properties:
+          search:
+            type: string
+            description: Case-insensitive partial search across full name and email.
+          cursor:
+            type: string
+            description: Opaque cursor returned by a previous list response.
+          limit:
+            type: integer
+            description: Page size for recordings list.
+    - id: GET /api/v2/me/feature-access
+      title: Get my seats and feature access
+      read-only: true
+      description: |
+        Returns the seats and role of the user represented by the API key or OAuth token and, when feature is given,
+        whether each product area whose name contains it is on for the user, and why. Only customer-facing product
+        areas are matched, never internal switches. The decision is the same the web app makes: a setting for the user
+        wins over a setting for the company, which wins over the user's seats (any seat that turns it on is enough),
+        which win over Demodesk's default. A product area that is being released gradually is on for a growing share
+        of companies when none of these settings decides, reported as reason: rollout.
+
+        Rate limits: - Global: 120 requests per minute per API key.
+      input-schema:
+        type: object
+        properties:
+          feature:
+            type: string
+            description: |
+              Case-insensitive part of the name of a product area, e.g. scorecard or deal insights. Omit it to get only the
+              seats and role.
+    - id: GET /api/v2/users/{userId}/feature-access
+      title: Get a user's seats and feature access
+      read-only: true
+      description: |
+        Returns the same as GET /me/feature-access, for a user of the company of the API key owner.
+
+        Company admins and managers can read every user of their company. Other users can only read themselves and get
+        403 for anyone else. A user that is unknown, blocked, deactivated, has not finished onboarding, or is in
+        another company returns 404 with the code user_not_found.
+
+        Rate limits: - Global: 120 requests per minute per API key.
+      input-schema:
+        type: object
+        properties:
+          userId:
+            type: string
+            description: |
+              Id of the user, as returned by the user list (GET /users) or when the user was created (POST /api/v1/users).
+              The user list only contains users who have finished onboarding, so a just-invited user is not in it yet, but
+              can already be added to groups.
+          feature:
+            type: string
+            description: |
+              Case-insensitive part of the name of a product area, e.g. scorecard or deal insights. Omit it to get only the
+              seats and role.
+        required:
+          - userId
+    - id: GET /api/v2/users/lookup
+      title: Look up a user by email
+      read-only: true
+      description: |
+        Returns the status of the user of the API key owner's company with the given email, including users who were
+        deactivated (deleted from the company) or have not finished onboarding. Emails of other companies return
+        not_found, the same as unknown ones.
+
+        Only company admins and managers can look up users; other users get 403. A missing email returns 400 with the
+        code missing_email.
+
+        Rate limits: - Global: 120 requests per minute per API key.
+      input-schema:
+        type: object
+        properties:
+          email:
+            type: string
+            description: Email to look up, case-insensitive.
+        required:
+          - email
+    - id: GET /api/v2/me/settings
+      title: Get my settings
+      read-only: true
+      description: |
+        Returns the personal settings of the user represented by the API key or OAuth token, the same as *Settings
+        Personal* in the web app.
+
+        More settings are added to this resource over time. Clients should ignore fields they don't know.
+
+        Rate limits: - Global: 120 requests per minute per API key.
+    - id: PATCH /api/v2/me/settings
+      title: Update my settings
+      read-only: false
+      description: |
+        Changes the personal settings of the user represented by the API key or OAuth token. Only the fields in the
+        body are changed, and an empty body changes nothing. null is never a valid value: omit a field instead of
+        sending null. All changes of one request are saved together or not at all.
+
+        Changes to which meetings the notetaker records take effect the same way as in the web app, including for
+        meetings that are already scheduled: recording choices made for single upcoming meetings are reset.
+
+        customVocabulary and excludedMeetingKeywords replace the whole list. To add an entry, read the list first and
+        send it back with the new entry. A customVocabulary entry with a comma, semicolon or line break returns 400
+        with the code invalid_field. A keyword list longer than 10000 characters in total, an invalid timeZone, or
+        turning availableForScheduling on for a user whose seat doesn't include scheduling, return 400 with the code
+        validation_failed. Unknown fields return 400 with the code unknown_field, and values of the wrong type return
+        400 with the code invalid_field.
+
+        availableForScheduling: false marks the user away: they drop out of every meeting type until it is set back to
+        true, while meeting types keep them as host with the same weight.
+
+        Rate limits: - Global: 120 requests per minute per API key. - Endpoint-specific: 30 requests per minute per
+        API key, shared with PATCH /company/settings and PATCH /users/userId/settings.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /api/v2/users/{userId}/settings
+      title: Get a user's settings
+      read-only: true
+      description: |
+        Returns the personal settings of a user of the company of the API key owner, the same as GET /me/settings
+        returns for the API key owner. This includes the user's keyword list and which of their meetings the notetaker
+        records.
+
+        Company admins can read the settings of every user of their company. Other users can only read their own and
+        get 403 for anyone else. A user that is unknown, blocked, has not finished onboarding, or is in another
+        company returns 404 with the code user_not_found.
+
+        Rate limits: - Global: 120 requests per minute per API key.
+      input-schema:
+        type: object
+        properties:
+          userId:
+            type: string
+            description: |
+              Id of the user, as returned by the user list (GET /users) or when the user was created (POST /api/v1/users).
+              The user list only contains users who have finished onboarding, so a just-invited user is not in it yet, but
+              can already be added to groups.
+        required:
+          - userId
+    - id: PATCH /api/v2/users/{userId}/settings
+      title: Update a user's settings
+      read-only: false
+      description: |
+        Changes the personal settings of a user of the company of the API key owner, with the same fields, validation
+        and effects as PATCH /me/settings.
+
+        Company admins can change the settings of every user of their company. Other users can only change their own
+        and get 403 for anyone else. A user that is unknown, blocked, has not finished onboarding, or is in another
+        company returns 404 with the code user_not_found.
+
+        availableForScheduling: false marks the user away: they drop out of every meeting type until it is set back to
+        true, while meeting types keep them as host with the same weight. A user can set it back themselves, also
+        after an admin marked them away. Users whose seat doesn't include scheduling (for example viewer,
+        collaborator, CI-only or assistant-only seats) get 400 with the code validation_failed when it is turned on;
+        sending true for a user who is already bookable is accepted. Every change is recorded with the user who made
+        it.
+
+        Rate limits: - Global: 120 requests per minute per API key. - Endpoint-specific: 30 requests per minute per
+        API key, shared with PATCH /me/settings and PATCH /company/settings.
+      input-schema:
+        type: object
+        properties:
+          userId:
+            type: string
+            description: |
+              Id of the user, as returned by the user list (GET /users) or when the user was created (POST /api/v1/users).
+              The user list only contains users who have finished onboarding, so a just-invited user is not in it yet, but
+              can already be added to groups.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - userId
+    - id: GET /api/v2/company/settings
+      title: Get company settings
+      read-only: true
+      description: |
+        Returns the settings of the company of the API key owner, as in *Settings Company* in the web app. Every
+        member of the company can read them. Only company admins can change them.
+
+        More settings are added to this resource over time. Clients should ignore fields they don't know.
+
+        Rate limits: - Global: 120 requests per minute per API key.
+    - id: PATCH /api/v2/company/settings
+      title: Update company settings
+      read-only: false
+      description: |
+        Changes the settings of the company of the API key owner. Only company admins can change them; other users get
+        403. Only the fields in the body are changed, and an empty body changes nothing. null is never a valid value:
+        omit a field instead of sending null. All changes of one request are saved together or not at all.
+
+        customVocabulary replaces the whole company list and applies to future transcripts of every user in the
+        company. To add a keyword, read the list first and send it back with the new keyword. Keywords longer than
+        10000 characters in total return 400 with the code validation_failed. A keyword with a comma, semicolon or
+        line break returns 400 with the code invalid_field. Unknown fields return 400 with the code unknown_field, and
+        values of the wrong type return 400 with the code invalid_field.
+
+        Rate limits: - Global: 120 requests per minute per API key. - Endpoint-specific: 30 requests per minute per
+        API key, shared with PATCH /me/settings and PATCH /users/userId/settings.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /api/v2/groups
+      title: List groups
+      read-only: true
+      description: |
+        Returns the company groups readable by the owner of the API key.
+
+        Company admins see all groups of their company. Other users see the shared groups and the restricted groups
+        they have access to, the same as in Settings Groups. Personal groups are never listed.
+
+        Groups are sorted by name, then by id. Only restricted groups can be changed through the membership endpoints.
+        Shared groups contain every user of the company.
+
+        Rate limits: - Global: 120 requests per minute per API key.
+      input-schema:
+        type: object
+        properties:
+          search:
+            type: string
+            description: Case-insensitive partial search on the group name.
+          cursor:
+            type: string
+            description: Opaque cursor returned by a previous list response.
+          limit:
+            type: integer
+            description: Page size for recordings list.
+    - id: POST /api/v2/groups
+      title: Create group
+      read-only: false
+      description: |
+        Creates a group of the company. Requires a company admin.
+
+        visibility defaults to restricted and recordingAccess to own_group. A shared group contains every user of the
+        company from the start and does not take recording access settings. With recordingAccess set to
+        selected_groups, recordingAccessGroupIds lists the other restricted groups whose recordings the members can
+        see. The group itself is always included and does not need to be listed.
+
+        Group names are unique within the company, ignoring case and surrounding whitespace. The request is not
+        idempotent: repeating it returns 409 with the code group_name_taken. A script that did not see the response
+        can look the group up with GET /groups?search= and compare the name.
+
+        Requests are checked in this order, and the first problem is reported: 403 forbidden for keys that are not
+        company admins, 400 for malformed or inconsistent fields, 409 for a name that is taken. Error codes:
+        unknown_field, invalid_name, invalid_visibility, invalid_recording_access, invalid_recording_access_group_ids,
+        recording_access_not_applicable, recording_access_group_ids_not_applicable,
+        recording_access_group_ids_required, validation_failed.
+
+        Rate limits: - Global: 120 requests per minute per API key. - Endpoint-specific: 30 requests per minute per
+        API key, shared with PATCH /groups/groupId and DELETE /groups/groupId.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /api/v2/groups/{groupId}
+      title: Get group
+      read-only: true
+      description: |
+        Returns one company group the owner of the API key can read, with its settings.
+
+        A group that is unknown, personal, in another company, or not readable returns 404 with the code
+        group_not_found.
+
+        Rate limits: - Global: 120 requests per minute per API key.
+      input-schema:
+        type: object
+        properties:
+          groupId:
+            type: string
+            description: Id of the group, as returned by the group list.
+        required:
+          - groupId
+    - id: PATCH /api/v2/groups/{groupId}
+      title: Update group
+      read-only: false
+      description: |
+        Changes the settings of a group. Only the fields in the body are changed, and an empty body changes nothing.
+        null is never a valid value: omit a field instead of sending null. The rules are checked against the group as
+        it will look after the change, so a shared group can become restricted with its recording access in a single
+        request.
+
+        Changing a group requires the permission to edit it in the web app: a company admin, or a manager who is a
+        member of the group. Managers can change name only. A manager sending visibility, recordingAccess or
+        recordingAccessGroupIds gets 403, because these can expose the recordings of a group to other users. A group
+        that is unknown, personal, or not readable returns 404 with the code group_not_found. The default General
+        group cannot be changed and returns 400 with the code group_is_default.
+
+        Changing a group from restricted to shared adds every user of the company to it, and its recording access no
+        longer applies. Changing it from shared to restricted keeps the members. Changing the recording access takes
+        effect immediately for all members, with no further updates to meetings or recordings.
+
+        Renaming to a name that another group of the company already has, ignoring case, returns 409 with the code
+        group_name_taken. Error codes for 400 are the ones of POST /groups, plus group_is_default.
+
+        Rate limits: - Global: 120 requests per minute per API key. - Endpoint-specific: 30 requests per minute per
+        API key, shared with POST /groups and DELETE /groups/groupId.
+      input-schema:
+        type: object
+        properties:
+          groupId:
+            type: string
+            description: Id of the group, as returned by the group list.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - groupId
+    - id: DELETE /api/v2/groups/{groupId}
+      title: Delete group
+      read-only: false
+      description: |
+        Permanently deletes a group of the company, the same as deleting it in Settings Groups.
+
+        This action is irreversible.** The memberships of the group are removed, while its users stay in the company.
+        Meeting types and templates of the group move to the default General group. Other groups that listed the
+        deleted group in recordingAccessGroupIds no longer include it.
+
+        Deleting a group requires the permission to delete it in the web app: a company admin, or a manager who is a
+        member of the group. A group that is readable but not deletable returns 403, and so does the default General
+        group, which can never be deleted. A group that is unknown, personal, not readable, or already deleted returns
+        404 with the code group_not_found.
+
+        Rate limits: - Global: 120 requests per minute per API key. - Endpoint-specific: 30 requests per minute per
+        API key, shared with POST /groups and PATCH /groups/groupId.
+      input-schema:
+        type: object
+        properties:
+          groupId:
+            type: string
+            description: Id of the group, as returned by the group list.
+        required:
+          - groupId
+    - id: PUT /api/v2/groups/{groupId}/members/{userId}
+      title: Add group member
+      read-only: false
+      description: |
+        Adds a user to a restricted group of the company. The request has no body.
+
+        The operation is idempotent. It returns 201 when the membership was created and 200 with the same body when
+        the user already was a member.
+
+        Shared groups contain every user of the company, so their membership cannot be changed and the request returns
+        400 with the code group_not_restricted.
+
+        Changing the membership has the same effects as in Settings Groups, including updating the group visibility of
+        the user's scheduled meetings.
+
+        Changing a group requires the permission to edit it in the web app: a company admin, or a manager who is a
+        member of the group. A group that is readable but not editable returns 403. A group that is unknown, personal,
+        or not readable returns 404 with the code group_not_found. A user that is unknown, blocked, or in another
+        company returns 404 with the code user_not_found.
+
+        Rate limits: - Global: 120 requests per minute per API key.
+      input-schema:
+        type: object
+        properties:
+          groupId:
+            type: string
+            description: Id of the group, as returned by the group list.
+          userId:
+            type: string
+            description: |
+              Id of the user, as returned by the user list (GET /users) or when the user was created (POST /api/v1/users).
+              The user list only contains users who have finished onboarding, so a just-invited user is not in it yet, but
+              can already be added to groups.
+        required:
+          - groupId
+          - userId
+    - id: DELETE /api/v2/groups/{groupId}/members/{userId}
+      title: Remove group member
+      read-only: false
+      description: |
+        Removes a user from a restricted group of the company.
+
+        The operation is idempotent. It returns 204 whether or not the user was a member.
+
+        Shared groups contain every user of the company, so their membership cannot be changed and the request returns
+        400 with the code group_not_restricted.
+
+        Changing the membership has the same effects as in Settings Groups, including updating the group visibility of
+        the user's scheduled meetings and removing the user from the group's meeting types.
+
+        Changing a group requires the permission to edit it in the web app: a company admin, or a manager who is a
+        member of the group. A group that is readable but not editable returns 403. A group that is unknown, personal,
+        or not readable returns 404 with the code group_not_found. A user that is unknown or in another company
+        returns 404 with the code user_not_found. Blocked users can still be removed, so offboarding scripts can clean
+        up their memberships.
+
+        Rate limits: - Global: 120 requests per minute per API key.
+      input-schema:
+        type: object
+        properties:
+          groupId:
+            type: string
+            description: Id of the group, as returned by the group list.
+          userId:
+            type: string
+            description: |
+              Id of the user, as returned by the user list (GET /users) or when the user was created (POST /api/v1/users).
+              The user list only contains users who have finished onboarding, so a just-invited user is not in it yet, but
+              can already be added to groups.
+        required:
+          - groupId
+          - userId
+    - id: PATCH /api/v2/groups/{groupId}/recording-settings
+      title: Turn recording on or off for a group
+      read-only: false
+      description: |
+        Changes whether the notetaker records the internal and external calendar meetings of every active member of a
+        group, the same as changing each member's recordInternalMeetings and recordExternalMeetings with PATCH
+        /users/userId/settings. Groups have no recording setting of their own, so users who join the group later keep
+        their own settings. Meetings hosted in Demodesk are recorded according to the setting of their meeting type,
+        not this one.
+
+        dryRun defaults to true**: nothing is saved, and the response lists every active member with the recording
+        settings before and after the change. Send the same body with dryRun: false to save it. Only members who
+        finished onboarding and are not blocked are included. All members are saved together or not at all. The change
+        takes effect for meetings that are already scheduled, and resets recording choices made for single upcoming
+        meetings of the changed members.
+
+        Only company admins can change the recording settings of a group; other users get 403 with the code forbidden.
+        A group that is unknown, personal, or in another company returns 404 with the code group_not_found. A group
+        with more than 100 active members returns 400 with the code too_many_users; change those members one by one
+        with PATCH /users/userId/settings instead. Unknown fields return 400 with the code unknown_field, and values
+        of the wrong type return 400 with the code invalid_field.
+
+        Rate limits: - Global: 120 requests per minute per API key. - Endpoint-specific: 30 requests per minute per
+        API key, shared with PATCH /me/settings, PATCH /users/userId/settings and PATCH /company/settings. Dry runs
+        count too.
+      input-schema:
+        type: object
+        properties:
+          groupId:
+            type: string
+            description: Id of the group, as returned by the group list.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - groupId
+    - id: POST /api/v2/feedback_submissions
+      title: Send feedback
+      read-only: false
+      description: |
+        Records feedback about Demodesk from the owner of the API key. Any user can send feedback.
+
+        problem submissions are emailed to Demodesk support with the user in CC, and replies go to the user. The
+        returned id is the reference number. sentToSupportAt is null when the email could not be sent. request and
+        friction submissions are reviewed by the Demodesk team and are not emailed.
+
+        The request is not idempotent: repeating it records the feedback again.
+
+        Error codes: invalid_kind for a missing or unknown kind, validation_failed for an empty or too long body or
+        pageUrl, unknown_field for fields not listed in the request schema.
+
+        Rate limits: - Global: 120 requests per minute per API key. - Endpoint-specific: 20 requests per hour per API
+        key.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /api/v2/meetings
+      title: List meetings
+      read-only: true
+      description: |
+        Returns meetings **visible to the owner of the API key**, whether or not they were recorded, ordered by start
+        date (oldest first).
+
+        Visibility follows the same rules as in the Demodesk app: meetings with host_only access are only returned to
+        their host, and restricted groups apply. To access "all" meetings, use an admin user who is added to all
+        restricted groups.
+
+        status mirrors what Demodesk tracks. Meetings held in Zoom, Microsoft Teams or Google Meet stay scheduled
+        while they run and change to ended shortly after their scheduled end. ended does not mean the external
+        attendees showed up. startDate and endDate are the scheduled start and end of the meeting.
+
+        A meeting that is rescheduled while you page through the results can be skipped or returned twice.
+
+        Rate limits: - Global: 120 requests per minute per API key. - Endpoint-specific: 60 requests per minute per
+        API key.
+      input-schema:
+        type: object
+        properties:
+          filter:
+            type: object
+            description: |
+              Filter meetings by their properties, using a deep-object parameter with snake_case keys. Without a filter, all
+              meetings visible to the API key owner are returned.
+
+              Examples -
+              /api/v2/meetings?filterstart_date_gteq=2026-10-01T00:00:00Z&filterstart_date_lt=2026-11-01T00:00:00Z (meetings
+              starting in…
+          cursor:
+            type: string
+            description: Opaque cursor returned by a previous list response.
+          limit:
+            type: integer
+            description: Page size for recordings list.
+    - id: GET /api/v2/recordings
+      title: List recordings
+      read-only: true
+      description: |
+        Returns recordings **visible to the owner of the API key**.
+
+        If you want to access "all" recordings, use an admin user who is added to all restricted groups. Recordings
+        with explicit only_me permission are only accessible by said user.
+
+        Rate limits: - Global: 120 requests per minute per API key. - Endpoint-specific: 60 requests per minute per
+        API key.
+      input-schema:
+        type: object
+        properties:
+          filter:
+            type: object
+            description: |
+              Filter recordings by their properties.
+
+              This uses Ransack-style keys in a deep-object parameter. Filter attributes use snake_case. Common operators
+              include eq, not_eq, cont, gteq, lteq, and in.
+
+              Common examples - /api/v2/recordings?filterstatus_eq=pending (allowed public values: pending, ready…
+          cursor:
+            type: string
+            description: Opaque cursor returned by a previous list response.
+          limit:
+            type: integer
+            description: Page size for recordings list.
+    - id: GET /api/v2/recordings/{token}
+      title: Get recording details
+      read-only: true
+      description: |
+        Returns a single recording with detailed metadata and derived stats.
+
+        Rate limits: - Global: 120 requests per minute per API key.
+      input-schema:
+        type: object
+        properties:
+          token:
+            type: string
+            description: Public recording token identifier.
+        required:
+          - token
+    - id: DELETE /api/v2/recordings/{token}
+      title: Delete recording
+      read-only: false
+      description: |
+        Permanently deletes a recording and everything derived from it.
+
+        This action is irreversible.** It removes the media file, the transcript (including the copy held by the
+        transcription service), summaries, deal insights, statistics, AI tags, AI chat messages and other AI
+        artifacts. Scorecards are kept but lose their link to the recording. A manually uploaded meeting is removed
+        together with its last recording.
+
+        The recording row is deleted synchronously; the erasure of the media file and the transcript completes
+        asynchronously shortly after. A 204 response means the recording is gone and its erasure is scheduled.
+
+        Deleting requires the permission to delete the recording in the web app: the host of the meeting, a company
+        admin, or a manager with access to it. A company admin can narrow this to managers and admins, or to admins
+        only, in the company's recording settings. A recording that is visible but not deletable returns 403. A
+        recording that is not visible, unknown, or already deleted returns 404.
+
+        Rate limits: - Global: 120 requests per minute per API key. - Endpoint-specific: 5 requests per minute per API
+        key.
+      input-schema:
+        type: object
+        properties:
+          token:
+            type: string
+            description: Public recording token identifier.
+        required:
+          - token
+    - id: GET /api/v2/recordings/{token}/transcript
+      title: Get recording transcript
+      read-only: true
+      description: |
+        Returns the full transcript grouped into paragraphs and sentences.
+
+        Use the optional lang query parameter to request a translated transcript.
+
+        Rate limits: - Global: 120 requests per minute per API key.
+      input-schema:
+        type: object
+        properties:
+          token:
+            type: string
+            description: Public recording token identifier.
+          lang:
+            type: string
+            description: Translate transcript on-the-fly to the provided language.
+          format:
+            type: string
+            description: Whether to return structured transcript JSON or plain text.
+        required:
+          - token
+    - id: POST /api/v2/transcripts/batch
+      title: Get transcripts in batch
+      read-only: false
+      description: |
+        Returns transcripts for n recordings (n = 100). Results are returned with a per-recording status.
+
+        Rate limits: - Global: 120 requests per minute per API key.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /api/v2/recordings/{token}/summaries
+      title: List recording summaries
+      read-only: true
+      description: |
+        Returns generated summaries associated with the recording.
+
+        Rate limits: - Global: 120 requests per minute per API key.
+      input-schema:
+        type: object
+        properties:
+          token:
+            type: string
+            description: Public recording token identifier.
+        required:
+          - token
+    - id: GET /api/v2/recordings/{token}/scorecards
+      title: List recording scorecards
+      read-only: true
+      description: |
+        Returns non-deleted scorecards associated with the recording.
+
+        Rate limits: - Global: 120 requests per minute per API key.
+      input-schema:
+        type: object
+        properties:
+          token:
+            type: string
+            description: Public recording token identifier.
+        required:
+          - token
+    - id: GET /api/v2/recordings/{token}/clips
+      title: List recording clips
+      read-only: true
+      description: |
+        Returns the clips of a recording, sorted by start time. A recording has at most 100 clips, so the list is
+        never paginated.
+
+        Everyone who can view the recording sees all its clips. A recording that is unknown or not visible returns 404
+        with the code recording_not_found.
+
+        Rate limits: - Global: 120 requests per minute per API key.
+      input-schema:
+        type: object
+        properties:
+          token:
+            type: string
+            description: Public recording token identifier.
+        required:
+          - token
+    - id: POST /api/v2/recordings/{token}/clips
+      title: Create recording clip
+      read-only: false
+      description: |
+        Saves a passage of a recording as a clip, created by the owner of the API key.
+
+        The range snaps to whole transcript sentences: a time inside a sentence moves the start to that sentence's
+        start and the end to its end. The clip ends with the recording at the latest. The clip's lines are taken from
+        the transcript.
+
+        Requires the permission to view the recording and a Capture, Coaching & AI or Collaborator license, otherwise
+        403 with the code feature_not_enabled. A recording that is unknown or not visible returns 404 with the code
+        recording_not_found. The request is not idempotent: repeating it creates another clip.
+
+        Error codes for 400: unknown_field, invalid_field, and invalid_clip when the clip can't be cut, e.g. the
+        recording has no transcript yet, no sentence lies in the range, the range starts after the recording ends, or
+        the recording already has 100 clips.
+
+        Rate limits: - Global: 120 requests per minute per API key. - Endpoint-specific: 30 requests per minute per
+        API key, shared with PATCH and DELETE /recording_clips/clipId and the POST actions under
+        /recording_clips/clipId.
+      input-schema:
+        type: object
+        properties:
+          token:
+            type: string
+            description: Public recording token identifier.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - token
+    - id: GET /api/v2/recording_clips/{clipId}
+      title: Get recording clip
+      read-only: true
+      description: |
+        Returns one clip of a recording the owner of the API key can view.
+
+        A clip that is unknown, in another company, or of a recording that is not visible returns 404 with the code
+        recording_clip_not_found.
+
+        Rate limits: - Global: 120 requests per minute per API key.
+      input-schema:
+        type: object
+        properties:
+          clipId:
+            type: string
+            description: Id of the clip, as returned by the clip list.
+        required:
+          - clipId
+    - id: PATCH /api/v2/recording_clips/{clipId}
+      title: Update recording clip
+      read-only: false
+      description: |
+        Changes a clip. Only the fields in the body are changed, and an empty body changes nothing. A changed range
+        snaps to whole transcript sentences and takes new lines from the transcript. It also removes the clip's video,
+        which is prepared again the next time the clip is shared or downloaded; while it is prepared, a link shared
+        outside the company shows that the clip is being prepared.
+
+        Changing a clip requires being its creator, being allowed to edit the recording, or being a company admin, and
+        a Capture, Coaching & AI or Collaborator license. Other users who can view the recording get 403. A clip that
+        is unknown or not visible returns 404 with the code recording_clip_not_found. Error codes for 400 are the ones
+        of POST /recordings/token/clips.
+
+        Rate limits: - Global: 120 requests per minute per API key. - Endpoint-specific: 30 requests per minute per
+        API key, shared with POST /recordings/token/clips and DELETE /recording_clips/clipId.
+      input-schema:
+        type: object
+        properties:
+          clipId:
+            type: string
+            description: Id of the clip, as returned by the clip list.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - clipId
+    - id: DELETE /api/v2/recording_clips/{clipId}
+      title: Delete recording clip
+      read-only: false
+      description: |
+        Permanently deletes a clip and its video. The recording is not changed.
+
+        This action is irreversible.** Links to the clip stop working, including a link shared outside the company.
+
+        Deleting a clip requires being its creator, being allowed to edit the recording, or being a company admin. No
+        license is needed, so clips stay removable after a seat change. When a company admin narrows who may delete
+        recordings to managers and admins, or to admins only, the same applies to clips. Other users who can view the
+        recording get 403. A clip that is unknown, not visible, or already deleted returns 404 with the code
+        recording_clip_not_found.
+
+        Rate limits: - Global: 120 requests per minute per API key. - Endpoint-specific: 30 requests per minute per
+        API key, shared with POST /recordings/token/clips and PATCH /recording_clips/clipId.
+      input-schema:
+        type: object
+        properties:
+          clipId:
+            type: string
+            description: Id of the clip, as returned by the clip list.
+        required:
+          - clipId
+    - id: POST /api/v2/recording_clips/{clipId}/render
+      title: Render recording clip video
+      read-only: false
+      description: |
+        Starts preparing the clip's own video file, which downloadUrl and shareUrl need. The video is prepared in the
+        background, so the response usually has renderStatus pending; poll GET /recording_clips/clipId until
+        renderStatus is ready or failed.
+
+        Nothing is started while a render is pending or running, or once the video is ready. A render that failed is
+        started again.
+
+        Requires the permission to view the recording; no license is needed. A clip that is unknown, in another
+        company, or of a recording that is not visible returns 404 with the code recording_clip_not_found.
+
+        Rate limits: - Global: 120 requests per minute per API key. - Endpoint-specific: 30 requests per minute per
+        API key, shared with the other clip write endpoints.
+      input-schema:
+        type: object
+        properties:
+          clipId:
+            type: string
+            description: Id of the clip, as returned by the clip list.
+        required:
+          - clipId
+    - id: POST /api/v2/recording_clips/{clipId}/share_externally
+      title: Share recording clip outside the company
+      read-only: false
+      description: |
+        Shares the clip outside the company: externalAccess becomes true, and the clip's video is rendered like with
+        POST /recording_clips/clipId/render. shareUrl is null until renderStatus is ready. The recording itself stays
+        private.
+
+        Requires a Capture, Coaching & AI or Collaborator license, otherwise 403 with the code feature_not_enabled. It
+        also requires the permission to change who may access the recording, unless the recording is already shared
+        outside the company; other users who can view the recording get 403. A clip that is unknown, in another
+        company, or of a recording that is not visible returns 404 with the code recording_clip_not_found.
+
+        Rate limits: - Global: 120 requests per minute per API key. - Endpoint-specific: 30 requests per minute per
+        API key, shared with the other clip write endpoints.
+      input-schema:
+        type: object
+        properties:
+          clipId:
+            type: string
+            description: Id of the clip, as returned by the clip list.
+        required:
+          - clipId
+    - id: POST /api/v2/recording_clips/{clipId}/stop_sharing_externally
+      title: Stop sharing recording clip outside the company
+      read-only: false
+      description: |
+        Stops sharing the clip outside the company: externalAccess becomes false and shareUrl null, and the clip's
+        public link stops working. The clip's video is kept.
+
+        No license is needed. The creator of a clip can always stop sharing it. Anyone else needs the permissions of
+        POST /recording_clips/clipId/share_externally, otherwise 403.
+
+        Rate limits: - Global: 120 requests per minute per API key. - Endpoint-specific: 30 requests per minute per
+        API key, shared with the other clip write endpoints.
+      input-schema:
+        type: object
+        properties:
+          clipId:
+            type: string
+            description: Id of the clip, as returned by the clip list.
+        required:
+          - clipId
+  x-operations-source: https://demodesk.com/api/docs/v2/generated.yaml

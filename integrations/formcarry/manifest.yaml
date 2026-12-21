@@ -40,3 +40,661 @@ version:
       value: Bearer ${ref.api-key}
   docs: https://formcarry.com/docs/api/overview
   x-maturity: alpha
+  scopes:
+    - id: forms.write
+      title: Change forms
+      description: Create, change and delete operations on forms.
+      operations:
+        - POST /v1/forms
+        - PATCH /v1/forms/{form_id}
+        - DELETE /v1/forms/{form_id}
+        - POST /v1/forms/{form_id}/self-email-notification/recipients
+        - DELETE /v1/forms/{form_id}/self-email-notification/recipients/{email}
+        - POST /v1/forms/{form_id}/images
+        - POST /v1/forms/{form_id}/webhooks
+        - PATCH /v1/forms/{form_id}/webhooks/{webhook_id}
+        - DELETE /v1/forms/{form_id}/webhooks/{webhook_id}
+        - POST /v1/forms/{form_id}/webhooks/{webhook_id}/deliveries/{submission_id}/redeliver
+    - id: forms.read
+      title: Read forms
+      description: Read-only operations on forms.
+      operations:
+        - GET /v1/forms
+        - GET /v1/forms/{form_id}
+        - GET /v1/forms/{form_id}/fields
+        - GET /v1/email-servers
+    - id: health.read
+      title: Read health
+      description: Read-only operations on health.
+      operations:
+        - GET /v1/health
+    - id: me.read
+      title: Read me
+      description: Read-only operations on me.
+      operations:
+        - GET /v1/me
+    - id: submissions.write
+      title: Change submissions
+      description: Create, change and delete operations on submissions.
+      operations:
+        - DELETE /v1/forms/{form_id}/submissions/{submission_id}
+        - POST /v1/forms/{form_id}/submissions/{submission_id}/spam
+        - POST /v1/forms/{form_id}/submissions/{submission_id}/restore
+    - id: submissions.read
+      title: Read submissions
+      description: Read-only operations on submissions.
+      operations:
+        - GET /v1/forms/{form_id}/submissions
+        - GET /v1/forms/{form_id}/submissions/summary
+        - GET /v1/forms/{form_id}/submissions/deliveries
+        - GET /v1/forms/{form_id}/submissions/{submission_id}
+        - GET /v1/submissions
+    - id: forms-credentials.read
+      title: Read forms credentials
+      description: Read keys, tokens or secrets of forms. Grant with care.
+      operations:
+        - GET /v1/forms/{form_id}/webhooks
+        - GET /v1/forms/{form_id}/webhooks/{webhook_id}
+        - GET /v1/forms/{form_id}/webhooks/{webhook_id}/deliveries
+        - GET /v1/forms/{form_id}/webhooks/{webhook_id}/deliveries/{submission_id}
+  operations:
+    - id: GET /v1/forms
+      title: List forms
+      read-only: true
+      description: Returns the forms your key can access, newest first, each with its full configuration.
+      input-schema:
+        type: object
+        properties:
+          limit:
+            type: number
+            description: Results per page.
+          cursor:
+            type: string
+            description: The next_cursor value from the previous page.
+          team_id:
+            type: string
+            description: Only this team (must be one the credential covers). Useful for connections that span several teams.
+    - id: POST /v1/forms
+      title: Create a form
+      read-only: false
+      description: |
+        Creates a form and returns it with its endpoint URL.
+
+        Send name (required) and any of the configuration blocks. Excluded configuration blocks return defaults in the
+        response. If you try to configure something your plan does not include, the request is refused and no form
+        gets created.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v1/forms/{form_id}
+      title: Retrieve a form
+      read-only: true
+      description: Returns the form and its full configuration.
+      input-schema:
+        type: object
+        properties:
+          form_id:
+            type: string
+            description: The form's id, as shown in the dashboard and in the form's endpoint URL
+        required:
+          - form_id
+    - id: PATCH /v1/forms/{form_id}
+      title: Update a form
+      read-only: false
+      description: |
+        Changes only what you send.
+
+        Nested objects are merged, so "after_submit": "page": "headline": "Thanks!" changes the headline and nothing
+        else. Lists (recipients, rules) are replaced as a whole. Every rule that applies when you save a form in the
+        dashboard applies here too.
+      input-schema:
+        type: object
+        properties:
+          form_id:
+            type: string
+            description: The form's id, as shown in the dashboard and in the form's endpoint URL
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - form_id
+    - id: DELETE /v1/forms/{form_id}
+      title: Delete a form
+      read-only: false
+      description: |
+        Permanently deletes the form. Its submissions, exports and connected integrations are not deleted. This cannot
+        be undone.
+      input-schema:
+        type: object
+        properties:
+          form_id:
+            type: string
+            description: The form's id, as shown in the dashboard and in the form's endpoint URL
+        required:
+          - form_id
+    - id: POST /v1/forms/{form_id}/self-email-notification/recipients
+      title: Add a recipient
+      read-only: false
+      description: |
+        Adds one address to the list that receives the email on every submission and keeps the others. Adding an
+        address that is already on the list changes nothing. To replace the whole list, PATCH
+        self_email_notification.recipients instead. The free plan allows one address. Each UTC day a team can add 15
+        addresses that are on none of its forms yet (30 on growth, 50 on premium). Removing an address never counts. A
+        new address gets no email until it approves your team: pending_approval lists those addresses.
+      input-schema:
+        type: object
+        properties:
+          form_id:
+            type: string
+            description: The form's id, as shown in the dashboard and in the form's endpoint URL
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - form_id
+    - id: DELETE /v1/forms/{form_id}/self-email-notification/recipients/{email}
+      title: Remove a recipient
+      read-only: false
+      description: Removes one address from the list that receives the email on every submission and keeps the others.
+      input-schema:
+        type: object
+        properties:
+          form_id:
+            type: string
+            description: The form's id, as shown in the dashboard and in the form's endpoint URL
+          email:
+            type: string
+            description: The address to remove, percent-encoded (a + becomes %2B).
+        required:
+          - form_id
+          - email
+    - id: POST /v1/forms/{form_id}/images
+      title: Upload an image
+      read-only: false
+      description: |
+        Uploads a logo and returns a URL. The upload does not change the form. You must put the response url into the
+        corresponding field with a PATCH.
+
+        Send the request as multipart/form-data with two parts: file, the image, and use, where it will be shown.
+
+        use Put the returned url in ------ self_email_notification_logo self_email_notification.logo_url (the email
+        you get on every submission) auto_response_logo auto_response.logo_url (the reply the person who submitted
+        receives) after_submit_logo after_submit.page.logo_url (the thank you page) after_submit_logo_dark
+        after_submit.page.logo_dark_url (the thank you page in its dark look)
+
+        Uploads need a paid plan. Images may be up to 5 MB. The type is read from the file itself, not from the part's
+        Content-Type, and an SVG is served as a download when opened directly (it still shows in an image tag).
+
+        self_email_notification_logo and auto_response_logo only accept PNG, JPEG or GIF because email clients do not
+        display WebP or SVG. The thank you page placements take all five.
+      input-schema:
+        type: object
+        properties:
+          form_id:
+            type: string
+            description: The form's id, as shown in the dashboard and in the form's endpoint URL
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - form_id
+    - id: GET /v1/forms/{form_id}/fields
+      title: List a form's fields
+      read-only: true
+      description: |
+        Returns the field names carried by the newest 2,000 submissions of this form, sorted by most used first. Each
+        field returns with how many of them carry it and when the newest one arrived. Only the first 200 names are
+        shown.
+
+        Use the counts to tell a name the form still collects from one that was renamed. For example, a name on 11 of
+        2,000 submissions that was last seen in March is probably a renamed or outdated field, and not the one to
+        filter on.
+      input-schema:
+        type: object
+        properties:
+          form_id:
+            type: string
+            description: The form's id, as shown in the dashboard and in the form's endpoint URL
+        required:
+          - form_id
+    - id: GET /v1/forms/{form_id}/webhooks
+      title: List webhooks
+      read-only: true
+      description: The form's webhooks. One per form for now; the list shape stays when more are allowed.
+      input-schema:
+        type: object
+        properties:
+          form_id:
+            type: string
+            description: The form's id, as shown in the dashboard and in the form's endpoint URL
+        required:
+          - form_id
+    - id: POST /v1/forms/{form_id}/webhooks
+      title: Add a webhook
+      read-only: false
+      description: |
+        Adds a webhook that receives every submission as a JSON POST. The response carries the signing secret once;
+        store it.
+
+        A form takes up to 10 webhooks (webhook_limit_reached past that) and one webhook per URL (webhook_url_taken).
+
+        To add webhooks, you need a plan that includes them.
+      input-schema:
+        type: object
+        properties:
+          form_id:
+            type: string
+            description: The form's id, as shown in the dashboard and in the form's endpoint URL
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - form_id
+    - id: GET /v1/forms/{form_id}/webhooks/{webhook_id}
+      title: Retrieve a webhook
+      read-only: true
+      description: One webhook, without its secret.
+      input-schema:
+        type: object
+        properties:
+          form_id:
+            type: string
+            description: The form's id, as shown in the dashboard and in the form's endpoint URL
+          webhook_id:
+            type: string
+            description: The webhook's id, from the list or from the response that created it
+        required:
+          - form_id
+          - webhook_id
+    - id: PATCH /v1/forms/{form_id}/webhooks/{webhook_id}
+      title: Update a webhook
+      read-only: false
+      description: 'Changes only what you send: url, enabled, description, events. The secret does not change.'
+      input-schema:
+        type: object
+        properties:
+          form_id:
+            type: string
+            description: The form's id, as shown in the dashboard and in the form's endpoint URL
+          webhook_id:
+            type: string
+            description: The webhook's id, from the list or from the response that created it
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - form_id
+          - webhook_id
+    - id: DELETE /v1/forms/{form_id}/webhooks/{webhook_id}
+      title: Delete a webhook
+      read-only: false
+      description: |
+        Removes the webhook, so no later submission is delivered to it. A delivery already queued or being retried can
+        still complete. Adding it again issues a new secret.
+      input-schema:
+        type: object
+        properties:
+          form_id:
+            type: string
+            description: The form's id, as shown in the dashboard and in the form's endpoint URL
+          webhook_id:
+            type: string
+            description: The webhook's id, from the list or from the response that created it
+        required:
+          - form_id
+          - webhook_id
+    - id: GET /v1/forms/{form_id}/webhooks/{webhook_id}/deliveries
+      title: List deliveries
+      read-only: true
+      description: |
+        The delivery log of the webhook, sorted by newest first.
+
+        One entry per submission with its latest outcome: the HTTP status your endpoint returned, plus the error text
+        if it failed. Filter with status; page with limit and before.
+
+        Deliveries are kept for 18 months.
+      input-schema:
+        type: object
+        properties:
+          form_id:
+            type: string
+            description: The form's id, as shown in the dashboard and in the form's endpoint URL
+          webhook_id:
+            type: string
+            description: The webhook's id, from the list or from the response that created it
+          status:
+            type: string
+            description: Only deliveries in this state. retrying means another attempt is scheduled.
+          limit:
+            type: number
+            description: Page size, 1 to 100. Defaults to 25.
+          before:
+            type: string
+            description: 'Deliveries before this time: pass the previous page''s last occurred_at to get the next page.'
+        required:
+          - form_id
+          - webhook_id
+    - id: GET /v1/forms/{form_id}/webhooks/{webhook_id}/deliveries/{submission_id}
+      title: Retrieve a delivery
+      read-only: true
+      description: The latest outcome of one submission's delivery to this webhook.
+      input-schema:
+        type: object
+        properties:
+          form_id:
+            type: string
+            description: The form's id, as shown in the dashboard and in the form's endpoint URL
+          webhook_id:
+            type: string
+            description: The webhook's id, from the list or from the response that created it
+          submission_id:
+            type: string
+            description: The submission's id, from the submissions list or from a delivery
+        required:
+          - form_id
+          - webhook_id
+          - submission_id
+    - id: POST /v1/forms/{form_id}/webhooks/{webhook_id}/deliveries/{submission_id}/redeliver
+      title: Send a submission again
+      read-only: false
+      description: |
+        Queues the submission for the delivery worker again, for this webhook only.
+
+        The delivery body is rebuilt and signed just like the first delivery, with a fresh timestamp. Even a paused
+        webhook receives it, because you targeted it directly by name.
+
+        The response confirms the submission was queued, not that it was delivered: read the delivery for the outcome.
+        Sending again repeats whatever the endpoint does with it.
+      input-schema:
+        type: object
+        properties:
+          form_id:
+            type: string
+            description: The form's id, as shown in the dashboard and in the form's endpoint URL
+          webhook_id:
+            type: string
+            description: The webhook's id, from the list or from the response that created it
+          submission_id:
+            type: string
+            description: The submission's id, from the submissions list or from a delivery
+        required:
+          - form_id
+          - webhook_id
+          - submission_id
+    - id: GET /v1/email-servers
+      title: List email servers
+      read-only: true
+      description: |
+        The email servers your teams have set up in the dashboard, to use as a form's notification sender:
+        email_server is your own SMTP server, premium_server a sending domain verified with formcarry. Put the id in
+        self_email_notification.sender.server_id. Servers are managed in the dashboard.
+    - id: GET /v1/forms/{form_id}/submissions
+      title: List submissions
+      read-only: true
+      description: |
+        Returns a form's submissions, newest first (unless you ask for the oldest).
+
+        Narrow the list with the filters below; several filters combine with AND.
+
+        To get the next page, pass a response's next_cursor as cursor and keep going until next_cursor is null. A page
+        can occasionally hold fewer than limit results even when more exist, so rely on next_cursor, not on the page
+        size.
+      input-schema:
+        type: object
+        properties:
+          form_id:
+            type: string
+            description: The form's id, as shown in the dashboard and in the form's endpoint URL
+          status:
+            type: string
+            description: 'Which submissions to include: the inbox (default), spam, or both.'
+          read:
+            type: string
+            description: Only submissions that have (true) or have not (false) been read in the dashboard.
+          has_attachments:
+            type: string
+            description: Only submissions with (true) or without (false) uploaded files.
+          created_after:
+            type: string
+            description: Only submissions created at or after this time (RFC 3339, or milliseconds since the epoch).
+          created_before:
+            type: string
+            description: Only submissions created before this time (RFC 3339, or milliseconds since the epoch).
+          country:
+            type: string
+            description: |
+              Only submissions sent from this country. Two-letter uppercase code. For several, separate them with commas.
+              Max 20.
+          q:
+            type: string
+            description: |
+              Only submissions where any field contains this text, matched literally and without case. 2 to 512 characters.
+              On some forms a field that only appeared in very old submissions may be missed, so name that field with a
+              field filter.
+          order:
+            type: string
+            description: Newest first (the default) or oldest first.
+          limit:
+            type: number
+            description: Results per page.
+          cursor:
+            type: string
+            description: The next_cursor value from the previous page.
+          fields:
+            type: string
+            description: |
+              Only return these submitted fields, separated by commas. Everything else about the submission still comes
+              back.
+        required:
+          - form_id
+    - id: GET /v1/forms/{form_id}/submissions/summary
+      title: Count submissions
+      read-only: true
+      description: |
+        Counts the submissions matching the filters instead of returning them, so you can see the size of an answer
+        before you page through it. Takes the same filters as the list.
+
+        Pass group_by to count by day, week, month, country, spam, read or a submitted field, and the largest 20
+        groups come back with the rest in other. A count that does not finish in time returns what it reached with
+        exact: false; narrow the date range for an exact one.
+      input-schema:
+        type: object
+        properties:
+          form_id:
+            type: string
+            description: The form's id, as shown in the dashboard and in the form's endpoint URL
+          status:
+            type: string
+            description: 'Which submissions to include: the inbox (default), spam, or both.'
+          read:
+            type: string
+            description: Only submissions that have (true) or have not (false) been read in the dashboard.
+          has_attachments:
+            type: string
+            description: Only submissions with (true) or without (false) uploaded files.
+          created_after:
+            type: string
+            description: Only submissions created at or after this time (RFC 3339, or milliseconds since the epoch).
+          created_before:
+            type: string
+            description: Only submissions created before this time (RFC 3339, or milliseconds since the epoch).
+          country:
+            type: string
+            description: |
+              Only submissions sent from this country. Two-letter uppercase code. For several, separate them with commas.
+              Max 20.
+          q:
+            type: string
+            description: |
+              Only submissions where any field contains this text, matched literally and without case. 2 to 512 characters.
+              On some forms a field that only appeared in very old submissions may be missed, so name that field with a
+              field filter.
+          group_by:
+            type: string
+            description: |
+              Count by this instead of returning one total: day, week, month, country, spam, read, or field: for a submitted
+              field. Leave it out for the total alone.
+        required:
+          - form_id
+    - id: GET /v1/forms/{form_id}/submissions/deliveries
+      title: Read what happened to submissions
+      read-only: true
+      description: |
+        Returns what happened to up to 20 submissions after they arrived: every email, webhook, Zapier zap and
+        integration each one was sent to, along with the latest outcome of each.
+
+        One row per target, and each submission gets a status rolled up from its rows. Rows land within seconds of the
+        submission, so one received a moment ago can have none yet. The log is kept 18 months, so an older submission
+        responds with no rows and a null status rather than 404. Any ids the form does not have are left out.
+      input-schema:
+        type: object
+        properties:
+          form_id:
+            type: string
+            description: The form's id, as shown in the dashboard and in the form's endpoint URL
+          submission_ids:
+            type: string
+            description: |
+              The submissions to read, separated by commas. 1 to 20 ids of this form. Ids the form does not have are left
+              out.
+        required:
+          - form_id
+          - submission_ids
+    - id: GET /v1/forms/{form_id}/submissions/{submission_id}
+      title: Retrieve a submission
+      read-only: true
+      description: Returns one submission with its fields and uploaded files.
+      input-schema:
+        type: object
+        properties:
+          form_id:
+            type: string
+            description: The form's id, as shown in the dashboard and in the form's endpoint URL
+          submission_id:
+            type: string
+            description: The submission's id
+        required:
+          - form_id
+          - submission_id
+    - id: DELETE /v1/forms/{form_id}/submissions/{submission_id}
+      title: Delete a submission
+      read-only: false
+      description: Permanently deletes the submission. Files uploaded with it are not deleted. This cannot be undone.
+      input-schema:
+        type: object
+        properties:
+          form_id:
+            type: string
+            description: The form's id, as shown in the dashboard and in the form's endpoint URL
+          submission_id:
+            type: string
+            description: The submission's id
+        required:
+          - form_id
+          - submission_id
+    - id: POST /v1/forms/{form_id}/submissions/{submission_id}/spam
+      title: Mark a submission as spam
+      read-only: false
+      description: Moves the submission to spam. Spam is left out of lists unless you ask for it with status=spam or status=all.
+      input-schema:
+        type: object
+        properties:
+          form_id:
+            type: string
+            description: The form's id, as shown in the dashboard and in the form's endpoint URL
+          submission_id:
+            type: string
+            description: The submission's id
+        required:
+          - form_id
+          - submission_id
+    - id: POST /v1/forms/{form_id}/submissions/{submission_id}/restore
+      title: Restore a submission from spam
+      read-only: false
+      description: Moves a spam submission back to the inbox.
+      input-schema:
+        type: object
+        properties:
+          form_id:
+            type: string
+            description: The form's id, as shown in the dashboard and in the form's endpoint URL
+          submission_id:
+            type: string
+            description: The submission's id
+        required:
+          - form_id
+          - submission_id
+    - id: GET /v1/submissions
+      title: Search submissions across forms
+      read-only: true
+      description: |
+        Searches the 25 most recently active forms this key can read and returns the matches with the form each one
+        came from.
+
+        Takes the same filters as a form's own list. Matches come grouped by form, and the response carries complete:
+        false when the search did not reach every form or every match; narrow it with form_ids, team_id or a date
+        range.
+
+        For one form, use its own list, which pages through everything with a cursor.
+      input-schema:
+        type: object
+        properties:
+          status:
+            type: string
+            description: 'Which submissions to include: the inbox (default), spam, or both.'
+          read:
+            type: string
+            description: Only submissions that have (true) or have not (false) been read in the dashboard.
+          has_attachments:
+            type: string
+            description: Only submissions with (true) or without (false) uploaded files.
+          created_after:
+            type: string
+            description: Only submissions created at or after this time (RFC 3339, or milliseconds since the epoch).
+          created_before:
+            type: string
+            description: Only submissions created before this time (RFC 3339, or milliseconds since the epoch).
+          country:
+            type: string
+            description: |
+              Only submissions sent from this country. Two-letter uppercase code. For several, separate them with commas.
+              Max 20.
+          q:
+            type: string
+            description: |
+              Only submissions where any field contains this text, matched literally and without case. 2 to 512 characters.
+              On some forms a field that only appeared in very old submissions may be missed, so name that field with a
+              field filter.
+          order:
+            type: string
+            description: Newest first (the default) or oldest first.
+          limit:
+            type: number
+            description: Matches to return in total across every form searched. This search has no pages.
+          fields:
+            type: string
+            description: |
+              Only return these submitted fields, separated by commas. Everything else about the submission still comes
+              back.
+          team_id:
+            type: string
+            description: Search this team only. Defaults to every team the key covers.
+          form_ids:
+            type: string
+            description: |
+              Search only these forms, separated by commas. Forms the key cannot read are left out whether or not you name
+              them. Defaults to the 25 most recently active forms the key can read.
+    - id: GET /v1/me
+      title: Retrieve the current key or connection
+      read-only: true
+      description: |
+        Returns the key or app connection used for this request: its scopes, and which teams and forms it can access.
+        Handy to check what a credential is allowed to do.
+    - id: GET /v1/health
+      title: Check that the API is up
+      read-only: true
+      description: No authentication needed.
+  x-operations-source: https://api.formcarry.com/docs-json

@@ -40,3 +40,414 @@ version:
       value: Bearer ${ref.api-key}
   docs: https://public-api.granola.ai
   x-maturity: alpha
+  scopes:
+    - id: v1.write
+      title: Change v1
+      description: Create, change and delete operations on v1.
+      operations:
+        - DELETE /v1/notes/{note_id}
+        - DELETE /v1/notes/{note_id}/transcript
+        - POST /v1/transcript-imports
+        - POST /v1/webhook-endpoints
+        - PATCH /v1/webhook-endpoints/{webhook_endpoint_id}
+        - DELETE /v1/webhook-endpoints/{webhook_endpoint_id}
+        - POST /v1/legal-holds
+        - PATCH /v1/legal-holds/{hold_id}
+        - DELETE /v1/legal-holds/{hold_id}
+        - POST /v1/legal-holds/{hold_id}/custodians
+        - DELETE /v1/legal-holds/{hold_id}/custodians/{custodian_id}
+        - POST /v1/notes/search
+        - POST /v1/notes/transcripts/search
+    - id: v1.read
+      title: Read v1
+      description: Read-only operations on v1.
+      operations:
+        - GET /v1/analytics
+        - GET /v1/notes
+        - GET /v1/notes/{note_id}
+        - GET /v1/notes/{note_id}/transcript
+        - GET /v1/transcript-imports/{note_id}
+        - GET /v1/folders
+        - GET /v1/spaces
+        - GET /v1/audit
+        - GET /v1/webhook-endpoints
+        - GET /v1/legal-holds
+        - GET /v1/legal-holds/{hold_id}
+        - GET /v1/legal-holds/{hold_id}/custodians
+  operations:
+    - id: GET /v1/analytics
+      title: Get workspace analytics
+      read-only: true
+      description: |
+        Read a rolling usage snapshot for current workspace members. Requires an analytics API key. Summary only by
+        default; include_users=true adds paginated member counts. Snapshots refresh approximately every six hours and
+        recalculate the rolling period for current workspace members. Results may change when members leave or source
+        data is deleted.
+      input-schema:
+        type: object
+        properties:
+          days:
+            type: string
+          include_users:
+            type: string
+          page_size:
+            type: integer
+          cursor:
+            type: string
+    - id: GET /v1/notes
+      title: List notes
+      read-only: true
+      description: |
+        Lists the notes the API key can read, newest first by creation time. Only notes with a generated summary are
+        returned.
+      input-schema:
+        type: object
+        properties:
+          created_before:
+            type: string
+          created_after:
+            type: string
+          updated_after:
+            type: string
+          folder_id:
+            type: string
+          cursor:
+            type: string
+          page_size:
+            type: integer
+          space_id:
+            type: string
+    - id: GET /v1/notes/{note_id}
+      title: Get note
+      read-only: true
+      description: |
+        Returns one note with its summary, attendees, calendar event and folders. Pass include=transcript to add the
+        transcript. A note the key cannot read, or one without a generated summary, returns NOTE_NOT_FOUND.
+      input-schema:
+        type: object
+        properties:
+          note_id:
+            type: string
+          include:
+            type: string
+        required:
+          - note_id
+    - id: DELETE /v1/notes/{note_id}
+      title: Delete note
+      read-only: false
+      description: |
+        Moves a note to the trash, as deleting it in Granola does. Trashed notes are permanently deleted after the
+        trash retention period. Pass permanent=true to delete it permanently now, including its transcript and
+        attachments. Personal API keys can delete only notes their owner created. Requires the Delete notes and
+        transcripts permission on the key. Deleting a note that is already in the trash returns 200.
+      input-schema:
+        type: object
+        properties:
+          note_id:
+            type: string
+          permanent:
+            type: string
+        required:
+          - note_id
+    - id: GET /v1/notes/{note_id}/transcript
+      title: Get transcript
+      read-only: true
+      description: |
+        Retrieve a meeting transcript in pages, including when Get Note returns TRANSCRIPT_TOO_LARGE. Pass from_time
+        to start partway through, for example at an excerpt from Search transcripts.
+      input-schema:
+        type: object
+        properties:
+          note_id:
+            type: string
+          cursor:
+            type: string
+          from_time:
+            type: string
+          page_size:
+            type: integer
+        required:
+          - note_id
+    - id: DELETE /v1/notes/{note_id}/transcript
+      title: Delete transcript
+      read-only: false
+      description: |
+        Permanently deletes a note's transcript. The note and its summary are kept. The transcript can't be restored.
+        It needs the Delete notes and transcripts permission. Personal API keys can delete only the transcripts of
+        notes their owner created. Deleting a transcript that is already deleted returns 200.
+      input-schema:
+        type: object
+        properties:
+          note_id:
+            type: string
+        required:
+          - note_id
+    - id: POST /v1/transcript-imports
+      title: Import transcript
+      read-only: false
+      description: |
+        Creates a private meeting note from transcript text (either "Speaker name mm:ss: text" lines or WebVTT/SRT
+        subtitle text) and generates a summary in the background. Requires a Personal API key (Personal notes scope);
+        workspace API keys are not supported. On Enterprise plans, workspace admins can turn off transcript imports in
+        API access settings. Pass source for idempotent retries: re-importing the same source returns 200 with
+        outcome: "already_imported". By default (on_duplicate: "skip"), if a matching Granola note already exists for
+        the meeting, returns 200 with outcome: "existing_meeting" and status: "skipped" without creating a new note;
+        pass on_duplicate: "allow" to import anyway. When status is not "skipped", poll GET /v1/transcript-
+        imports/note_id until status is "completed" or "failed". Once "completed", the note is available from GET
+        /v1/notes/note_id.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v1/transcript-imports/{note_id}
+      title: Get transcript import
+      read-only: true
+      description: |
+        Returns the processing status of a transcript import created by the API key's owner (queued, importing,
+        retrying, generating_summary, completed, or failed). Poll until status is "completed" or "failed". Once
+        "completed", fetch the note and generated summary from GET /v1/notes/note_id.
+      input-schema:
+        type: object
+        properties:
+          note_id:
+            type: string
+        required:
+          - note_id
+    - id: GET /v1/folders
+      title: List folders
+      read-only: true
+      description: Lists the folders the API key can read, ordered by name.
+      input-schema:
+        type: object
+        properties:
+          cursor:
+            type: string
+          page_size:
+            type: integer
+    - id: GET /v1/spaces
+      title: List spaces
+      read-only: true
+      description: Lists the spaces the API key can access, ordered by name.
+      input-schema:
+        type: object
+        properties:
+          cursor:
+            type: string
+          page_size:
+            type: integer
+    - id: GET /v1/audit
+      title: List audit events
+      read-only: true
+      description: Lists your workspace's audit events, newest first. Requires an Audit API key.
+      input-schema:
+        type: object
+        properties:
+          action:
+            type: string
+          occurred_before:
+            type: string
+          occurred_after:
+            type: string
+          cursor:
+            type: string
+          page_size:
+            type: integer
+    - id: GET /v1/webhook-endpoints
+      title: List webhook endpoints
+      read-only: true
+      description: |
+        Lists the webhook endpoints the API key can manage, oldest first. A Workspace API key limited to selected
+        spaces only lists endpoints created with that exact key. An unrestricted Workspace API key can also list
+        endpoints created by other keys in the same workspace.
+    - id: POST /v1/webhook-endpoints
+      title: Create webhook endpoint
+      read-only: false
+      description: |
+        Registers an HTTPS URL to receive event deliveries. With a Workspace API key the endpoint is workspace-
+        managed: pass scopes: "workspace". Delivery follows that key's space limits, and folder_ids may only reference
+        folders the key can list.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: PATCH /v1/webhook-endpoints/{webhook_endpoint_id}
+      title: Update webhook endpoint
+      read-only: false
+      description: |
+        Changes an endpoint's URL, scopes, events, folder filter or enabled state. Fields you leave out stay as they
+        are. A space-limited Workspace API key can only update endpoints created with that exact key. A workspace-
+        managed endpoint keeps its creating key's space limits, regardless of which authorized key edits it.
+      input-schema:
+        type: object
+        properties:
+          webhook_endpoint_id:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - webhook_endpoint_id
+    - id: DELETE /v1/webhook-endpoints/{webhook_endpoint_id}
+      title: Delete webhook endpoint
+      read-only: false
+      description: |
+        Deletes a webhook endpoint. Granola stops sending it events. A space-limited Workspace API key can only delete
+        endpoints created with that exact key. An unrestricted Workspace API key can delete endpoints created by other
+        keys in the same workspace.
+      input-schema:
+        type: object
+        properties:
+          webhook_endpoint_id:
+            type: string
+        required:
+          - webhook_endpoint_id
+    - id: GET /v1/legal-holds
+      title: List legal holds
+      read-only: true
+      description: |
+        Lists every legal hold in your workspace, newest first. Released holds are returned alongside active ones,
+        each carrying released_at.
+      input-schema:
+        type: object
+        properties:
+          cursor:
+            type: string
+          page_size:
+            type: integer
+    - id: POST /v1/legal-holds
+      title: Create legal hold
+      read-only: false
+      description: |
+        Places a named legal hold on custodians in your workspace. Granola preserves a custodian's notes, transcripts
+        and attachments while any hold covering them is active. Custodians see no change in the product.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v1/legal-holds/{hold_id}
+      title: Get legal hold
+      read-only: true
+      description: Returns one legal hold. A released hold is still returned, carrying released_at.
+      input-schema:
+        type: object
+        properties:
+          hold_id:
+            type: string
+        required:
+          - hold_id
+    - id: PATCH /v1/legal-holds/{hold_id}
+      title: Update legal hold
+      read-only: false
+      description: |
+        Renames or re-describes a hold, or widens and narrows its workspace-wide coverage. Toggling coverage never
+        touches the custodians the hold names. A released hold cannot be updated.
+      input-schema:
+        type: object
+        properties:
+          hold_id:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - hold_id
+    - id: DELETE /v1/legal-holds/{hold_id}
+      title: Release legal hold
+      read-only: false
+      description: |
+        Releases a hold. Release is terminal: the hold is never deleted, there is no un-release, and a matter that
+        reopens is a new hold. Releasing an already-released hold returns its original released_at.
+      input-schema:
+        type: object
+        properties:
+          hold_id:
+            type: string
+        required:
+          - hold_id
+    - id: GET /v1/legal-holds/{hold_id}/custodians
+      title: List legal hold custodians
+      read-only: true
+      description: |
+        Lists the users a hold names, oldest first. Removed custodians are returned alongside active ones, each
+        carrying removed_at.
+      input-schema:
+        type: object
+        properties:
+          hold_id:
+            type: string
+          cursor:
+            type: string
+          page_size:
+            type: integer
+        required:
+          - hold_id
+    - id: POST /v1/legal-holds/{hold_id}/custodians
+      title: Add legal hold custodians
+      read-only: false
+      description: |
+        Names users on a hold, by email or by Granola user id. Idempotent: the response carries the request's full
+        resolved set, whether each entry was newly added or already present.
+      input-schema:
+        type: object
+        properties:
+          hold_id:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - hold_id
+    - id: DELETE /v1/legal-holds/{hold_id}/custodians/{custodian_id}
+      title: Remove legal hold custodian
+      read-only: false
+      description: |
+        Removes a custodian from a hold. The record of who was held survives: the entry is returned by the list
+        endpoint with removed_at set. A custodian id that was never issued returns 404.
+      input-schema:
+        type: object
+        properties:
+          hold_id:
+            type: string
+          custodian_id:
+            type: string
+        required:
+          - hold_id
+          - custodian_id
+    - id: POST /v1/notes/search
+      title: Search notes
+      read-only: false
+      description: |
+        Search notes by keyword in their titles and summaries, or filter them by participant, folder, space or date.
+        Private notes and transcripts are not searched.
+
+        Recent notes can be missing until their summary is generated; use List notes for a complete listing. Keys with
+        the Notes by ID scope get no results.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /v1/notes/transcripts/search
+      title: Search transcripts
+      read-only: false
+      description: |
+        Search meeting transcripts by keyword to find where something was said. Each result is a note with up to two
+        short excerpts from its transcript; pass an excerpt's start_time to Get transcript as from_time to read the
+        conversation from there.
+
+        Recent meetings can be missing until their note's summary is generated. Keys with the Notes by ID scope get no
+        results.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+  x-operations-source: https://docs.granola.ai/api-reference/openapi.json
