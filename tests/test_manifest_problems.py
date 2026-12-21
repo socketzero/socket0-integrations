@@ -298,3 +298,77 @@ def test_reference_inside_a_label_left_of_the_domain_passes(tmp_path):
 def test_token_host_on_another_domain_is_refused(tmp_path):
     text = TENANT_TOKEN_URL.replace("PATTERN", "        pattern: ^[a-z0-9-]{1,63}$\n").replace("${ref.subdomain}.example.com", "${ref.subdomain}.evil.com")
     refused(tmp_path, text, "must be base-url's domain")
+
+
+def test_operation_id_with_dot_segment_is_refused(tmp_path):
+    refused(tmp_path, VALID.replace("tools/call:list_things", "GET /a/../admin"), "does not match")
+
+
+def test_http_operation_id_passes(tmp_path):
+    assert problems_of(tmp_path, VALID.replace("tools/call:list_things", "GET /things/{id}")) == []
+
+
+def test_operation_id_with_path_parameter_dot_segment_is_refused(tmp_path):
+    refused(tmp_path, VALID.replace("tools/call:list_things", "GET /a/..;x/admin"), "does not match")
+
+
+def test_operation_id_with_trailing_newline_is_refused(tmp_path):
+    refused(tmp_path, VALID.replace("  operations:\n    - id: tools/call:list_things\n", '  operations:\n    - id: "tools/call:list_things\\n"\n'), "line breaks")
+
+
+def http(text, op_id):
+    return text.replace("tools/call:list_things", op_id)
+
+
+def test_get_that_changes_state_marked_read_only_is_refused(tmp_path):
+    refused(tmp_path, http(VALID, "GET /actors/{id}/run-sync"), "changes state")
+
+
+def test_credentials_in_a_plain_read_scope_are_refused(tmp_path):
+    refused(tmp_path, http(VALID, "GET /workspaces/{id}/tokens"), "returns credentials")
+
+
+def test_credentials_in_a_credentials_read_scope_pass(tmp_path):
+    text = http(VALID, "GET /workspaces/{id}/tokens").replace("id: things.read", "id: things-credentials.read")
+    assert problems_of(tmp_path, text) == []
+
+
+def test_action_glued_to_a_word_is_refused_but_a_plural_list_passes(tmp_path):
+    refused(tmp_path, http(VALID, "GET /collections/stopall"), "changes state")
+    assert problems_of(tmp_path / "b", http(VALID, "GET /runs")) == []
+
+
+def test_read_with_destination_url_input_is_refused(tmp_path):
+    text = http(VALID, "GET /recordings/{id}/summary").replace(
+        "      description: Lists the things of the account.\n",
+        "      description: Lists the things of the account.\n      input-schema:\n        type: object\n"
+        "        properties:\n          destination_url:\n            type: string\n")
+    refused(tmp_path, text, "sends data")
+
+
+def test_suffixed_credential_segment_in_read_scope_is_refused(tmp_path):
+    refused(tmp_path, http(VALID, "GET /api/push-tokens"), "returns credentials")
+
+
+def test_iam_change_outside_access_control_scope_is_refused(tmp_path):
+    text = http(VALID, "POST /v2/{resource}:setIamPolicy").replace("read-only: true", "read-only: false").replace("things.read", "things.write")
+    refused(tmp_path, text, "reads or changes access")
+    assert problems_of(tmp_path / "b", text.replace("things.write", "access-control.write")) == []
+
+
+def test_secret_bearing_resource_in_plain_read_scope_is_refused(tmp_path):
+    refused(tmp_path, http(VALID, "GET /api/v1/idps/{idpId}"), "returns credentials")
+
+
+def test_env_values_and_auth_config_need_a_credentials_scope(tmp_path):
+    refused(tmp_path, http(VALID, "GET /v1/projects/{id}/env/{envId}"), "returns credentials")
+    refused(tmp_path / "b", http(VALID, "GET /v1/projects/{ref}/config/auth"), "returns credentials")
+
+
+def test_invalidate_as_get_changes_state(tmp_path):
+    refused(tmp_path, http(VALID, "GET /2.0/access-tokens/{t}/invalidate"), "changes state")
+
+
+def test_one_time_codes_need_a_credentials_scope(tmp_path):
+    refused(tmp_path, http(VALID, "GET /users/me/zak"), "returns credentials")
+    refused(tmp_path / "b", http(VALID, "GET /user_management/magic_auth/{id}"), "returns credentials")
