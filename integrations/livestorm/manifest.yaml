@@ -1,0 +1,930 @@
+vendor:
+  name: livestorm
+  description: 'Livestorm. Category: video.'
+
+provider:
+  name: livestorm
+  auth-type: api-key
+  description: |
+    The Livestorm public API for webinars and online events, authenticated with an API token. Alpha: written from
+    the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-token
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.livestorm.co/v1
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-token:
+        type: string
+        title: API token
+        description: Public API token generated in your Livestorm account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: Authorization
+      value: ${ref.api-token}
+  docs: https://developers.livestorm.co/docs/api-token-authentication
+  x-categories:
+    - video
+    - marketing
+  x-maturity: alpha
+  scopes:
+    - id: events.write
+      title: Change events
+      description: Create, change and delete operations on events.
+      operations:
+        - POST /events
+        - PUT /events/{id}
+        - PATCH /events/{id}
+        - DELETE /events/{id}
+        - POST /events/{id}/tags
+        - DELETE /events/{id}/tags
+        - POST /events/{id}/sessions
+    - id: events.read
+      title: Read events
+      description: Read-only operations on events.
+      operations:
+        - GET /events
+        - GET /events/{id}
+        - GET /events/{id}/people
+        - GET /events/{event_id}/people/{id}
+        - GET /events/{id}/sessions
+    - id: identity.read
+      title: Read identity
+      description: Read-only operations on identity.
+      operations:
+        - GET /me
+        - GET /organization
+    - id: jobs.read
+      title: Read jobs
+      description: Read-only operations on jobs.
+      operations:
+        - GET /jobs/{id}
+        - GET /jobs/{id}/tasks
+    - id: people.read
+      title: Read people
+      description: Read-only operations on people.
+      operations:
+        - GET /people
+        - GET /people/{id}
+    - id: people-attributes.read
+      title: Read people attributes
+      description: Read-only operations on people attributes.
+      operations:
+        - GET /people_attributes
+    - id: ping.read
+      title: Read ping
+      description: Read-only operations on ping.
+      operations:
+        - GET /ping
+    - id: sessions.write
+      title: Change sessions
+      description: Create, change and delete operations on sessions.
+      operations:
+        - PATCH /sessions/{period_id}/people/{id}
+        - POST /sessions/{id}/people
+        - DELETE /sessions/{id}/people
+        - POST /sessions/{id}/people/bulk
+        - DELETE /sessions/{id}/people/{people_id}
+        - PUT /sessions/{id}
+        - PATCH /sessions/{id}
+        - DELETE /sessions/{id}
+    - id: sessions.read
+      title: Read sessions
+      description: Read-only operations on sessions.
+      operations:
+        - GET /sessions/{period_id}/people
+        - GET /sessions/{period_id}/people/{id}
+        - GET /sessions/{id}/chat_messages
+        - GET /sessions/{id}/questions
+        - GET /sessions/{id}/recordings
+        - GET /sessions/{id}
+        - GET /sessions
+    - id: users.write
+      title: Change users
+      description: Create, change and delete operations on users.
+      operations:
+        - POST /users
+        - DELETE /users/{id}
+    - id: users.read
+      title: Read users
+      description: Read-only operations on users.
+      operations:
+        - GET /users
+    - id: webhooks.write
+      title: Change webhooks
+      description: Create, change and delete operations on webhooks.
+      operations:
+        - POST /webhooks
+        - DELETE /webhooks/{id}
+    - id: webhooks-credentials.read
+      title: Read webhooks credentials
+      description: Read keys, tokens or secrets of webhooks. Grant with care.
+      operations:
+        - GET /webhooks
+  operations:
+    - id: GET /sessions/{period_id}/people
+      title: List the people from a session
+      read-only: true
+      description: List all the participants of a session.
+      input-schema:
+        type: object
+        properties:
+          period_id:
+            type: string
+            description: Session ID
+          page[number]:
+            type: string
+            description: Page index to be returned
+          page[size]:
+            type: string
+            description: Number of records to be returned by page
+          filter[role]:
+            type: string
+            description: 'Filter People by role: ''participant'', ''team_member'''
+          filter[attended]:
+            type: boolean
+            description: Filter People that attended or not the Session
+          filter[email]:
+            type: string
+            description: Filter People by their email (exact match)
+          filter[created_since]:
+            type: string
+            description: |
+              Filter People which 'created_at' attribute starts from the given date (expressed as a Unix timestamp or an ISO
+              8601 date).
+          filter[created_until]:
+            type: string
+            description: |
+              Filter People which 'created_at' attribute ends with the given date (expressed as a Unix timestamp or an ISO
+              8601 date).
+          filter[updated_since]:
+            type: string
+            description: |
+              Filter People which 'updated_at' attribute starts from the given date (expressed as a Unix timestamp or an ISO
+              8601 date).
+          filter[updated_until]:
+            type: string
+            description: |
+              Filter People which 'updated_at' attribute ends with the given date (expressed as a Unix timestamp or an ISO
+              8601 date).
+          include:
+            type: array
+            items:
+              type: string
+            description: Include Related Data
+        required:
+          - period_id
+    - id: GET /sessions/{period_id}/people/{id}
+      title: Get someone's details for a session
+      read-only: true
+      description: Get the details of someone who engaged with a session (who either registered or attended the session).
+      input-schema:
+        type: object
+        properties:
+          period_id:
+            type: string
+            description: Session ID
+          id:
+            type: string
+            description: People ID
+        required:
+          - period_id
+          - id
+    - id: PATCH /sessions/{period_id}/people/{id}
+      title: Update a contact in a session
+      read-only: false
+      description: |
+        Update a contact's registration data for a specific session. This endpoint allows updating UTM tracking data
+        (referrer, utm_source, utm_medium, etc.) and custom registration fields. Protected fields like email cannot be
+        modified. For a team member, it also sets their role on this session (session_role). The role adds to the
+        event's default roles, the member's event-level role and their workspace role: a lower session role does not
+        remove what those already allow, so an event organizer set to session viewer stays an organizer. The event
+        owner's session role cannot be set.
+      input-schema:
+        type: object
+        properties:
+          period_id:
+            type: string
+            description: Session ID
+          id:
+            type: string
+            description: Contact (Person) ID
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - period_id
+          - id
+    - id: GET /ping
+      title: Test authentication
+      read-only: true
+      description: Test whether your API token or OAuth2 access token works.
+    - id: GET /sessions/{id}/chat_messages
+      title: List the chat messages from a session
+      read-only: true
+      description: List all the chat messages of a session.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Session ID
+          page[number]:
+            type: string
+            description: Page index to be returned
+          page[size]:
+            type: string
+            description: Number of record to be returned by page
+          include:
+            type: array
+            items:
+              type: string
+            description: Include Related Data
+        required:
+          - id
+    - id: GET /events
+      title: List events
+      read-only: true
+      description: List the events of your workspace.
+      input-schema:
+        type: object
+        properties:
+          page[number]:
+            type: string
+            description: Page index to be returned
+          page[size]:
+            type: string
+            description: Number of record to be returned by page
+          filter[title]:
+            type: string
+            description: Filter Events by title
+          filter[everyone_can_speak]:
+            type: string
+            description: Filter Events by everyone_can_speak
+          filter[scheduling_status]:
+            type: string
+            description: |
+              Filter Events by scheduling_status (live, upcoming, on_demand, ended, not_started, draft, cancelled,
+              not_scheduled)
+          filter[created_since]:
+            type: string
+            description: |
+              Filter Events which ‘created_at’ attribute starts from the given date (expressed as a Unix timestamp or an ISO
+              8601 date).
+          filter[created_until]:
+            type: string
+            description: |
+              Filter Events which ‘created_at’ attribute ends with the given date (expressed as a Unix timestamp or an ISO
+              8601 date).
+          filter[updated_since]:
+            type: string
+            description: |
+              Filter Events which ‘updated_at’ attribute starts from the given date (expressed as a Unix timestamp or an ISO
+              8601 date).
+          filter[updated_until]:
+            type: string
+            description: |
+              Filter Events which ‘updated_at’ attribute ends with the given date (expressed as a Unix timestamp or an ISO
+              8601 date).
+          filter[tag]:
+            type: string
+            description: Filter Events by tag title (case-insensitive, comma-separated for multiple tags)
+          include:
+            type: array
+            items:
+              type: string
+            description: Include Related Data
+    - id: POST /events
+      title: Create an event
+      read-only: false
+      description: Create a new event or duplicate an existing one.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /events/{id}
+      title: Get an event
+      read-only: true
+      description: Retrieve a single event.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Event ID
+          include:
+            type: array
+            items:
+              type: string
+            description: Include Related Data
+        required:
+          - id
+    - id: PUT /events/{id}
+      title: Fully update an event
+      read-only: false
+      description: Update an event with its full list of attributes.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Event ID
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: PATCH /events/{id}
+      title: Partially update an event
+      read-only: false
+      description: Partially update an event with some of its attributes.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Event ID
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: DELETE /events/{id}
+      title: Delete an event
+      read-only: false
+      description: Delete a single event.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Event ID
+        required:
+          - id
+    - id: POST /events/{id}/tags
+      title: Assign a tag
+      read-only: false
+      description: Assign a tag to an event. If the tag does not exist, it will be created.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Event ID
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: DELETE /events/{id}/tags
+      title: Remove a tag
+      read-only: false
+      description: Remove a tag from an event. The tag itself is not deleted.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Event ID
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: GET /me
+      title: Get current user
+      read-only: true
+      description: Get the currently connected user (only supported with OAuth2) and organization.
+    - id: GET /organization
+      title: Get current organization
+      read-only: true
+      description: Get the currently connected workspace organization.
+    - id: GET /jobs/{id}
+      title: Get a job
+      read-only: true
+      description: Retrieve job's status.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Job ID
+        required:
+          - id
+    - id: GET /people_attributes
+      title: List people_attributes
+      read-only: true
+      description: List the people_attributes of your workspace.
+      input-schema:
+        type: object
+        properties:
+          page[number]:
+            type: string
+            description: Page index to be returned
+          page[size]:
+            type: string
+            description: Number of record to be returned by page
+          sort:
+            type: string
+            description: 'Sortable Fields: (-)slug, name, placeholder, created_at, updated_at'
+          filter[builtin]:
+            type: string
+            description: Filter PeopleAttributes by builtin
+          filter[description]:
+            type: string
+            description: Filter PeopleAttributes by description
+          filter[name]:
+            type: string
+            description: Filter PeopleAttributes by name
+          filter[placeholder]:
+            type: string
+            description: Filter PeopleAttributes by placeholder
+          filter[slug]:
+            type: string
+            description: Filter PeopleAttributes by slug
+          filter[type]:
+            type: string
+            description: Filter PeopleAttributes by type (text, email, avatar, url, consent, unique_select, multiple_select)
+          filter[user_id]:
+            type: string
+            description: Filter PeopleAttributes by user_id
+    - id: GET /people
+      title: List people
+      read-only: true
+      description: |
+        List all the people belonging to your workspace, who engaged with one of your event sessions at some point,
+        including your team members.
+      input-schema:
+        type: object
+        properties:
+          page[number]:
+            type: string
+            description: Page index to be returned
+          page[size]:
+            type: string
+            description: Number of record to be returned by page
+          filter[role]:
+            type: string
+            description: 'Filter People by role : ''participant'', ''team_member'''
+          filter[email]:
+            type: string
+            description: Filter People by their email (exact match)
+    - id: GET /people/{id}
+      title: Get a person
+      read-only: true
+      description: Retrieve someone's details.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: People ID
+        required:
+          - id
+    - id: GET /events/{id}/people
+      title: List the people from an event
+      read-only: true
+      description: List all the people linked to all the sessions of an event.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Event ID
+          page[number]:
+            type: string
+            description: Page index to be returned
+          page[size]:
+            type: string
+            description: Number of record to be returned by page
+          filter[role]:
+            type: string
+            description: 'Filter People by role : ''participant'', ''team_member'''
+          filter[email]:
+            type: string
+            description: Filter People by their email (exact match)
+        required:
+          - id
+    - id: GET /events/{event_id}/people/{id}
+      title: Get someone's details for an event
+      read-only: true
+      description: |
+        Get the details of someone who engaged with an event (who either registered or attended a session of this
+        event).
+      input-schema:
+        type: object
+        properties:
+          event_id:
+            type: string
+            description: Event ID
+          id:
+            type: string
+            description: People ID
+        required:
+          - event_id
+          - id
+    - id: POST /sessions/{id}/people
+      title: Register someone for a session
+      read-only: false
+      description: Register a new participant for a session (either an external registrant or internal team member).
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Session ID
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: DELETE /sessions/{id}/people
+      title: Remove someone from a session using an email
+      read-only: false
+      description: Remove a registrant from a session using his/her email address.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Session ID
+          filter[email]:
+            type: string
+            description: Email
+        required:
+          - id
+          - filter[email]
+    - id: POST /sessions/{id}/people/bulk
+      title: Creates a job for registering multiple registrants to a session
+      read-only: false
+      description: Creates a job for registering multiple registrants to a session.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Session ID
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: DELETE /sessions/{id}/people/{people_id}
+      title: Remove someone from a session
+      read-only: false
+      description: Remove a registrant from a session using his/her ID.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Session ID
+          people_id:
+            type: string
+            description: People ID
+        required:
+          - id
+          - people_id
+    - id: GET /sessions/{id}/questions
+      title: List the questions from a session
+      read-only: true
+      description: List all the questions of a session.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Session ID
+          page[number]:
+            type: string
+            description: Page index to be returned
+          page[size]:
+            type: string
+            description: Number of record to be returned by page
+          include:
+            type: array
+            items:
+              type: string
+            description: Include Related Data
+        required:
+          - id
+    - id: GET /sessions/{id}/recordings
+      title: List the recordings from a session
+      read-only: true
+      description: List all the recordings of a session.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Session ID
+          page[number]:
+            type: string
+            description: Page index to be returned
+          page[size]:
+            type: string
+            description: Number of record to be returned by page
+          url_expires_in:
+            type: integer
+            description: |
+              Custom expiry time for signed URLs in seconds (1 hour to 7 days). Defaults to 12 hours (43200 seconds) if not
+              provided. Must be a single integer value (e.g., ?url_expires_in=604800), not a nested parameter.
+        required:
+          - id
+    - id: GET /sessions/{id}
+      title: Get a Session
+      read-only: true
+      description: Retrieve a single session.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Session ID
+          include:
+            type: array
+            items:
+              type: string
+            description: Include Related Data
+        required:
+          - id
+    - id: PUT /sessions/{id}
+      title: Fully update a session
+      read-only: false
+      description: Update a session with its full list of attributes.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Session ID
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: PATCH /sessions/{id}
+      title: Partially update a session
+      read-only: false
+      description: Partially update a session with some of its attributes.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Session ID
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: DELETE /sessions/{id}
+      title: Delete a session
+      read-only: false
+      description: Delete a single session.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Session ID
+        required:
+          - id
+    - id: GET /sessions
+      title: List Sessions
+      read-only: true
+      description: List all your event sessions.
+      input-schema:
+        type: object
+        properties:
+          page[number]:
+            type: string
+            description: Page index to be returned
+          page[size]:
+            type: string
+            description: Number of record to be returned by page
+          filter[status]:
+            type: string
+            description: 'Filter Sessions by status : ''upcoming'', ''live'', ''on_demand'', ''past'', ''past_not_started'', ''canceled'', ''draft'''
+          filter[date_from]:
+            type: string
+            description: |
+              Filter Sessions which ‘estimated_started_at’ attribute starts from the given date (expressed as a Unix
+              timestamp or an ISO 8601 date).
+          filter[date_to]:
+            type: string
+            description: |
+              Filter Sessions which ‘estimated_started_at’ attribute ends with the given date (expressed as a Unix timestamp
+              or an ISO 8601 date).
+          filter[created_since]:
+            type: string
+            description: |
+              Filter Sessions which ‘created_at’ attribute starts from the given date (expressed as a Unix timestamp or an
+              ISO 8601 date).
+          filter[created_until]:
+            type: string
+            description: |
+              Filter Sessions which ‘created_at’ attribute ends with the given date (expressed as a Unix timestamp or an ISO
+              8601 date).
+          filter[updated_since]:
+            type: string
+            description: |
+              Filter Sessions which ‘updated_at’ attribute starts from the given date (expressed as a Unix timestamp or an
+              ISO 8601 date).
+          filter[updated_until]:
+            type: string
+            description: |
+              Filter Sessions which ‘updated_at’ attribute ends with the given date (expressed as a Unix timestamp or an ISO
+              8601 date).
+          filter[include_breakout_rooms]:
+            type: string
+            description: Filter Sessions depending upon if they are breakout room sessions or not
+    - id: GET /events/{id}/sessions
+      title: List event sessions
+      read-only: true
+      description: List all the sessions of an event.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Event ID
+          page[number]:
+            type: string
+            description: Page index to be returned
+          page[size]:
+            type: string
+            description: Number of record to be returned by page
+          filter[status]:
+            type: string
+            description: 'Filter Sessions by status : ''upcoming'', ''live'', ''on_demand'', ''past'', ''past_not_started'', ''canceled'', ''draft'''
+          filter[date_from]:
+            type: string
+            description: |
+              Filter Sessions which ‘estimated_started_at’ attribute starts from the given date (expressed as a Unix
+              timestamp or an ISO 8601 date).
+          filter[date_to]:
+            type: string
+            description: |
+              Filter Sessions which ‘estimated_started_at’ attribute ends with the given date (expressed as a Unix timestamp
+              or an ISO 8601 date).
+          filter[created_since]:
+            type: string
+            description: |
+              Filter Sessions which ‘created_at’ attribute starts from the given date (expressed as a Unix timestamp or an
+              ISO 8601 date).
+          filter[created_until]:
+            type: string
+            description: |
+              Filter Sessions which ‘created_at’ attribute ends with the given date (expressed as a Unix timestamp or an ISO
+              8601 date).
+          filter[updated_since]:
+            type: string
+            description: |
+              Filter Sessions which ‘updated_at’ attribute starts from the given date (expressed as a Unix timestamp or an
+              ISO 8601 date).
+          filter[updated_until]:
+            type: string
+            description: |
+              Filter Sessions which ‘updated_at’ attribute ends with the given date (expressed as a Unix timestamp or an ISO
+              8601 date).
+          filter[include_breakout_rooms]:
+            type: string
+            description: Filter Sessions depending upon if they are breakout room sessions or not
+          include:
+            type: array
+            items:
+              type: string
+            description: Include Related Data
+        required:
+          - id
+    - id: POST /events/{id}/sessions
+      title: Create an event session
+      read-only: false
+      description: Create a new session for an event.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Event ID
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: GET /jobs/{id}/tasks
+      title: List job tasks
+      read-only: true
+      description: List all the tasks of a job.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Job ID
+        required:
+          - id
+    - id: GET /users
+      title: Get Team Members
+      read-only: true
+      description: List organization team members.
+      input-schema:
+        type: object
+        properties:
+          page[number]:
+            type: string
+            description: Page index to be returned
+          page[size]:
+            type: string
+            description: Number of record to be returned by page
+          filter[pending_invite]:
+            type: string
+            description: Filter Team Members by pending_invite
+          filter[role]:
+            type: string
+            description: 'Filter People by role : ''host'', ''moderator'''
+          filter[email]:
+            type: string
+            description: Filter Team Members by their email (case insensitive)
+    - id: POST /users
+      title: Create a user
+      read-only: false
+      description: Create a new team member user.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: DELETE /users/{id}
+      title: Delete a user
+      read-only: false
+      description: Delete a team member user.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: User ID
+        required:
+          - id
+    - id: GET /webhooks
+      title: List webhooks
+      read-only: true
+      description: List all your webhook subscriptions.
+      input-schema:
+        type: object
+        properties:
+          page[number]:
+            type: string
+            description: Page index to be returned
+          page[size]:
+            type: string
+            description: Number of record to be returned by page
+          filter[event]:
+            type: string
+            description: |
+              Filter Webhooks by event : event.published, event.created, session.started, session.ended, session.created,
+              people.registered, people.attended, people.not_attended, people.watched_replay, job.ended
+    - id: POST /webhooks
+      title: Create a webhook
+      read-only: false
+      description: Create a new webhook subscription.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: DELETE /webhooks/{id}
+      title: Delete a webhook
+      read-only: false
+      description: Delete a single webhook subscription.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Webhook ID
+        required:
+          - id
+  x-operations-source: https://api.livestorm.co/api-docs/v1/swagger.yaml

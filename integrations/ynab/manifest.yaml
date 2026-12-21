@@ -1,0 +1,1054 @@
+vendor:
+  name: ynab
+  description: 'YNAB. Category: banking.'
+
+provider:
+  name: ynab
+  auth-type: api-key
+  description: |
+    The YNAB budgeting API, authenticated with a personal access token.
+    Alpha: written from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.ynab.com/v1
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: Personal Access Token
+        description: Personal access token from your YNAB account settings. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: Authorization
+      value: Bearer ${ref.api-key}
+  docs: https://api.ynab.com
+  x-categories:
+    - banking
+  x-maturity: alpha
+  scopes:
+    - id: accounts.write
+      title: Change accounts
+      description: Create, change and delete operations on accounts.
+      operations:
+        - POST /plans/{plan_id}/accounts
+    - id: accounts.read
+      title: Read accounts
+      description: Read-only operations on accounts.
+      operations:
+        - GET /plans/{plan_id}/accounts
+        - GET /plans/{plan_id}/accounts/{account_id}
+    - id: categories.write
+      title: Change categories
+      description: Create, change and delete operations on categories.
+      operations:
+        - POST /plans/{plan_id}/categories
+        - PATCH /plans/{plan_id}/categories/{category_id}
+        - PATCH /plans/{plan_id}/months/{month}/categories/{category_id}
+        - POST /plans/{plan_id}/category_groups
+        - PATCH /plans/{plan_id}/category_groups/{category_group_id}
+    - id: categories.read
+      title: Read categories
+      description: Read-only operations on categories.
+      operations:
+        - GET /plans/{plan_id}/categories
+        - GET /plans/{plan_id}/categories/{category_id}
+        - GET /plans/{plan_id}/months/{month}/categories/{category_id}
+    - id: money-movements.read
+      title: Read money movements
+      description: Read-only operations on money movements.
+      operations:
+        - GET /plans/{plan_id}/money_movements
+        - GET /plans/{plan_id}/months/{month}/money_movements
+        - GET /plans/{plan_id}/money_movement_groups
+        - GET /plans/{plan_id}/months/{month}/money_movement_groups
+    - id: months.read
+      title: Read months
+      description: Read-only operations on months.
+      operations:
+        - GET /plans/{plan_id}/months
+        - GET /plans/{plan_id}/months/{month}
+    - id: payee-locations.read
+      title: Read payee locations
+      description: Read-only operations on payee locations.
+      operations:
+        - GET /plans/{plan_id}/payee_locations
+        - GET /plans/{plan_id}/payee_locations/{payee_location_id}
+        - GET /plans/{plan_id}/payees/{payee_id}/payee_locations
+    - id: payees.write
+      title: Change payees
+      description: Create, change and delete operations on payees.
+      operations:
+        - POST /plans/{plan_id}/payees
+        - PATCH /plans/{plan_id}/payees/{payee_id}
+        - DELETE /plans/{plan_id}/payees/{payee_id}
+    - id: payees.read
+      title: Read payees
+      description: Read-only operations on payees.
+      operations:
+        - GET /plans/{plan_id}/payees
+        - GET /plans/{plan_id}/payees/{payee_id}
+    - id: plans.read
+      title: Read plans
+      description: Read-only operations on plans.
+      operations:
+        - GET /plans
+        - GET /plans/{plan_id}
+        - GET /plans/{plan_id}/settings
+    - id: scheduled-transactions.write
+      title: Change scheduled transactions
+      description: Create, change and delete operations on scheduled transactions.
+      operations:
+        - POST /plans/{plan_id}/scheduled_transactions
+        - PUT /plans/{plan_id}/scheduled_transactions/{scheduled_transaction_id}
+        - DELETE /plans/{plan_id}/scheduled_transactions/{scheduled_transaction_id}
+    - id: scheduled-transactions.read
+      title: Read scheduled transactions
+      description: Read-only operations on scheduled transactions.
+      operations:
+        - GET /plans/{plan_id}/scheduled_transactions
+        - GET /plans/{plan_id}/scheduled_transactions/{scheduled_transaction_id}
+    - id: transactions.write
+      title: Change transactions
+      description: Create, change and delete operations on transactions.
+      operations:
+        - POST /plans/{plan_id}/transactions
+        - PATCH /plans/{plan_id}/transactions
+        - PUT /plans/{plan_id}/transactions/{transaction_id}
+        - DELETE /plans/{plan_id}/transactions/{transaction_id}
+    - id: transactions.read
+      title: Read transactions
+      description: Read-only operations on transactions.
+      operations:
+        - GET /plans/{plan_id}/transactions
+        - GET /plans/{plan_id}/transactions/{transaction_id}
+        - GET /plans/{plan_id}/accounts/{account_id}/transactions
+        - GET /plans/{plan_id}/categories/{category_id}/transactions
+        - GET /plans/{plan_id}/payees/{payee_id}/transactions
+        - GET /plans/{plan_id}/months/{month}/transactions
+    - id: user.read
+      title: Read user
+      description: Read-only operations on user.
+      operations:
+        - GET /user
+  operations:
+    - id: GET /user
+      title: Get user
+      read-only: true
+      description: Returns authenticated user information
+    - id: GET /plans
+      title: Get all plans
+      read-only: true
+      description: Returns plans list with summary information
+      input-schema:
+        type: object
+        properties:
+          include_accounts:
+            type: boolean
+            description: Whether to include the list of plan accounts
+    - id: GET /plans/{plan_id}
+      title: Get a plan
+      read-only: true
+      description: Returns a single plan with all related entities. This resource is effectively a full plan export.
+      input-schema:
+        type: object
+        properties:
+          plan_id:
+            type: string
+            description: |
+              The id of the plan. "last-used" can be used to specify the last used plan and "default" can be used if default
+              plan selection is enabled (see:
+          last_knowledge_of_server:
+            type: integer
+            description: |
+              The starting server knowledge. If provided, only entities that have changed since last_knowledge_of_server
+              will be included.
+        required:
+          - plan_id
+    - id: GET /plans/{plan_id}/settings
+      title: Get plan settings
+      read-only: true
+      description: Returns settings for a plan
+      input-schema:
+        type: object
+        properties:
+          plan_id:
+            type: string
+            description: |
+              The id of the plan. "last-used" can be used to specify the last used plan and "default" can be used if default
+              plan selection is enabled (see:
+        required:
+          - plan_id
+    - id: GET /plans/{plan_id}/accounts
+      title: Get all accounts
+      read-only: true
+      description: Returns all accounts
+      input-schema:
+        type: object
+        properties:
+          plan_id:
+            type: string
+            description: |
+              The id of the plan. "last-used" can be used to specify the last used plan and "default" can be used if default
+              plan selection is enabled (see:
+          last_knowledge_of_server:
+            type: integer
+            description: |
+              The starting server knowledge. If provided, only entities that have changed since last_knowledge_of_server
+              will be included.
+        required:
+          - plan_id
+    - id: POST /plans/{plan_id}/accounts
+      title: Create an account
+      read-only: false
+      description: Creates a new account
+      input-schema:
+        type: object
+        properties:
+          plan_id:
+            type: string
+            description: |
+              The id of the plan ("last-used" can be used to specify the last used plan and "default" can be used if default
+              plan selection is enabled (see:
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - plan_id
+    - id: GET /plans/{plan_id}/accounts/{account_id}
+      title: Get an account
+      read-only: true
+      description: Returns a single account
+      input-schema:
+        type: object
+        properties:
+          plan_id:
+            type: string
+            description: |
+              The id of the plan. "last-used" can be used to specify the last used plan and "default" can be used if default
+              plan selection is enabled (see:
+          account_id:
+            type: string
+            description: The id of the account
+        required:
+          - plan_id
+          - account_id
+    - id: GET /plans/{plan_id}/categories
+      title: Get all categories
+      read-only: true
+      description: |
+        Returns all categories grouped by category group. Amounts (assigned, activity, available, etc.) are specific
+        to the current plan month (UTC).
+      input-schema:
+        type: object
+        properties:
+          plan_id:
+            type: string
+            description: |
+              The id of the plan. "last-used" can be used to specify the last used plan and "default" can be used if default
+              plan selection is enabled (see:
+          last_knowledge_of_server:
+            type: integer
+            description: |
+              The starting server knowledge. If provided, only entities that have changed since last_knowledge_of_server
+              will be included.
+        required:
+          - plan_id
+    - id: POST /plans/{plan_id}/categories
+      title: Create a category
+      read-only: false
+      description: Creates a new category
+      input-schema:
+        type: object
+        properties:
+          plan_id:
+            type: string
+            description: |
+              The id of the plan ("last-used" can be used to specify the last used plan and "default" can be used if default
+              plan selection is enabled (see:
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - plan_id
+    - id: GET /plans/{plan_id}/categories/{category_id}
+      title: Get a category
+      read-only: true
+      description: |
+        Returns a single category. Amounts (assigned, activity, available, etc.) are specific to the current plan
+        month (UTC).
+      input-schema:
+        type: object
+        properties:
+          plan_id:
+            type: string
+            description: |
+              The id of the plan. "last-used" can be used to specify the last used plan and "default" can be used if default
+              plan selection is enabled (see:
+          category_id:
+            type: string
+            description: The id of the category
+        required:
+          - plan_id
+          - category_id
+    - id: PATCH /plans/{plan_id}/categories/{category_id}
+      title: Update a category
+      read-only: false
+      description: Update a category
+      input-schema:
+        type: object
+        properties:
+          plan_id:
+            type: string
+            description: |
+              The id of the plan. "last-used" can be used to specify the last used plan and "default" can be used if default
+              plan selection is enabled (see:
+          category_id:
+            type: string
+            description: The id of the category
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - plan_id
+          - category_id
+    - id: GET /plans/{plan_id}/months/{month}/categories/{category_id}
+      title: Get a category for a specific plan month
+      read-only: true
+      description: |
+        Returns a single category for a specific plan month. Amounts (assigned, activity, available, etc.) are
+        specific to the current plan month (UTC).
+      input-schema:
+        type: object
+        properties:
+          plan_id:
+            type: string
+            description: |
+              The id of the plan. "last-used" can be used to specify the last used plan and "default" can be used if default
+              plan selection is enabled (see:
+          month:
+            type: string
+            description: |
+              The plan month in ISO format (e.g. 2016-12-01) ("current" can also be used to specify the current calendar
+              month (UTC))
+          category_id:
+            type: string
+            description: The id of the category
+        required:
+          - plan_id
+          - month
+          - category_id
+    - id: PATCH /plans/{plan_id}/months/{month}/categories/{category_id}
+      title: Update a category for a specific month
+      read-only: false
+      description: Update a category for a specific month. Only budgeted (assigned) amount can be updated.
+      input-schema:
+        type: object
+        properties:
+          plan_id:
+            type: string
+            description: |
+              The id of the plan. "last-used" can be used to specify the last used plan and "default" can be used if default
+              plan selection is enabled (see:
+          month:
+            type: string
+            description: |
+              The plan month in ISO format (e.g. 2016-12-01) ("current" can also be used to specify the current calendar
+              month (UTC))
+          category_id:
+            type: string
+            description: The id of the category
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - plan_id
+          - month
+          - category_id
+    - id: POST /plans/{plan_id}/category_groups
+      title: Create a category group
+      read-only: false
+      description: Creates a new category group
+      input-schema:
+        type: object
+        properties:
+          plan_id:
+            type: string
+            description: |
+              The id of the plan ("last-used" can be used to specify the last used plan and "default" can be used if default
+              plan selection is enabled (see:
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - plan_id
+    - id: PATCH /plans/{plan_id}/category_groups/{category_group_id}
+      title: Update a category group
+      read-only: false
+      description: Update a category group
+      input-schema:
+        type: object
+        properties:
+          plan_id:
+            type: string
+            description: |
+              The id of the plan. "last-used" can be used to specify the last used plan and "default" can be used if default
+              plan selection is enabled (see:
+          category_group_id:
+            type: string
+            description: The id of the category group
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - plan_id
+          - category_group_id
+    - id: GET /plans/{plan_id}/payees
+      title: Get all payees
+      read-only: true
+      description: Returns all payees
+      input-schema:
+        type: object
+        properties:
+          plan_id:
+            type: string
+            description: |
+              The id of the plan. "last-used" can be used to specify the last used plan and "default" can be used if default
+              plan selection is enabled (see:
+          last_knowledge_of_server:
+            type: integer
+            description: |
+              The starting server knowledge. If provided, only entities that have changed since last_knowledge_of_server
+              will be included.
+        required:
+          - plan_id
+    - id: POST /plans/{plan_id}/payees
+      title: Create a payee
+      read-only: false
+      description: Creates a new payee
+      input-schema:
+        type: object
+        properties:
+          plan_id:
+            type: string
+            description: |
+              The id of the plan. "last-used" can be used to specify the last used plan and "default" can be used if default
+              plan selection is enabled (see:
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - plan_id
+    - id: GET /plans/{plan_id}/payees/{payee_id}
+      title: Get a payee
+      read-only: true
+      description: Returns a single payee
+      input-schema:
+        type: object
+        properties:
+          plan_id:
+            type: string
+            description: |
+              The id of the plan. "last-used" can be used to specify the last used plan and "default" can be used if default
+              plan selection is enabled (see:
+          payee_id:
+            type: string
+            description: The id of the payee
+        required:
+          - plan_id
+          - payee_id
+    - id: PATCH /plans/{plan_id}/payees/{payee_id}
+      title: Update a payee
+      read-only: false
+      description: Update a payee
+      input-schema:
+        type: object
+        properties:
+          plan_id:
+            type: string
+            description: |
+              The id of the plan. "last-used" can be used to specify the last used plan and "default" can be used if default
+              plan selection is enabled (see:
+          payee_id:
+            type: string
+            description: The id of the payee
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - plan_id
+          - payee_id
+    - id: DELETE /plans/{plan_id}/payees/{payee_id}
+      title: Delete a payee
+      read-only: false
+      description: |
+        Deletes a payee. Its transactions, scheduled transactions, rename rules and locations move to the replacement
+        payee, or, without one, are left with no payee and its rename rules and locations are deleted. Transfer payees
+        and the Starting Balance and balance adjustment payees cannot be deleted.
+      input-schema:
+        type: object
+        properties:
+          plan_id:
+            type: string
+            description: |
+              The id of the plan. "last-used" can be used to specify the last used plan and "default" can be used if default
+              plan selection is enabled (see:
+          payee_id:
+            type: string
+            description: The id of the payee
+          replacement_payee_id:
+            type: string
+            description: The id of the payee to move the deleted payee's transactions to. It cannot be a transfer payee.
+        required:
+          - plan_id
+          - payee_id
+    - id: GET /plans/{plan_id}/payee_locations
+      title: Get all payee locations
+      read-only: true
+      description: Returns all payee locations
+      input-schema:
+        type: object
+        properties:
+          plan_id:
+            type: string
+            description: |
+              The id of the plan. "last-used" can be used to specify the last used plan and "default" can be used if default
+              plan selection is enabled (see:
+        required:
+          - plan_id
+    - id: GET /plans/{plan_id}/payee_locations/{payee_location_id}
+      title: Get a payee location
+      read-only: true
+      description: Returns a single payee location
+      input-schema:
+        type: object
+        properties:
+          plan_id:
+            type: string
+            description: |
+              The id of the plan. "last-used" can be used to specify the last used plan and "default" can be used if default
+              plan selection is enabled (see:
+          payee_location_id:
+            type: string
+            description: id of payee location
+        required:
+          - plan_id
+          - payee_location_id
+    - id: GET /plans/{plan_id}/payees/{payee_id}/payee_locations
+      title: Get all locations for a payee
+      read-only: true
+      description: Returns all payee locations for a specified payee
+      input-schema:
+        type: object
+        properties:
+          plan_id:
+            type: string
+            description: |
+              The id of the plan. "last-used" can be used to specify the last used plan and "default" can be used if default
+              plan selection is enabled (see:
+          payee_id:
+            type: string
+            description: id of payee
+        required:
+          - plan_id
+          - payee_id
+    - id: GET /plans/{plan_id}/months
+      title: Get all plan months
+      read-only: true
+      description: Returns all plan months
+      input-schema:
+        type: object
+        properties:
+          plan_id:
+            type: string
+            description: |
+              The id of the plan. "last-used" can be used to specify the last used plan and "default" can be used if default
+              plan selection is enabled (see:
+          last_knowledge_of_server:
+            type: integer
+            description: |
+              The starting server knowledge. If provided, only entities that have changed since last_knowledge_of_server
+              will be included.
+        required:
+          - plan_id
+    - id: GET /plans/{plan_id}/months/{month}
+      title: Get a plan month
+      read-only: true
+      description: Returns a single plan month
+      input-schema:
+        type: object
+        properties:
+          plan_id:
+            type: string
+            description: |
+              The id of the plan. "last-used" can be used to specify the last used plan and "default" can be used if default
+              plan selection is enabled (see:
+          month:
+            type: string
+            description: |
+              The plan month in ISO format (e.g. 2016-12-01) ("current" can also be used to specify the current calendar
+              month (UTC))
+        required:
+          - plan_id
+          - month
+    - id: GET /plans/{plan_id}/money_movements
+      title: Get all money movements
+      read-only: true
+      description: Returns all money movements
+      input-schema:
+        type: object
+        properties:
+          plan_id:
+            type: string
+            description: |
+              The id of the plan. "last-used" can be used to specify the last used plan and "default" can be used if default
+              plan selection is enabled (see:
+        required:
+          - plan_id
+    - id: GET /plans/{plan_id}/months/{month}/money_movements
+      title: Get money movements for a plan month
+      read-only: true
+      description: Returns all money movements for a specific month
+      input-schema:
+        type: object
+        properties:
+          plan_id:
+            type: string
+            description: |
+              The id of the plan. "last-used" can be used to specify the last used plan and "default" can be used if default
+              plan selection is enabled (see:
+          month:
+            type: string
+            description: |
+              The plan month in ISO format (e.g. 2016-12-01) ("current" can also be used to specify the current calendar
+              month (UTC))
+        required:
+          - plan_id
+          - month
+    - id: GET /plans/{plan_id}/money_movement_groups
+      title: Get all money movement groups
+      read-only: true
+      description: Returns all money movement groups
+      input-schema:
+        type: object
+        properties:
+          plan_id:
+            type: string
+            description: |
+              The id of the plan. "last-used" can be used to specify the last used plan and "default" can be used if default
+              plan selection is enabled (see:
+        required:
+          - plan_id
+    - id: GET /plans/{plan_id}/months/{month}/money_movement_groups
+      title: Get money movement groups for a plan month
+      read-only: true
+      description: Returns all money movement groups for a specific month
+      input-schema:
+        type: object
+        properties:
+          plan_id:
+            type: string
+            description: |
+              The id of the plan. "last-used" can be used to specify the last used plan and "default" can be used if default
+              plan selection is enabled (see:
+          month:
+            type: string
+            description: |
+              The plan month in ISO format (e.g. 2016-12-01) ("current" can also be used to specify the current calendar
+              month (UTC))
+        required:
+          - plan_id
+          - month
+    - id: GET /plans/{plan_id}/transactions
+      title: Get transactions
+      read-only: true
+      description: Returns plan transactions, excluding any pending transactions
+      input-schema:
+        type: object
+        properties:
+          plan_id:
+            type: string
+            description: |
+              The id of the plan. "last-used" can be used to specify the last used plan and "default" can be used if default
+              plan selection is enabled (see:
+          since_date:
+            type: string
+            description: |
+              If specified, only transactions on or after this date will be included. The date should be ISO formatted (e.g.
+              2016-12-30). Defaults to one year ago when not specified.
+          until_date:
+            type: string
+            description: |
+              If specified, only transactions on or before this date will be included. The date should be ISO formatted
+              (e.g. 2016-12-30).
+          type:
+            type: string
+            description: |
+              If specified, only transactions of the specified type will be included. "uncategorized" and "unapproved" are
+              currently supported.
+          last_knowledge_of_server:
+            type: integer
+            description: |
+              The starting server knowledge. If provided, only entities that have changed since last_knowledge_of_server
+              will be included.
+        required:
+          - plan_id
+    - id: POST /plans/{plan_id}/transactions
+      title: Create a single transaction or multiple transactions
+      read-only: false
+      description: |
+        Creates a single transaction or multiple transactions. If you provide a body containing a transaction object,
+        a single transaction will be created and if you provide a body containing a transactions array, multiple
+        transactions will be created. Scheduled transactions (transactions with a future date) cannot be created on
+        this endpoint.
+      input-schema:
+        type: object
+        properties:
+          plan_id:
+            type: string
+            description: |
+              The id of the plan. "last-used" can be used to specify the last used plan and "default" can be used if default
+              plan selection is enabled (see:
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - plan_id
+    - id: PATCH /plans/{plan_id}/transactions
+      title: Update multiple transactions
+      read-only: false
+      description: Updates multiple transactions, by id or import_id.
+      input-schema:
+        type: object
+        properties:
+          plan_id:
+            type: string
+            description: |
+              The id of the plan. "last-used" can be used to specify the last used plan and "default" can be used if default
+              plan selection is enabled (see:
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - plan_id
+    - id: GET /plans/{plan_id}/transactions/{transaction_id}
+      title: Get a transaction
+      read-only: true
+      description: Returns a single transaction
+      input-schema:
+        type: object
+        properties:
+          plan_id:
+            type: string
+            description: |
+              The id of the plan. "last-used" can be used to specify the last used plan and "default" can be used if default
+              plan selection is enabled (see:
+          transaction_id:
+            type: string
+            description: The id of the transaction
+        required:
+          - plan_id
+          - transaction_id
+    - id: PUT /plans/{plan_id}/transactions/{transaction_id}
+      title: Update a transaction
+      read-only: false
+      description: Updates a single transaction
+      input-schema:
+        type: object
+        properties:
+          plan_id:
+            type: string
+            description: |
+              The id of the plan. "last-used" can be used to specify the last used plan and "default" can be used if default
+              plan selection is enabled (see:
+          transaction_id:
+            type: string
+            description: The id of the transaction
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - plan_id
+          - transaction_id
+    - id: DELETE /plans/{plan_id}/transactions/{transaction_id}
+      title: Delete a transaction
+      read-only: false
+      description: Deletes a transaction
+      input-schema:
+        type: object
+        properties:
+          plan_id:
+            type: string
+            description: |
+              The id of the plan. "last-used" can be used to specify the last used plan and "default" can be used if default
+              plan selection is enabled (see:
+          transaction_id:
+            type: string
+            description: The id of the transaction
+        required:
+          - plan_id
+          - transaction_id
+    - id: GET /plans/{plan_id}/accounts/{account_id}/transactions
+      title: Get account transactions
+      read-only: true
+      description: Returns all transactions for a specified account, excluding any pending transactions
+      input-schema:
+        type: object
+        properties:
+          plan_id:
+            type: string
+            description: |
+              The id of the plan. "last-used" can be used to specify the last used plan and "default" can be used if default
+              plan selection is enabled (see:
+          account_id:
+            type: string
+            description: The id of the account
+          since_date:
+            type: string
+            description: |
+              If specified, only transactions on or after this date will be included. The date should be ISO formatted (e.g.
+              2016-12-30). Defaults to one year ago when not specified.
+          until_date:
+            type: string
+            description: |
+              If specified, only transactions on or before this date will be included. The date should be ISO formatted
+              (e.g. 2016-12-30).
+          type:
+            type: string
+            description: |
+              If specified, only transactions of the specified type will be included. "uncategorized" and "unapproved" are
+              currently supported.
+          last_knowledge_of_server:
+            type: integer
+            description: |
+              The starting server knowledge. If provided, only entities that have changed since last_knowledge_of_server
+              will be included.
+        required:
+          - plan_id
+          - account_id
+    - id: GET /plans/{plan_id}/categories/{category_id}/transactions
+      title: Get category transactions
+      read-only: true
+      description: Returns all transactions for a specified category, excluding any pending transactions
+      input-schema:
+        type: object
+        properties:
+          plan_id:
+            type: string
+            description: |
+              The id of the plan. "last-used" can be used to specify the last used plan and "default" can be used if default
+              plan selection is enabled (see:
+          category_id:
+            type: string
+            description: The id of the category
+          since_date:
+            type: string
+            description: |
+              If specified, only transactions on or after this date will be included. The date should be ISO formatted (e.g.
+              2016-12-30). Defaults to one year ago when not specified.
+          until_date:
+            type: string
+            description: |
+              If specified, only transactions on or before this date will be included. The date should be ISO formatted
+              (e.g. 2016-12-30).
+          type:
+            type: string
+            description: |
+              If specified, only transactions of the specified type will be included. "uncategorized" and "unapproved" are
+              currently supported.
+          last_knowledge_of_server:
+            type: integer
+            description: |
+              The starting server knowledge. If provided, only entities that have changed since last_knowledge_of_server
+              will be included.
+        required:
+          - plan_id
+          - category_id
+    - id: GET /plans/{plan_id}/payees/{payee_id}/transactions
+      title: Get payee transactions
+      read-only: true
+      description: Returns all transactions for a specified payee, excluding any pending transactions
+      input-schema:
+        type: object
+        properties:
+          plan_id:
+            type: string
+            description: |
+              The id of the plan. "last-used" can be used to specify the last used plan and "default" can be used if default
+              plan selection is enabled (see:
+          payee_id:
+            type: string
+            description: The id of the payee
+          since_date:
+            type: string
+            description: |
+              If specified, only transactions on or after this date will be included. The date should be ISO formatted (e.g.
+              2016-12-30). Defaults to one year ago when not specified.
+          until_date:
+            type: string
+            description: |
+              If specified, only transactions on or before this date will be included. The date should be ISO formatted
+              (e.g. 2016-12-30).
+          type:
+            type: string
+            description: |
+              If specified, only transactions of the specified type will be included. "uncategorized" and "unapproved" are
+              currently supported.
+          last_knowledge_of_server:
+            type: integer
+            description: |
+              The starting server knowledge. If provided, only entities that have changed since last_knowledge_of_server
+              will be included.
+        required:
+          - plan_id
+          - payee_id
+    - id: GET /plans/{plan_id}/months/{month}/transactions
+      title: Get plan month transactions
+      read-only: true
+      description: Returns all transactions for a specified month, excluding any pending transactions
+      input-schema:
+        type: object
+        properties:
+          plan_id:
+            type: string
+            description: |
+              The id of the plan. "last-used" can be used to specify the last used plan and "default" can be used if default
+              plan selection is enabled (see:
+          month:
+            type: string
+            description: |
+              The plan month in ISO format (e.g. 2016-12-01) ("current" can also be used to specify the current calendar
+              month (UTC))
+          since_date:
+            type: string
+            description: |
+              If specified, only transactions on or after this date will be included. The date should be ISO formatted (e.g.
+              2016-12-30).
+          until_date:
+            type: string
+            description: |
+              If specified, only transactions on or before this date will be included. The date should be ISO formatted
+              (e.g. 2016-12-30).
+          type:
+            type: string
+            description: |
+              If specified, only transactions of the specified type will be included. "uncategorized" and "unapproved" are
+              currently supported.
+          last_knowledge_of_server:
+            type: integer
+            description: |
+              The starting server knowledge. If provided, only entities that have changed since last_knowledge_of_server
+              will be included.
+        required:
+          - plan_id
+          - month
+    - id: GET /plans/{plan_id}/scheduled_transactions
+      title: Get all scheduled transactions
+      read-only: true
+      description: Returns all scheduled transactions
+      input-schema:
+        type: object
+        properties:
+          plan_id:
+            type: string
+            description: |
+              The id of the plan. "last-used" can be used to specify the last used plan and "default" can be used if default
+              plan selection is enabled (see:
+          last_knowledge_of_server:
+            type: integer
+            description: |
+              The starting server knowledge. If provided, only entities that have changed since last_knowledge_of_server
+              will be included.
+        required:
+          - plan_id
+    - id: POST /plans/{plan_id}/scheduled_transactions
+      title: Create a scheduled transaction
+      read-only: false
+      description: Creates a single scheduled transaction (a transaction with a future date).
+      input-schema:
+        type: object
+        properties:
+          plan_id:
+            type: string
+            description: |
+              The id of the plan. "last-used" can be used to specify the last used plan and "default" can be used if default
+              plan selection is enabled (see:
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - plan_id
+    - id: GET /plans/{plan_id}/scheduled_transactions/{scheduled_transaction_id}
+      title: Get a scheduled transaction
+      read-only: true
+      description: Returns a single scheduled transaction
+      input-schema:
+        type: object
+        properties:
+          plan_id:
+            type: string
+            description: |
+              The id of the plan. "last-used" can be used to specify the last used plan and "default" can be used if default
+              plan selection is enabled (see:
+          scheduled_transaction_id:
+            type: string
+            description: The id of the scheduled transaction
+        required:
+          - plan_id
+          - scheduled_transaction_id
+    - id: PUT /plans/{plan_id}/scheduled_transactions/{scheduled_transaction_id}
+      title: Update a scheduled transaction
+      read-only: false
+      description: Updates a single scheduled transaction
+      input-schema:
+        type: object
+        properties:
+          plan_id:
+            type: string
+            description: |
+              The id of the plan. "last-used" can be used to specify the last used plan and "default" can be used if default
+              plan selection is enabled (see:
+          scheduled_transaction_id:
+            type: string
+            description: The id of the scheduled transaction
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - plan_id
+          - scheduled_transaction_id
+    - id: DELETE /plans/{plan_id}/scheduled_transactions/{scheduled_transaction_id}
+      title: Delete a scheduled transaction
+      read-only: false
+      description: Deletes a scheduled transaction
+      input-schema:
+        type: object
+        properties:
+          plan_id:
+            type: string
+            description: |
+              The id of the plan. "last-used" can be used to specify the last used plan and "default" can be used if default
+              plan selection is enabled (see:
+          scheduled_transaction_id:
+            type: string
+            description: The id of the scheduled transaction
+        required:
+          - plan_id
+          - scheduled_transaction_id
+  x-operations-source: https://api.ynab.com/papi/open_api_spec.yaml

@@ -1,0 +1,713 @@
+vendor:
+  name: asaas
+  description: 'Asaas. Category: payment.'
+
+provider:
+  name: asaas
+  auth-type: api-key
+  description: |
+    The Asaas API, authenticated with an API key sent in a header.
+    Alpha: written from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.asaas.com/v3
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API key
+        description: API key of your Asaas account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: access_token
+      value: ${ref.api-key}
+  docs: https://docs.asaas.com/reference/comece-por-aqui
+  x-categories:
+    - payment
+    - invoicing
+  x-maturity: alpha
+  scopes:
+    - id: customers.read
+      title: Read customers
+      description: Read-only operations on customers.
+      operations:
+        - GET /customers
+        - GET /customers/{id}
+        - GET /customers/{id}/notifications
+    - id: customers.write
+      title: Change customers
+      description: Operations that change customers.
+      operations:
+        - POST /customers
+        - PUT /customers/{id}
+        - DELETE /customers/{id}
+        - POST /customers/{id}/restore
+    - id: payments.read
+      title: Read payments
+      description: Read-only operations on payments.
+      operations:
+        - GET /payments
+        - GET /payments/{id}
+        - GET /payments/{id}/status
+        - GET /payments/{id}/billingInfo
+        - GET /payments/{id}/viewingInfo
+        - GET /payments/{id}/identificationField
+        - GET /payments/{id}/pixQrCode
+        - GET /payments/limits
+        - GET /payments/{id}/documents
+        - GET /payments/{id}/documents/{documentId}
+    - id: payments.write
+      title: Change payments
+      description: Operations that change payments.
+      operations:
+        - POST /payments
+        - PUT /payments/{id}
+        - DELETE /payments/{id}
+        - POST /payments/{id}/restore
+        - POST /payments/{id}/receiveInCash
+    - id: refunds.read
+      title: Read refunds
+      description: Read-only operations on refunds.
+      operations:
+        - GET /payments/{id}/refunds
+    - id: refunds.write
+      title: Change refunds
+      description: Operations that change refunds.
+      operations:
+        - POST /payments/{id}/refund
+    - id: chargebacks.read
+      title: Read chargebacks
+      description: Read-only operations on chargebacks.
+      operations:
+        - GET /chargebacks/
+        - GET /payments/{id}/chargeback
+    - id: splits.read
+      title: Read splits
+      description: Read-only operations on splits.
+      operations:
+        - GET /payments/splits/paid
+        - GET /payments/splits/paid/{id}
+    - id: installments.read
+      title: Read installments
+      description: Read-only operations on installments.
+      operations:
+        - GET /installments
+        - GET /installments/{id}
+        - GET /installments/{id}/payments
+    - id: installments.write
+      title: Change installments
+      description: Operations that change installments.
+      operations:
+        - POST /installments
+    - id: subscriptions.read
+      title: Read subscriptions
+      description: Read-only operations on subscriptions.
+      operations:
+        - GET /subscriptions
+        - GET /subscriptions/{id}
+        - GET /subscriptions/{id}/payments
+        - GET /subscriptions/{id}/invoices
+    - id: subscriptions.write
+      title: Change subscriptions
+      description: Operations that change subscriptions.
+      operations:
+        - POST /subscriptions
+        - PUT /subscriptions/{id}
+        - DELETE /subscriptions/{id}
+    - id: payment-links.read
+      title: Read payment links
+      description: Read-only operations on payment-links.
+      operations:
+        - GET /paymentLinks
+        - GET /paymentLinks/{id}
+    - id: payment-links.write
+      title: Change payment links
+      description: Operations that change payment-links.
+      operations:
+        - POST /paymentLinks
+    - id: anticipations.read
+      title: Read anticipations
+      description: Read-only operations on anticipations.
+      operations:
+        - GET /anticipations
+        - GET /anticipations/{id}
+        - GET /anticipations/limits
+    - id: invoices.read
+      title: Read invoices
+      description: Read-only operations on invoices.
+      operations:
+        - GET /invoices
+        - GET /invoices/{id}
+    - id: transfers.read
+      title: Read transfers
+      description: Read-only operations on transfers.
+      operations:
+        - GET /transfers
+  operations:
+    - id: GET /customers
+      title: List customers
+      read-only: true
+      description: List customers, with optional filters and paging.
+      input-schema:
+        type: object
+        properties:
+          offset:
+            type: string
+          limit:
+            type: string
+          name:
+            type: string
+          email:
+            type: string
+          cpfCnpj:
+            type: string
+    - id: POST /customers
+      title: Create a customer
+      read-only: false
+      description: Create a new customer who can be billed.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /customers/{id}
+      title: Get a customer
+      read-only: true
+      description: Get one customer by its id.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: PUT /customers/{id}
+      title: Update a customer
+      read-only: false
+      description: Change the data of an existing customer.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: DELETE /customers/{id}
+      title: Remove a customer
+      read-only: false
+      description: Remove a customer. It can be restored later.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: POST /customers/{id}/restore
+      title: Restore a customer
+      read-only: false
+      description: Bring back a customer that was removed.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: GET /customers/{id}/notifications
+      title: List customer notifications
+      read-only: true
+      description: List the notification settings of a customer.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: GET /payments
+      title: List payments
+      read-only: true
+      description: List charges, with optional filters and paging.
+      input-schema:
+        type: object
+        properties:
+          offset:
+            type: string
+          limit:
+            type: string
+          customer:
+            type: string
+          status:
+            type: string
+          billingType:
+            type: string
+    - id: POST /payments
+      title: Create a payment
+      read-only: false
+      description: Create a new charge for a customer.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /payments/{id}
+      title: Get a payment
+      read-only: true
+      description: Get one charge by its id.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: PUT /payments/{id}
+      title: Update a payment
+      read-only: false
+      description: Change an existing charge.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: DELETE /payments/{id}
+      title: Delete a payment
+      read-only: false
+      description: Delete a charge.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: POST /payments/{id}/restore
+      title: Restore a payment
+      read-only: false
+      description: Bring back a charge that was deleted.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: GET /payments/{id}/status
+      title: Get payment status
+      read-only: true
+      description: Get only the current status of a charge.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: GET /payments/{id}/billingInfo
+      title: Get payment billing info
+      read-only: true
+      description: Get the billing details of a charge, such as Pix, bank slip and card data.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: GET /payments/{id}/viewingInfo
+      title: Get payment viewing info
+      read-only: true
+      description: Get information about the invoice page of a charge.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: GET /payments/{id}/identificationField
+      title: Get bank slip line
+      read-only: true
+      description: Get the digitable line of the bank slip for a charge.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: GET /payments/{id}/pixQrCode
+      title: Get Pix QR code
+      read-only: true
+      description: Get the Pix QR code and copy-and-paste code of a charge.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: POST /payments/{id}/receiveInCash
+      title: Confirm cash receipt
+      read-only: false
+      description: Mark a charge as received in cash.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: GET /payments/limits
+      title: Get payment limits
+      read-only: true
+      description: Get the payment limits of the account.
+    - id: GET /payments/{id}/documents
+      title: List payment documents
+      read-only: true
+      description: List the documents attached to a charge.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: GET /payments/{id}/documents/{documentId}
+      title: Get a payment document
+      read-only: true
+      description: Get one document attached to a charge.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+          documentId:
+            type: string
+        required:
+          - id
+          - documentId
+    - id: GET /payments/{id}/refunds
+      title: List payment refunds
+      read-only: true
+      description: List the refunds of a charge.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: POST /payments/{id}/refund
+      title: Refund a payment
+      read-only: false
+      description: Refund a charge that was received or confirmed.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: GET /chargebacks/
+      title: List chargebacks
+      read-only: true
+      description: List chargebacks, with optional filters and paging.
+      input-schema:
+        type: object
+        properties:
+          offset:
+            type: string
+          limit:
+            type: string
+    - id: GET /payments/{id}/chargeback
+      title: Get a chargeback
+      read-only: true
+      description: Get the chargeback of a charge.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: GET /payments/splits/paid
+      title: List paid splits
+      read-only: true
+      description: List splits the account has paid to others.
+      input-schema:
+        type: object
+        properties:
+          offset:
+            type: string
+          limit:
+            type: string
+    - id: GET /payments/splits/paid/{id}
+      title: Get a paid split
+      read-only: true
+      description: Get one paid split.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: GET /installments
+      title: List installments
+      read-only: true
+      description: List installment plans, with paging.
+      input-schema:
+        type: object
+        properties:
+          offset:
+            type: string
+          limit:
+            type: string
+    - id: POST /installments
+      title: Create an installment plan
+      read-only: false
+      description: Create a charge split into several installments.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /installments/{id}
+      title: Get an installment plan
+      read-only: true
+      description: Get one installment plan.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: GET /installments/{id}/payments
+      title: List installment payments
+      read-only: true
+      description: List the charges that belong to an installment plan.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: GET /subscriptions
+      title: List subscriptions
+      read-only: true
+      description: List recurring subscriptions, with paging.
+      input-schema:
+        type: object
+        properties:
+          offset:
+            type: string
+          limit:
+            type: string
+          customer:
+            type: string
+          status:
+            type: string
+    - id: POST /subscriptions
+      title: Create a subscription
+      read-only: false
+      description: Create a recurring subscription for a customer.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /subscriptions/{id}
+      title: Get a subscription
+      read-only: true
+      description: Get one subscription.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: PUT /subscriptions/{id}
+      title: Update a subscription
+      read-only: false
+      description: Change an existing subscription.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: DELETE /subscriptions/{id}
+      title: Remove a subscription
+      read-only: false
+      description: Remove a subscription.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: GET /subscriptions/{id}/payments
+      title: List subscription payments
+      read-only: true
+      description: List the charges made by a subscription.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: GET /subscriptions/{id}/invoices
+      title: List subscription invoices
+      read-only: true
+      description: List the invoices issued for the charges of a subscription.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: GET /paymentLinks
+      title: List payment links
+      read-only: true
+      description: List payment links, with paging.
+      input-schema:
+        type: object
+        properties:
+          offset:
+            type: string
+          limit:
+            type: string
+    - id: POST /paymentLinks
+      title: Create a payment link
+      read-only: false
+      description: Create a link a customer can use to pay.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /paymentLinks/{id}
+      title: Get a payment link
+      read-only: true
+      description: Get one payment link.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: GET /anticipations
+      title: List anticipations
+      read-only: true
+      description: List requests to receive payments early.
+      input-schema:
+        type: object
+        properties:
+          offset:
+            type: string
+          limit:
+            type: string
+    - id: GET /anticipations/{id}
+      title: Get an anticipation
+      read-only: true
+      description: Get one anticipation request.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: GET /anticipations/limits
+      title: Get anticipation limits
+      read-only: true
+      description: Get the limits for early receipt of payments.
+    - id: GET /invoices
+      title: List invoices
+      read-only: true
+      description: List invoices, with paging.
+      input-schema:
+        type: object
+        properties:
+          offset:
+            type: string
+          limit:
+            type: string
+    - id: GET /invoices/{id}
+      title: Get an invoice
+      read-only: true
+      description: Get one invoice.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: GET /transfers
+      title: List transfers
+      read-only: true
+      description: List transfers made from the account.
+      input-schema:
+        type: object
+        properties:
+          offset:
+            type: string
+          limit:
+            type: string
+  x-operations-source: https://docs.asaas.com/reference/english-reference/llms.txt
