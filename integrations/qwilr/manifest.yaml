@@ -1,0 +1,386 @@
+vendor:
+  name: qwilr
+  description: 'Qwilr. Category: productivity.'
+
+provider:
+  name: qwilr
+  auth-type: api-key
+  description: |
+    The Qwilr API for building and managing proposal pages, authenticated with a bearer API token.
+    Alpha: written from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.qwilr.com/v1
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API token
+        description: API token for your Qwilr account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: Authorization
+      value: Bearer ${ref.api-key}
+  docs: https://docs.qwilr.com/api-reference
+  x-categories:
+    - productivity
+  x-maturity: alpha
+  scopes:
+    - id: account.read
+      title: Read account
+      description: Read-only operations on account.
+      operations:
+        - GET /users
+    - id: approvals.write
+      title: Change approvals
+      description: Create, change and delete operations on approvals.
+      operations:
+        - PATCH /templates/{templateId}/approval-settings
+    - id: approvals.read
+      title: Read approvals
+      description: Read-only operations on approvals.
+      operations:
+        - GET /templates/{templateId}/approval-settings
+        - GET /approvals
+        - GET /pages/{pageId}/approvals
+    - id: blocks.read
+      title: Read blocks
+      description: Read-only operations on blocks.
+      operations:
+        - GET /blocks/saved
+    - id: pages.write
+      title: Change pages
+      description: Create, change and delete operations on pages.
+      operations:
+        - POST /pages
+        - PUT /pages/{pageId}
+    - id: pages.read
+      title: Read pages
+      description: Read-only operations on pages.
+      operations:
+        - GET /pages
+        - GET /pages/{pageId}
+    - id: payment-gateways.read
+      title: Read payment gateways
+      description: Read-only operations on payment gateways.
+      operations:
+        - GET /payment-gateways
+    - id: subscriptions.write
+      title: Change subscriptions
+      description: Create, change and delete operations on subscriptions.
+      operations:
+        - POST /webhooks
+        - DELETE /webhooks/{subscriptionId}
+    - id: taxes.write
+      title: Change taxes
+      description: Create, change and delete operations on taxes.
+      operations:
+        - POST /taxes
+        - PATCH /taxes/{taxId}
+        - DELETE /taxes/{taxId}
+    - id: taxes.read
+      title: Read taxes
+      description: Read-only operations on taxes.
+      operations:
+        - GET /taxes
+    - id: subscriptions-credentials.read
+      title: Read subscriptions credentials
+      description: Read keys, tokens or secrets of subscriptions. Grant with care.
+      operations:
+        - GET /webhooks
+  operations:
+    - id: GET /pages
+      title: List pages
+      read-only: true
+      description: |
+        Returns the pages in your account, with the newest page first. The endpoint returns the pages in sets, and
+        gives you a cursor for the next set. It returns only the pages that the owner of the access token can see. It
+        never returns deleted pages. It does not return archived pages, unless you pass tags=archived.
+
+        Each result is a summary of a page, not a full page. A summary has no blocks, acceptance data or payment
+        settings. Get a page to read those fields.
+
+        To read every page in your account, send the nextCursor value from your last response as the cursor parameter,
+        and keep all of the other parameters the same. Repeat this until nextCursor is null.
+      input-schema:
+        type: object
+        properties:
+          limit:
+            type: integer
+            description: The maximum number of pages in each set of results. Default is 25.
+          cursor:
+            type: string
+            description: |
+              The cursor that points to the next set of results. Use the nextCursor value from your last response. Omit this
+              parameter to get the first set of results. The API rejects a cursor that is not valid, or a cursor from a
+              response that used a different sortDirection, with a 400.
+          status:
+            type: array
+            items:
+              type: string
+            description: |
+              Returns only the pages that have one of these statuses. Give the statuses as a comma-separated list. draft
+              selects the pages that you have not published, except the pages that are awaiting_approval. live and accepting
+              are exclusive: live does not select a page that is accepting.
+          tags:
+            type: array
+            items:
+              type: string
+            description: |
+              Returns only the pages that have **all** of these tags. Give the tags as a comma-separated list. Tags are
+              case-sensitive. An archived page has the archived tag, so tags=archived returns your archived pages and only
+              those pages.
+          folderId:
+            type: string
+            description: |
+              Returns only the pages that are directly inside this folder. The endpoint does not search sub-folders. Omit
+              this parameter to return the pages in all folders.
+          ownerId:
+            type: string
+            description: Returns only the pages that this user owns.
+          sortDirection:
+            type: string
+            description: |
+              Sorts the results by the time each page was created. desc puts the newest page first, and asc puts the oldest
+              page first. Default is desc.
+          expand:
+            type: array
+            items:
+              type: string
+            description: Adds more fields to each page in the results. Give the field names as a comma-separated list.
+    - id: POST /pages
+      title: Create a page
+      read-only: false
+      description: Creates a page from saved blocks or template.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /pages/{pageId}
+      title: Get a page
+      read-only: true
+      description: Returns one page, with all of its fields. To get many pages at the same time, use List pages.
+      input-schema:
+        type: object
+        properties:
+          pageId:
+            type: string
+            description: The ID of the page to get.
+          expand:
+            type: array
+            items:
+              type: string
+            description: Adds more fields to the page in the response. Give the field names as a comma-separated list.
+        required:
+          - pageId
+    - id: PUT /pages/{pageId}
+      title: Update page
+      read-only: false
+      description: |
+        Updates the published field of the page, its link expiry settings and its Qwilr Pay paymentSettings. Supplying
+        blocks performs a full content replacement of the page from saved blocks (the page keeps its id and links);
+        only pages created via the saved-block method are supported. Supplying folderId moves the page to that folder.
+        The move runs before the other changes. If a later change fails, the page stays in the new folder. Supplying
+        addTags adds those tags to the page after the move. An invalid tag rejects the request before any change. To
+        move or tag an accepted or disabled page, send only folderId, skipIfTemplateDefaultFolder and addTags.
+      input-schema:
+        type: object
+        properties:
+          pageId:
+            type: string
+            description: The ID of the page to update.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - pageId
+    - id: GET /blocks/saved
+      title: Get saved blocks
+      read-only: true
+      description: |
+        Retrieve a list of saved blocks from your account, with block names. Useful in developer workflow for mapping
+        block names to saved block IDs.
+    - id: GET /taxes
+      title: List taxes
+      read-only: true
+      description: Returns the quote tax definitions in your account. Each tax has an ID, a name and a rate.
+    - id: POST /taxes
+      title: Create a tax
+      read-only: false
+      description: |
+        Creates a quote tax definition in your account. Qwilr generates the id of the tax and returns it in the
+        response. You can also supply your own id, for example an ID from another system. The request body gives the
+        rules for an id that you supply. You cannot change the id after you create the tax. To use a different ID,
+        delete the tax and create a new one. Keep the id from the response, because you use it to refer to the tax in
+        other parts of the API.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: PATCH /taxes/{taxId}
+      title: Update a tax
+      read-only: false
+      description: |
+        Updates a quote tax definition. The endpoint changes only the fields that you supply. You must supply name,
+        rate, or both. You cannot change the id of a tax. To use a different ID, delete the tax and create a new one.
+      input-schema:
+        type: object
+        properties:
+          taxId:
+            type: string
+            description: The ID of the tax to update.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - taxId
+    - id: DELETE /taxes/{taxId}
+      title: Delete a tax
+      read-only: false
+      description: Deletes a quote tax definition from your account.
+      input-schema:
+        type: object
+        properties:
+          taxId:
+            type: string
+            description: The ID of the tax to delete.
+        required:
+          - taxId
+    - id: GET /payment-gateways
+      title: List payment gateways
+      read-only: true
+      description: |
+        Returns the Qwilr Pay payment gateways in your account. Each gateway has an ID and a name. Use the id of a
+        gateway as the gatewayId in the payment settings of a page.
+    - id: GET /webhooks
+      title: Get a list of all webhook subscriptions
+      read-only: true
+      description: |
+        Allows you to retrieve a list of all the webhook subscriptions that you have created using the create webhook
+        subscription endpoint.
+    - id: POST /webhooks
+      title: Create a webhook event subscription
+      read-only: false
+      description: |
+        Creates a new webhook subscription to an event type. New events will be sent to the defined targetUrl. You
+        should store the id field returned in case you want to cancel the subscription later on.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: DELETE /webhooks/{subscriptionId}
+      title: Cancel a webhook event subscription
+      read-only: false
+      description: |
+        Cancels a webhook event subscription using the id field that was returned when the webhook subscription was
+        created.
+      input-schema:
+        type: object
+        properties:
+          subscriptionId:
+            type: string
+            description: The id returned when your subscription was created
+        required:
+          - subscriptionId
+    - id: GET /users
+      title: Get users
+      read-only: true
+      description: |
+        Retrieve the list of users from your account, with roles and team names. Useful for specifying the ownerId
+        when creating a page.
+    - id: GET /templates/{templateId}/approval-settings
+      title: Get template approval settings
+      read-only: true
+      description: |
+        Returns a template's approval settings: whether the pages created from it must be approved before they can go
+        live, who approves them, and whether every approver or any one of them must approve. The owner of the access
+        token needs permission to manage templates.
+      input-schema:
+        type: object
+        properties:
+          templateId:
+            type: string
+            description: The ID of the template.
+        required:
+          - templateId
+    - id: PATCH /templates/{templateId}/approval-settings
+      title: Update template approval settings
+      read-only: false
+      description: |
+        Changes a template's approval settings. The endpoint changes only the fields that you supply, and returns the
+        settings after the change. The pages that you already created from the template keep their settings. The owner
+        of the access token needs permission to manage templates.
+      input-schema:
+        type: object
+        properties:
+          templateId:
+            type: string
+            description: The ID of the template.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - templateId
+    - id: GET /approvals
+      title: List approvals
+      read-only: true
+      description: |
+        Returns the approval requests on the pages that the owner of the access token can see, with the most recent
+        activity first. Approving a page and requesting changes happen in the Qwilr app.
+      input-schema:
+        type: object
+        properties:
+          state:
+            type: array
+            items:
+              type: string
+            description: |
+              Returns only the requests in one of these states. Give the states as a comma-separated list. Omit this
+              parameter to return requests in every state.
+          resolvedSince:
+            type: string
+            description: |
+              Returns only the resolved requests (approved, sent back or canceled) that were resolved at or after this time.
+              Pending requests are always returned.
+          isWaitingOnMe:
+            type: boolean
+            description: When true, returns only the pending requests that wait on a decision from the owner of the access token.
+          limit:
+            type: integer
+            description: The maximum number of requests to return. Default is 25.
+    - id: GET /pages/{pageId}/approvals
+      title: List a page's approvals
+      read-only: true
+      description: Returns every approval request on a page, with the newest first, and the decisions on each request.
+      input-schema:
+        type: object
+        properties:
+          pageId:
+            type: string
+            description: The ID of the page.
+        required:
+          - pageId
+  x-operations-source: https://raw.githubusercontent.com/qwilr/openapi/main/openapi/spec3.yaml
