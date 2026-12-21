@@ -1,0 +1,128 @@
+vendor:
+  name: pictory
+  description: 'Pictory. Category: video.'
+
+provider:
+  name: pictory
+  auth-type: api-key
+  description: |
+    The Pictory API, authenticated with an API key. Alpha: written from the vendor's public docs, not yet checked
+    against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.pictory.ai
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API Key
+        description: API key for your Pictory account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: Authorization
+      value: ${ref.api-key}
+  docs: https://docs.pictory.ai/api-reference
+  x-categories:
+    - video
+  x-maturity: alpha
+  scopes:
+    - id: branding.read
+      title: Read branding
+      description: Read-only operations on branding.
+      operations:
+        - GET /pictoryapis/v1/brands/video
+    - id: jobs.read
+      title: Read jobs
+      description: Read-only operations on jobs.
+      operations:
+        - GET /pictoryapis/v1/jobs/{jobid}
+    - id: videos.write
+      title: Change videos
+      description: Create, change and delete operations on videos.
+      operations:
+        - POST /pictoryapis/v2/video/storyboard
+        - POST /pictoryapis/v2/video/storyboard/render
+        - POST /pictoryapis/v2/projects/{projectid}/render
+  operations:
+    - id: POST /pictoryapis/v2/video/storyboard
+      title: Create Storyboard Preview
+      read-only: false
+      description: |
+        Generates a preview of your video project so you can review storyboard structure, scene breakdown, and visual
+        selections before committing to the final render. Returns a jobId which should be polled against the Get
+        Storyboard Preview Job endpoint. Use this when you want to validate content before incurring full rendering
+        cost.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /pictoryapis/v2/video/storyboard/render
+      title: Render Storyboard Video
+      read-only: false
+      description: |
+        Renders the final video file directly from a storyboard configuration, skipping the preview step. Accepts the
+        same request body as Create Storyboard Preview. Returns a jobId that can be polled at the Get Video Render Job
+        endpoint.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /pictoryapis/v2/projects/{projectid}/render
+      title: Render Project
+      read-only: false
+      description: |
+        Initiates rendering for an existing Pictory project. Projects can be created via the Pictory App or saved via
+        the Create Storyboard Preview API with saveProject: true. Returns a jobId that can be polled at the Get Video
+        Render Job endpoint.
+      input-schema:
+        type: object
+        properties:
+          projectid:
+            type: string
+            description: Unique identifier of the project to render. Obtain from the Get Projects API.
+        required:
+          - projectid
+    - id: GET /pictoryapis/v1/jobs/{jobid}
+      title: Get Video Render Job by ID
+      read-only: true
+      description: |
+        Retrieves the status and results of a video render job by its UUID. While a job is processing, the response
+        contains progress information. Once completed, it returns all output URLs (video, audio, thumbnail, subtitle
+        files). Poll this endpoint every 10-30 seconds, or use the webhook field on the render request for push
+        notifications.
+      input-schema:
+        type: object
+        properties:
+          jobid:
+            type: string
+            description: The unique UUID of the render job, returned by any render endpoint.
+        required:
+          - jobid
+    - id: GET /pictoryapis/v1/brands/video
+      title: Get Video Brands
+      read-only: true
+      description: |
+        Returns the list of video brand configurations defined in the user's Pictory account. Each brand is identified
+        by a UUID id (use this when applying a brand to a render) and a human-readable name.
+  x-operations-source: https://docs.pictory.ai/openapi.json

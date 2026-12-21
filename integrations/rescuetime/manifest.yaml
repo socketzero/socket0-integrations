@@ -1,0 +1,187 @@
+vendor:
+  name: rescuetime
+  description: 'Rescuetime. Category: productivity.'
+
+provider:
+  name: rescuetime
+  auth-type: api-key
+  description: |
+    The RescueTime API, authenticated with an API key sent as a Bearer token.
+    Alpha: written from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://www.rescuetime.com/anapi
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API key
+        description: API key from your RescueTime account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: authorization
+      value: Bearer ${ref.api-key}
+  docs: https://www.rescuetime.com/apidoc
+  x-categories:
+    - productivity
+  x-maturity: alpha
+  scopes:
+    - id: activity.read
+      title: Read activity data
+      description: Read-only operations on activity data, summaries, alerts and highlights.
+      operations:
+        - GET /data
+        - GET /daily_summary_feed
+        - GET /alerts_feed
+        - GET /highlights_feed
+        - GET /focustime_started_feed
+        - GET /focustime_ended_feed
+    - id: activity.write
+      title: Change activity data
+      description: Create highlights, focus sessions and offline time entries.
+      operations:
+        - POST /highlights_post
+        - POST /start_focustime
+        - POST /end_focustime
+        - POST /offline_time_post
+  operations:
+    - id: GET /data
+      title: Get analytic data
+      read-only: true
+      description: Returns time spent grouped by activity, category, productivity or document for a date range.
+      input-schema:
+        type: object
+        properties:
+          format:
+            type: string
+            enum:
+              - csv
+              - json
+            description: Response format.
+          perspective:
+            type: string
+            description: rank or interval.
+          restrict_kind:
+            type: string
+            description: category, activity, productivity, document, or efficiency (interval only).
+          resolution_time:
+            type: string
+            description: month, week, day, hour or minute.
+          restrict_begin:
+            type: string
+            description: Start date, YYYY-MM-DD.
+          restrict_end:
+            type: string
+            description: End date, YYYY-MM-DD.
+          restrict_thing:
+            type: string
+            description: Limit results to one named item.
+          restrict_source_type:
+            type: string
+            description: computers, mobile or offline.
+        required:
+          - format
+    - id: GET /daily_summary_feed
+      title: Get daily summaries
+      read-only: true
+      description: Returns one summary per day with productivity percentages and time totals.
+    - id: GET /alerts_feed
+      title: Get alerts
+      read-only: true
+      description: Lists configured alerts or their current status.
+      input-schema:
+        type: object
+        properties:
+          op:
+            type: string
+            description: status (default) or list.
+          alert_id:
+            type: integer
+    - id: GET /highlights_feed
+      title: Get highlights
+      read-only: true
+      description: Returns the highlights recorded on the account.
+    - id: GET /focustime_started_feed
+      title: Get focus session starts
+      read-only: true
+      description: Returns the focus sessions that were started.
+    - id: GET /focustime_ended_feed
+      title: Get focus session ends
+      read-only: true
+      description: Returns the focus sessions that ended.
+    - id: POST /highlights_post
+      title: Add a highlight
+      description: Records a daily highlight with a short description.
+      input-schema:
+        type: object
+        properties:
+          highlight_date:
+            type: string
+            description: YYYY-MM-DD or Unix timestamp.
+          description:
+            type: string
+            description: Text up to 255 characters.
+          source:
+            type: string
+            description: Short source label.
+        required:
+          - highlight_date
+          - description
+      read-only: false
+    - id: POST /start_focustime
+      title: Start a focus session
+      description: Starts a focus session for a number of minutes.
+      input-schema:
+        type: object
+        properties:
+          duration:
+            type: integer
+            description: Minutes, a multiple of 5; -1 runs to the end of the day.
+      read-only: false
+    - id: POST /end_focustime
+      title: End a focus session
+      description: Ends the focus session that is running.
+      read-only: false
+    - id: POST /offline_time_post
+      title: Log offline time
+      description: Adds an offline time entry, up to 4 hours and not in the future.
+      input-schema:
+        type: object
+        properties:
+          start_time:
+            type: string
+            description: YYYY-MM-DD HH:MM:SS or Unix timestamp.
+          end_time:
+            type: string
+            description: End time; give this or duration.
+          duration:
+            type: integer
+            description: Minutes.
+          activity_name:
+            type: string
+            description: Name up to 255 characters.
+          activity_details:
+            type: string
+            description: Details up to 255 characters.
+        required:
+          - start_time
+          - activity_name
+      read-only: false
+  x-operations-source: https://www.rescuetime.com/apidoc

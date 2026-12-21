@@ -1,0 +1,792 @@
+vendor:
+  name: uscreen
+  description: 'Uscreen. Category: video.'
+
+provider:
+  name: uscreen
+  auth-type: api-key
+  description: |
+    The Uscreen Publisher API, authenticated with the publisher API key. Alpha: written from the
+    vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://uscreen.io/publisher_api/v1
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API Key
+        description: Publisher API key issued by Uscreen for your store. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: authorization
+      value: ${ref.api-key}
+  docs: https://help.uscreen.tv/developers/api/
+  x-categories:
+    - video
+  x-maturity: alpha
+  scopes:
+    - id: analytics.read
+      title: Read analytics
+      description: Read-only operations on analytics.
+      operations:
+        - GET /analytics/videos/views
+        - GET /analytics/videos/views/total_watch_time
+        - GET /analytics/videos/views/summary
+    - id: billing.read
+      title: Read billing
+      description: Read-only operations on billing.
+      operations:
+        - GET /invoices
+        - GET /invoices/{id}
+    - id: content.write
+      title: Change content
+      description: Create, change and delete operations on content.
+      operations:
+        - POST /contents/{content_id}/visibility/publish
+        - POST /contents/{content_id}/visibility/unpublish
+        - POST /contents/{content_id}/visibility/schedule
+    - id: content.read
+      title: Read content
+      description: Read-only operations on content.
+      operations:
+        - GET /contents
+        - GET /contents/{id}
+        - GET /contents/{content_id}/playlist_items
+        - GET /contents/{content_id}/playlist_items/{id}
+    - id: content-legacy.read
+      title: Read content legacy
+      description: Read-only operations on content legacy.
+      operations:
+        - GET /programs
+        - GET /programs/{id}
+        - GET /programs/{program_id}/chapters
+        - GET /programs/{program_id}/chapters/{id}
+        - GET /videos
+        - GET /videos/{id}
+    - id: customers.write
+      title: Change customers
+      description: Create, change and delete operations on customers.
+      operations:
+        - POST /customers
+        - PUT /customers/{id}
+    - id: customers.read
+      title: Read customers
+      description: Read-only operations on customers.
+      operations:
+        - GET /customers
+        - GET /customers/{id}
+    - id: email-topics.read
+      title: Read email topics
+      description: Read-only operations on email topics.
+      operations:
+        - GET /email_topics
+    - id: groups.write
+      title: Change groups
+      description: Create, change and delete operations on groups.
+      operations:
+        - POST /groups
+        - DELETE /groups/{id}
+        - POST /groups/{group_id}/members
+        - DELETE /groups/{group_id}/members/{user_id}
+    - id: groups.read
+      title: Read groups
+      description: Read-only operations on groups.
+      operations:
+        - GET /groups
+        - GET /groups/{group_id}/members
+    - id: product-access.write
+      title: Change product access
+      description: Create, change and delete operations on product access.
+      operations:
+        - POST /customers/{customer_id}/accesses
+        - DELETE /customers/{customer_id}/accesses/{id}
+        - POST /customers/{customer_id}/subscription
+        - DELETE /customers/{customer_id}/subscription
+    - id: product-access.read
+      title: Read product access
+      description: Read-only operations on product access.
+      operations:
+        - GET /customers/{customer_id}/accesses
+        - GET /customers/{customer_id}/accesses/{id}
+        - GET /customers/{customer_id}/subscription
+    - id: products.read
+      title: Read products
+      description: Read-only operations on products.
+      operations:
+        - GET /offers
+        - GET /offers/{id}
+  operations:
+    - id: GET /analytics/videos/views
+      title: Get details on video views for a specific user, video, video collection or…
+      read-only: true
+      description: |
+        Get details on video views for a specific user, video, video collection or live event. Optionally filter by
+        date range (default: last 12 months). The effective range is echoed back in the X-Range-From and X-Range-To
+        response headers
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+            description: Page number
+          per_page:
+            type: integer
+            description: Number of results per page (default 10, max 100)
+          user_id:
+            type: string
+            description: User ID or Email
+          content_id:
+            type: string
+            description: Video, Collection or Live Event ID
+          from:
+            type: string
+            description: |
+              Starting date and time for the filter range, formatted in RFC 3339. Example: 2023-01-01T00:00:00Z. Must be
+              within last 12 months. Default: 12 months ago
+          to:
+            type: string
+            description: |
+              Ending date and time for the filter range, formatted in RFC 3339. Example: 2023-01-01T00:00:00Z. Default:
+              current time
+    - id: GET /analytics/videos/views/total_watch_time
+      title: Get the total video watch time for a specific user, video, video collection or…
+      read-only: true
+      description: |
+        Get the total video watch time for a specific user, video, video collection or live event. Optionally filter
+        by date range (default: last 12 months)
+      input-schema:
+        type: object
+        properties:
+          user_id:
+            type: string
+            description: User ID or Email
+          content_id:
+            type: string
+            description: Video, Collection or Live Event ID
+          from:
+            type: string
+            description: |
+              Starting date and time for the filter range, formatted in RFC 3339. Example: 2023-01-01T00:00:00Z. Must be
+              within last 12 months. Default: 12 months ago
+          to:
+            type: string
+            description: |
+              Ending date and time for the filter range, formatted in RFC 3339. Example: 2023-01-01T00:00:00Z. Default:
+              current time
+    - id: GET /analytics/videos/views/summary
+      title: Get aggregated video views summary grouped by user and video. Returns view…
+      read-only: true
+      description: |
+        Get aggregated video views summary grouped by user and video. Returns view counts and total watch time for
+        each user-video combination within the specified date range (default: last 12 months). Total-Count is capped
+        at 10000+ on this endpoint
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+            description: Page number
+          per_page:
+            type: integer
+            description: Number of results per page (default 50, max 100)
+          from:
+            type: string
+            description: |
+              Starting date and time for the filter range, formatted in RFC 3339. Example: 2023-01-01T00:00:00Z. Must be
+              within last 12 months. Default: 12 months ago
+          to:
+            type: string
+            description: |
+              Ending date and time for the filter range, formatted in RFC 3339. Example: 2023-01-01T00:00:00Z. Default:
+              current time
+    - id: GET /customers
+      title: Get paginated list of customers
+      read-only: true
+      description: Get paginated list of customers
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+            description: Page number
+          from:
+            type: string
+            description: 'Starting date and time for the filter range, formatted in RFC 3339. Example: 2023-01-01T00:00:00Z'
+          to:
+            type: string
+            description: 'Ending date and time for the filter range, formatted in RFC 3339. Example: 2023-01-01T00:00:00Z'
+          date_field:
+            type: string
+            description: |
+              Date field to filter by. Available fields: created_at, updated_at. Default: created_at. If not set, created_at
+              is used
+    - id: POST /customers
+      title: Invite a new customer
+      read-only: false
+      description: Invite a new customer
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /customers/{customer_id}/accesses
+      title: Get paginated list of accesses
+      read-only: true
+      description: Get paginated list of accesses
+      input-schema:
+        type: object
+        properties:
+          customer_id:
+            type: string
+            description: Customer ID or Email
+          page:
+            type: integer
+            description: Page number
+          from:
+            type: string
+            description: 'Starting date and time for the filter range, formatted in RFC 3339. Example: 2023-01-01T00:00:00Z'
+          to:
+            type: string
+            description: 'Ending date and time for the filter range, formatted in RFC 3339. Example: 2023-01-01T00:00:00Z'
+        required:
+          - customer_id
+    - id: POST /customers/{customer_id}/accesses
+      title: Grant access to a customer
+      read-only: false
+      description: Grant access to a customer
+      input-schema:
+        type: object
+        properties:
+          customer_id:
+            type: string
+            description: Customer ID or Email
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - customer_id
+    - id: GET /customers/{customer_id}/accesses/{id}
+      title: Get access by ID
+      read-only: true
+      description: Get access by ID
+      input-schema:
+        type: object
+        properties:
+          customer_id:
+            type: string
+            description: Customer ID or Email
+          id:
+            type: string
+            description: Access ID
+        required:
+          - customer_id
+          - id
+    - id: DELETE /customers/{customer_id}/accesses/{id}
+      title: Revoke access by ID
+      read-only: false
+      description: Revoke access by ID
+      input-schema:
+        type: object
+        properties:
+          customer_id:
+            type: string
+            description: Customer ID or Email
+          id:
+            type: string
+            description: Access ID
+        required:
+          - customer_id
+          - id
+    - id: GET /customers/{customer_id}/subscription
+      title: Get a customer's active subscription
+      read-only: true
+      description: |
+        Returns the customer's current active subscription. If the customer has no active subscription, returns 204 No
+        Content.
+      input-schema:
+        type: object
+        properties:
+          customer_id:
+            type: string
+            description: Customer ID or Email
+        required:
+          - customer_id
+    - id: POST /customers/{customer_id}/subscription
+      title: Create a subscription for a customer
+      read-only: false
+      description: Create a subscription for a customer
+      input-schema:
+        type: object
+        properties:
+          customer_id:
+            type: string
+            description: Customer ID or Email
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - customer_id
+    - id: DELETE /customers/{customer_id}/subscription
+      title: Cancel a customer's active subscription
+      read-only: false
+      description: |
+        Cancels the customer's active non-OTT subscription. Returns the deactivated subscription data. If the customer
+        has no active subscription, returns 204 No Content (idempotent). OTT subscriptions (Apple, Roku, Android,
+        Amazon) cannot be cancelled via this API.
+      input-schema:
+        type: object
+        properties:
+          customer_id:
+            type: string
+            description: Customer ID or Email
+        required:
+          - customer_id
+    - id: GET /customers/{id}
+      title: Get a customer information
+      read-only: true
+      description: Get a customer information
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Customer ID or Email
+        required:
+          - id
+    - id: PUT /customers/{id}
+      title: Update a customer information
+      read-only: false
+      description: Update a customer information
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Customer ID or Email
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: GET /email_topics
+      title: Get the list of email topics
+      read-only: true
+      description: |
+        List the store's active email topics, in the order they appear on a customer's email preferences page.
+        Archived topics are not returned. A store has at most 10 topics.
+
+        Use the returned ids with the customer unsubscribed_topic_ids field to unsubscribe a customer from specific
+        topics, and read subscribed_topic_ids on a customer to see which topics they currently receive.
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+            description: Page number
+    - id: GET /groups
+      title: Get paginated list of groups
+      read-only: true
+      description: List all groups for the current store.
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+            description: Page number
+          from:
+            type: string
+            description: 'Starting date and time for the filter range, formatted in RFC 3339. Example: 2023-01-01T00:00:00Z'
+          to:
+            type: string
+            description: 'Ending date and time for the filter range, formatted in RFC 3339. Example: 2023-01-01T00:00:00Z'
+          date_field:
+            type: string
+            description: |
+              Date field to filter by. Available fields: created_at, updated_at. Default: created_at. If not set, created_at
+              is used
+    - id: POST /groups
+      title: Create a new group
+      read-only: false
+      description: Create a new group.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: DELETE /groups/{id}
+      title: Delete a group
+      read-only: false
+      description: Delete a group by ID.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: Group ID
+        required:
+          - id
+    - id: GET /groups/{group_id}/members
+      title: Get paginated list of group members
+      read-only: true
+      description: Get a paginated list of members for a specific group.
+      input-schema:
+        type: object
+        properties:
+          group_id:
+            type: integer
+            description: Group ID
+          page:
+            type: integer
+            description: Page number
+          from:
+            type: string
+            description: 'Starting date and time for the filter range, formatted in RFC 3339. Example: 2023-01-01T00:00:00Z'
+          to:
+            type: string
+            description: 'Ending date and time for the filter range, formatted in RFC 3339. Example: 2023-01-01T00:00:00Z'
+          date_field:
+            type: string
+            description: |
+              Date field to filter by. Available fields: created_at, updated_at. Default: created_at. If not set, created_at
+              is used
+        required:
+          - group_id
+    - id: POST /groups/{group_id}/members
+      title: Add a member to a group
+      read-only: false
+      description: Add a member to a group by group ID.
+      input-schema:
+        type: object
+        properties:
+          group_id:
+            type: integer
+            description: Group ID
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - group_id
+    - id: DELETE /groups/{group_id}/members/{user_id}
+      title: Remove a member from a group
+      read-only: false
+      description: Remove a member from a group by group and user ID.
+      input-schema:
+        type: object
+        properties:
+          group_id:
+            type: integer
+            description: Group ID
+          user_id:
+            type: integer
+            description: User ID
+        required:
+          - group_id
+          - user_id
+    - id: GET /invoices
+      title: Get paginated list of Invoices
+      read-only: true
+      description: Get paginated list of Invoices
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+            description: Page number
+          from:
+            type: string
+            description: 'Starting date and time for the filter range, formatted in RFC 3339. Example: 2023-01-01T00:00:00Z'
+          to:
+            type: string
+            description: 'Ending date and time for the filter range, formatted in RFC 3339. Example: 2023-01-01T00:00:00Z'
+          date_field:
+            type: string
+            description: |
+              Date field to filter by. Available fields: created_at, updated_at. Default: created_at. If not set, created_at
+              is used
+    - id: GET /invoices/{id}
+      title: Get invoice by ID
+      read-only: true
+      description: Get invoice by ID
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Invoice ID
+        required:
+          - id
+    - id: GET /offers
+      title: Get paginated list of offers
+      read-only: true
+      description: Get paginated list of offers
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+            description: Page number
+          from:
+            type: string
+            description: 'Starting date and time for the filter range, formatted in RFC 3339. Example: 2023-01-01T00:00:00Z'
+          to:
+            type: string
+            description: 'Ending date and time for the filter range, formatted in RFC 3339. Example: 2023-01-01T00:00:00Z'
+    - id: GET /offers/{id}
+      title: Get an offer information
+      read-only: true
+      description: Get an offer information
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Offer ID
+        required:
+          - id
+    - id: GET /contents
+      title: Get paginated list of contents (videos, collections and live events) (alias…
+      read-only: true
+      description: Alias for /programs. Returns the same list of contents (videos, collections and live events).
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+            description: Page number
+          include:
+            type: string
+            description: 'Comma-separated list of relationship paths to include in the response. Available relationships: author.'
+          from:
+            type: string
+            description: 'Starting date and time for the filter range, formatted in RFC 3339. Example: 2023-01-01T00:00:00Z'
+          to:
+            type: string
+            description: 'Ending date and time for the filter range, formatted in RFC 3339. Example: 2023-01-01T00:00:00Z'
+          content_type:
+            type: string
+            description: Filter results by content type (enum)
+    - id: GET /contents/{id}
+      title: Get content information (video, collection or live event) (alias for…
+      read-only: true
+      description: Alias for /programs/id. Returns the same content information.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Content ID (same as program ID)
+          include:
+            type: string
+            description: 'Comma-separated list of relationship paths to include in the response. Available relationships: author.'
+        required:
+          - id
+    - id: GET /contents/{content_id}/playlist_items
+      title: Get list of playlist items (formerly known as chapters) and file resources…
+      read-only: true
+      description: |
+        Alias for /programs/program_id/chapters. Returns a list of playlist items (formerly known as chapters) and
+        file resources.
+      input-schema:
+        type: object
+        properties:
+          content_id:
+            type: string
+            description: Content ID (same as program ID)
+        required:
+          - content_id
+    - id: GET /contents/{content_id}/playlist_items/{id}
+      title: Get a playlist item (formerly known as chapter) (alias for…
+      read-only: true
+      description: Alias for /programs/program_id/chapters/id. Returns the same playlist item information.
+      input-schema:
+        type: object
+        properties:
+          content_id:
+            type: string
+            description: Content ID (same as program ID)
+          id:
+            type: string
+            description: Playlist Item ID
+        required:
+          - content_id
+          - id
+    - id: POST /contents/{content_id}/visibility/publish
+      title: Publish a video, collection or live event
+      read-only: false
+      description: |
+        Publishes the content, making it visible to end users. For live events, this will allow users to preregister
+        for the event, and you can optionally pass event_launch_datetime to set when the event is scheduled to start.
+      input-schema:
+        type: object
+        properties:
+          content_id:
+            type: string
+            description: Content ID
+          event_launch_datetime:
+            type: string
+            description: |
+              Live events only.** The date and time when the live event is scheduled to launch, formatted in RFC 3339. Must
+              be in the future. Example: 2025-06-01T12:00:00Z. Similar to what scheduled offers for videos and collections.
+        required:
+          - content_id
+    - id: POST /contents/{content_id}/visibility/unpublish
+      title: Unpublish a video, collection or live event
+      read-only: false
+      description: Unpublishes the content, hiding it from end users.
+      input-schema:
+        type: object
+        properties:
+          content_id:
+            type: string
+            description: Content ID
+        required:
+          - content_id
+    - id: POST /contents/{content_id}/visibility/schedule
+      title: Schedule a video or collection for future publication
+      read-only: false
+      description: |
+        Schedules the content for future publication at the specified date and time. The content will be automatically
+        published when the scheduled date arrives. If the content is currently published, you must pass
+        schedule_published=true to confirm rescheduling. **Note:** This endpoint is not available for live events.
+        Live events cannot be scheduled in the same way as videos or collections. For live events, use the publish
+        endpoint with the event_launch_datetime parameter instead, to set when the event is scheduled to start, so
+        that users that preregister will see the date.
+      input-schema:
+        type: object
+        properties:
+          content_id:
+            type: string
+            description: Content ID
+          scheduled_datetime:
+            type: string
+            description: |
+              The date and time to publish the content, formatted in RFC 3339. Must be in the future. Example:
+              2025-06-01T12:00:00Z
+          schedule_published:
+            type: boolean
+            description: |
+              Set to true to allow scheduling content that is currently published. The content will be unpublished and
+              scheduled for the new date.
+        required:
+          - content_id
+          - scheduled_datetime
+    - id: GET /programs
+      title: Get paginated list of programs
+      read-only: true
+      description: Deprecated.** Use /contents instead.
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+            description: Page number
+          include:
+            type: string
+            description: 'Comma-separated list of relationship paths to include in the response. Available relationships: author.'
+          from:
+            type: string
+            description: 'Starting date and time for the filter range, formatted in RFC 3339. Example: 2023-01-01T00:00:00Z'
+          to:
+            type: string
+            description: 'Ending date and time for the filter range, formatted in RFC 3339. Example: 2023-01-01T00:00:00Z'
+          content_type:
+            type: string
+            description: Filter results by content type (enum)
+    - id: GET /programs/{id}
+      title: Get a program information
+      read-only: true
+      description: Deprecated.** Use /contents/id instead.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Program ID
+          include:
+            type: string
+            description: 'Comma-separated list of relationship paths to include in the response. Available relationships: author.'
+        required:
+          - id
+    - id: GET /programs/{program_id}/chapters
+      title: Get list of chapters
+      read-only: true
+      description: Deprecated.** Use /contents/content_id/playlist_items instead.
+      input-schema:
+        type: object
+        properties:
+          program_id:
+            type: string
+            description: Program ID
+        required:
+          - program_id
+    - id: GET /programs/{program_id}/chapters/{id}
+      title: Get a chapter
+      read-only: true
+      description: Deprecated.** Use /contents/content_id/playlist_items/id instead.
+      input-schema:
+        type: object
+        properties:
+          program_id:
+            type: string
+            description: Program ID
+          id:
+            type: string
+            description: Chapter ID
+        required:
+          - program_id
+          - id
+    - id: GET /videos
+      title: Get paginated list of videos
+      read-only: true
+      description: Get paginated list of videos
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+            description: Page number
+          include:
+            type: string
+            description: 'Comma-separated list of relationship paths to include in the response. Available relationships: author.'
+          from:
+            type: string
+            description: 'Starting date and time for the filter range, formatted in RFC 3339. Example: 2023-01-01T00:00:00Z'
+          to:
+            type: string
+            description: 'Ending date and time for the filter range, formatted in RFC 3339. Example: 2023-01-01T00:00:00Z'
+    - id: GET /videos/{id}
+      title: Get Video by ID
+      read-only: true
+      description: Get Video by ID
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Program ID
+          include:
+            type: string
+            description: 'Comma-separated list of relationship paths to include in the response. Available relationships: author.'
+        required:
+          - id
+  x-operations-source: https://help.uscreen.tv/publisher.yml

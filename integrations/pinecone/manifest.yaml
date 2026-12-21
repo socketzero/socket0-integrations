@@ -1,0 +1,557 @@
+vendor:
+  name: pinecone
+  description: 'Pinecone. Category: search.'
+
+provider:
+  name: pinecone
+  auth-type: api-key
+  description: |
+    The Pinecone control plane API (indexes, collections, backups), authenticated with an API key. Alpha: written
+    from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.pinecone.io
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API Key
+        description: API key for your Pinecone project. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: Api-Key
+      value: ${ref.api-key}
+  docs: https://docs.pinecone.io/reference/api/introduction
+  x-categories:
+    - search
+  x-maturity: alpha
+  scopes:
+    - id: manage-indexes.write
+      title: Change manage indexes
+      description: Create, change and delete operations on manage indexes.
+      operations:
+        - POST /indexes
+        - PATCH /indexes/{index_name}
+        - DELETE /indexes/{index_name}
+        - POST /indexes/{index_name}/backups
+        - POST /indexes/{index_name}/backup-schedules
+        - POST /indexes/{index_name}/convert
+        - POST /indexes/create-for-model
+        - DELETE /backups/{backup_id}
+        - POST /backups/{backup_id}/create-index
+        - PATCH /backup-schedules/{schedule_id}
+        - DELETE /backup-schedules/{schedule_id}
+        - POST /conversion-jobs/{job_id}/cancel
+        - POST /collections
+        - DELETE /collections/{collection_name}
+        - GET /restore-jobs
+        - GET /restore-jobs/{job_id}
+    - id: manage-indexes.read
+      title: Read manage indexes
+      description: Read-only operations on manage indexes.
+      operations:
+        - GET /indexes
+        - GET /indexes/{index_name}
+        - GET /indexes/{index_name}/backups
+        - GET /indexes/{index_name}/backup-schedules
+        - GET /backups
+        - GET /backups/{backup_id}
+        - GET /backup-schedules/{schedule_id}
+        - GET /backup-schedules/{schedule_id}/history
+        - GET /conversion-jobs
+        - GET /conversion-jobs/{job_id}
+        - GET /collections
+        - GET /collections/{collection_name}
+  operations:
+    - id: GET /indexes
+      title: List indexes
+      read-only: true
+      description: List all indexes in a project.
+    - id: POST /indexes
+      title: Create an index
+      read-only: false
+      description: |
+        Create a Pinecone index. Define the schema for your index — dense vector, sparse vector, and full-text search
+        fields, string fields with integrated embedding, and media fields — and, optionally, the deployment
+        infrastructure (managed serverless or BYOC).
+
+        The index is a document index, read and written through the Documents API. To enable integrated embedding on a
+        field, declare a string field with embed (dense) and/or sparse_embed (sparse): Pinecone embeds the field's
+        text when documents are written and the query text when a search scores the field. To search images and PDFs
+        as well as text, declare a media field with a multimodal embedding model. BYOC indexes cannot declare embed,
+        sparse_embed or a media field. Media fields aren't yet available in every region or project; elsewhere, create
+        returns 400.
+
+        The index schema cannot be modified after creation.** Field types, dimensions, metrics, embedding models, and
+        text-analysis settings are permanent. Choose your schema carefully before creating an index.
+
+        To create an index from a backup, use Create index from backup.
+
+        For guidance and examples, see Create an index.
+
+        Create a legacy integrated index creates legacy integrated indexes, which require the legacy Records API.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /indexes/{index_name}
+      title: Describe an index
+      read-only: true
+      description: Get a description of an index.
+      input-schema:
+        type: object
+        properties:
+          index_name:
+            type: string
+            description: The name of the index to be described.
+        required:
+          - index_name
+    - id: PATCH /indexes/{index_name}
+      title: Configure an index
+      read-only: false
+      description: |
+        Configure an existing index. For guidance and examples, see Manage indexes.
+
+        A requested read_capacity change that is not permitted or not supported for the index returns 400. Which
+        changes are supported can vary by index and over time, so handle any 400 from this endpoint as a refusal of
+        the requested change.
+      input-schema:
+        type: object
+        properties:
+          index_name:
+            type: string
+            description: The name of the index to configure.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - index_name
+    - id: DELETE /indexes/{index_name}
+      title: Delete an index
+      read-only: false
+      description: Delete an existing index.
+      input-schema:
+        type: object
+        properties:
+          index_name:
+            type: string
+            description: The name of the index to delete.
+        required:
+          - index_name
+    - id: GET /indexes/{index_name}/backups
+      title: List backups for an index
+      read-only: true
+      description: |
+        When include_deleted is false (or omitted), index_name must resolve to an active index in the project. If no
+        active index by that name exists—including the case where only deleted indexes have used the name—the API
+        returns **404**, not an empty list.
+
+        When include_deleted is true, the API returns backups from every index in the project that has ever used this
+        name (active and deleted). The source_index_deleted_at field is present only when the backup is from a deleted
+        index. **404** is returned only when no index by that name has ever existed in the project (active or
+        deleted).
+      input-schema:
+        type: object
+        properties:
+          index_name:
+            type: string
+            description: |
+              Name of the index whose backups are listed. When include_deleted is false or omitted, this must resolve to an
+              active index in the project.
+          include_deleted:
+            type: boolean
+            description: |
+              When true, includes backups for every index incarnation with this name (active and deleted). When false or
+              omitted, only the active index's backups are included; **404** when no active index has that name.
+          limit:
+            type: integer
+            description: The number of results to return per page.
+          paginationToken:
+            type: string
+            description: |
+              The token to use to retrieve the next page of results. pagination_token is accepted as another name for this
+              parameter. A malformed token is rejected with 400.
+        required:
+          - index_name
+    - id: POST /indexes/{index_name}/backups
+      title: Create a backup of an index
+      read-only: false
+      description: |
+        Create a backup of an index.
+
+        The backup records the schema of the index it is taken from and reports it as schema. An index created from
+        the backup with Create index from backup inherits that schema.
+      input-schema:
+        type: object
+        properties:
+          index_name:
+            type: string
+            description: Name of the index to backup
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - index_name
+    - id: GET /indexes/{index_name}/backup-schedules
+      title: List backup schedules for an index
+      read-only: true
+      description: Return backup schedules associated with the given index.
+      input-schema:
+        type: object
+        properties:
+          index_name:
+            type: string
+            description: Name of the index whose backup schedules are listed.
+          limit:
+            type: integer
+            description: The number of results to return per page.
+          paginationToken:
+            type: string
+            description: |
+              The token to use to retrieve the next page of results. pagination_token is accepted as another name for this
+              parameter. A malformed token is rejected with 400.
+        required:
+          - index_name
+    - id: POST /indexes/{index_name}/backup-schedules
+      title: Create a backup schedule for an index
+      read-only: false
+      description: |
+        Create a time-based backup schedule for the specified index.
+
+        Backup schedules are supported for serverless and BYOC indexes; the request is rejected with 400 for a pod-
+        based index.
+      input-schema:
+        type: object
+        properties:
+          index_name:
+            type: string
+            description: Name of the index to attach the backup schedule to.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - index_name
+    - id: POST /indexes/{index_name}/convert
+      title: Convert an index into a document index
+      read-only: false
+      description: |
+        Convert a serverless vector index or legacy integrated index into a new document index. The source index isn't
+        changed, and the new index holds a snapshot of the source taken when the job starts.
+
+        The request returns once the new index is created in the Initializing state. Track the job with Describe a
+        conversion job. If the job fails or is canceled, the index is left in the InitializationFailed state with no
+        usable data. Delete it to free its name. A job that fails because of your data is charged for the data it
+        read, and a canceled job isn't charged.
+
+        For how source records map to the schema, see Convert an index.
+      input-schema:
+        type: object
+        properties:
+          index_name:
+            type: string
+            description: The name of the vector index to convert.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - index_name
+    - id: POST /indexes/create-for-model
+      title: Create a legacy integrated index
+      read-only: false
+      description: |
+        This creates a legacy integrated index, which uses the legacy Records API. New projects should use the
+        Documents API: Create an index, Upsert documents and Search documents. To move an existing index, see Move to
+        the Documents API.
+
+        With this type of index, you provide source text, and Pinecone uses a hosted embedding model to convert the
+        text automatically during upsert (legacy) and search (legacy).
+
+        The response is this version's index model, with the embedding configuration surfaced as a semantic_text field
+        in the index schema, named after the field_map text entry. Read and write the index through the legacy Records
+        API.
+
+        For guidance and examples, see Create an index.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /backups
+      title: List backups for all indexes in a project
+      read-only: true
+      description: List all backups for a project.
+      input-schema:
+        type: object
+        properties:
+          limit:
+            type: integer
+            description: The number of results to return per page.
+          paginationToken:
+            type: string
+            description: |
+              The token to use to retrieve the next page of results. pagination_token is accepted as another name for this
+              parameter. A malformed token is rejected with 400.
+    - id: GET /backups/{backup_id}
+      title: Describe a backup
+      read-only: true
+      description: Get a description of a backup.
+      input-schema:
+        type: object
+        properties:
+          backup_id:
+            type: string
+            description: The ID of the backup to describe.
+        required:
+          - backup_id
+    - id: DELETE /backups/{backup_id}
+      title: Delete a backup
+      read-only: false
+      description: Delete a backup.
+      input-schema:
+        type: object
+        properties:
+          backup_id:
+            type: string
+            description: The ID of the backup to delete.
+        required:
+          - backup_id
+    - id: POST /backups/{backup_id}/create-index
+      title: Create an index from a backup
+      read-only: false
+      description: |
+        Create an index from a backup.
+
+        The restored index inherits the schema of the index the backup was taken from, including its full-text search
+        fields and its embedding configuration (embed / sparse_embed fields, or the semantic_text field of a legacy
+        integrated index created via create-for-model), and the request cannot override it. A backup that carries no
+        schema restores an index whose fields are derived from the source index's dimension, metric, and vector type,
+        and reported under the reserved _values / _sparse_values names.
+
+        By default, the index is created where the backup was taken: the same cloud and region for a serverless
+        backup, or the same environment for a BYOC backup. To restore a serverless backup into another region of the
+        same cloud, set deployment to a managed deployment in that region. Cross-cloud restore is not supported, a
+        serverless backup cannot be restored into a BYOC environment, and a BYOC backup can only be restored into the
+        environment it was taken in.
+
+        You can optionally set read_capacity so the restored index is created with dedicated read nodes (DRN) instead
+        of defaulting to on-demand capacity.
+      input-schema:
+        type: object
+        properties:
+          backup_id:
+            type: string
+            description: The ID of the backup to create an index from.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - backup_id
+    - id: GET /backup-schedules/{schedule_id}
+      title: Describe a backup schedule
+      read-only: true
+      description: Get a single backup schedule by ID.
+      input-schema:
+        type: object
+        properties:
+          schedule_id:
+            type: string
+            description: The ID of the backup schedule.
+        required:
+          - schedule_id
+    - id: PATCH /backup-schedules/{schedule_id}
+      title: Update a backup schedule
+      read-only: false
+      description: |
+        Update frequency, retention, or enabled state for a backup schedule.
+
+        Re-enabling a disabled schedule (enabled: true) enqueues a new backup operation, and is rejected with 409 when
+        the index already has another enabled schedule.
+      input-schema:
+        type: object
+        properties:
+          schedule_id:
+            type: string
+            description: The ID of the backup schedule to update.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - schedule_id
+    - id: DELETE /backup-schedules/{schedule_id}
+      title: Delete a backup schedule
+      read-only: false
+      description: Permanently remove a backup schedule.
+      input-schema:
+        type: object
+        properties:
+          schedule_id:
+            type: string
+            description: The ID of the backup schedule to delete.
+        required:
+          - schedule_id
+    - id: GET /backup-schedules/{schedule_id}/history
+      title: List backup history for a schedule
+      read-only: true
+      description: Return backups that were created by the specified backup schedule.
+      input-schema:
+        type: object
+        properties:
+          schedule_id:
+            type: string
+            description: The ID of the backup schedule.
+          limit:
+            type: integer
+            description: The number of results to return per page.
+          paginationToken:
+            type: string
+            description: |
+              The token to use to retrieve the next page of results. pagination_token is accepted as another name for this
+              parameter. A malformed token is rejected with 400.
+        required:
+          - schedule_id
+    - id: GET /restore-jobs
+      title: List restore jobs
+      read-only: false
+      description: List all restore jobs for a project.
+      input-schema:
+        type: object
+        properties:
+          limit:
+            type: integer
+            description: The number of results to return per page.
+          paginationToken:
+            type: string
+            description: |
+              The token to use to retrieve the next page of results. pagination_token is accepted as another name for this
+              parameter. A malformed token is rejected with 400.
+    - id: GET /restore-jobs/{job_id}
+      title: Describe a restore job
+      read-only: false
+      description: Get a description of a restore job.
+      input-schema:
+        type: object
+        properties:
+          job_id:
+            type: string
+            description: The ID of the restore job to describe.
+        required:
+          - job_id
+    - id: GET /conversion-jobs
+      title: List conversion jobs
+      read-only: true
+      description: List the project's conversion jobs, newest first.
+      input-schema:
+        type: object
+        properties:
+          limit:
+            type: integer
+            description: The number of results to return per page.
+          paginationToken:
+            type: string
+            description: |
+              The token to use to retrieve the next page of results. pagination_token is accepted as another name for this
+              parameter. A malformed token is rejected with 400.
+    - id: GET /conversion-jobs/{job_id}
+      title: Describe a conversion job
+      read-only: true
+      description: Get the status and progress of a conversion job.
+      input-schema:
+        type: object
+        properties:
+          job_id:
+            type: string
+            description: The ID of the conversion job to describe.
+        required:
+          - job_id
+    - id: POST /conversion-jobs/{job_id}/cancel
+      title: Cancel a conversion job
+      read-only: false
+      description: |
+        Cancel a conversion job that is Pending or InProgress. The job stops, and the index it was filling is left in
+        the InitializationFailed state; delete it to free its name.
+
+        Cancelling a job that has already ended has no effect. The response is the job as it stands after the request,
+        so a repeated cancel returns the same result.
+      input-schema:
+        type: object
+        properties:
+          job_id:
+            type: string
+            description: The ID of the conversion job to cancel.
+        required:
+          - job_id
+    - id: GET /collections
+      title: List collections
+      read-only: true
+      description: |
+        List all collections in a project.
+
+        Collections are supported only for pod-based indexes. Pod-based indexes cannot be created with this API
+        version, so this operation applies to pod-based indexes created with an earlier API version.
+    - id: POST /collections
+      title: Create a collection
+      read-only: false
+      description: |
+        Create a Pinecone collection.
+
+        Collections are supported only for pod-based indexes. Pod-based indexes cannot be created with this API
+        version, so this operation applies to pod-based indexes created with an earlier API version.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /collections/{collection_name}
+      title: Describe a collection
+      read-only: true
+      description: |
+        Get a description of a collection.
+
+        Collections are supported only for pod-based indexes. Pod-based indexes cannot be created with this API
+        version, so this operation applies to pod-based indexes created with an earlier API version.
+      input-schema:
+        type: object
+        properties:
+          collection_name:
+            type: string
+            description: The name of the collection to be described.
+        required:
+          - collection_name
+    - id: DELETE /collections/{collection_name}
+      title: Delete a collection
+      read-only: false
+      description: |
+        Delete an existing collection.
+
+        Collections are supported only for pod-based indexes. Pod-based indexes cannot be created with this API
+        version, so this operation applies to pod-based indexes created with an earlier API version.
+      input-schema:
+        type: object
+        properties:
+          collection_name:
+            type: string
+            description: The name of the collection.
+        required:
+          - collection_name
+  x-operations-source: https://raw.githubusercontent.com/pinecone-io/pinecone-api/refs/heads/main/2026-10/db_control_2026-10.oas.yaml
