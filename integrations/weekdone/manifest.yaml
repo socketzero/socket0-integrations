@@ -1,0 +1,682 @@
+vendor:
+  name: weekdone
+  description: 'Weekdone. Category: productivity.'
+
+provider:
+  name: weekdone
+  auth-type: oauth2
+  description: |
+    The Weekdone API, authenticated with an OAuth 2.0 access token from the authorization-code flow.
+    Alpha: written from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.weekdone.com/1
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      access-token:
+        type: string
+        title: Access token
+        description: Written by the authorization flow, never typed. The relay presents it on every call.
+        x-sealed: true
+        x-scope: edge
+        x-source: oauth
+      refresh-token:
+        type: string
+        title: Refresh token
+        description: 'Broker scope: never compiled into a bundle. Used only to renew the access token.'
+        x-sealed: true
+        x-scope: broker
+        x-source: oauth
+      expires-at:
+        type: integer
+        title: Access token expiry
+        description: 'UNIX seconds. Not secret: the relay reads it to decide when to renew.'
+        x-sealed: false
+        x-scope: edge
+        x-source: oauth
+  filters:
+    - type: set
+      in: query
+      name: token
+      value: ${ref.access-token}
+  authorization-url: https://weekdone.com/oauth_authorize
+  token-url: https://weekdone.com/oauth_token
+  token-auth-method: client_secret_post
+  docs: https://weekdone.com/developer
+  x-categories:
+    - productivity
+  x-maturity: alpha
+  x-operations-source: https://weekdone.com/developer
+  operations:
+    - id: GET /items
+      title: Search items
+      read-only: true
+      description: Lists report items, filtered by user, team or week.
+      input-schema:
+        type: object
+        properties:
+          user_id:
+            type: string
+            description: User ID, or me for the authenticated user.
+          team_id:
+            type: integer
+            description: Team ID.
+          period:
+            type: string
+            description: Week number in the form YYYYWW.
+    - id: POST /item
+      title: Create an item
+      read-only: false
+      description: Adds a report item of a given type, by default for the current week.
+      input-schema:
+        type: object
+        properties:
+          description:
+            type: string
+            description: Text of the item.
+          type_id:
+            type: integer
+            description: Report category of the item.
+          period:
+            type: string
+            description: Week number in the form YYYYWW.
+          user_id:
+            type: string
+            description: User ID, or me for the authenticated user.
+          team_id:
+            type: integer
+            description: Team ID.
+          priority:
+            type: integer
+            description: 0 none, 1 green, 2 amber, 3 red.
+          due_on:
+            type: string
+            description: Due date.
+          private:
+            type: integer
+            description: 1 for owner-only visibility.
+        required:
+          - description
+          - type_id
+    - id: PATCH /item/{id}
+      title: Update an item
+      read-only: false
+      description: Changes the text, category, priority or due date of an item.
+      input-schema:
+        type: object
+        properties:
+          description:
+            type: string
+            description: New text.
+          type_id:
+            type: integer
+            description: Move to another category; needs period.
+          period:
+            type: string
+            description: Week number in the form YYYYWW.
+          priority:
+            type: integer
+            description: Priority value.
+          due_on:
+            type: string
+            description: Due date.
+          id:
+            type: string
+        required:
+          - id
+    - id: DELETE /item/{id}
+      title: Delete an item
+      read-only: false
+      description: Removes an item.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: PATCH /item/{id}/assign
+      title: Assign an item
+      read-only: false
+      description: Hands an item to another user.
+      input-schema:
+        type: object
+        properties:
+          user_id:
+            type: integer
+            description: ID of the new assignee.
+          id:
+            type: string
+        required:
+          - id
+          - user_id
+    - id: GET /item/{id}/likes
+      title: List item likes
+      read-only: true
+      description: Lists the users who liked an item.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: POST /item/{id}/likes
+      title: Like an item
+      read-only: false
+      description: Adds a like from the authenticated user.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: DELETE /item/{id}/likes
+      title: Remove an item like
+      read-only: false
+      description: Removes the like of the authenticated user.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: POST /item/{id}/sort
+      title: Sort items
+      read-only: false
+      description: Sets the order of items within a category for a week.
+      input-schema:
+        type: object
+        properties:
+          type_id:
+            type: integer
+            description: Category.
+          list:
+            type: string
+            description: Comma-separated item IDs in the new order.
+          period:
+            type: string
+            description: Week number in the form YYYYWW.
+          id:
+            type: string
+        required:
+          - id
+          - list
+          - period
+          - type_id
+    - id: GET /item/{id}/comments
+      title: List item comments
+      read-only: true
+      description: Lists the comments on an item.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: POST /item/{id}/comments
+      title: Comment on an item
+      read-only: false
+      description: Adds a comment to an item.
+      input-schema:
+        type: object
+        properties:
+          comment:
+            type: string
+            description: Comment text.
+          id:
+            type: string
+        required:
+          - comment
+          - id
+    - id: DELETE /item/{id}/comments/{comment_id}
+      title: Delete an item comment
+      read-only: false
+      description: Removes a comment from an item.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+          comment_id:
+            type: string
+        required:
+          - comment_id
+          - id
+    - id: GET /report
+      title: Get the weekly report
+      read-only: true
+      description: Returns a weekly report grouped by teams and users.
+      input-schema:
+        type: object
+        properties:
+          user_id:
+            type: string
+            description: User ID, or me for the authenticated user.
+          team_id:
+            type: integer
+            description: Team ID.
+          period:
+            type: string
+            description: Week number in the form YYYYWW.
+    - id: GET /teams
+      title: List teams
+      read-only: true
+      description: Lists the teams of the company.
+    - id: GET /users
+      title: List users
+      read-only: true
+      description: Lists the users of the company with their teams.
+    - id: GET /types
+      title: List item types
+      read-only: true
+      description: Lists the report categories.
+    - id: GET /company
+      title: Get company details
+      read-only: true
+      description: Returns company settings such as schedule and template options.
+    - id: GET /tag
+      title: List tags
+      read-only: true
+      description: Lists tags with their optional status.
+    - id: GET /tag/{id}
+      title: Get a tag
+      read-only: true
+      description: Returns one tag with its status.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: PATCH /tag/{id}/priority
+      title: Set tag priority
+      read-only: false
+      description: Marks a tag as priority or not.
+      input-schema:
+        type: object
+        properties:
+          priority:
+            type: integer
+            description: 1 for a priority tag, 0 otherwise.
+          id:
+            type: string
+        required:
+          - id
+          - priority
+    - id: PATCH /tag/{id}/status
+      title: Set tag status
+      read-only: false
+      description: Sets the status text of a tag.
+      input-schema:
+        type: object
+        properties:
+          status:
+            type: string
+            description: Status text.
+          id:
+            type: string
+        required:
+          - id
+          - status
+    - id: GET /objective
+      title: List objectives
+      read-only: true
+      description: Lists objectives, filtered by type, owner or period.
+      input-schema:
+        type: object
+        properties:
+          type:
+            type: string
+            description: company, department, team or user.
+          department_id:
+            type: integer
+            description: Department ID.
+          team_id:
+            type: integer
+            description: Team ID.
+          user_id:
+            type: integer
+            description: User ID.
+          period:
+            type: string
+            description: Quarter YYYYQ or year YYYY.
+    - id: POST /objective
+      title: Create an objective
+      read-only: false
+      description: Adds an objective of the company, a department, a team or a user.
+      input-schema:
+        type: object
+        properties:
+          type:
+            type: string
+            description: company, department, team or user.
+          description:
+            type: string
+            description: Objective text.
+          period:
+            type: string
+            description: Quarter in the form YYYYQ.
+          department_id:
+            type: integer
+            description: Needed for department objectives.
+          team_id:
+            type: integer
+            description: Needed for team and user objectives.
+          user_id:
+            type: integer
+            description: Needed for user objectives.
+        required:
+          - description
+          - type
+    - id: PATCH /objective/{id}
+      title: Update an objective
+      read-only: false
+      description: Changes the text of an objective.
+      input-schema:
+        type: object
+        properties:
+          description:
+            type: string
+            description: New text.
+          id:
+            type: string
+        required:
+          - description
+          - id
+    - id: DELETE /objective/{id}
+      title: Delete an objective
+      read-only: false
+      description: Removes an objective.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: GET /objective/{id}/comments
+      title: List objective comments
+      read-only: true
+      description: Lists the comments on an objective.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: POST /objective/{id}/comments
+      title: Comment on an objective
+      read-only: false
+      description: Adds a comment to an objective.
+      input-schema:
+        type: object
+        properties:
+          comment:
+            type: string
+            description: Comment text.
+          id:
+            type: string
+        required:
+          - comment
+          - id
+    - id: PATCH /objective/{id}/comments/{comment_id}
+      title: Update an objective comment
+      read-only: false
+      description: Changes a comment on an objective.
+      input-schema:
+        type: object
+        properties:
+          comment:
+            type: string
+            description: New comment text.
+          id:
+            type: string
+          comment_id:
+            type: string
+        required:
+          - comment
+          - comment_id
+          - id
+    - id: DELETE /objective/{id}/comments/{comment_id}
+      title: Delete an objective comment
+      read-only: false
+      description: Removes a comment from an objective.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+          comment_id:
+            type: string
+        required:
+          - comment_id
+          - id
+    - id: POST /objective/{id}/result
+      title: Add a key result
+      read-only: false
+      description: Adds a key result to an objective.
+      input-schema:
+        type: object
+        properties:
+          description:
+            type: string
+            description: Key result text.
+          id:
+            type: string
+        required:
+          - description
+          - id
+    - id: PATCH /objective/{id}/result/{result_id}
+      title: Update a key result
+      read-only: false
+      description: Changes the text or the progress of a key result.
+      input-schema:
+        type: object
+        properties:
+          description:
+            type: string
+            description: New text.
+          progress:
+            type: number
+            description: Progress in the current period.
+          id:
+            type: string
+          result_id:
+            type: string
+        required:
+          - id
+          - result_id
+    - id: DELETE /objective/{id}/result/{result_id}
+      title: Delete a key result
+      read-only: false
+      description: Removes a key result from an objective.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+          result_id:
+            type: string
+        required:
+          - id
+          - result_id
+    - id: GET /kpi
+      title: List KPIs
+      read-only: true
+      description: Lists KPIs, filtered by department or team.
+      input-schema:
+        type: object
+        properties:
+          department_id:
+            type: integer
+            description: Department ID.
+          team_id:
+            type: integer
+            description: Team ID.
+    - id: POST /kpi
+      title: Create a KPI
+      read-only: false
+      description: Adds a KPI for the company, a department or a team.
+      input-schema:
+        type: object
+        properties:
+          description:
+            type: string
+            description: KPI text.
+          type:
+            type: string
+            description: KPI unit type, for example %.
+          team_id:
+            type: integer
+            description: Team ID.
+          department_id:
+            type: integer
+            description: Department ID.
+          startval:
+            type: number
+            description: Minimum value, default 0.
+          maxval:
+            type: number
+            description: Maximum value, default 100.
+          decimals:
+            type: integer
+            description: Decimal places, default 0.
+        required:
+          - description
+          - type
+    - id: PATCH /kpi/{id}
+      title: Update a KPI
+      read-only: false
+      description: Changes the text of a KPI.
+      input-schema:
+        type: object
+        properties:
+          description:
+            type: string
+            description: New text.
+          id:
+            type: string
+        required:
+          - description
+          - id
+    - id: POST /kpi/{id}/progress
+      title: Update a KPI value
+      read-only: false
+      description: Records a new value for a KPI.
+      input-schema:
+        type: object
+        properties:
+          value:
+            type: number
+            description: New KPI value.
+          id:
+            type: string
+        required:
+          - id
+          - value
+    - id: DELETE /kpi/{id}
+      title: Delete a KPI
+      read-only: false
+      description: Removes a KPI.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+  scopes:
+    - id: items.read
+      title: Read items
+      description: Read-only operations on items.
+      operations:
+        - GET /items
+        - GET /item/{id}/likes
+        - GET /item/{id}/comments
+    - id: items.write
+      title: Change items
+      description: Create, change and delete operations on items.
+      operations:
+        - POST /item
+        - PATCH /item/{id}
+        - DELETE /item/{id}
+        - PATCH /item/{id}/assign
+        - POST /item/{id}/likes
+        - DELETE /item/{id}/likes
+        - POST /item/{id}/sort
+        - POST /item/{id}/comments
+        - DELETE /item/{id}/comments/{comment_id}
+    - id: reports.read
+      title: Read reports
+      description: Read-only operations on reports.
+      operations:
+        - GET /report
+    - id: company.read
+      title: Read company data
+      description: Read-only operations on company data.
+      operations:
+        - GET /teams
+        - GET /users
+        - GET /types
+        - GET /company
+    - id: tags.read
+      title: Read tags
+      description: Read-only operations on tags.
+      operations:
+        - GET /tag
+        - GET /tag/{id}
+    - id: tags.write
+      title: Change tags
+      description: Create, change and delete operations on tags.
+      operations:
+        - PATCH /tag/{id}/priority
+        - PATCH /tag/{id}/status
+    - id: objectives.read
+      title: Read objectives
+      description: Read-only operations on objectives.
+      operations:
+        - GET /objective
+        - GET /objective/{id}/comments
+    - id: objectives.write
+      title: Change objectives
+      description: Create, change and delete operations on objectives.
+      operations:
+        - POST /objective
+        - PATCH /objective/{id}
+        - DELETE /objective/{id}
+        - POST /objective/{id}/comments
+        - PATCH /objective/{id}/comments/{comment_id}
+        - DELETE /objective/{id}/comments/{comment_id}
+        - POST /objective/{id}/result
+        - PATCH /objective/{id}/result/{result_id}
+        - DELETE /objective/{id}/result/{result_id}
+    - id: kpis.read
+      title: Read KPIs
+      description: Read-only operations on KPIs.
+      operations:
+        - GET /kpi
+    - id: kpis.write
+      title: Change KPIs
+      description: Create, change and delete operations on KPIs.
+      operations:
+        - POST /kpi
+        - PATCH /kpi/{id}
+        - POST /kpi/{id}/progress
+        - DELETE /kpi/{id}
