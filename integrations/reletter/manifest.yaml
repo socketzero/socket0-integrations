@@ -1,0 +1,254 @@
+vendor:
+  name: reletter
+  description: 'Reletter. Category: marketing, search.'
+
+provider:
+  name: reletter
+  auth-type: api-key
+  description: |
+    The Reletter newsletter data API, authenticated with an API key. Alpha: written from the vendor's public docs,
+    not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.reletter.com
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API Key
+        description: API key from your Reletter account settings. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: x-reletter-api-key
+      value: ${ref.api-key}
+  docs: https://reletter.com/llms-full.txt
+  x-categories:
+    - marketing
+    - search
+  x-maturity: alpha
+  scopes:
+    - id: api.read
+      title: Read api
+      description: Read-only operations on api.
+      operations:
+        - GET /api/payments/bundles
+        - GET /api/accounts/quota
+        - GET /api/search/publications
+        - GET /api/search/issues
+        - GET /api/search/autocomplete
+        - GET /api/publications/{publication_id}
+        - GET /api/issues
+        - GET /api/issues/{issue_id}
+        - GET /api/contacts
+        - GET /api/charts
+        - GET /api/charts/{platform}/{category}
+        - GET /api/links/most-cited
+        - GET /api/links/most-cited/{period}/{start}
+        - GET /api/misc/languages
+  operations:
+    - id: GET /api/payments/bundles
+      title: List request bundles for sale
+      read-only: true
+      description: |
+        Live catalogue of tiers, prices in USD cents, and the purchase endpoint. The source of truth for pricing. No
+        auth.
+    - id: GET /api/accounts/quota
+      title: Report quota usage
+      read-only: true
+      description: Requests used and the total available on the caller's plan or bundle. Does not itself spend quota.
+    - id: GET /api/search/publications
+      title: Search newsletters
+      read-only: true
+      description: |
+        Search the index by topic, title or author, with filters for language, subscriber count, engagement, platform,
+        publishing model and cadence.
+      input-schema:
+        type: object
+        properties:
+          query:
+            type: string
+            description: Search query.
+          mode:
+            type: string
+            description: What to match against.
+          page:
+            type: integer
+            description: Page number.
+          per_page:
+            type: integer
+            description: Results per page (max 100).
+          filters:
+            type: string
+            description: |
+              Comma-separated filters, each name:operator:value (max 20). Examples: active:is:true, subscribers:gte:5000,
+              languages:any:en, platforms:any:substack-beehiiv, sort:eq:subscribers. Full grammar:
+        required:
+          - query
+    - id: GET /api/search/issues
+      title: Full-text search newsletter issues
+      read-only: true
+      description: |
+        Search the body and titles of every indexed issue. Filters apply to the parent publication, so issue search
+        can be scoped to e.g. active English newsletters over 5k subscribers.
+      input-schema:
+        type: object
+        properties:
+          query:
+            type: string
+            description: Search query.
+          highlight:
+            type: boolean
+            description: Include highlighted snippets.
+          threshold:
+            type: integer
+            description: Only issues newer than this many seconds (max 1209600).
+          page:
+            type: integer
+            description: Page number.
+          per_page:
+            type: integer
+            description: Results per page (max 100).
+          filters:
+            type: string
+            description: |
+              Comma-separated filters, each name:operator:value (max 20). Examples: active:is:true, subscribers:gte:5000,
+              languages:any:en, platforms:any:substack-beehiiv, sort:eq:subscribers. Full grammar:
+        required:
+          - query
+    - id: GET /api/search/autocomplete
+      title: Autocomplete a query prefix
+      read-only: true
+      description: Type-ahead suggestions for a partial query.
+      input-schema:
+        type: object
+        properties:
+          query:
+            type: string
+            description: Query prefix.
+          mode:
+            type: string
+            description: What to suggest.
+        required:
+          - query
+          - mode
+    - id: GET /api/publications/{publication_id}
+      title: Fetch one publication
+      read-only: true
+      description: |
+        Full metadata: subscribers, engagement, social accounts, contributors, rankings, badges, latest issues, SEO
+        reach and domain authority.
+      input-schema:
+        type: object
+        properties:
+          publication_id:
+            type: string
+            description: Reletter publication ID.
+        required:
+          - publication_id
+    - id: GET /api/issues
+      title: List a publication's recent issues
+      read-only: true
+      description: Up to 100 issues, newest first, including body text.
+      input-schema:
+        type: object
+        properties:
+          publication_id:
+            type: string
+            description: Reletter publication ID.
+        required:
+          - publication_id
+    - id: GET /api/issues/{issue_id}
+      title: Fetch one issue
+      read-only: true
+      description: Full issue including body text and its parent publication.
+      input-schema:
+        type: object
+        properties:
+          issue_id:
+            type: string
+            description: Reletter issue ID.
+        required:
+          - issue_id
+    - id: GET /api/contacts
+      title: Fetch a publication's contacts
+      read-only: true
+      description: Email contacts, social accounts and contributor profiles.
+      input-schema:
+        type: object
+        properties:
+          publication_id:
+            type: string
+            description: Reletter publication ID.
+        required:
+          - publication_id
+    - id: GET /api/charts
+      title: List chart platforms and categories
+      read-only: true
+      description: Index of the slugs accepted by /api/charts/platform/category.
+    - id: GET /api/charts/{platform}/{category}
+      title: Fetch chart rankings
+      read-only: true
+      description: Publications ranked for a platform and category, in rank order.
+      input-schema:
+        type: object
+        properties:
+          platform:
+            type: string
+            description: Platform slug from GET /api/charts.
+          category:
+            type: string
+            description: Category slug from GET /api/charts.
+          variant:
+            type: string
+            description: Chart variant where supported, e.g. paid, free, rising.
+        required:
+          - platform
+          - category
+    - id: GET /api/links/most-cited
+      title: List most-cited-links snapshots
+      read-only: true
+      description: |
+        The weekly, monthly and yearly periods for which a most-cited-links list exists, newest first, keyed by
+        period.
+    - id: GET /api/links/most-cited/{period}/{start}
+      title: Fetch the most cited links for a period
+      read-only: true
+      description: |
+        For a weekly period, a balanced selection of the week's most shared links: ten links picked from the most
+        cited to cover different topics, each with its topic, in editorial order. For monthly and yearly periods, the
+        links cited by the most distinct newsletters, in rank order. Both include the most cited domains. Links are
+        counted by distinct newsletters, so one newsletter repeating a link counts once.
+      input-schema:
+        type: object
+        properties:
+          period:
+            type: string
+            description: weekly, monthly or yearly.
+          start:
+            type: string
+            description: Period start date (YYYY-MM-DD) from GET /api/links/most-cited, or latest.
+        required:
+          - period
+          - start
+    - id: GET /api/misc/languages
+      title: List language codes
+      read-only: true
+      description: Every language code the index uses, for the languages search filter.
+  x-operations-source: https://api.reletter.com/openapi.json
