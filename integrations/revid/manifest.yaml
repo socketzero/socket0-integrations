@@ -1,0 +1,797 @@
+vendor:
+  name: revid
+  description: 'Revid. Category: video.'
+
+provider:
+  name: revid
+  auth-type: api-key
+  description: |
+    The Revid API for generating and publishing short videos, authenticated with an API key.
+    Alpha: written from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://www.revid.ai
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API key
+        description: API key for your Revid account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: key
+      value: ${ref.api-key}
+  docs: https://www.revid.ai/docs
+  x-categories:
+    - video
+  x-maturity: alpha
+  scopes:
+    - id: account-billing.write
+      title: Change account billing
+      description: Create, change and delete operations on account billing.
+      operations:
+        - GET /api/public/v3/publish-status
+    - id: account-billing.read
+      title: Read account billing
+      description: Read-only operations on account billing.
+      operations:
+        - GET /api/public/v3/me
+        - GET /api/public/v3/export-status
+    - id: characters-voices.write
+      title: Change characters voices
+      description: Create, change and delete operations on characters voices.
+      operations:
+        - POST /api/public/v3/consistent-characters
+        - DELETE /api/public/v3/consistent-characters
+        - POST /api/public/v3/voice-clone
+    - id: characters-voices.read
+      title: Read characters voices
+      description: Read-only operations on characters voices.
+      operations:
+        - GET /api/public/v3/consistent-characters
+        - GET /api/public/v3/voices
+    - id: create-videos.write
+      title: Change create videos
+      description: Create, change and delete operations on create videos.
+      operations:
+        - POST /api/public/v3/render
+        - POST /api/public/v3/calculate-credits
+    - id: create-videos.read
+      title: Read create videos
+      description: Read-only operations on create videos.
+      operations:
+        - GET /api/public/v3/render
+        - GET /api/public/v3/presets
+        - GET /api/public/v3/music-tracks
+    - id: edit-videos.write
+      title: Change edit videos
+      description: Create, change and delete operations on edit videos.
+      operations:
+        - POST /api/public/v3/edit-project
+        - POST /api/public/v3/project-frames
+        - GET /api/public/v3/edit-tools
+        - GET /api/public/v3/edit-job
+    - id: edit-videos.read
+      title: Read edit videos
+      description: Read-only operations on edit videos.
+      operations:
+        - GET /api/public/v3/project-timeline
+    - id: files.write
+      title: Change files
+      description: Create, change and delete operations on files.
+      operations:
+        - POST /api/public/v3/upload
+    - id: media-generation.write
+      title: Change media generation
+      description: Create, change and delete operations on media generation.
+      operations:
+        - POST /api/public/v3/generate-media
+    - id: media-generation.read
+      title: Read media generation
+      description: Read-only operations on media generation.
+      operations:
+        - GET /api/public/v3/media-status
+    - id: projects.write
+      title: Change projects
+      description: Create, change and delete operations on projects.
+      operations:
+        - POST /api/public/v3/export-video
+        - POST /api/public/v3/rename-project
+        - POST /api/public/v3/duplicate-project
+        - POST /api/public/v3/delete-project
+        - POST /api/public/v3/project-visibility
+    - id: projects.read
+      title: Read projects
+      description: Read-only operations on projects.
+      operations:
+        - GET /api/public/v3/status
+        - GET /api/public/v3/projects
+        - GET /api/public/v3/project-visibility
+    - id: publishing.write
+      title: Change publishing
+      description: Create, change and delete operations on publishing.
+      operations:
+        - POST /api/public/v3/add-to-queue
+        - POST /api/public/v3/publish-now
+        - POST /api/public/v3/automation-post-template
+    - id: publishing.read
+      title: Read publishing
+      description: Read-only operations on publishing.
+      operations:
+        - GET /api/public/v3/social-accounts
+        - GET /api/public/v3/automations
+    - id: research.read
+      title: Read research
+      description: Read-only operations on research.
+      operations:
+        - GET /api/public/v3/search-viral-videos
+    - id: series-maker.write
+      title: Change series maker
+      description: Create, change and delete operations on series maker.
+      operations:
+        - POST /api/public/v3/episodes
+        - POST /api/public/v3/cancel-episode
+    - id: series-maker.read
+      title: Read series maker
+      description: Read-only operations on series maker.
+      operations:
+        - GET /api/public/v3/episode-status
+        - GET /api/public/v3/episode-series
+  operations:
+    - id: GET /api/public/v3/render
+      title: Get live JSON docs
+      read-only: true
+      description: |
+        Returns this API's machine-readable documentation: workflows, defaults, parameter reference, and examples. No
+        auth required.
+    - id: POST /api/public/v3/render
+      title: Create a video
+      read-only: false
+      description: |
+        Start a video generation. Returns a project id (pid) immediately; the render continues asynchronously. Use
+        webhookUrl or poll GET /status.
+
+        Cost:** 10 credits per full render + generation costs (estimate with /calculate-credits). For prompt-to-video
+        with media.type motion-graphics, set planOnly to true to review a plan for 0 credits. Approval costs 10
+        credits plus generation.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /api/public/v3/calculate-credits
+      title: Estimate credits
+      read-only: false
+      description: |
+        Estimate the credit cost of a render without starting it. Takes the body of POST /render (or a legacy
+        creationParams with its slug, which wins over workflow). Only quotes accept a top-level script. For rendering,
+        put the script in source.text. Workflow quotes accept source.durationSeconds in place of an unwritten script
+        (script-to-video, avatar-to-video) or a pending upload (audio-to-video, music-to-video, motion-transfer,
+        character-swap). For source media you can also supply metadata.duration. The other workflows still need their
+        content. For example, article-to-video, caption-video and video-to-clips need source.url. Quotes need no
+        avatar image or swap photos. No auth required. The estimate covers all generation costs (voice, AI media,
+        music, sound effects) but not the flat per-call render fee (10 credits), and the actual charge can be higher
+        or lower since media counts and durations are decided at build time. A prompt-to-video made of AI images is
+        billed per image made, and its voice per started 500 characters of narration. The estimate expects about one
+        image every 4.5 seconds and adds a 10% buffer; creditsToConsumeString gives both rates, to budget for more
+        images or a longer narration. options.promptTargetDuration guides the story: it sets neither the exact length
+        nor the number of images. media.maxItems does not lower this estimate.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /api/public/v3/status
+      title: Get render status
+      read-only: true
+      description: Poll the status of a project created by POST /render.
+      input-schema:
+        type: object
+        properties:
+          pid:
+            type: string
+            description: Project id returned by POST /render.
+        required:
+          - pid
+    - id: GET /api/public/v3/projects
+      title: List projects
+      read-only: true
+      description: List projects owned by the API key's workspace.
+      input-schema:
+        type: object
+        properties:
+          limit:
+            type: integer
+            description: Maximum number of projects to return.
+    - id: GET /api/public/v3/me
+      title: Get account info
+      read-only: true
+      description: |
+        The account behind the API key: the workspace its videos are created in and billed to, with that workspace's
+        credits and subscription. A workspace key reports its workspace. A personal key reports the workspace the user
+        is working in on revid.ai: that team when they are an active member of one, else their personal workspace.
+    - id: GET /api/public/v3/search-viral-videos
+      title: Search viral videos
+      read-only: true
+      description: |
+        Semantic search over viral short-form videos and posts across YouTube, Instagram, TikTok, X, Reddit, Threads,
+        and LinkedIn — the same engine behind revid.ai/search. Results include full transcripts, engagement data
+        (views, likes, comments, shares, engagement rate), post and video URLs, author info, hashtags, and AI-analyzed
+        style labels. Free of credit cost, but rate limited per plan tier: 20/day without a subscription, 500/day on
+        any paid plan, 2000/day on Elite, 10000/day on Enterprise (rolling 24h window). Hitting the limit returns HTTP
+        429 with code RATE_LIMIT_EXCEEDED and upgrade info.
+
+        Cost:** Free (0 credits) — rate limited per plan tier instead.
+      input-schema:
+        type: object
+        properties:
+          query:
+            type: string
+            description: 'Free-text semantic query (matches meaning, not just keywords), e.g. ''morning routine storytelling''. Alias: q.'
+          platforms:
+            type: string
+            description: Comma-separated platforms to search.
+          viralOnly:
+            type: boolean
+            description: |
+              Only posts in the 'high' or 'viral' engagement tier. TikTok has no tier data, so TikTok results need 100k+
+              likes instead.
+          sort:
+            type: string
+            description: Result order.
+          limit:
+            type: integer
+            description: |
+              Results to return. Hard cap of 12 per call — vary the query or filters to discover more, there is no
+              pagination.
+          language:
+            type: string
+            description: ISO language code filter, e.g. 'en'. No filter when omitted.
+          hashtags:
+            type: string
+            description: Comma-separated hashtags (without ). Results must include at least one.
+          minLikes:
+            type: integer
+            description: Minimum like count.
+          minViews:
+            type: integer
+            description: Minimum view count.
+          minShares:
+            type: integer
+            description: Minimum share count.
+          minComments:
+            type: integer
+            description: Minimum comment count.
+          minDuration:
+            type: integer
+            description: Minimum duration in seconds. Only applies to TikTok results (no duration data on other platforms).
+          maxDuration:
+            type: integer
+            description: Maximum duration in seconds. Only applies to TikTok results. Pass 0 to disable the cap.
+          postedAfter:
+            type: string
+            description: Only posts on/after this date — ISO date (2026-01-01) or unix seconds.
+          postedBefore:
+            type: string
+            description: Only posts on/before this date — ISO date or unix seconds.
+          perspective:
+            type: string
+            description: Subject perspective (AI-analyzed).
+          setting:
+            type: string
+            description: Where the video takes place.
+          visualOrigin:
+            type: string
+            description: How the visuals were made.
+          shootingStyle:
+            type: string
+            description: Camera style.
+          mood:
+            type: string
+            description: Overall mood.
+          contentType:
+            type: string
+            description: Content format.
+          hasBrandPromotion:
+            type: boolean
+            description: Filter for videos with (true) or without (false) brand promotion.
+    - id: POST /api/public/v3/export-video
+      title: Export project to mp4
+      read-only: false
+      description: |
+        Render an mp4 export of an existing project, with the export modal's resolution and compression settings, at a
+        standard frame rate (24, 25, 30, 50 or 60 fps). The call waits for the render up to 110 seconds: an export
+        done by then answers 200 with the videoUrl, a longer one (long videos, 4k) answers 202 with an exportId while
+        it renders, and GET /api/public/v3/export-status returns the videoUrl once ready. Send async: true to get the
+        202 at once.
+
+        Cost:** 10 credits (+10 for 4k).
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /api/public/v3/export-status
+      title: Get export status
+      read-only: true
+      description: |
+        Where an export of POST /api/public/v3/export-video that answered 202 stands: processing (with the render's
+        progress, 0 to 1), ready (with the videoUrl, also saved as the project's last export) or failed (with the
+        reason; an export still rendering after an hour fails with Timeout). Only the account or workspace of the API
+        key that started the export can read it; any other exportId answers 404. While processing, the Retry-After
+        header says how many seconds to wait before the next poll.
+      input-schema:
+        type: object
+        properties:
+          exportId:
+            type: string
+            description: The exportId of a 202 from POST /api/public/v3/export-video.
+        required:
+          - exportId
+    - id: POST /api/public/v3/rename-project
+      title: Rename project
+      read-only: false
+      description: Rename a project owned by the API key user.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /api/public/v3/project-timeline
+      title: Get a project's timeline
+      read-only: true
+      description: |
+        What is on a project's timeline, as the assistant in the Revid editor reads it: every item's id, type, track
+        and timing, text styling, and a motion graphic's props. Also returns editRevision (pass it to edit-project as
+        baseRevision) and editorUrl. Call it first when changing an existing video. A project still in the old slides
+        format is converted and saved on its first read, as opening it in the editor would.
+      input-schema:
+        type: object
+        properties:
+          pid:
+            type: string
+            description: Project id.
+          at:
+            type: number
+            description: Keep only what is on the timeline at this second.
+        required:
+          - pid
+    - id: POST /api/public/v3/edit-project
+      title: Edit a project
+      read-only: false
+      description: |
+        Edit a project in place, with no new render, using the tools of the assistant in the Revid editor. Batch the
+        changes for one video: the edits of a call run in order and save as one revision, and either all apply or none
+        (unless a paid edit already ran, whose result is kept). Up to 100 edits per call, at most 25 of them paid or
+        long-running (generations, run_ffmpeg, extract_audio, watch_video, translate_captions, stock placements...),
+        and at most 3 watch_video, 3 analyze_music_track, 2 find_highlights, 8 extract_audio, 8 import_web_image, 8
+        stock searches and 24 stock placements. For more, send ordered calls, each passing the editRevision the
+        previous one returned as baseRevision. To change words in a motion graphic use list_composition_text, then
+        replace_composition_text: free and instant, and nothing else in the scene moves, wherever the words live. A
+        rebuild (edit_composition) retypes the whole scene: read sourceChanges when it lands, and restore_composition
+        with its jobId undoes it for free. Free edits work on any account; paid tools (edit_composition,
+        generate_video, generate_image...) need an active plan and charge what they charge in the editor. Any long-
+        running edit or analysis batch (generations, run_ffmpeg, extract_audio, analyze_music_track, find_highlights,
+        watch_video, translate_captions, etc.) may answer 202 with a jobId to follow via edit-job, which returns the
+        batch's applied outputs and saved flag once finished. At most one slow paid generation per call
+        (generate_image, edit_image, convert_image_to_video, create_ingredient, generate_title_graphic,
+        generate_music, generate_voiceover, generate_sound_effect): each takes up to 90 seconds (or 1–3 minutes for
+        convert_image_to_video), so a batch with two answers 400 TOO_MANY_GENERATIONS before anything runs. While a
+        paid or long-running timeline edit runs on a project, other edits to it answer 409 EDIT_IN_PROGRESS: wait and
+        read project-timeline before trying again, never resend a paid edit blind. This…
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /api/public/v3/edit-tools
+      title: List edit tools
+      read-only: false
+      description: |
+        The tools edit-project accepts: every name with one line and whether it costs credits, or the full description
+        and JSON schema of the ones named. Also lists the assistant's tools the API does not offer, and what to do
+        instead.
+      input-schema:
+        type: object
+        properties:
+          pid:
+            type: string
+            description: Any project id of the account.
+          tools:
+            type: string
+            description: Comma-separated tool names to describe in full.
+        required:
+          - pid
+    - id: GET /api/public/v3/edit-job
+      title: Get an edit job
+      read-only: false
+      description: |
+        Follow a background edit or long-running batch started by edit-project (a motion graphic rebuild, a generated
+        clip, or a 202 batch such as generation, run_ffmpeg, extract_audio, analyze_music_track, find_highlights,
+        watch_video or translate_captions). Waits up to 40 seconds for it to finish, then answers: call it again while
+        status is running. Send async=true on every poll to check once and get the answer at once. With async=true, a
+        job still running answers with the statusUrl of the next poll and a Retry-After header, the seconds to wait
+        before it (15 for a generated clip, 10 otherwise). Do not start the edit again meanwhile: that can duplicate
+        work or charge again.
+      input-schema:
+        type: object
+        properties:
+          jobId:
+            type: string
+            description: The jobId edit-project returned.
+          async:
+            type: boolean
+            description: |
+              Check the job once and answer at once instead of waiting up to 40 seconds for it to finish. Recommended for
+              automation clients with a 30 to 40 second HTTP timeout, such as Make or Zapier.
+        required:
+          - jobId
+    - id: POST /api/public/v3/project-frames
+      title: Render project frames
+      read-only: false
+      description: |
+        Composed frames of a project's current timeline, as image URLs, with no export and no credits. Video clips,
+        avatars and motion graphics show their real frame at that second, as the export draws it; items sit at their
+        resting placement. Up to 8 frames a call and 600 calls a day per account.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /api/public/v3/duplicate-project
+      title: Duplicate project
+      read-only: false
+      description: |
+        Copy a project of the API key's account or workspace, like Duplicate on the projects page: same content and
+        folder, a new project id. Uses no credits.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /api/public/v3/delete-project
+      title: Delete project
+      read-only: false
+      description: |
+        Delete a project of the API key's account or workspace, like Delete on the projects page: it leaves the
+        project list and its public page goes offline. A project still generating cannot be deleted (409).
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /api/public/v3/project-visibility
+      title: Get project visibility
+      read-only: true
+      description: Who can watch the project's public page (revid.ai/view/ ), and its link.
+      input-schema:
+        type: object
+        properties:
+          pid:
+            type: string
+            description: Project id.
+        required:
+          - pid
+    - id: POST /api/public/v3/project-visibility
+      title: Set project visibility
+      read-only: false
+      description: Set who can watch the project's public page, like the sharing menu of the watch page.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /api/public/v3/add-to-queue
+      title: Schedule publishing
+      read-only: false
+      description: |
+        Add a rendered video to your publishing queue. Pass scheduledTime to publish at an exact date and time;
+        otherwise it is scheduled at the next open slot of the channel's posting schedule.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /api/public/v3/publish-now
+      title: Publish immediately
+      read-only: false
+      description: Publish a rendered video right now to a channel or specific platform accounts.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /api/public/v3/publish-status
+      title: Get publish status
+      read-only: false
+      description: |
+        Check whether a post created by /publish-now or /add-to-queue went out, per platform. Poll every 30 to 60
+        seconds after publishing until status is published, partially_published or failed. TikTok publishes a few
+        minutes after accepting the video, so it reports processing until TikTok confirms the post is live (or
+        rejected).
+      input-schema:
+        type: object
+        properties:
+          contentId:
+            type: string
+            description: contentId returned by /publish-now or /add-to-queue. Required unless contentIds is given.
+          contentIds:
+            type: string
+            description: |
+              Several contentIds, comma separated, up to 50: checks them in one call. The answer is then success: 1, count,
+              counts: : n , posts: ... , each post in the single-post shape without success; a contentId with no post comes
+              back as contentId, status: "not_found", error instead of failing the call.
+    - id: GET /api/public/v3/social-accounts
+      title: List connected social accounts
+      read-only: true
+      description: |
+        List the social accounts (TikTok, YouTube, Instagram, X, Facebook Pages, webhooks) and channels connected to
+        the API key's active workspace. Use the returned ids or handles as the .id / .username (or facebook.name)
+        values of /publish-now and /add-to-queue. Tokens are never returned. Accounts with tokenInvalid: true must be
+        reconnected in Revid settings before publishing.
+    - id: GET /api/public/v3/automations
+      title: List Auto Mode workers
+      read-only: true
+      description: |
+        List the Auto Mode workers (automations) of the API key's workspace: how each one delivers its videos (queue:
+        sent to the posting queue; review: kept in Revid), the accounts or channel it posts to, and its post template.
+        Use a worker's id as automationId in POST /api/public/v3/automation-post-template. Workers are created and
+        edited in Revid (Auto Mode); account tokens are never returned.
+    - id: POST /api/public/v3/automation-post-template
+      title: Set a worker's post template
+      read-only: false
+      description: |
+        Set, replace or remove the post template of one Auto Mode worker: text and hashtags added to every post the
+        worker queues (your link, a call to action, your own hashtags). AI still writes a caption for each video; the
+        template is added after it, then the hashtags, yours first. It applies to the worker's TikTok, Instagram, X
+        and Facebook captions and to the YouTube description; titles and webhook posts are left as they are. A post
+        always stays within its network's limit: on X (280 characters) the AI caption is shortened to make room. The
+        template sent replaces the saved one as a whole; send postTemplate: null to remove it. It applies to videos
+        the worker queues from now on (deliveryMode: queue), not to posts already in the queue.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /api/public/v3/consistent-characters
+      title: List characters
+      read-only: true
+      description: |
+        List saved consistent characters (avatar-based and LoRA-trained), newest first. In a team workspace (the key's
+        team, else the team the user's Revid app is on), the characters teammates shared with it are included.
+    - id: POST /api/public/v3/consistent-characters
+      title: Create character
+      read-only: false
+      description: Save a consistent character usable in renders (characterIds) and as a talking avatar.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: DELETE /api/public/v3/consistent-characters
+      title: Delete character
+      read-only: false
+      description: Delete a character by id (works for avatar-based and LoRA characters).
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Character id (also accepted in the body).
+        required:
+          - id
+    - id: GET /api/public/v3/voices
+      title: List voices
+      read-only: true
+      description: |
+        The narration voices of the /create voice picker, with gender, accent, age, language and a preview, for
+        voice.voiceId. No key needed; with a key, the account's cloned voices come first (category custom).
+      input-schema:
+        type: object
+        properties:
+          search:
+            type: string
+            description: Words to find in the name or description, e.g. calm.
+          language:
+            type: string
+            description: Language code, e.g. en, fr.
+          gender:
+            type: string
+            description: male or female.
+          accent:
+            type: string
+            description: e.g. american, british.
+          age:
+            type: string
+            description: e.g. young, middle aged.
+          category:
+            type: string
+            description: premade (default, Revid's curated voices) or all.
+          limit:
+            type: integer
+            description: Maximum voices returned (default 100, max 1000).
+    - id: GET /api/public/v3/presets
+      title: List style presets
+      read-only: true
+      description: |
+        The style choices of /create: visual presets and motion graphics categories (media.mediaPreset) and caption
+        presets (captions.preset). No key needed.
+      input-schema:
+        type: object
+        properties:
+          search:
+            type: string
+            description: Words to find in the preset name or guide, e.g. anime.
+    - id: GET /api/public/v3/music-tracks
+      title: List music tracks
+      read-only: true
+      description: |
+        The background music library of /create for music.trackName, with moods, a description, the length and a
+        preview URL. No key needed. For most videos prefer music.generateMusic, written from the video's own script.
+      input-schema:
+        type: object
+        properties:
+          search:
+            type: string
+            description: Words to find in the name or description, e.g. piano.
+          mood:
+            type: string
+            description: One of the moods listed in the response, e.g. calm.
+          instrumental:
+            type: boolean
+            description: true for instrumental tracks only, false for tracks with words.
+    - id: POST /api/public/v3/voice-clone
+      title: Clone a voice
+      read-only: false
+      description: |
+        Clone a custom voice from a public audio sample. Requires the Elite plan or above (10 voices on Elite, 100 on
+        Enterprise).
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /api/public/v3/episodes
+      title: Make a series episode (Series Maker)
+      read-only: false
+      description: |
+        Series Maker on Autopilot: one prompt becomes a whole episode with recurring characters, places and props that
+        stay the same from scene to scene and from episode to episode. The server plans the episode (story, cast, shot
+        list), draws each character, place and prop reference, generates every scene clip, then assembles the episode
+        in the editor with music, captions and, when the series ends its episodes with it, the series outro. No page
+        needs to stay open. Without seriesId this starts a new series; with seriesId it makes that series' next
+        episode, with the same cast, places, style, ratio, model and language. Answers 202 with a runId; poll GET
+        /api/public/v3/episode-status. When done, export the project (pid) with POST /api/public/v3/export-video (10
+        credits). Nothing is charged by this call: each reference image (16 credits) and scene clip is charged when it
+        comes back, and the run stops before generating anything when the approved plan would cost more than
+        maxCredits or your balance.
+
+        Cost:** Per reference image 16; per 5 s of scene clip: low 15, pro 50, ultra 100. A 60 s pro episode is
+        usually 700 to 900 credits. Capped by maxCredits (default 2500).
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /api/public/v3/episode-status
+      title: Get series episode status
+      read-only: true
+      description: |
+        Where a Series Maker run is. status: queued, running, done, needs_attention (stopped before spending more:
+        over maxCredits, not enough credits, or a reference or scene that failed twice; message says which), failed or
+        cancelled. step: plan, approve_plan, budget, references, scenes, assemble, done. Once planned, episode has the
+        title, logline and scenes; once done, pid is the editor project to export with POST /api/public/v3/export-
+        video (10 credits; videoUrl is set once exported). Poll every 30 to 60 seconds: a whole episode usually takes
+        10 to 30 minutes.
+      input-schema:
+        type: object
+        properties:
+          runId:
+            type: string
+            description: The runId from POST /api/public/v3/episodes.
+        required:
+          - runId
+    - id: GET /api/public/v3/episode-series
+      title: List series (Series Maker)
+      read-only: true
+      description: |
+        The account's Series Maker series, newest first, with what each keeps (style, ratio, video model, spoken
+        language) and how many episodes it has. Pass a seriesId to POST /api/public/v3/episodes to make its next
+        episode with the same cast and places.
+    - id: POST /api/public/v3/cancel-episode
+      title: Cancel a series episode
+      read-only: false
+      description: |
+        Stop a Series Maker run: the step in progress finishes (what it generates is charged), nothing after it
+        starts. 409 when the run already ended.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /api/public/v3/upload
+      title: Upload a file
+      read-only: false
+      description: |
+        Turn a local image, video or audio file into a public cdn.revid.ai URL, to pass wherever the API takes a media
+        URL (media items, reference images, avatarUrl, firstFrame, voiceUrl...). Two steps: this call returns a one-
+        time uploadUrl, then PUT the file bytes to it with the returned headers (for example curl -X PUT -H "Content-
+        Type: image/jpeg" --data-binary @photo.jpg "$uploadUrl"). The file is then served at url. The CLI does both
+        steps: revid upload . Uses no credits.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /api/public/v3/generate-media
+      title: Generate standalone media
+      read-only: false
+      description: |
+        Generate images or video clips without creating a video project (same engine as the Revid media generator). By
+        default the call waits for the media, up to 110 seconds: a generation done by then answers 200 with the media,
+        a longer one (ultra images, most videos) answers 202 with its mediaIds while it goes on, and GET
+        /api/public/v3/media-status returns it once ready. Send async: true to get the 202 at once. Send an
+        Idempotency-Key header (any unique string up to 255 characters, e.g. a UUID) to retry safely: the same key
+        with the same body within 24 hours returns the first call's media instead of generating and charging again
+        (header Idempotent-Replayed: true), the same key with another body answers 422 IDEMPOTENCY_KEY_REUSED, and a
+        key whose first call is still starting answers 409 with Retry-After.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /api/public/v3/media-status
+      title: Get generated media status
+      read-only: true
+      description: |
+        Where the media of a POST /api/public/v3/generate-media call that answered 202 stand. status is processing
+        while any of them is still generating, then ready (at least one media is ready) or failed. Each item of media
+        has its own status, with the url, imagePreview, fileType, prompt, videoPrompt and creationParameters once
+        ready, or an error once failed (a media still generating after an hour fails with Timeout). Only the account
+        or team workspace of the API key that started the generation can read these ids; any other id answers 404.
+        While processing, the Retry-After header says how many seconds to wait before the next poll (5 for images, 15
+        for videos).
+      input-schema:
+        type: object
+        properties:
+          mediaIds:
+            type: string
+            description: 'The mediaIds of a 202 from POST /api/public/v3/generate-media, comma separated (up to 10). Alias: mediaId.'
+        required:
+          - mediaIds
+  x-operations-source: https://www.revid.ai/postman/revid-public-v3-render.openapi.json
