@@ -49,3 +49,548 @@ version:
       value: Uploadcare.Simple ${ref.public-key}:${ref.api-key}
   docs: https://uploadcare.com/docs/api/rest/
   x-maturity: alpha
+  scopes:
+    - id: add-ons.write
+      title: Change add ons
+      description: Create, change and delete operations on add ons.
+      operations:
+        - POST /addons/aws_rekognition_detect_labels/execute/
+        - POST /addons/aws_rekognition_detect_moderation_labels/execute/
+        - POST /addons/uc_clamav_virus_scan/execute/
+        - POST /addons/remove_bg/execute/
+        - GET /addons/aws_rekognition_detect_labels/execute/status/
+        - GET /addons/aws_rekognition_detect_moderation_labels/execute/status/
+        - GET /addons/uc_clamav_virus_scan/execute/status/
+        - GET /addons/remove_bg/execute/status/
+    - id: conversion.write
+      title: Change conversion
+      description: Create, change and delete operations on conversion.
+      operations:
+        - POST /convert/document/
+        - POST /convert/video/
+    - id: conversion.read
+      title: Read conversion
+      description: Read-only operations on conversion.
+      operations:
+        - GET /convert/document/{uuid}/
+        - GET /convert/document/status/{token}/
+        - GET /convert/video/status/{token}/
+    - id: file.write
+      title: Change file
+      description: Create, change and delete operations on file.
+      operations:
+        - PUT /files/{uuid}/storage/
+        - DELETE /files/{uuid}/storage/
+        - PUT /files/storage/
+        - DELETE /files/storage/
+        - POST /files/local_copy/
+        - POST /files/remote_copy/
+    - id: file.read
+      title: Read file
+      description: Read-only operations on file.
+      operations:
+        - GET /files/
+        - GET /files/{uuid}/
+    - id: file-metadata.write
+      title: Change file metadata
+      description: Create, change and delete operations on file metadata.
+      operations:
+        - PUT /files/{uuid}/metadata/{key}/
+        - DELETE /files/{uuid}/metadata/{key}/
+    - id: file-metadata.read
+      title: Read file metadata
+      description: Read-only operations on file metadata.
+      operations:
+        - GET /files/{uuid}/metadata/
+        - GET /files/{uuid}/metadata/{key}/
+    - id: group.write
+      title: Change group
+      description: Create, change and delete operations on group.
+      operations:
+        - DELETE /groups/{uuid}/
+    - id: group.read
+      title: Read group
+      description: Read-only operations on group.
+      operations:
+        - GET /groups/
+        - GET /groups/{uuid}/
+    - id: project.read
+      title: Read project
+      description: Read-only operations on project.
+      operations:
+        - GET /project/
+    - id: webhook.write
+      title: Change webhook
+      description: Create, change and delete operations on webhook.
+      operations:
+        - POST /webhooks/
+        - PUT /webhooks/{id}/
+        - DELETE /webhooks/unsubscribe/
+    - id: webhook-credentials.read
+      title: Read webhook credentials
+      description: Read keys, tokens or secrets of webhook. Grant with care.
+      operations:
+        - GET /webhooks/
+  operations:
+    - id: GET /files/
+      title: List of files
+      read-only: true
+      description: |
+        Getting a paginated list of files. If you need multiple results pages, use previous/next from the response to
+        navigate back/forth.
+      input-schema:
+        type: object
+        properties:
+          removed:
+            type: boolean
+            description: true to only include removed files in the response, false to include existing files. Defaults to false.
+          stored:
+            type: boolean
+            description: |
+              true to only include files that were stored, false to include temporary ones. The default is unset: both
+              stored and not stored files are returned.
+          limit:
+            type: integer
+            description: A preferred amount of files in a list for a single response. Defaults to 100, while the maximum is 1000.
+          ordering:
+            type: string
+            description: |
+              Specifies the way files are sorted in a returned list. datetime_uploaded for ascending order,
+              -datetime_uploaded for descending order.
+          from:
+            type: string
+            description: |
+              A starting point for filtering the files. If provided, the value MUST adhere to the ISO 8601 Extended
+              Date/Time Format (YYYY-MM-DDTHH:MM:SSZ).
+          include:
+            type: string
+            description: 'Include additional fields to the file object, such as: appdata.'
+    - id: PUT /files/{uuid}/storage/
+      title: Store file
+      read-only: false
+      description: |
+        Store a single file by UUID. When file is stored, it is available permanently. If not stored — it will only be
+        available for 24 hours. If the parameter is omitted, it checks the Auto file storing setting of your
+        Uploadcare project identified by the public_key provided in the auth-param.
+      input-schema:
+        type: object
+        properties:
+          uuid:
+            type: string
+            description: File UUID.
+        required:
+          - uuid
+    - id: DELETE /files/{uuid}/storage/
+      title: Delete file
+      read-only: false
+      description: |
+        Removes individual files. Returns file info.
+
+        Note: this operation removes the file from storage but doesn't invalidate CDN cache.
+      input-schema:
+        type: object
+        properties:
+          uuid:
+            type: string
+            description: File UUID.
+        required:
+          - uuid
+    - id: GET /files/{uuid}/
+      title: File info
+      read-only: true
+      description: Get file information by its UUID (immutable).
+      input-schema:
+        type: object
+        properties:
+          uuid:
+            type: string
+            description: File UUID.
+          include:
+            type: string
+            description: 'Include additional fields to the file object, such as: appdata.'
+        required:
+          - uuid
+    - id: PUT /files/storage/
+      title: Batch file storing
+      read-only: false
+      description: |
+        Used to store multiple files in one go. Up to 100 files are supported per request. A JSON object holding your
+        File list SHOULD be put into a request body.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: DELETE /files/storage/
+      title: Batch file delete
+      read-only: false
+      description: |
+        Used to delete multiple files in one go. Up to 100 files are supported per request. A JSON object holding your
+        File list SHOULD be put into a request body.
+
+        Note: this operation removes files from storage but doesn't invalidate CDN cache.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /files/local_copy/
+      title: Copy file to local storage
+      read-only: false
+      description: |
+        POST requests are used to copy original files or their modified versions to a default storage.
+
+        Source files MAY either be stored or just uploaded and MUST NOT be deleted.
+
+        Copying of large files is not supported at the moment. If the file CDN URL includes transformation operators,
+        its size MUST NOT exceed 100 MB. If not, the size MUST NOT exceed 5 GB.
+
+        Note: In the immediate 201 response, the result.size can be 0 and the result.mime_type can be
+        application/octet-stream. This indicates the copy has been initiated but is not yet completed. Once the copy
+        finishes, fetching the file info (e.g., GET /files/uuid/) will return the actual size and MIME type.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /files/remote_copy/
+      title: Copy file to remote storage
+      read-only: false
+      description: |
+        POST requests are used to copy original files or their modified versions to the S3 bucket.
+
+        Source files MAY either be stored or just uploaded and MUST NOT be deleted.
+
+        Copying of large files is not supported at the moment. File size MUST NOT exceed 5 GB.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /addons/aws_rekognition_detect_labels/execute/
+      title: Execute AWS Rekognition
+      read-only: false
+      description: |
+        Execute AWS Rekognition Add-On for a given target to detect labels in an image. **Note:** Detected labels are
+        stored in the file's appdata.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /addons/aws_rekognition_detect_labels/execute/status/
+      title: Check AWS Rekognition execution status
+      read-only: false
+      description: Check the status of an Add-On execution request that had been started using the Execute Add-On operation.
+      input-schema:
+        type: object
+        properties:
+          request_id:
+            type: string
+            description: Request ID returned by the Add-On execution request described above.
+        required:
+          - request_id
+    - id: POST /addons/aws_rekognition_detect_moderation_labels/execute/
+      title: Execute AWS Rekognition Moderation
+      read-only: false
+      description: |
+        Execute AWS Rekognition Moderation Add-On for a given target to detect moderation labels in an image.
+        **Note:** Detected moderation labels are stored in the file's appdata.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /addons/aws_rekognition_detect_moderation_labels/execute/status/
+      title: Check AWS Rekognition Moderation execution status
+      read-only: false
+      description: Check the status of an Add-On execution request that had been started using the Execute Add-On operation.
+      input-schema:
+        type: object
+        properties:
+          request_id:
+            type: string
+            description: Request ID returned by the Add-On execution request described above.
+        required:
+          - request_id
+    - id: POST /addons/uc_clamav_virus_scan/execute/
+      title: Execute ClamAV
+      read-only: false
+      description: Execute ClamAV virus checking Add-On for a given target.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /addons/uc_clamav_virus_scan/execute/status/
+      title: Check ClamAV execution status
+      read-only: false
+      description: Check the status of an Add-On execution request that had been started using the Execute Add-On operation.
+      input-schema:
+        type: object
+        properties:
+          request_id:
+            type: string
+            description: Request ID returned by the Add-On execution request described above.
+        required:
+          - request_id
+    - id: POST /addons/remove_bg/execute/
+      title: Execute Remove.bg
+      read-only: false
+      description: Execute remove.bg background image removal Add-On for a given target.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /addons/remove_bg/execute/status/
+      title: Check Remove.bg execution status
+      read-only: false
+      description: Check the status of an Add-On execution request that had been started using the Execute Add-On operation.
+      input-schema:
+        type: object
+        properties:
+          request_id:
+            type: string
+            description: Request ID returned by the Add-On execution request described above.
+        required:
+          - request_id
+    - id: GET /files/{uuid}/metadata/
+      title: Get file's metadata
+      read-only: true
+      description: Get file's metadata keys and values.
+      input-schema:
+        type: object
+        properties:
+          uuid:
+            type: string
+            description: File UUID.
+        required:
+          - uuid
+    - id: GET /files/{uuid}/metadata/{key}/
+      title: Get metadata key's value
+      read-only: true
+      description: Get the value of a single metadata key.
+      input-schema:
+        type: object
+        properties:
+          uuid:
+            type: string
+            description: File UUID.
+          key:
+            type: string
+            description: |
+              Key of file metadata. List of allowed characters for the key: - Latin letters in lower or upper case (a-z,A-Z)
+              - digits (0-9) - underscore _ - a hyphen - - dot . - colon :
+        required:
+          - uuid
+          - key
+    - id: PUT /files/{uuid}/metadata/{key}/
+      title: Update metadata key's value
+      read-only: false
+      description: Update the value of a single metadata key. If the key does not exist, it will be created.
+      input-schema:
+        type: object
+        properties:
+          uuid:
+            type: string
+            description: File UUID.
+          key:
+            type: string
+            description: |
+              Key of file metadata. List of allowed characters for the key: - Latin letters in lower or upper case (a-z,A-Z)
+              - digits (0-9) - underscore _ - a hyphen - - dot . - colon :
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - uuid
+          - key
+    - id: DELETE /files/{uuid}/metadata/{key}/
+      title: Delete metadata key
+      read-only: false
+      description: Delete a file's metadata key.
+      input-schema:
+        type: object
+        properties:
+          uuid:
+            type: string
+            description: File UUID.
+          key:
+            type: string
+            description: |
+              Key of file metadata. List of allowed characters for the key: - Latin letters in lower or upper case (a-z,A-Z)
+              - digits (0-9) - underscore _ - a hyphen - - dot . - colon :
+        required:
+          - uuid
+          - key
+    - id: GET /groups/
+      title: List of groups
+      read-only: true
+      description: Get a paginated list of groups.
+      input-schema:
+        type: object
+        properties:
+          limit:
+            type: integer
+            description: A preferred amount of groups in a list for a single response. Defaults to 100, while the maximum is 1000.
+          from:
+            type: string
+            description: |
+              A starting point for filtering the list of groups. If passed, MUST be a date and time value in ISO-8601
+              format.
+          ordering:
+            type: string
+            description: |
+              Specifies the way groups should be sorted in the returned list. datetime_created for the ascending order
+              (default), -datetime_created for the descending one.
+    - id: GET /groups/{uuid}/
+      title: Group info
+      read-only: true
+      description: |
+        Get a file group by its ID.
+
+        Groups are identified in a way similar to individual files. A group ID consists of a UUID followed by a “~”
+        (tilde) character and a group size: integer number of the files in the group.
+      input-schema:
+        type: object
+        properties:
+          uuid:
+            type: string
+            description: Group UUID.
+        required:
+          - uuid
+    - id: DELETE /groups/{uuid}/
+      title: Delete group
+      read-only: false
+      description: |
+        Delete a file group by its ID.
+
+        Note**: The operation only removes the group object itself. **All the files that were part of the group are
+        left as is.**
+      input-schema:
+        type: object
+        properties:
+          uuid:
+            type: string
+            description: Group UUID.
+        required:
+          - uuid
+    - id: GET /project/
+      title: Project info
+      read-only: true
+      description: Getting info about account project.
+    - id: GET /webhooks/
+      title: List of webhooks
+      read-only: true
+      description: List of project webhooks.
+    - id: POST /webhooks/
+      title: Create webhook
+      read-only: false
+      description: |
+        Create and subscribe to a webhook. You can use webhooks to receive notifications about your uploads. For
+        instance, once a file gets uploaded to your project, we can notify you by sending a message to a target URL.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: PUT /webhooks/{id}/
+      title: Update webhook
+      read-only: false
+      description: Update webhook attributes.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: Webhook ID.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: DELETE /webhooks/unsubscribe/
+      title: Delete webhook
+      read-only: false
+      description: Unsubscribe and delete a webhook.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /convert/document/{uuid}/
+      title: Document info
+      read-only: true
+      description: The endpoint allows you to determine the document format and possible conversion formats.
+      input-schema:
+        type: object
+        properties:
+          uuid:
+            type: string
+            description: File uuid.
+        required:
+          - uuid
+    - id: POST /convert/document/
+      title: Convert document
+      read-only: false
+      description: |
+        Uploadcare allows you to convert files to different target formats. Check out the conversion capabilities for
+        each supported format.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /convert/document/status/{token}/
+      title: Document conversion job status
+      read-only: true
+      description: |
+        Once you get a conversion job result, you can acquire a conversion job status via token. Just put it in your
+        request URL as :token.
+      input-schema:
+        type: object
+        properties:
+          token:
+            type: integer
+            description: Job token.
+        required:
+          - token
+    - id: POST /convert/video/
+      title: Convert video
+      read-only: false
+      description: |
+        Uploadcare video processing adjusts video quality, format (mp4, webm, ogg), and size, cuts it, and generates
+        thumbnails. Processed video is instantly available over CDN.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /convert/video/status/{token}/
+      title: Video conversion job status
+      read-only: true
+      description: |
+        Once you get a processing job result, you can acquire a processing job status via token. Just put it in your
+        request URL as :token.
+      input-schema:
+        type: object
+        properties:
+          token:
+            type: integer
+            description: Job token.
+        required:
+          - token
+  x-operations-source: https://uploadcare.com/api-refs/rest-api/v0.7.0/

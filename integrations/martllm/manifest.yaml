@@ -40,3 +40,669 @@ version:
       value: Bearer ${ref.api-key}
   docs: https://martllm.com/docs
   x-maturity: alpha
+  scopes:
+    - id: account.read
+      title: Read account
+      description: Read-only operations on account.
+      operations:
+        - GET /v1/balance
+    - id: audio.write
+      title: Change audio
+      description: Create, change and delete operations on audio.
+      operations:
+        - POST /v1/audio/speech
+        - POST /v1/audio/transcriptions
+    - id: chat.write
+      title: Change chat
+      description: Create, change and delete operations on chat.
+      operations:
+        - POST /v1/chat/completions
+        - POST /v1/responses
+        - POST /v1/messages
+        - POST /v1/messages/count_tokens
+    - id: facebook-ads.write
+      title: Change facebook ads
+      description: Create, change and delete operations on facebook ads.
+      operations:
+        - DELETE /v1/meta-ads
+        - POST /v1/meta-ads/connect
+        - POST /v1/meta-ads/upload
+        - POST /v1/meta-ads/launch
+    - id: facebook-ads.read
+      title: Read facebook ads
+      description: Read-only operations on facebook ads.
+      operations:
+        - GET /v1/meta-ads
+        - GET /v1/meta-ads/accounts/{account_id}
+        - GET /v1/meta-ads/jobs/{job_id}
+    - id: files.write
+      title: Change files
+      description: Create, change and delete operations on files.
+      operations:
+        - POST /v1/files
+        - DELETE /v1/files/{file_id}
+    - id: files.read
+      title: Read files
+      description: Read-only operations on files.
+      operations:
+        - GET /v1/files/{file_id}
+        - GET /v1/files/{file_id}/content
+    - id: images.write
+      title: Change images
+      description: Create, change and delete operations on images.
+      operations:
+        - POST /v1/images/generations
+        - POST /v1/images/edits
+    - id: kits.write
+      title: Change kits
+      description: Create, change and delete operations on kits.
+      operations:
+        - POST /v1/kits
+        - PATCH /v1/kits/{kit}
+        - DELETE /v1/kits/{kit}
+        - POST /v1/kits/{kit}/images
+        - DELETE /v1/kits/{kit}/images/{image}
+    - id: kits.read
+      title: Read kits
+      description: Read-only operations on kits.
+      operations:
+        - GET /v1/kits
+        - GET /v1/kits/export
+        - GET /v1/kits/{kit}
+        - GET /v1/kits/{kit}/export
+        - GET /v1/kits/{kit}/images/{image}/content
+    - id: library.read
+      title: Read library
+      description: Read-only operations on library.
+      operations:
+        - GET /v1/library
+        - GET /v1/library/projects
+        - GET /v1/library/{file_id}
+    - id: models.read
+      title: Read models
+      description: Read-only operations on models.
+      operations:
+        - GET /v1/models
+        - GET /v1/models/aliases
+        - GET /v1/models/{model_id}
+    - id: music.write
+      title: Change music
+      description: Create, change and delete operations on music.
+      operations:
+        - POST /v1/music/generations
+        - DELETE /v1/music/generations/{job_id}
+    - id: music.read
+      title: Read music
+      description: Read-only operations on music.
+      operations:
+        - GET /v1/music/generations/{job_id}
+    - id: pricing.write
+      title: Change pricing
+      description: Create, change and delete operations on pricing.
+      operations:
+        - POST /v1/quote
+    - id: pricing.read
+      title: Read pricing
+      description: Read-only operations on pricing.
+      operations:
+        - GET /api/v1/public/prices
+        - GET /api/v1/public/frontier
+        - GET /api/v1/public/badge/{model_id}.svg
+    - id: video.write
+      title: Change video
+      description: Create, change and delete operations on video.
+      operations:
+        - POST /v1/video/generations
+        - DELETE /v1/video/generations/{job_id}
+    - id: video.read
+      title: Read video
+      description: Read-only operations on video.
+      operations:
+        - GET /v1/video/generations/{job_id}
+        - GET /v1/media/artifacts/{job_id}/{index}
+  operations:
+    - id: POST /v1/chat/completions
+      title: Create a chat completion (OpenAI format)
+      read-only: false
+      description: |
+        OpenAI Chat Completions on every chat model. The body is forwarded to the provider, so standard OpenAI fields
+        (tools, response_format, reasoning, temperature, …) work where the model supports them. MartLLM adds models
+        (fallbacks), provider (routing) and metadata (tags). Failed attempts are retried before the first byte; a
+        request that fails is not billed.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /v1/responses
+      title: Create a response (OpenAI Responses API, stateless)
+      read-only: false
+      description: |
+        OpenAI's Responses API on every chat model. Stateless: send the whole conversation in input each call.
+        previous_response_id, conversation, background: true, item_reference items and stored prompt templates are
+        refused with 400 unsupported_parameter. Hosted tools (web_search, file_search, …) are left out of the request.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /v1/messages
+      title: Create a message (Anthropic format)
+      read-only: false
+      description: |
+        Anthropic's Messages API on every chat model (Claude Code and the Anthropic SDKs work with base URL The key
+        may also be sent as x-api-key. Errors use Anthropic's error shape.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /v1/messages/count_tokens
+      title: Count the input tokens of a message request
+      read-only: false
+      description: |
+        Takes the same body as POST /v1/messages and answers with the input token count (text, tools, images and
+        documents) that the request's hold is sized on. Free.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v1/models
+      title: List models you can call now
+      read-only: true
+      description: |
+        Every model a request can be routed to right now, with live prices. Without type the list is chat models only.
+        Works without a key (per-IP limited, cached 30 s).
+      input-schema:
+        type: object
+        properties:
+          type:
+            type: string
+            description: |
+              chat, image, video, music, speech, transcription, audio (speech and transcription) or all; several may be
+              joined with commas.
+    - id: GET /v1/models/aliases
+      title: List model aliases and what they stand for now
+      read-only: true
+      description: 'best-price: and fastest: aliases that resolve right now, with the model each picks. Works without a key.'
+    - id: GET /v1/models/{model_id}
+      title: Get one model
+      read-only: true
+      description: |
+        One model with its price, limits and, for a media model, parameters: a JSON Schema of the request body it
+        takes. Model ids contain slashes: send them unescaped (/v1/models/vidu/viduq3-turbo-text-to-video). An alias
+        such as best-price:chat answers with the model it stands for and alias set. Works without a key.
+      input-schema:
+        type: object
+        properties:
+          model_id:
+            type: string
+            description: Model id or alias, slashes unescaped.
+        required:
+          - model_id
+    - id: GET /v1/balance
+      title: Get the account balance
+      read-only: true
+      description: Get the account balance
+    - id: POST /v1/images/generations
+      title: Make an image
+      read-only: false
+      description: Make an image
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /v1/images/edits
+      title: Edit a picture
+      read-only: false
+      description: |
+        Send the source picture in image (or image_url, input_images, images), as JSON or as a multipart upload. Masks
+        are not supported. No source picture: 400 image_required.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /v1/video/generations
+      title: Start a video job
+      read-only: false
+      description: Start a video job
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v1/video/generations/{job_id}
+      title: Check a video job
+      read-only: true
+      description: |
+        HTTP 202 while the job runs, 200 once it has ended. Poll every 5–10 seconds, or send callback_url when
+        starting it.
+      input-schema:
+        type: object
+        properties:
+          job_id:
+            type: string
+        required:
+          - job_id
+    - id: DELETE /v1/video/generations/{job_id}
+      title: Ask to stop a video job
+      read-only: false
+      description: |
+        A request to stop, not a promise: a job the provider finishes anyway ends succeeded and is billed; one it
+        stops ends canceled and costs nothing.
+      input-schema:
+        type: object
+        properties:
+          job_id:
+            type: string
+        required:
+          - job_id
+    - id: POST /v1/music/generations
+      title: Start a music job
+      read-only: false
+      description: Start a music job
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v1/music/generations/{job_id}
+      title: Check a music job
+      read-only: true
+      description: Check a music job
+      input-schema:
+        type: object
+        properties:
+          job_id:
+            type: string
+        required:
+          - job_id
+    - id: DELETE /v1/music/generations/{job_id}
+      title: Ask to stop a music job
+      read-only: false
+      description: Ask to stop a music job
+      input-schema:
+        type: object
+        properties:
+          job_id:
+            type: string
+        required:
+          - job_id
+    - id: GET /v1/media/artifacts/{job_id}/{index}
+      title: Download a result file
+      read-only: true
+      description: |
+        The file a job made (results.url). Video and music files are kept about 3 hours after the job ends, image
+        links about 15 minutes; after that 404 artifact_expired.
+      input-schema:
+        type: object
+        properties:
+          job_id:
+            type: string
+          index:
+            type: integer
+            description: artifact_index of the result.
+        required:
+          - job_id
+          - index
+    - id: POST /v1/audio/speech
+      title: Speech from text
+      read-only: false
+      description: |
+        The answer is the audio file. Its cost is in the X-UberLLM-Cost-USD header. Billed per started 1K characters
+        of input.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /v1/audio/transcriptions
+      title: Text from a recording
+      read-only: false
+      description: |
+        Multipart form with file and model. Billed per minute of audio; files up to 40 MB. MartLLM's own fields go in
+        the form too and are never sent to the model.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /v1/quote
+      title: Price a media request and hold the price 15 minutes
+      read-only: false
+      description: |
+        Takes the same body as an image, video, music or speech request (for a transcription: model and
+        duration_seconds). Nothing is charged or held. Send the request with the returned quote_id within 15 minutes
+        to be billed at most max_cost_usd.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /v1/files
+      title: Upload a picture
+      read-only: false
+      description: |
+        PNG, JPEG, WebP, GIF, HEIC or AVIF, up to 10 MB, kept 24 hours, at most 500 per account. Use the id or url
+        anywhere a source picture goes.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v1/files/{file_id}
+      title: Describe an uploaded file
+      read-only: true
+      description: Describe an uploaded file
+      input-schema:
+        type: object
+        properties:
+          file_id:
+            type: string
+        required:
+          - file_id
+    - id: DELETE /v1/files/{file_id}
+      title: Delete an uploaded file now
+      read-only: false
+      description: Delete an uploaded file now
+      input-schema:
+        type: object
+        properties:
+          file_id:
+            type: string
+        required:
+          - file_id
+    - id: GET /v1/files/{file_id}/content
+      title: Download an uploaded file
+      read-only: true
+      description: Download an uploaded file
+      input-schema:
+        type: object
+        properties:
+          file_id:
+            type: string
+        required:
+          - file_id
+    - id: GET /v1/library
+      title: List the files kept in your library
+      read-only: true
+      description: |
+        The pictures, videos and sound kept for the account when it has "Keep my files in my library" on (dashboard →
+        Library; off by default). Only files made with keys that save their requests are ever kept. Newest first. Each
+        file has a url anyone can download until url_expires_at (one hour). See
+      input-schema:
+        type: object
+        properties:
+          kind:
+            type: string
+          model:
+            type: string
+            description: Only files made with this model id.
+          project:
+            type: string
+            description: A project id, or none for files in no project.
+          from:
+            type: string
+            description: Made on or after this day (yyyy-mm-dd).
+          to:
+            type: string
+            description: Made on or before this day (yyyy-mm-dd).
+          limit:
+            type: integer
+          cursor:
+            type: string
+            description: next_cursor of the previous page.
+    - id: GET /v1/library/projects
+      title: List your library's projects
+      read-only: true
+      description: List your library's projects
+    - id: GET /v1/library/{file_id}
+      title: One file in your library, with a fresh download link
+      read-only: true
+      description: One file in your library, with a fresh download link
+      input-schema:
+        type: object
+        properties:
+          file_id:
+            type: string
+        required:
+          - file_id
+    - id: GET /api/v1/public/prices
+      title: Current prices of the models you can call now
+      read-only: true
+      description: |
+        The price each model's page on martllm.com shows: the lowest seller price now, the list price and how far
+        below it the price is. No key needed. Any website may read it from the browser (CORS is open). Prices are re-
+        read every 30 seconds; answers may be cached for 60 seconds. Limited to 300 requests a minute per IP address.
+        Adult (nsfw) models are left out. See
+      input-schema:
+        type: object
+        properties:
+          model:
+            type: string
+            description: |
+              One model id. models is empty when there is no such model or nobody serves it right now. A retired id answers
+              with the model it became.
+          type:
+            type: string
+            description: Only models of this type.
+          q:
+            type: string
+            description: Words to find in the id or name; every word must match.
+          limit:
+            type: integer
+            description: At most this many models.
+    - id: GET /api/v1/public/frontier
+      title: The newest model of each kind, and the pick for each job
+      read-only: true
+      description: |
+        The frontier models the MartLLM website leads with, from one list the team keeps: every day it takes the
+        newest generation of each maker's series that you can call now (for example Kling 4.0 over Kling O3), ranked
+        by how much customers used each series in the last 30 days; the team can pin a model to a place. No key
+        needed. Answers may be cached for 5 minutes. A place with nothing on sale is left out.
+    - id: GET /api/v1/public/badge/{model_id}.svg
+      title: A model's current price as an SVG badge
+      read-only: true
+      description: |
+        A small picture for a README or a web page: the model's name and its price now, and how far below the list
+        price it is. It follows the price by itself (cached for 5 minutes). A model nobody serves right now gets a
+        badge that says so. No key needed. See
+      input-schema:
+        type: object
+        properties:
+          model_id:
+            type: string
+            description: The model id, slashes included (deepseek/deepseek-v4-flash).
+          discount:
+            type: string
+            description: leaves the "% below list" part out.
+        required:
+          - model_id
+    - id: GET /v1/kits
+      title: Your brand kits
+      read-only: true
+      description: Your brand kits
+    - id: POST /v1/kits
+      title: Make a brand kit
+      read-only: false
+      description: Add pictures with POST /v1/kits/kit/images after.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v1/kits/export
+      title: Download every kit as a ZIP
+      read-only: true
+      description: Download every kit as a ZIP
+    - id: GET /v1/kits/{kit}
+      title: One brand kit
+      read-only: true
+      description: One brand kit
+      input-schema:
+        type: object
+        properties:
+          kit:
+            type: string
+        required:
+          - kit
+    - id: PATCH /v1/kits/{kit}
+      title: Change a kit's name, style notes or voice
+      read-only: false
+      description: Change a kit's name, style notes or voice
+      input-schema:
+        type: object
+        properties:
+          kit:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - kit
+    - id: DELETE /v1/kits/{kit}
+      title: Delete a kit and its pictures
+      read-only: false
+      description: Delete a kit and its pictures
+      input-schema:
+        type: object
+        properties:
+          kit:
+            type: string
+        required:
+          - kit
+    - id: GET /v1/kits/{kit}/export
+      title: Download a kit as a ZIP
+      read-only: true
+      description: Download a kit as a ZIP
+      input-schema:
+        type: object
+        properties:
+          kit:
+            type: string
+        required:
+          - kit
+    - id: POST /v1/kits/{kit}/images
+      title: Add a picture to a kit
+      read-only: false
+      description: |
+        PNG, JPEG or WebP, up to 10 MB, 300 to 6000 px on each side (so every model that takes pictures reads it). Up
+        to 8 per kit. Kept until removed.
+      input-schema:
+        type: object
+        properties:
+          kit:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - kit
+    - id: DELETE /v1/kits/{kit}/images/{image}
+      title: Remove a picture from a kit (its file is deleted)
+      read-only: false
+      description: Remove a picture from a kit (its file is deleted)
+      input-schema:
+        type: object
+        properties:
+          kit:
+            type: string
+          image:
+            type: string
+        required:
+          - kit
+          - image
+    - id: GET /v1/kits/{kit}/images/{image}/content
+      title: The picture itself
+      read-only: true
+      description: The picture itself
+      input-schema:
+        type: object
+        properties:
+          kit:
+            type: string
+          image:
+            type: string
+        required:
+          - kit
+          - image
+    - id: GET /v1/meta-ads
+      title: Whether your Facebook account is connected
+      read-only: true
+      description: |
+        Connected: the Facebook login and its ad accounts. Not connected (or Facebook ended the connection):
+        connect_url, Facebook's own login, for the person to open in a browser; call this again afterwards.
+    - id: DELETE /v1/meta-ads
+      title: Disconnect Facebook
+      read-only: false
+      description: Also removes MartLLM from the person's Facebook apps. Ads already made stay as they are.
+    - id: POST /v1/meta-ads/connect
+      title: A fresh connect link
+      read-only: false
+      description: A fresh connect link
+    - id: GET /v1/meta-ads/accounts/{account_id}
+      title: One ad account's Pages, pixels and campaigns
+      read-only: true
+      description: An ad runs on a Page that can advertise; a pixel tracks purchases.
+      input-schema:
+        type: object
+        properties:
+          account_id:
+            type: string
+        required:
+          - account_id
+    - id: POST /v1/meta-ads/upload
+      title: Put one picture or video into an ad account
+      read-only: false
+      description: |
+        Send one of job_id, file_id or url. A picture answers 201 with image_hash at once; a video answers 202 with a
+        job_id to check with GET /v1/meta-ads/jobs/job_id. Uploading spends nothing.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /v1/meta-ads/launch
+      title: Build a paused sales campaign from your pictures and videos
+      read-only: false
+      description: |
+        One campaign (daily budget), one ad set optimized for purchases and one ad per creative (1 to 10), ALL PAUSED.
+        Nothing runs or spends until the person switches it on in Facebook Ads Manager; MartLLM never turns an ad on.
+        Answers 202 with a job_id.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v1/meta-ads/jobs/{job_id}
+      title: A video upload or campaign build
+      read-only: true
+      description: |
+        status: queued, running, succeeded, failed or cancelled. Once it has succeeded: the video_id, or the campaign,
+        ad set and each ad.
+      input-schema:
+        type: object
+        properties:
+          job_id:
+            type: string
+        required:
+          - job_id
+  x-operations-source: https://api.martllm.com/openapi.json

@@ -40,3 +40,454 @@ version:
       value: ${ref.api-key}
   docs: https://www.thegoodapi.com/docs/api/
   x-maturity: alpha
+  scopes:
+    - id: charities.write
+      title: Change charities
+      description: Create, change and delete operations on charities.
+      operations:
+        - POST /charities/donate
+        - POST /charities/approval-requests
+        - DELETE /charities/approval-requests/{nonprofit_id}
+        - POST /charities/approval-alerts/{nonprofit_id}/dismiss
+        - POST /charities/subscribe
+    - id: charities.read
+      title: Read charities
+      description: Read-only operations on charities.
+      operations:
+        - GET /charities/search
+        - GET /charities/approval-requests
+        - GET /charities/donations
+    - id: consumer.write
+      title: Change consumer
+      description: Create, change and delete operations on consumer.
+      operations:
+        - POST /consumer/donate
+    - id: dashboard.read
+      title: Read dashboard
+      description: Read-only operations on dashboard.
+      operations:
+        - GET /dashboard_url
+    - id: evidence.read
+      title: Read evidence
+      description: Read-only operations on evidence.
+      operations:
+        - GET /evidence
+        - GET /evidence/tree/{id}
+    - id: plastic-bottles.write
+      title: Change plastic bottles
+      description: Create, change and delete operations on plastic bottles.
+      operations:
+        - POST /rescue/plastic_bottles
+    - id: plastic-bottles.read
+      title: Read plastic bottles
+      description: Read-only operations on plastic bottles.
+      operations:
+        - GET /rescue/plastic_bottles
+    - id: refunds.write
+      title: Change refunds
+      description: Create, change and delete operations on refunds.
+      operations:
+        - POST /refund/trees
+        - POST /refund/plastic_bottles
+        - POST /refund/donations
+    - id: trees.write
+      title: Change trees
+      description: Create, change and delete operations on trees.
+      operations:
+        - POST /plant/trees
+    - id: trees.read
+      title: Read trees
+      description: Read-only operations on trees.
+      operations:
+        - GET /plant/trees
+        - GET /tree/projects
+        - GET /tree/projects/{id}
+  operations:
+    - id: GET /plant/trees
+      title: List planted trees
+      read-only: true
+      description: |
+        Retrieve planted tree registrations and rolling totals. Use this for impact dashboards, reconciliation against
+        your own records, or backfilling missed events. Combine created_at + end_at for a date range (inclusive),
+        attribution_key for a single grouping dimension, or metadata (JSON-encoded) for free-form filters. Without
+        filters, returns every registration for the organization — there is no pagination on this endpoint, so use
+        filters when the result set is large.
+      input-schema:
+        type: object
+        properties:
+          attribution_key:
+            type: string
+            description: Filter by attribution tag.
+          id:
+            type: string
+            description: Fetch a single registration by ID.
+          created_at:
+            type: string
+            description: Registrations created on or after this date (YYYY-MM-DD).
+          end_at:
+            type: string
+            description: Registrations created on or before this date (YYYY-MM-DD).
+          metadata:
+            type: string
+            description: JSON-encoded metadata filter, e.g. "order_id":"ord_123".
+          project_id:
+            type: string
+            description: Filter registrations by project identifier (e.g. 'veritree-kenya', 'veritree-us').
+    - id: POST /plant/trees
+      title: Plant trees
+      read-only: false
+      description: |
+        Plant trees and record the impact against the authenticated organization. Call this when a user completes an
+        action that should generate impact (e.g. completing checkout, finishing a campaign goal, signing up). The
+        response includes both the newly-created registration and rolling totals (total_planted_trees all-time,
+        total_planted_trees_month for the current calendar month) so you can confirm and display the impact
+        immediately. Pass an idempotency_key when the same triggering event could fire twice — duplicate keys return
+        the original record without re-charging. The Stripe usage report happens asynchronously after the response is
+        returned; it does not block the request.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /refund/trees
+      title: Refund a tree registration
+      read-only: false
+      description: |
+        Refund a tree registration and zero the corresponding Stripe usage record. Pass the tree id from a POST
+        /plant/trees response or GET /plant/trees. Refunds succeed only when the registration is in the **current
+        Stripe billing cycle** (typically up to ~30 days, depending on your billing day) and has an attached Stripe
+        usage record. Registrations outside the current cycle return 403; registrations created before the enhanced
+        refund system (no Stripe usage record on file) return 400 — for both cases contact (address removed). The
+        refund is partial-only via the count field; omit it to refund the full registration.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /tree/projects
+      title: List tree planting projects
+      read-only: true
+      description: |
+        Retrieve available tree planting projects with their pricing, region, and metadata. By default, returns public
+        projects. Pass locale for localized titles and descriptions.
+      input-schema:
+        type: object
+        properties:
+          locale:
+            type: string
+            description: Locale code for localized text (e.g. 'en', 'fr', 'de', 'es', 'ja', 'nl', 'zh-CN'). Defaults to 'en'.
+          all:
+            type: boolean
+            description: If true, includes private projects.
+    - id: GET /tree/projects/{id}
+      title: Get tree planting project by ID
+      read-only: true
+      description: Retrieve details of a specific tree planting project by its identifier.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Project identifier (e.g. 'veritree-kenya', 'veritree-us').
+          locale:
+            type: string
+            description: Locale code for localized text (e.g. 'en', 'fr', 'de', 'es'). Defaults to 'en'.
+        required:
+          - id
+    - id: GET /rescue/plastic_bottles
+      title: List rescued bottles
+      read-only: true
+      description: |
+        Retrieve rescued bottle registrations and rolling totals. Behaves identically to GET /plant/trees: combine
+        created_at + end_at for a date range (inclusive), attribution_key for a single grouping dimension, or metadata
+        (JSON-encoded) for free-form filters. Without filters, returns every registration — there is no pagination, so
+        use filters when the result set is large.
+      input-schema:
+        type: object
+        properties:
+          attribution_key:
+            type: string
+            description: Filter by attribution tag.
+          id:
+            type: string
+            description: Fetch a single registration by ID.
+          created_at:
+            type: string
+            description: Registrations created on or after this date (YYYY-MM-DD).
+          end_at:
+            type: string
+            description: Registrations created on or before this date (YYYY-MM-DD).
+          metadata:
+            type: string
+            description: JSON-encoded metadata filter, e.g. "order_id":"ord_123".
+    - id: POST /rescue/plastic_bottles
+      title: Rescue ocean-bound plastic bottles
+      read-only: false
+      description: |
+        Rescue plastic bottles and record the impact against the authenticated organization. Behaves identically to
+        POST /plant/trees: same request shape, same idempotency model, same attribution/metadata conventions, same
+        async Stripe usage reporting. The integer count is what's reported to Stripe; fractional_count in the response
+        is for proportional impact accounting if your organization has fractional counting enabled.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /refund/plastic_bottles
+      title: Refund a plastic bottle registration
+      read-only: false
+      description: |
+        Refund a bottle registration and zero the corresponding Stripe usage record. Behaves identically to POST
+        /refund/trees: succeeds only when the registration is in the **current Stripe billing cycle** (typically up to
+        ~30 days, depending on your billing day) and has an attached Stripe usage record. Registrations outside the
+        current cycle return 403; registrations created before the enhanced refund system return 400 — for both cases
+        contact (address removed).
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /evidence
+      title: Get aggregated planting evidence
+      read-only: true
+      description: |
+        Return aggregated tree-planting verification statistics and per-region evidence (photos, videos, field
+        reports) from our field-operations partner. Use this to power a verified-planting page on your site, build
+        trust with customers, or pull a one-shot impact report. The response is cached for 30 days at the platform
+        level — consecutive calls return identical responses until the cache expires. The data reflects planting
+        verified by our field partner; it is not filtered to only your organization's contributions.
+    - id: GET /evidence/tree/{id}
+      title: Get tree planting timeline and evidence
+      read-only: true
+      description: |
+        Retrieve the full verifiably-tracked milestone timeline and event-specific field evidence (funds distribution
+        records, planting site locations, community team details, and field verification media) for a specific planted
+        tree registration. As the tree moves through its lifecycle from initial order to nursery allocation to active
+        planting in the ground, milestones update from pending to completed dynamically.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The unique tree registration ID.
+          evidence_stage:
+            type: string
+            description: |
+              Optional testing parameter to return a mocked evidence response at a specific milestone stage (registered,
+              funds_distributed, or planted). Only permitted for test API keys. Seeded from a verified Kenya planting
+              registration.
+        required:
+          - id
+    - id: GET /charities/search
+      title: Search charities
+      read-only: true
+      description: |
+        Search for charities by name or EIN. Results come from the configured search provider (Change.org or PayPal
+        Giving Fund, depending on your account). Use this to validate that a charity exists before calling POST
+        /charities/donate, or to power a charity picker in your UI. Each result includes both nonprofit_id (provider-
+        specific) and ein (universal); either can identify the charity in the donate call, along with approval_state
+        indicating whether the authenticated organization can donate immediately or needs approval. Rate-limited to 20
+        req/sec per API key.
+
+        Direct lookup (detail mode):** pass id with a Change nonprofit ID (n_...) to fetch that charity directly
+        instead of searching. The response is "mode": "detail", "nonprofit": …, "custom_logo_url": "…",
+        "approval_state": … — a curated nonprofit object (nonprofit_id, name, ein, description, website, icon_url,
+        logo_url), a GoodAPI-managed custom_logo_url when one has been set, and a top-level approval_state object for
+        the authenticated organization. A q value that is a nonprofit ID is also auto-detected as a direct lookup.
+        Requires the Change provider (the default).
+      input-schema:
+        type: object
+        properties:
+          name:
+            type: string
+            description: Search by charity name.
+          id:
+            type: string
+            description: |
+              Change nonprofit ID for direct lookup (detail mode). Returns a curated nonprofit object and your
+              organization's approval_state instead of a paginated search.
+          ein:
+            type: string
+            description: Search by Employer Identification Number.
+          page_size:
+            type: integer
+            description: Number of results per page.
+          page:
+            type: integer
+            description: Page number (1-indexed).
+    - id: POST /charities/donate
+      title: Record a charity donation
+      read-only: false
+      description: |
+        Record a donation to a charity for the authenticated organization. At least one of ein or nonprofit_id must be
+        supplied; the charity is validated against the search provider before the donation is created, so calling GET
+        /charities/search first is a safe pre-check. Charities whose approval_state.status is not approved require
+        prior organization-level approval (in both live and test modes) via POST /charities/approval-requests before
+        donations are accepted. If charity_name is omitted it is auto-filled from the validation result. Pass the
+        optional campaign_name to tag the donation with a campaign (falls back to metadata"campaign_name"); for Change
+        payouts the campaign is rendered as , campaign: (or just when omitted). The currency is always USD; the
+        amount_cents field must be a positive integer. Pass idempotency_key for safe retries — duplicates return the
+        original record with response header Idempotent-Replayed: true.
+
+        Consumer-funded donations (agent / Link):** send payment: (or an empty payment object) to opt into donor
+        payment. The API returns HTTP 402 with error_code: consumer_payment_required, a WWW-Authenticate: Payment
+        Machine Payments Protocol challenge (Stripe charge intent), and JSON amount_cents, currency=usd, network_id
+        (Stripe Business Network / profile ID), and description. The agent mints a Stripe Shared Payment Token (spt_…)
+        and retries with payment.shared_payment_token (or the Payment header). When a token is present the donor is
+        charged via a Stripe PaymentIntent (payment_method_datashared_payment_granted_token); the brand donations
+        subscription and donation_unit meter are **not** used. Live orgs then pass through to Change with
+        funds_collected=true. Test-key orgs charge Stripe test mode and skip the Change payout
+        (vendor_status=skipped_test). Minimum consumer amount is 50 cents. Consumer retries require idempotency_key.
+        Optional donor_email sends a GoodAPI payment confirmation via Resend that is **not a tax receipt**. Do not
+        send payment together…
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /charities/approval-requests
+      title: List charity approval requests and active blocked alerts
+      read-only: true
+      description: |
+        Returns all charity approval requests submitted by the authenticated organization (keyed to its live or test
+        API key) along with active (unresolved and undismissed) blocked donation attempt alerts.
+    - id: POST /charities/approval-requests
+      title: Submit a charity approval request
+      read-only: false
+      description: |
+        Submits (or resubmits after rejection) an organization-level approval request for a charity whose
+        approval_state.status is not yet approved. Requires a business_description between 15 and 1000 characters
+        explaining the donation use case.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /consumer/donate
+      title: Public keyless consumer donation
+      read-only: false
+      description: |
+        Charge a donor via Stripe Shared Payment Token and pay out to a verified Change nonprofit. **No Authorization
+        header.** First call with empty payment returns HTTP 402 plus WWW-Authenticate: Payment (MPP Stripe charge)
+        and JSON challenge.id. Retry with payment.shared_payment_token (spt_…), payment.challenge_id, and the same
+        idempotency_key.
+
+        Books under the GoodAPI-owned org in CONSUMER_ORG_ID (CONSUMER_TEST_ORG_ID when test=true). The selected org's
+        is_test must match the request test flag (503 otherwise). Brand donation meters are not used
+        (funding_source=consumer). Amount is 100–50000 cents ($1–$500 USD). ein or nonprofit_id must resolve as a
+        verified Change nonprofit. Idempotency is bound to the SPT so one caller cannot read another's donation.
+        Optional donor_email sends a GoodAPI payment confirmation that is **not a tax receipt**. donor_email and
+        metadata emails are validated the same way as authenticated donate (400 on disposable or invalid). No CORS
+        wildcard.
+
+        Rate limits: 30/min per IP hash (rightmost X-Forwarded-For hop; Cloud Run appends the connecting address),
+        10/min per idempotency key, 10/min per SPT hash. In-memory limits are **per Cloud Run instance**. Redis
+        (REDIS_URL, pubcdn: keys) and CONSUMER_IP_HASH_SALT are **required**; missing salt, a nil Redis client, or a
+        Redis Incr error returns HTTP 503. Exceeding a window returns HTTP 429. Authenticated API-key limiters still
+        fail open.
+
+        Slack: when SLACK_CONSUMER_DONATE_WEBHOOK_URL is set, an async event is posted for 402, success, and each
+        failure (never SPT, Payment headers, keys, raw IPs, or full emails).
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: DELETE /charities/approval-requests/{nonprofit_id}
+      title: Withdraw a pending or dismiss a rejected charity approval request
+      read-only: false
+      description: |
+        Withdraws and deletes an existing pending charity approval request, or soft-dismisses a rejected request for
+        the dashboard while preserving internal audit history, for the authenticated organization.
+      input-schema:
+        type: object
+        properties:
+          nonprofit_id:
+            type: string
+            description: Nonprofit identifier whose pending or rejected request should be withdrawn or dismissed.
+        required:
+          - nonprofit_id
+    - id: POST /charities/approval-alerts/{nonprofit_id}/dismiss
+      title: Dismiss a blocked charity donation alert
+      read-only: false
+      description: Marks a blocked donation alert for the given nonprofit_id as dismissed for the authenticated organization.
+      input-schema:
+        type: object
+        properties:
+          nonprofit_id:
+            type: string
+            description: Nonprofit identifier of the blocked alert to dismiss.
+        required:
+          - nonprofit_id
+    - id: GET /charities/donations
+      title: List donations
+      read-only: true
+      description: |
+        List donations recorded by the authenticated organization, with filtering and pagination. Use this for
+        reconciliation, impact reporting, or showing a user their donation history. Filter by attribution,
+        campaign_name, a metadata_key (with optional metadata_value), or a date range (start_date/end_date, both
+        inclusive, YYYY-MM-DD). Combine with pagination for large result sets. Refunded donations are included in
+        results with refunded: true. Rate-limited to 20 req/sec per API key. **Early access** — signature may change.
+      input-schema:
+        type: object
+        properties:
+          attribution:
+            type: string
+            description: Filter by attribution tag.
+          metadata_key:
+            type: string
+            description: Filter by metadata key (existence check unless metadata_value is also provided).
+          metadata_value:
+            type: string
+            description: Filter by metadata value. Requires metadata_key.
+          campaign_name:
+            type: string
+            description: Filter donations by exact campaign_name match.
+          start_date:
+            type: string
+            description: Filter donations on or after this date (YYYY-MM-DD).
+          end_date:
+            type: string
+            description: Filter donations on or before this date (YYYY-MM-DD, inclusive).
+          page:
+            type: integer
+            description: Page number (1-indexed).
+          page_size:
+            type: integer
+            description: Number of results per page.
+    - id: POST /charities/subscribe
+      title: Subscribe to donations billing
+      read-only: false
+      description: |
+        Provisions the Stripe subscription items for flat-rate and metered billing on the organization's existing
+        subscription. This must be called once before making any live donations. Rate-limited to 20 req/sec per API
+        key. **Early access** — signature may change.
+    - id: POST /refund/donations
+      title: Refund a donation
+      read-only: false
+      description: |
+        Refund a charity donation by setting its status to refunded. Pass the donation id. This is a soft-delete in
+        Firestore; it does not automatically reverse the Stripe metered usage. **Early access** — signature may
+        change.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /dashboard_url
+      title: Get the public impact dashboard URL
+      read-only: true
+      description: |
+        Return the public impact dashboard URL for the authenticated organization. The dashboard is a shareable page
+        showing total impact, monthly trends, and per-attribution breakdowns. Use this to link customers or visitors
+        to the impact page from your own site. The URL is stable for the lifetime of the organization. Unlike most
+        endpoints, a missing Authorization header returns 401 here (other endpoints conflate missing/invalid as 403).
+  x-operations-source: https://app.thegoodapi.com/openapi.json

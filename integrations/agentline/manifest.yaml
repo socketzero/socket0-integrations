@@ -40,3 +40,683 @@ version:
       value: Bearer ${ref.api-key}
   docs: https://docs.agentline.cloud
   x-maturity: alpha
+  scopes:
+    - id: agents.write
+      title: Change agents
+      description: Create, change and delete operations on agents.
+      operations:
+        - POST /v1/agents
+        - PATCH /v1/agents/{agent_id}
+        - DELETE /v1/agents/{agent_id}
+    - id: agents.read
+      title: Read agents
+      description: Read-only operations on agents.
+      operations:
+        - GET /v1/agents
+        - GET /v1/agents/{agent_id}
+    - id: billing.read
+      title: Read billing
+      description: Read-only operations on billing.
+      operations:
+        - GET /v1/billing/balance
+        - GET /v1/billing/expenditure
+        - GET /v1/billing/expenditure/calls
+        - GET /v1/billing/expenditure/numbers
+        - GET /v1/billing/summary
+    - id: calls.write
+      title: Change calls
+      description: Create, change and delete operations on calls.
+      operations:
+        - POST /v1/calls
+        - POST /v1/calls/{call_id}/context
+        - POST /v1/calls/{call_id}/hangup
+    - id: calls.read
+      title: Read calls
+      description: Read-only operations on calls.
+      operations:
+        - GET /v1/calls
+        - GET /v1/calls/{call_id}
+        - GET /v1/calls/{call_id}/transcript
+    - id: events.read
+      title: Read events
+      description: Read-only operations on events.
+      operations:
+        - GET /v1/events
+        - GET /v1/events/peek
+    - id: messages.write
+      title: Change messages
+      description: Create, change and delete operations on messages.
+      operations:
+        - POST /v1/messages
+    - id: messages.read
+      title: Read messages
+      description: Read-only operations on messages.
+      operations:
+        - GET /v1/messages
+        - GET /v1/messages/conversations
+    - id: numbers.write
+      title: Change numbers
+      description: Create, change and delete operations on numbers.
+      operations:
+        - POST /v1/numbers
+        - PATCH /v1/numbers/{number_id}/reassign
+        - POST /v1/numbers/{number_id}/release
+    - id: numbers.read
+      title: Read numbers
+      description: Read-only operations on numbers.
+      operations:
+        - GET /v1/numbers
+        - GET /v1/numbers/{number_id}
+    - id: voice.write
+      title: Change voice
+      description: Create, change and delete operations on voice.
+      operations:
+        - PATCH /v1/account/voice
+        - DELETE /v1/account/voice
+    - id: voice.read
+      title: Read voice
+      description: Read-only operations on voice.
+      operations:
+        - GET /v1/account/voice
+        - GET /v1/voices
+    - id: webhooks.write
+      title: Change webhooks
+      description: Create, change and delete operations on webhooks.
+      operations:
+        - POST /v1/webhooks
+        - DELETE /v1/webhooks
+        - POST /v1/webhooks/test
+    - id: webhooks-credentials.read
+      title: Read webhooks credentials
+      description: Read keys, tokens or secrets of webhooks. Grant with care.
+      operations:
+        - GET /v1/webhooks
+  operations:
+    - id: GET /v1/account/voice
+      title: Get Account Voice
+      read-only: true
+      description: |
+        Get the current account-level default voice for AI phone agents.
+
+        Returns which voice is used for all AI agents under this account unless overridden at the agent level or per-
+        call. Controls how your AI agents sound during phone conversations.
+    - id: PATCH /v1/account/voice
+      title: Update Account Voice
+      read-only: false
+      description: |
+        Set the account-level default voice for AI phone agents.
+
+        This becomes the default voice for ALL AI agents under this account, controlling how they sound on phone
+        calls. Individual agents or specific calls can still override this setting.
+
+        Voice resolution priority: 1. Per-call voice_id (POST /v1/calls) 2. Agent voice_id (PATCH /v1/agents/id) 3.
+        Account default (this endpoint) ← you are here 4. System default (Supportive Male)
+
+        Accepts: - A preset name: "female-1", "female-2", "female-3", "male-1", "male-2", "male-3" - A Cartesia voice
+        UUID: "f786b574-daa5-4673-aa0c-cbe3e8534c02"
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: DELETE /v1/account/voice
+      title: Reset Account Voice
+      read-only: false
+      description: |
+        Reset account voice to the system default.
+
+        Removes the account-level voice override so all AI agents fall back to the system default voice during phone
+        calls (unless they have their own voice_id configured).
+    - id: GET /v1/agents
+      title: List Agents
+      read-only: true
+      description: |
+        List all AI voice agents configured on your account.
+
+        Returns every AI phone agent you've created, including their system prompts, voice settings, and associated
+        phone numbers. Useful for checking which agents are ready to make or receive calls.
+    - id: POST /v1/agents
+      title: Create Agent
+      read-only: false
+      description: |
+        Create a new AI voice agent for telephony.
+
+        Sets up a new AI phone agent with a custom system prompt, voice, and greeting. Once created, buy a phone
+        number and attach it to this agent so it can make and receive calls autonomously.
+
+        Fields: - name: Display name for the agent - system_prompt: Instructions that define the agent's personality
+        and behavior on calls - initial_greeting: What the AI agent says when the call connects - voice_id: TTS voice
+        preset (e.g. "female-1") or Cartesia UUID - transfer_number: Must be the owner phone. Live calls transfer only
+        to owner_phone. - voicemail_message: Message the agent leaves if the call goes to voicemail - owner_phone:
+        Owner's E.164 number. Task mode, and the only transfer destination.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v1/agents/{agent_id}
+      title: Get Agent
+      read-only: true
+      description: |
+        Get details of a specific AI voice agent.
+
+        Returns the agent's full configuration including system prompt, voice settings, greeting, and transfer number.
+      input-schema:
+        type: object
+        properties:
+          agent_id:
+            type: string
+        required:
+          - agent_id
+    - id: PATCH /v1/agents/{agent_id}
+      title: Update Agent
+      read-only: false
+      description: |
+        Update an AI voice agent's configuration.
+
+        Modify any combination of the agent's settings: system prompt, voice, greeting, transfer number, or voicemail
+        message. Changes take effect on the next call the agent handles. Only include the fields you want to change —
+        unset fields are preserved.
+      input-schema:
+        type: object
+        properties:
+          agent_id:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - agent_id
+    - id: DELETE /v1/agents/{agent_id}
+      title: Delete Agent
+      read-only: false
+      description: |
+        Delete an AI voice agent.
+
+        Permanently removes the agent, its calls, messages, and conversations, and detaches any phone numbers assigned
+        to it. Detached numbers remain active on your account and can be reassigned to another agent.
+      input-schema:
+        type: object
+        properties:
+          agent_id:
+            type: string
+        required:
+          - agent_id
+    - id: GET /v1/billing/balance
+      title: Get Balance
+      read-only: true
+      description: |
+        Get your AI telephony account balance and rate card.
+
+        Returns the current balance and currency. Plan allowances are used first. Calls beyond the allowance are 0.12
+        USD per minute in both directions. A 0-second call is free. A connected call has a one-minute minimum, then
+        the actual duration rounded up to the cent. Additional phone numbers are 3.00 USD per month. The rate card
+        also includes SMS, sent or received. Use this to check affordability before paid telephony operations.
+    - id: GET /v1/billing/expenditure
+      title: Get Expenditure
+      read-only: true
+      description: |
+        Get a detailed expenditure breakdown for AI telephony usage.
+
+        Shows total spend split by category (voice calls, phone number provisioning, top-ups, refunds) with counts and
+        averages. Useful for tracking how much your AI agents are spending on phone calls and phone numbers.
+      input-schema:
+        type: object
+        properties:
+          period:
+            type: string
+            description: 'Time period: ''current_month'', ''last_month'', ''all_time'', or ''YYYY-MM'''
+    - id: GET /v1/billing/expenditure/calls
+      title: Get Call Expenditure
+      read-only: true
+      description: |
+        List individual call charges from AI agent phone calls.
+
+        Each entry includes the voice call duration, cost, direction (inbound/outbound), phone numbers involved, and
+        timestamp. Shows exactly how much each AI agent call cost.
+      input-schema:
+        type: object
+        properties:
+          limit:
+            type: integer
+            description: Maximum number of call charges to return (1-200)
+          offset:
+            type: integer
+            description: Number of records to skip for pagination
+    - id: GET /v1/billing/expenditure/numbers
+      title: Get Number Expenditure
+      read-only: true
+      description: |
+        List phone number provisioning charges.
+
+        Shows the cost of each phone number bought for your AI agents, including the number, country, and current
+        status.
+      input-schema:
+        type: object
+        properties:
+          limit:
+            type: integer
+            description: Maximum number of number charges to return (1-200)
+          offset:
+            type: integer
+            description: Number of records to skip for pagination
+    - id: GET /v1/billing/summary
+      title: Get Spending Summary
+      read-only: true
+      description: |
+        Month-over-month spending summary.
+
+        Returns total debits grouped by month for trend analysis.
+      input-schema:
+        type: object
+        properties:
+          months:
+            type: integer
+            description: Number of months to show
+    - id: GET /v1/calls
+      title: List Calls
+      read-only: true
+      description: |
+        List voice calls made by your AI agents.
+
+        Returns call history with optional filters by agent or status. Each entry includes direction
+        (inbound/outbound), duration, phone numbers, and current status.
+
+        Filters: - agent_id: only calls for a specific AI agent - status: "initiated", "in-progress", "completed", or
+        "failed"
+      input-schema:
+        type: object
+        properties:
+          agent_id:
+            type: string
+            description: Filter calls by AI agent ID
+          status:
+            type: string
+            description: 'Filter by call status: ''initiated'', ''in-progress'', ''completed'', or ''failed'''
+          limit:
+            type: integer
+            description: Maximum number of calls to return (1-200)
+          offset:
+            type: integer
+            description: Number of calls to skip for pagination
+    - id: POST /v1/calls
+      title: Create Call
+      read-only: false
+      description: |
+        Make an outbound phone call from your AI agent.
+
+        Dials a real person or business from the agent's number. The agent holds the whole conversation on its own
+        with its system prompt, voice and greeting (or this call's overrides). The call reaches a third party and is
+        billed to the account at $0.12 per minute, first minute charged in full, so confirm with the user first. Not
+        idempotent: every successful call dials again.
+
+        Prerequisites: an agent with an active number from buy_phone_number (HTTP 400 otherwise), plus remaining
+        subscription minutes or at least $0.50 of wallet balance (HTTP 402 otherwise). Included minutes are used
+        first; only uncovered call time is charged to the wallet.
+
+        Returns right after dialing with the call id (call_...), agent_id, from_number, to_number, direction, status
+        and started_at; the call runs on its own. Check get_call_details for progress and call get_call_transcript
+        once status is completed.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v1/calls/{call_id}
+      title: Get Call
+      read-only: true
+      description: |
+        Get full details of a specific voice call.
+
+        Returns the call's metadata including direction, phone numbers, status, duration, AI agent configuration used,
+        and the full conversation transcript between the AI agent and the caller.
+      input-schema:
+        type: object
+        properties:
+          call_id:
+            type: string
+        required:
+          - call_id
+    - id: POST /v1/calls/{call_id}/context
+      title: Push Call Context
+      read-only: false
+      description: |
+        Push context into a LIVE relay-mode call (mid-call context injection).
+
+        This is the required way for backend agents (Hermes, OpenClaw, etc.) to answer a live caller after a
+        call.utterance event. Do your work, then POST short facts, not a script. Include disposition. progress adds a
+        note and keeps the caller on hold with canned lines; the text is not spoken, and the turn stays open. done
+        (the default), facts, and failed close the turn. The hosted voice rephrases the facts in one or two sentences.
+        It does not read your text aloud. noop closes the turn with no facts. You receive this request only for
+        something the hosted voice does not know. Poll GET /v1/calls/call_id for updates.
+
+        AUTHENTICATION (one of): 1. **Push token** (preferred — no API key): the push_token from the call.utterance
+        payload, via X-Push-Token header, ?token= query param, or push_token body field. 2. **Bearer API key**:
+        Authorization: Bearer al_live_... for the account that owns the call.
+
+        Body — any of these keys works (context is canonical): "context": "John emailed yesterday about an invoice."
+
+        Other accepted keys: summary, answer, response, reply, text, result.
+
+        Every response must include the exact turn_id from call.utterance. Late context is rejected instead of being
+        applied to another question.
+
+        Returns: delivered=true, status="live" — accepted for this turn delivered=true, status="duplicate" — identical
+        retry already accepted HTTP 409 — turn is stale/cancelled HTTP 410 — **call has ended.** STOP working on this
+        request and abandon any in-flight lookup.
+      input-schema:
+        type: object
+        properties:
+          call_id:
+            type: string
+          token:
+            type: string
+            description: Push token (alt to X-Push-Token header / body).
+          turn_id:
+            type: string
+            description: Turn ID from call.utterance.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - call_id
+    - id: POST /v1/calls/{call_id}/hangup
+      title: Hangup Call
+      read-only: false
+      description: |
+        Hang up an active phone call.
+
+        Programmatically terminates an in-progress voice call. Use this when the AI agent needs to end the
+        conversation, or to force-stop a call that is no longer needed. The call's final transcript and billing are
+        processed automatically after hangup.
+      input-schema:
+        type: object
+        properties:
+          call_id:
+            type: string
+        required:
+          - call_id
+    - id: GET /v1/calls/{call_id}/transcript
+      title: Get Transcript
+      read-only: true
+      description: |
+        Get the full conversation transcript for a call.
+
+        Returns the complete speech-to-text transcript of the phone call, with each turn labeled by role ("human" for
+        the caller, "agent" for the AI agent). The call.utterance conversation field uses user and assistant instead.
+        Useful for reviewing what was said on the call, extracting information, or auditing AI agent behavior.
+      input-schema:
+        type: object
+        properties:
+          call_id:
+            type: string
+        required:
+          - call_id
+    - id: GET /v1/events
+      title: List Events
+      read-only: true
+      description: |
+        Poll for telephony events from your AI agents.
+
+        Returns pending events such as call completions, transcripts, and failures. Events are consumed on retrieval
+        (one-time read) — once polled, they are automatically deleted from the mailbox.
+
+        Your AI agent should call this endpoint periodically to receive notifications about completed calls and their
+        transcripts.
+
+        Filters: - agent_id: only events for a specific AI agent - event_type: e.g. "call.completed", "call.failed"
+      input-schema:
+        type: object
+        properties:
+          agent_id:
+            type: string
+            description: Filter events by AI agent ID
+          event_type:
+            type: string
+            description: Filter by event type (e.g. 'call.completed', 'call.failed')
+          limit:
+            type: integer
+            description: Maximum number of events to return (1-200)
+    - id: GET /v1/events/peek
+      title: Peek Events
+      read-only: true
+      description: |
+        Peek at pending telephony events without consuming them.
+
+        Returns a preview of queued events (call completions, transcripts) without removing them from the mailbox.
+        Useful for checking if there are events to process before committing to retrieve them.
+      input-schema:
+        type: object
+        properties:
+          agent_id:
+            type: string
+            description: Filter events by AI agent ID
+          limit:
+            type: integer
+            description: Maximum number of events to preview (1-200)
+    - id: GET /v1/messages
+      title: List Messages
+      read-only: true
+      description: |
+        List SMS messages for your AI agents.
+
+        Returns texts received on the agent's number and stored message history. Optional filters: AI agent or
+        conversation. Each entry includes direction, phone numbers, message body, and delivery status.
+      input-schema:
+        type: object
+        properties:
+          agent_id:
+            type: string
+            description: Filter messages by AI agent ID
+          conversation_id:
+            type: string
+            description: Filter messages by conversation thread ID
+          limit:
+            type: integer
+            description: Maximum number of messages to return (1-200)
+          offset:
+            type: integer
+            description: Number of messages to skip for pagination
+    - id: POST /v1/messages
+      title: Send Message
+      read-only: false
+      description: Send an outbound SMS message from an AI agent's phone number.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v1/messages/conversations
+      title: List Conversations
+      read-only: true
+      description: |
+        List SMS conversation threads for your AI agents.
+
+        Threads can be filtered by AI agent and include messages received on the agent's phone number.
+      input-schema:
+        type: object
+        properties:
+          agent_id:
+            type: string
+    - id: GET /v1/numbers
+      title: List Numbers
+      read-only: true
+      description: |
+        List all phone numbers provisioned on your account.
+
+        Returns every phone number you've bought for your AI agents, including which agent each number is assigned to,
+        the number's status (active/released), and country.
+    - id: POST /v1/numbers
+      title: Provision
+      read-only: false
+      description: |
+        Buy a US, Canada or UK phone number for your AI agent.
+
+        Buys a real +1 number from the carrier, attaches it to the agent and uses an included subscription number, or
+        charges $3.00 to the wallet. Once attached, the agent can make outbound calls and answers inbound calls on
+        this number. Not idempotent: every successful call buys and charges for another number.
+
+        Prerequisites: an agent from create_agent with no active number (each agent has at most one; a second purchase
+        returns HTTP 409), plus a remaining subscription number allowance or $3.00 in the wallet (HTTP 402 otherwise;
+        see get_account_balance).
+
+        Returns the number's id (num_..., used by release_phone_number and as from_number_id), phone_number, country,
+        number_type, status, cost, balance_remaining and a private number card link (card_url, card_image_url,
+        card_url_expires_at). If the account has an owner email, the card link is also emailed there.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v1/numbers/{number_id}
+      title: Get Number
+      read-only: true
+      description: |
+        Get details of a specific phone number.
+
+        Returns the phone number, its assigned AI agent, provider ID, country, and current status.
+      input-schema:
+        type: object
+        properties:
+          number_id:
+            type: string
+        required:
+          - number_id
+    - id: PATCH /v1/numbers/{number_id}/reassign
+      title: Reassign Number
+      read-only: false
+      description: |
+        Reassign a phone number to a different AI agent.
+
+        Moves an existing phone number from one AI agent to another. The target agent must not already have an active
+        number assigned. The phone number remains active — only the agent ownership changes.
+      input-schema:
+        type: object
+        properties:
+          number_id:
+            type: string
+          agent_id:
+            type: string
+        required:
+          - number_id
+          - agent_id
+    - id: POST /v1/numbers/{number_id}/release
+      title: Release Phone Number
+      read-only: false
+      description: |
+        Permanently release a phone number that is not in use.
+
+        Destructive: unrents the number from the carrier. The number cannot be recovered, and calls and texts to it
+        will stop. Refused while a call is in progress or a lease is still active.
+      input-schema:
+        type: object
+        properties:
+          number_id:
+            type: string
+        required:
+          - number_id
+    - id: GET /v1/voices
+      title: Get Available Voices
+      read-only: true
+      description: |
+        List every voice an AI phone agent can speak with, with gender, accent and a sample clip.
+
+        Covers the dashboard's studio voices and the carrier voices, in many languages and accents, plus the six
+        built-in shortcuts (female-1..3, male-1..3). Narrow the list with gender ('feminine'/'masculine'), language
+        ('fr' or 'fr-CA'), q (accent or style words) or collection.
+
+        To help a human choose, download a voice's sample_url (a public audio clip, no API key needed) and share the
+        file in chat so they can listen.
+
+        Returns "voices": ..., "count", "collections", "languages", "speaking_speed", "default_voice_id",
+        "usage_hint". Each voice has voice_id, preset_name (or null), name, tagline, description, gender, accent,
+        locale, language, collection, has_preview, sample_url and is_default. Pass voice_id (or a preset_name) as
+        voice_id to create_agent, update_agent, make_outbound_call or set_account_voice.
+      input-schema:
+        type: object
+        properties:
+          gender:
+            type: string
+            description: feminine masculine neutral
+          language:
+            type: string
+            description: Language ('en') or locale ('en-GB') to filter by.
+          q:
+            type: string
+            description: Free-text search over name, tagline, description and accent, e.g. 'british' or 'quebec'.
+          collection:
+            type: string
+            description: '''standard'' (studio voices) or ''carrier'' (carrier voices); omit for both.'
+          scope:
+            type: string
+            description: '''all'' (default) lists every voice; ''presets'' lists only the six built-in voices.'
+    - id: GET /v1/webhooks
+      title: Get Webhooks
+      read-only: true
+      description: |
+        List the account's per-agent webhook configuration(s).
+
+        Secrets are **masked**. Pass agent_id to inspect a single agent's webhook. The full secret is only ever shown
+        once, on the POST that creates/replaces it.
+      input-schema:
+        type: object
+        properties:
+          agent_id:
+            type: string
+            description: Inspect one agent's webhook (omit to list all)
+    - id: POST /v1/webhooks
+      title: Set Webhook
+      read-only: false
+      description: |
+        Create or replace an agent's webhook.
+
+        The configured URL receives ALL of that agent's event types — call.received (inbound answer), call.utterance,
+        call.completed, call.owner_task, call.failed, call.busy, call.no-answer, call.canceled, sms.received, and
+        webhook.test — as signed JSON POSTs. Each agent may have at most one webhook; POSTing again replaces it.
+
+        agent_id: the agent whose events this webhook receives (required). - secret: HMAC signing secret. Omit to
+        auto-generate.
+
+        The response returns the full secret **once** — store it to verify the signature header on deliveries.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: DELETE /v1/webhooks
+      title: Delete Webhook
+      read-only: false
+      description: |
+        Remove an agent's webhook. No events for that agent will be delivered via HTTP afterwards; they remain
+        available via GET /v1/events (the mailbox).
+      input-schema:
+        type: object
+        properties:
+          agent_id:
+            type: string
+            description: Agent whose webhook to delete
+        required:
+          - agent_id
+    - id: POST /v1/webhooks/test
+      title: Test Webhook
+      read-only: false
+      description: |
+        Fire a signed webhook.test event to the agent's webhook.
+
+        Uses the exact same event bus (publish_event) that real telephony events use, so a successful delivery
+        confirms the entire pipeline is wired correctly. Returns 404 if no webhook is configured for the agent.
+      input-schema:
+        type: object
+        properties:
+          agent_id:
+            type: string
+            description: Agent whose webhook to test
+        required:
+          - agent_id
+  x-operations-source: https://docs.agentline.cloud/openapi.json

@@ -40,3 +40,1278 @@ version:
       value: Bearer ${ref.api-key}
   docs: https://docs.lettr.com/api-reference/introduction
   x-maturity: alpha
+  scopes:
+    - id: audience.write
+      title: Change audience
+      description: Create, change and delete operations on audience.
+      operations:
+        - POST /audience/lists
+        - DELETE /audience/lists/bulk
+        - PATCH /audience/lists/{listId}
+        - DELETE /audience/lists/{listId}
+        - POST /audience/contacts
+        - POST /audience/contacts/bulk
+        - POST /audience/contacts/lists/bulk
+        - DELETE /audience/contacts/lists/bulk
+        - POST /audience/contacts/topics/bulk
+        - DELETE /audience/contacts/topics/bulk
+        - PATCH /audience/contacts/{contactId}
+        - DELETE /audience/contacts/{contactId}
+        - POST /audience/contacts/{contactId}/lists/{listId}
+        - DELETE /audience/contacts/{contactId}/lists/{listId}
+        - POST /audience/contacts/{contactId}/topics/{topicId}
+        - DELETE /audience/contacts/{contactId}/topics/{topicId}
+        - POST /audience/topics
+        - PATCH /audience/topics/{topicId}
+        - DELETE /audience/topics/{topicId}
+        - POST /audience/properties
+        - PATCH /audience/properties/{propertyId}
+        - DELETE /audience/properties/{propertyId}
+        - POST /audience/segments
+        - PATCH /audience/segments/{segmentId}
+        - DELETE /audience/segments/{segmentId}
+    - id: audience.read
+      title: Read audience
+      description: Read-only operations on audience.
+      operations:
+        - GET /audience/lists
+        - GET /audience/lists/{listId}
+        - GET /audience/contacts
+        - GET /audience/contacts/{contactId}
+        - GET /audience/topics
+        - GET /audience/topics/{topicId}
+        - GET /audience/properties
+        - GET /audience/properties/{propertyId}
+        - GET /audience/segments
+        - GET /audience/segments/{segmentId}
+    - id: campaigns.write
+      title: Change campaigns
+      description: Create, change and delete operations on campaigns.
+      operations:
+        - POST /campaigns
+        - POST /campaigns/{campaignId}/send
+        - POST /campaigns/{campaignId}/schedule
+        - POST /campaigns/{campaignId}/unschedule
+    - id: campaigns.read
+      title: Read campaigns
+      description: Read-only operations on campaigns.
+      operations:
+        - GET /campaigns
+        - GET /campaigns/{campaignId}
+        - GET /campaigns/{campaignId}/events
+    - id: domains.write
+      title: Change domains
+      description: Create, change and delete operations on domains.
+      operations:
+        - POST /domains
+        - DELETE /domains/{domain}
+        - POST /domains/{domain}/verify
+    - id: domains.read
+      title: Read domains
+      description: Read-only operations on domains.
+      operations:
+        - GET /domains
+        - GET /domains/{domain}
+    - id: emails.write
+      title: Change emails
+      description: Create, change and delete operations on emails.
+      operations:
+        - POST /emails
+        - POST /emails/scheduled
+        - DELETE /emails/scheduled/{transmissionId}
+    - id: emails.read
+      title: Read emails
+      description: Read-only operations on emails.
+      operations:
+        - GET /emails
+        - GET /emails/events
+        - GET /emails/{requestId}
+        - GET /emails/scheduled
+        - GET /emails/scheduled/{transmissionId}
+    - id: projects.read
+      title: Read projects
+      description: Read-only operations on projects.
+      operations:
+        - GET /projects
+    - id: system.read
+      title: Read system
+      description: Read-only operations on system.
+      operations:
+        - GET /health
+        - GET /auth/check
+    - id: templates.write
+      title: Change templates
+      description: Create, change and delete operations on templates.
+      operations:
+        - POST /templates
+        - PUT /templates/{slug}
+        - DELETE /templates/{slug}
+    - id: templates.read
+      title: Read templates
+      description: Read-only operations on templates.
+      operations:
+        - GET /templates
+        - GET /templates/{slug}
+        - GET /templates/{slug}/merge-tags
+        - GET /templates/html
+        - GET /folders
+    - id: webhooks.write
+      title: Change webhooks
+      description: Create, change and delete operations on webhooks.
+      operations:
+        - POST /webhooks
+        - PUT /webhooks/{webhookId}
+        - DELETE /webhooks/{webhookId}
+    - id: webhooks-credentials.read
+      title: Read webhooks credentials
+      description: Read keys, tokens or secrets of webhooks. Grant with care.
+      operations:
+        - GET /webhooks
+        - GET /webhooks/{webhookId}
+  operations:
+    - id: GET /health
+      title: Health Check
+      read-only: true
+      description: Check the health status of the API. This endpoint does not require authentication.
+    - id: GET /auth/check
+      title: Validate API Key
+      read-only: true
+      description: |
+        Validate the provided API key and return associated team information. Use this endpoint to verify API key
+        validity in client libraries.
+    - id: GET /emails
+      title: List Sent Emails
+      read-only: true
+      description: |
+        Retrieve a paginated list of sent emails. Supports filtering by recipient email and date range. Uses cursor-
+        based pagination.
+      input-schema:
+        type: object
+        properties:
+          per_page:
+            type: integer
+            description: Number of results per page (1-100). Defaults to 25.
+          cursor:
+            type: string
+            description: Cursor for pagination. Use the next_cursor value from the previous response. Any other value fails with a 422.
+          recipients:
+            type: string
+            description: Filter by recipient email address.
+          from:
+            type: string
+            description: |
+              Only emails sent at or after this time (ISO 8601). Defaults to 10 days ago. Sent emails are kept for about 10
+              days, so an earlier date is pulled forward; from in the response shows the window actually covered.
+          to:
+            type: string
+            description: |
+              Only emails sent before this time (ISO 8601, exclusive). Must be after from, otherwise the request fails with
+              a 422.
+    - id: POST /emails
+      title: Send Email
+      read-only: false
+      description: |
+        Send a transactional email with optional attachments, tracking, and personalization. At least one of html or
+        text content must be provided. Supply Idempotency-Key for safe retries using SparkPost native transmission
+        idempotency. Keys are namespaced per Lettr API key and retained by SparkPost for 24 hours. Repeating the same
+        transmission payload returns its original result without another delivery; conflicting payloads or in-progress
+        transmissions return 409. Retry transport failures with the same key. Lettr still validates authorization,
+        domains and sending quota before contacting SparkPost, so an exhausted quota returns 429 even for a retry.
+        Replayed responses do not increment sending counters again. Requests without this header are sent
+        independently.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /emails/events
+      title: List Email Events
+      read-only: true
+      description: |
+        Retrieve email events (deliveries, bounces, opens, clicks, etc.) for your account. Events are returned in
+        reverse chronological order. If no from date is provided, defaults to the last 10 days.
+      input-schema:
+        type: object
+        properties:
+          events:
+            type: array
+            items:
+              type: string
+            description: |
+              Comma-separated list of event types to filter by. Valid types: injection, delivery, bounce, delay,
+              out_of_band, spam_complaint, policy_rejection, click, open, initial_open, amp_click, amp_open,
+              amp_initial_open, generation_failure, generation_rejection, list_unsubscribe, link_unsubscribe.
+          recipients:
+            type: array
+            items:
+              type: string
+            description: Comma-separated list of recipient email addresses to filter by.
+          from:
+            type: string
+            description: |
+              Start of the event search range (ISO 8601, inclusive). Defaults to 10 days ago. Events are kept for about 10
+              days, so an earlier date is pulled forward; from in the response shows the window actually covered.
+          to:
+            type: string
+            description: |
+              End of the event search range (ISO 8601, exclusive). Defaults to now. Must be after from, otherwise the
+              request fails with a 422.
+          per_page:
+            type: integer
+            description: Number of events per page.
+          cursor:
+            type: string
+            description: 'Pagination cursor: the next_cursor value from the previous response. Any other value fails with a 422.'
+          transmissions:
+            type: string
+            description: Filter events by transmission ID (request_id).
+          bounce_classes:
+            type: string
+            description: Comma-separated list of bounce classification codes to filter by.
+    - id: GET /emails/{requestId}
+      title: Get Email Detail
+      read-only: true
+      description: |
+        Retrieve all events for a specific sent email by its request ID. Returns delivery, bounce, open, click, and
+        other events in reverse chronological order. If no from date is provided, defaults to the last 10 days.
+      input-schema:
+        type: object
+        properties:
+          requestId:
+            type: string
+            description: The request ID (transmission ID) of the sent email.
+          from:
+            type: string
+            description: Start date for the event search range. Defaults to 10 days ago if not provided.
+          to:
+            type: string
+            description: End date for the event search range. Defaults to now if not provided.
+        required:
+          - requestId
+    - id: GET /emails/scheduled
+      title: List Scheduled Emails
+      read-only: true
+      description: |
+        List the scheduled emails of your team, newest first. Requires the emails:read scope.
+
+        This endpoint is new: listing was previously impossible because SparkPost's transmission list endpoint returns
+        404. Lettr now holds scheduled emails in its own store, so they can be listed, read back and cancelled at any
+        point before they are injected.
+
+        A sandbox key only sees the emails it scheduled itself.
+      input-schema:
+        type: object
+        properties:
+          status:
+            type: string
+            description: Filter by scheduled email state
+          per_page:
+            type: integer
+            description: Number of results per page (1-100). Defaults to 25.
+          page:
+            type: integer
+            description: Page number. Defaults to 1.
+    - id: POST /emails/scheduled
+      title: Schedule Email
+      read-only: false
+      description: |
+        Schedule a transactional email for future delivery. Accepts the same payload as POST /emails with an
+        additional required scheduled_at field. The email must be scheduled at least 5 minutes in the future and
+        within 30 days.
+
+        Breaking change.** Scheduled emails are no longer parked inside SparkPost with options.start_time — SparkPost
+        retired its per-transmission GET and DELETE endpoints, so Lettr now holds the email in its own store and
+        injects it into SparkPost only when it is due. request_id is therefore Lettr's own id, prefixed sch_ (for
+        example sch_01JQZ3N2K8XW9V6M4TBRC7YHDE), and it is the id you pass to GET and DELETE
+        /emails/scheduled/transmissionId. SparkPost's transmission id is now the separate transmission_id field, which
+        is null until the email is actually injected; that is the value that appears as transmission_id on your
+        webhook events, so use it to correlate webhooks. state values are now Lettr's own (scheduled, sending, sent,
+        cancelled, failed) rather than SparkPost's pass-through states.
+
+        Idempotency-Key is **not** honoured here and is ignored if sent — it applies to POST /emails only. A scheduled
+        email is created once and then listed, read or cancelled by the request_id returned here, so use that to check
+        whether a retry is needed.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /emails/scheduled/{transmissionId}
+      title: Get Scheduled Email
+      read-only: true
+      description: |
+        Retrieve a scheduled email by the request_id returned when it was scheduled (sch_...).
+
+        Breaking change.** Scheduled emails are no longer parked inside SparkPost with options.start_time, because
+        SparkPost retired its per-transmission GET endpoint. Lettr now answers from its own store, so the response is
+        correct the instant the email is scheduled and a cancelled email can be told apart from one that never
+        existed. request_id is Lettr's own sch_... id, SparkPost's id is the separate transmission_id field (null
+        until the email is injected, and the value that appears as transmission_id on your webhook events), and state
+        is one of scheduled, sending, sent, cancelled or failed.
+
+        For emails scheduled **before** this change there is no Lettr record, only the SparkPost transmission id you
+        stored. Those ids are still accepted and fall back to a delivery-events lookup, which returns the **old**
+        response shape (ShowScheduledTransmissionResponse, with SparkPost's pass-through state values and no
+        request_id).
+
+        A sandbox key only sees the emails it scheduled itself.
+      input-schema:
+        type: object
+        properties:
+          transmissionId:
+            type: string
+            description: |
+              The request_id returned when the email was scheduled (sch_...). A bare SparkPost transmission id is also
+              accepted, for emails scheduled before Lettr owned the schedule; those return the legacy response shape.
+        required:
+          - transmissionId
+    - id: DELETE /emails/scheduled/{transmissionId}
+      title: Cancel Scheduled Email
+      read-only: false
+      description: |
+        Cancel a scheduled email before it is injected into SparkPost, and return the cancelled email.
+
+        Breaking change.** Cancellation used to be delegated to SparkPost's per-transmission DELETE endpoint, which
+        SparkPost retired — the call failed every time. Lettr now owns the schedule, so a cancellation either
+        genuinely stops the send or says truthfully that it could not.
+
+        Only an email in state scheduled can be cancelled. Once the dispatcher has claimed it (sending), or it has
+        already been injected (sent) or cancelled (cancelled), the request fails with 409 schedule_cancellation_failed
+        — SparkPost offers no per-message recall after injection.
+
+        A sandbox key can only cancel the emails it scheduled itself.
+      input-schema:
+        type: object
+        properties:
+          transmissionId:
+            type: string
+            description: |
+              The request_id returned when the email was scheduled (sch_...). A bare SparkPost transmission id is also
+              accepted, for emails scheduled before Lettr owned the schedule.
+        required:
+          - transmissionId
+    - id: GET /domains
+      title: List Domains
+      read-only: true
+      description: |
+        Retrieve all sending domains registered with your account. Returns domains with their current status,
+        verification state, and timestamps.
+    - id: POST /domains
+      title: Create Domain
+      read-only: false
+      description: |
+        Register a new sending domain with your account. The domain will be created with SparkPost and stored as
+        approved by default, unless global domain reputation marks it for review or blacklist. Adding a domain your
+        team already has returns 409 and leaves its DNS records and verification status unchanged.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /domains/{domain}
+      title: Get Domain
+      read-only: true
+      description: Retrieve details of a single sending domain including DNS records and tracking domain configuration.
+      input-schema:
+        type: object
+        properties:
+          domain:
+            type: string
+            description: The domain name to retrieve
+        required:
+          - domain
+    - id: DELETE /domains/{domain}
+      title: Delete Domain
+      read-only: false
+      description: |
+        Delete a sending domain. This removes the domain from both SparkPost and the Lettr system. The domain will no
+        longer be available for sending emails.
+      input-schema:
+        type: object
+        properties:
+          domain:
+            type: string
+            description: The domain name to delete
+        required:
+          - domain
+    - id: GET /webhooks
+      title: List Webhooks
+      read-only: true
+      description: |
+        Retrieve all webhooks configured for your account. Returns webhooks with their current status, event types,
+        and delivery information.
+    - id: POST /webhooks
+      title: Create Webhook
+      read-only: false
+      description: Create a new webhook to receive event notifications at the specified URL.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /webhooks/{webhookId}
+      title: Get Webhook
+      read-only: true
+      description: Retrieve details of a single webhook including its status, event types, and delivery information.
+      input-schema:
+        type: object
+        properties:
+          webhookId:
+            type: string
+            description: The webhook ID to retrieve
+        required:
+          - webhookId
+    - id: PUT /webhooks/{webhookId}
+      title: Update Webhook
+      read-only: false
+      description: |
+        Update an existing webhook. Only the fields provided will be updated (partial update). You can change the
+        name, target URL, authentication, events, or active status.
+      input-schema:
+        type: object
+        properties:
+          webhookId:
+            type: string
+            description: The webhook ID to update
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - webhookId
+    - id: DELETE /webhooks/{webhookId}
+      title: Delete Webhook
+      read-only: false
+      description: Delete a webhook. This removes the webhook from SparkPost and it will no longer receive event notifications.
+      input-schema:
+        type: object
+        properties:
+          webhookId:
+            type: string
+            description: The webhook ID to delete
+        required:
+          - webhookId
+    - id: GET /templates
+      title: List Templates
+      read-only: true
+      description: |
+        Retrieve a paginated list of email templates for a project. If project_id is not provided, templates from the
+        team's default project will be returned.
+      input-schema:
+        type: object
+        properties:
+          project_id:
+            type: integer
+            description: Project ID to retrieve templates from. If not provided, uses the team's default project.
+          folder_id:
+            type: integer
+            description: |
+              Return only the templates in one folder of the resolved project. Discover folder ids with GET /folders. A
+              folder that does not exist in that project answers 404 rather than an empty list, so a typo cannot be mistaken
+              for "nothing is there yet".
+          purpose:
+            type: string
+            description: Return only the templates of one module. If not provided, templates of both modules are returned.
+          per_page:
+            type: integer
+            description: Number of results per page (1-100)
+          page:
+            type: integer
+            description: Page number
+    - id: POST /templates
+      title: Create Template
+      read-only: false
+      description: |
+        Create a new email template with HTML or Topol editor JSON content. Automatically creates and publishes a
+        template version with extracted merge tags.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /templates/{slug}
+      title: Get Template
+      read-only: true
+      description: |
+        Retrieve a single email template by its slug. If project_id is not provided, the template will be looked up in
+        the team's default project.
+      input-schema:
+        type: object
+        properties:
+          slug:
+            type: string
+            description: The template slug (URL-friendly identifier)
+          project_id:
+            type: integer
+            description: Project ID to retrieve the template from. If not provided, uses the team's default project.
+        required:
+          - slug
+    - id: PUT /templates/{slug}
+      title: Update Template
+      read-only: false
+      description: |
+        Update an existing email template's name and/or content. If content (html or json) is provided, a new active
+        version will be created with extracted merge tags. If project_id is not provided, the template will be looked
+        up in the team's default project.
+      input-schema:
+        type: object
+        properties:
+          slug:
+            type: string
+            description: The template slug (URL-friendly identifier)
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - slug
+    - id: DELETE /templates/{slug}
+      title: Delete Template
+      read-only: false
+      description: |
+        Permanently delete an email template and all its versions. If project_id is not provided, the template will be
+        looked up in the team's default project.
+      input-schema:
+        type: object
+        properties:
+          slug:
+            type: string
+            description: The template slug (URL-friendly identifier)
+          project_id:
+            type: integer
+            description: Project ID to delete the template from. If not provided, uses the team's default project.
+        required:
+          - slug
+    - id: GET /templates/{slug}/merge-tags
+      title: Get Template Merge Tags
+      read-only: true
+      description: |
+        Retrieve the merge tags (variables) for a template version. By default, returns merge tags for the active
+        version. Use the version parameter to get merge tags for a specific version.
+      input-schema:
+        type: object
+        properties:
+          slug:
+            type: string
+            description: The template slug (URL-friendly identifier)
+          project_id:
+            type: integer
+            description: Project ID to retrieve the template from. If not provided, uses the team's default project.
+          version:
+            type: integer
+            description: Template version number. If not provided, uses the active version.
+        required:
+          - slug
+    - id: POST /domains/{domain}/verify
+      title: Verify Domain
+      read-only: false
+      description: |
+        Verify a domain's DNS records (DKIM and CNAME) with SparkPost. This triggers a verification check and returns
+        the current status of DNS records.
+      input-schema:
+        type: object
+        properties:
+          domain:
+            type: string
+            description: The domain name to verify
+        required:
+          - domain
+    - id: GET /templates/html
+      title: Get Template HTML
+      read-only: true
+      description: |
+        Retrieve the HTML content and merge tags for a template's active version. Requires project_id and template
+        slug as query parameters.
+      input-schema:
+        type: object
+        properties:
+          project_id:
+            type: integer
+            description: The project ID the template belongs to.
+          slug:
+            type: string
+            description: The template slug identifier.
+        required:
+          - project_id
+          - slug
+    - id: GET /folders
+      title: List Folders
+      read-only: true
+      description: |
+        Retrieve a paginated list of the folders in a project, so a template can be filed into the right one.
+
+        Folder IDs are what folder_id on POST /templates expects. Folders belong to a module: a transactional folder
+        holds the templates you send single emails with, a campaign folder holds the ones the campaign builder can
+        pick. A template's folder must belong to the same module as its purpose.
+      input-schema:
+        type: object
+        properties:
+          project_id:
+            type: integer
+            description: Project ID to retrieve folders from. If not provided, uses the team's default project.
+          purpose:
+            type: string
+            description: Return only the folders of one module. If not provided, folders of both modules are returned.
+          per_page:
+            type: integer
+            description: Number of results per page (1-100)
+          page:
+            type: integer
+            description: Page number
+    - id: GET /projects
+      title: List Projects
+      read-only: true
+      description: Retrieve a paginated list of projects for the authenticated team.
+      input-schema:
+        type: object
+        properties:
+          per_page:
+            type: integer
+            description: Number of results per page (1-100). Defaults to 25.
+          page:
+            type: integer
+            description: Page number. Defaults to 1.
+    - id: GET /audience/lists
+      title: List audience lists
+      read-only: true
+      description: Returns all audience lists for the authenticated team. Requires the audience:read scope.
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+            description: Page number
+          per_page:
+            type: integer
+            description: Items per page (max 100)
+    - id: POST /audience/lists
+      title: Create an audience list
+      read-only: false
+      description: |
+        Create a new audience list. The name must be unique within the team. Requires the audience:write scope and is
+        blocked for sandbox API keys.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: DELETE /audience/lists/bulk
+      title: Bulk delete audience lists
+      read-only: false
+      description: |
+        Delete up to 50 lists in a single request. All list_ids must belong to the authenticated team. If any list has
+        segments restricted to it, nothing is deleted and the response is 409 list_in_use. Requires the audience:write
+        scope and is blocked for sandbox API keys.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /audience/lists/{listId}
+      title: Show an audience list
+      read-only: true
+      description: Retrieve a single audience list. Requires the audience:read scope.
+      input-schema:
+        type: object
+        properties:
+          listId:
+            type: string
+            description: List ID
+        required:
+          - listId
+    - id: PATCH /audience/lists/{listId}
+      title: Update an audience list
+      read-only: false
+      description: |
+        Partially update an audience list. If no fields are provided the existing list is returned unchanged. Requires
+        the audience:write scope and is blocked for sandbox API keys.
+      input-schema:
+        type: object
+        properties:
+          listId:
+            type: string
+            description: List ID
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - listId
+    - id: DELETE /audience/lists/{listId}
+      title: Delete an audience list
+      read-only: false
+      description: |
+        Permanently delete an audience list. A list that segments are restricted to cannot be deleted (409
+        list_in_use): remove the restriction from those segments or delete them first. Requires the audience:write
+        scope and is blocked for sandbox API keys.
+      input-schema:
+        type: object
+        properties:
+          listId:
+            type: string
+            description: List ID
+        required:
+          - listId
+    - id: GET /audience/contacts
+      title: List audience contacts
+      read-only: true
+      description: List contacts with pagination and filtering. Requires the audience:read scope.
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+            description: Page number
+          per_page:
+            type: integer
+            description: Items per page (max 100)
+          search:
+            type: string
+            description: Search by email or contact name
+          status:
+            type: string
+            description: Filter by contact status
+          list_id:
+            type: string
+            description: Filter to contacts in a specific list (must belong to the team)
+          segment_id:
+            type: string
+            description: Filter to contacts matching a specific segment (must belong to the team)
+    - id: POST /audience/contacts
+      title: Create a contact
+      read-only: false
+      description: |
+        Create a single contact. If double_opt_in is provided the contact is created in unverified status and receives
+        a confirmation email — they become subscribed only after clicking the confirmation link. Requires the
+        audience:write scope and is blocked for sandbox API keys.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /audience/contacts/bulk
+      title: Bulk create contacts
+      read-only: false
+      description: |
+        Create up to 1000 contacts in a single request. Send contacts to give each row its own properties, lists and
+        topics, or the legacy emails array when the whole batch shares one property map. Emails are normalized and
+        deduplicated; addresses that already exist are reported in already_existed, are always attached to the
+        requested lists and topics and always have a row-level opt_out applied, and have their properties merged only
+        when update_existing is set. Rows that fail validation are skipped and returned in errors — the request only
+        fails with 422 when nothing could be written. The response carries the contact ids, so a follow-up call to the
+        bulk list or topic endpoints needs no lookup. Requires the audience:write scope and is blocked for sandbox API
+        keys.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /audience/contacts/lists/bulk
+      title: Bulk attach contacts to lists
+      read-only: false
+      description: |
+        Attach every combination of contact_ids × list_ids (up to 1000 contacts × 50 lists). Existing pairs are
+        reported in already_attached. Requires the audience:write scope and is blocked for sandbox API keys.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: DELETE /audience/contacts/lists/bulk
+      title: Bulk detach contacts from lists
+      read-only: false
+      description: |
+        Detach every combination of contact_ids × list_ids (up to 1000 contacts × 50 lists). Pairs that were not
+        attached are reported in not_present. Requires the audience:write scope and is blocked for sandbox API keys.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /audience/contacts/topics/bulk
+      title: Bulk subscribe contacts to topics
+      read-only: false
+      description: |
+        Subscribe every combination of contact_ids × topic_ids (up to 1000 contacts × 50 topics). Pairs that already
+        exist are reported in already_subscribed. Requires the audience:write scope and is blocked for sandbox API
+        keys.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: DELETE /audience/contacts/topics/bulk
+      title: Bulk unsubscribe contacts from topics
+      read-only: false
+      description: |
+        Remove every combination of contact_ids × topic_ids. Pairs that did not exist are ignored. Requires the
+        audience:write scope and is blocked for sandbox API keys.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /audience/contacts/{contactId}
+      title: Show a contact
+      read-only: true
+      description: Retrieve a single contact. Requires the audience:read scope.
+      input-schema:
+        type: object
+        properties:
+          contactId:
+            type: string
+            description: Contact ID
+        required:
+          - contactId
+    - id: PATCH /audience/contacts/{contactId}
+      title: Update a contact
+      read-only: false
+      description: |
+        Partially update a contact. If no fields are provided the contact is returned unchanged. Requires the
+        audience:write scope and is blocked for sandbox API keys.
+      input-schema:
+        type: object
+        properties:
+          contactId:
+            type: string
+            description: Contact ID
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - contactId
+    - id: DELETE /audience/contacts/{contactId}
+      title: Delete a contact
+      read-only: false
+      description: Permanently delete a contact. Requires the audience:write scope and is blocked for sandbox API keys.
+      input-schema:
+        type: object
+        properties:
+          contactId:
+            type: string
+            description: Contact ID
+        required:
+          - contactId
+    - id: POST /audience/contacts/{contactId}/lists/{listId}
+      title: Attach contact to list
+      read-only: false
+      description: |
+        Add a contact to a list. Returns 201 if the contact was newly attached, or 200 if the contact was already in
+        the list. Requires the audience:write scope and is blocked for sandbox API keys.
+      input-schema:
+        type: object
+        properties:
+          contactId:
+            type: string
+            description: Contact ID
+          listId:
+            type: string
+            description: List ID
+        required:
+          - contactId
+          - listId
+    - id: DELETE /audience/contacts/{contactId}/lists/{listId}
+      title: Detach contact from list
+      read-only: false
+      description: |
+        Remove a contact from a list. Idempotent — returns 204 whether the pair existed or not. Requires the
+        audience:write scope and is blocked for sandbox API keys.
+      input-schema:
+        type: object
+        properties:
+          contactId:
+            type: string
+            description: Contact ID
+          listId:
+            type: string
+            description: List ID
+        required:
+          - contactId
+          - listId
+    - id: POST /audience/contacts/{contactId}/topics/{topicId}
+      title: Subscribe contact to topic
+      read-only: false
+      description: |
+        Subscribe a contact to a topic. Returns 201 if the subscription is new, or 200 if the contact was already
+        subscribed. Requires the audience:write scope and is blocked for sandbox API keys.
+      input-schema:
+        type: object
+        properties:
+          contactId:
+            type: string
+            description: Contact ID
+          topicId:
+            type: string
+            description: Topic ID
+        required:
+          - contactId
+          - topicId
+    - id: DELETE /audience/contacts/{contactId}/topics/{topicId}
+      title: Unsubscribe contact from topic
+      read-only: false
+      description: |
+        Unsubscribe a contact from a topic. Idempotent — returns 204 whether the subscription existed or not. Requires
+        the audience:write scope and is blocked for sandbox API keys.
+      input-schema:
+        type: object
+        properties:
+          contactId:
+            type: string
+            description: Contact ID
+          topicId:
+            type: string
+            description: Topic ID
+        required:
+          - contactId
+          - topicId
+    - id: GET /audience/topics
+      title: List audience topics
+      read-only: true
+      description: List topics with pagination. Requires the audience:read scope.
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+            description: Page number
+          per_page:
+            type: integer
+            description: Items per page (max 100)
+    - id: POST /audience/topics
+      title: Create a topic
+      read-only: false
+      description: |
+        Create a topic. The default_subscription field is set at creation and cannot be changed later. Requires the
+        audience:write scope and is blocked for sandbox API keys.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /audience/topics/{topicId}
+      title: Show a topic
+      read-only: true
+      description: Retrieve a single topic. Requires the audience:read scope.
+      input-schema:
+        type: object
+        properties:
+          topicId:
+            type: string
+            description: Topic ID
+        required:
+          - topicId
+    - id: PATCH /audience/topics/{topicId}
+      title: Update a topic
+      read-only: false
+      description: |
+        Partially update a topic. The default_subscription field is immutable. Requires the audience:write scope and
+        is blocked for sandbox API keys.
+      input-schema:
+        type: object
+        properties:
+          topicId:
+            type: string
+            description: Topic ID
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - topicId
+    - id: DELETE /audience/topics/{topicId}
+      title: Delete a topic
+      read-only: false
+      description: Permanently delete a topic. Requires the audience:write scope and is blocked for sandbox API keys.
+      input-schema:
+        type: object
+        properties:
+          topicId:
+            type: string
+            description: Topic ID
+        required:
+          - topicId
+    - id: GET /audience/properties
+      title: List audience properties
+      read-only: true
+      description: List the team's custom contact properties. Requires the audience:read scope.
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+            description: Page number
+          per_page:
+            type: integer
+            description: Items per page (max 100)
+    - id: POST /audience/properties
+      title: Create a property
+      read-only: false
+      description: |
+        Create a new property that contacts can store. The name and type fields are immutable after creation — to
+        change them, delete the property and create a new one. Requires the audience:write scope and is blocked for
+        sandbox API keys.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /audience/properties/{propertyId}
+      title: Show a property
+      read-only: true
+      description: Retrieve a single property. Requires the audience:read scope.
+      input-schema:
+        type: object
+        properties:
+          propertyId:
+            type: string
+            description: Property ID
+        required:
+          - propertyId
+    - id: PATCH /audience/properties/{propertyId}
+      title: Update a property
+      read-only: false
+      description: |
+        Update the property's fallback value. The name and type fields cannot be changed (they would orphan data on
+        existing contacts). If the request body contains no recognized fields, the property is returned unchanged with
+        a 200 response. Requires the audience:write scope and is blocked for sandbox API keys.
+      input-schema:
+        type: object
+        properties:
+          propertyId:
+            type: string
+            description: Property ID
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - propertyId
+    - id: DELETE /audience/properties/{propertyId}
+      title: Delete a property
+      read-only: false
+      description: Permanently delete a property. Requires the audience:write scope and is blocked for sandbox API keys.
+      input-schema:
+        type: object
+        properties:
+          propertyId:
+            type: string
+            description: Property ID
+        required:
+          - propertyId
+    - id: GET /audience/segments
+      title: List audience segments
+      read-only: true
+      description: List segments with pagination. Requires the audience:read scope.
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+            description: Page number
+          per_page:
+            type: integer
+            description: Items per page (max 100)
+          list_id:
+            type: string
+            description: Filter to segments restricted to a specific list (must belong to the team)
+    - id: POST /audience/segments
+      title: Create a segment
+      read-only: false
+      description: |
+        Create a segment defined by condition groups (conditions within a group are joined by OR; groups are joined by
+        AND). Requires the audience:write scope and is blocked for sandbox API keys.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /audience/segments/{segmentId}
+      title: Show a segment
+      read-only: true
+      description: Retrieve a single segment. Requires the audience:read scope.
+      input-schema:
+        type: object
+        properties:
+          segmentId:
+            type: string
+            description: Segment ID
+        required:
+          - segmentId
+    - id: PATCH /audience/segments/{segmentId}
+      title: Update a segment
+      read-only: false
+      description: Partially update a segment. Requires the audience:write scope and is blocked for sandbox API keys.
+      input-schema:
+        type: object
+        properties:
+          segmentId:
+            type: string
+            description: Segment ID
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - segmentId
+    - id: DELETE /audience/segments/{segmentId}
+      title: Delete a segment
+      read-only: false
+      description: Permanently delete a segment. Requires the audience:write scope and is blocked for sandbox API keys.
+      input-schema:
+        type: object
+        properties:
+          segmentId:
+            type: string
+            description: Segment ID
+        required:
+          - segmentId
+    - id: GET /campaigns
+      title: List campaigns
+      read-only: true
+      description: |
+        Returns a paginated list of campaigns for the authenticated team, each with embedded engagement stats.
+        Requires the campaigns:read scope.
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+            description: Page number
+          per_page:
+            type: integer
+            description: Items per page (max 100)
+          status:
+            type: string
+            description: Filter by campaign status
+    - id: POST /campaigns
+      title: Create a campaign
+      read-only: false
+      description: |
+        Creates a draft campaign. Give the content as html_content (optionally with the editor's json_content) or as a
+        template_id, whose HTML is copied onto the campaign. Every list, segment, topic and template must belong to
+        your team. The sender domain is checked when the campaign is sent, not here; language override senders are
+        checked here and must use a verified sending domain. Send or schedule the draft with the send and schedule
+        endpoints. Requires the campaigns:write scope. Not available to sandbox keys.
+
+        Supply Idempotency-Key to retry safely after a timeout. Keys are scoped to your team and retained for 24
+        hours, as for POST /emails. Repeating the same key with the same payload returns the originally created
+        campaign with 201 and an Idempotency-Replayed: true header instead of creating another draft; the same key
+        with a different payload, or while the first request is still running, returns 409. A request that fails (for
+        example with 422) does not use up its key. If the original campaign has since been deleted, the key creates a
+        new one. Requests without this header always create a new draft.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /campaigns/{campaignId}
+      title: Show a campaign
+      read-only: true
+      description: Retrieve a single campaign with embedded stats and rendered HTML content. Requires the campaigns:read scope.
+      input-schema:
+        type: object
+        properties:
+          campaignId:
+            type: string
+            description: Campaign ID
+        required:
+          - campaignId
+    - id: GET /campaigns/{campaignId}/events
+      title: List campaign engagement events
+      read-only: true
+      description: |
+        Returns engagement events (opens, clicks, bounces, etc.) for a campaign, with optional filtering by type,
+        recipient email, and date range. Uses cursor-based pagination: keep requesting with the returned next_cursor
+        until it is null. When a filter is applied, a page may come back with an empty events array **and** a non-null
+        next_cursor — that means more pages remain, not that there are no matching events, so continue paginating
+        until next_cursor is null. Requires the campaigns:read scope.
+      input-schema:
+        type: object
+        properties:
+          campaignId:
+            type: string
+            description: Campaign ID
+          event_type:
+            type: string
+            description: Filter by event type
+          email:
+            type: string
+            description: Filter by recipient email
+          start_date:
+            type: string
+            description: |
+              Only events at or after this time (ISO 8601). A date-only value (e.g. 2026-05-01) is treated as the start of
+              that day in UTC.
+          end_date:
+            type: string
+            description: |
+              Only events at or before this time (ISO 8601), inclusive. A date-only value (e.g. 2026-05-01) covers the whole
+              of that day in UTC (through 23:59:59).
+          limit:
+            type: integer
+            description: Max events per page (max 100)
+          cursor:
+            type: string
+            description: Pagination cursor from a previous response
+        required:
+          - campaignId
+    - id: POST /campaigns/{campaignId}/send
+      title: Send a campaign now
+      read-only: false
+      description: |
+        Immediately dispatches a draft campaign. The campaign must be a draft with a subject, sender email, and
+        content. Sending is asynchronous; the campaign transitions to preparing. Requires the campaigns:write scope.
+        Not available to sandbox keys.
+      input-schema:
+        type: object
+        properties:
+          campaignId:
+            type: string
+            description: Campaign ID
+        required:
+          - campaignId
+    - id: POST /campaigns/{campaignId}/schedule
+      title: Schedule a campaign
+      read-only: false
+      description: |
+        Schedules a campaign for future delivery, or reschedules an already-scheduled campaign to a new time. The
+        campaign transitions to (or stays) scheduled and is dispatched automatically at the given time. Requires the
+        campaigns:write scope. Not available to sandbox keys.
+      input-schema:
+        type: object
+        properties:
+          campaignId:
+            type: string
+            description: Campaign ID
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - campaignId
+    - id: POST /campaigns/{campaignId}/unschedule
+      title: Unschedule a campaign
+      read-only: false
+      description: |
+        Cancels a scheduled send, returning the campaign to draft. Also clears a delivery time staged on a draft in
+        the web editor, so the draft can then be sent with the send endpoint. The campaign must be scheduled, or a
+        draft with a staged delivery time. Requires the campaigns:write scope. Not available to sandbox keys.
+      input-schema:
+        type: object
+        properties:
+          campaignId:
+            type: string
+            description: Campaign ID
+        required:
+          - campaignId
+  x-operations-source: https://docs.lettr.com/openapi.json

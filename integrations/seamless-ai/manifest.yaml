@@ -40,3 +40,273 @@ version:
       value: ${ref.api-key}
   docs: https://docs.seamless.ai/api-catalog/overview
   x-maturity: alpha
+  scopes:
+    - id: company-research.write
+      title: Change company research
+      description: Create, change and delete operations on company research.
+      operations:
+        - POST /v1/companies/research
+    - id: company-research.read
+      title: Read company research
+      description: Read-only operations on company research.
+      operations:
+        - GET /v1/companies/research/poll
+    - id: company-search.write
+      title: Change company search
+      description: Create, change and delete operations on company search.
+      operations:
+        - POST /v1/search/companies
+    - id: contact-research.write
+      title: Change contact research
+      description: Create, change and delete operations on contact research.
+      operations:
+        - POST /v1/contacts/research/single
+        - POST /v1/contacts/research
+    - id: contact-research.read
+      title: Read contact research
+      description: Read-only operations on contact research.
+      operations:
+        - GET /v1/contacts/research/poll
+    - id: contact-search.write
+      title: Change contact search
+      description: Create, change and delete operations on contact search.
+      operations:
+        - POST /v1/search/contacts
+    - id: contact-search.read
+      title: Read contact search
+      description: Read-only operations on contact search.
+      operations:
+        - GET /v1/search/locations
+    - id: oauth.write
+      title: Change oauth
+      description: Create, change and delete operations on oauth.
+      operations:
+        - POST /v1/oauth/accessToken
+    - id: oauth.read
+      title: Read oauth
+      description: Read-only operations on oauth.
+      operations:
+        - GET /v1/oauth/me
+    - id: org-companies.read
+      title: Read org companies
+      description: Read-only operations on org companies.
+      operations:
+        - GET /v1/companies
+    - id: org-contacts.read
+      title: Read org contacts
+      description: Read-only operations on org contacts.
+      operations:
+        - GET /v1/contacts
+  operations:
+    - id: GET /v1/search/locations
+      title: Look up location filter values
+      read-only: true
+      description: |
+        Search the location vocabulary for the exact values a location filter will match.
+
+        Location filters are matched against a fixed vocabulary of place names, spelled the way the underlying data
+        spells them. A value outside that vocabulary matches no contacts, and because search returns 200 with an empty
+        data array either way, a misspelling is indistinguishable from a genuinely empty market. This endpoint is how
+        you tell the two apart: look a place up, then send the returned location string verbatim.
+
+        The vocabulary is too large to enumerate — roughly 170,000 cities and 727,000 postal codes — so there is no
+        full list to download. Query it instead. Results are ordered by contact volume, so the first result is usually
+        the place you meant.
+
+        US state names and abbreviations, and the country aliases US, USA and United States of America, are resolved
+        by the location filters directly and need no lookup.
+
+        This endpoint consumes no search credits.
+      input-schema:
+        type: object
+        properties:
+          q:
+            type: string
+            description: |
+              A partial place name, matched at the start of any word — york finds New York. Search one place name at a time
+              rather than a whole comma-separated tag.
+          limit:
+            type: integer
+            description: Maximum results to return, 1-100.
+          types:
+            type: array
+            items:
+              type: string
+            description: |
+              Restrict results to these tiers of the vocabulary. Repeat the parameter or pass a comma-separated list. Omit
+              for all tiers.
+
+              Use state-country or country to find a value for contactState / companyState or contactCountry /
+              companyCountry, city-state-country for a free-form locations tag, and…
+        required:
+          - q
+    - id: POST /v1/search/contacts
+      title: Search contacts
+      read-only: false
+      description: Search contacts
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /v1/search/companies
+      title: Search companies
+      read-only: false
+      description: Search companies
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v1/oauth/me
+      title: Get the authenticated user
+      read-only: true
+      description: Returns basic profile information for the user associated with the current access token.
+    - id: POST /v1/oauth/accessToken
+      title: Get an access token
+      read-only: false
+      description: Get an access token
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v1/contacts
+      title: Get Org Contacts
+      read-only: true
+      description: Get a list of contacts from your orgs
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+            description: The page number to retrieve.
+          limit:
+            type: integer
+            description: The number of results per page.
+          startDate:
+            type: string
+            description: An ISO8601 date time string that defines the start date of the lookback period to return results from.
+          endDate:
+            type: string
+            description: An ISO8601 date time string that defines the end date of the lookback period to return results from.
+        required:
+          - startDate
+          - endDate
+    - id: POST /v1/contacts/research/single
+      title: Research a single contact
+      read-only: false
+      description: |
+        Research one contact by searchResultId from contact search results or Contact enrich.
+
+        Credits:** the contact is charged for the components it researches, at the prices in Credits. researchTypes
+        defaults to email and phone, or to your Contact Data setting if it's set to emails or phones only. Credits for
+        data that isn't found are refunded. The request is rejected with a 422 when your balance can't cover the
+        contact, priced at the most it can cost.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v1/contacts/research/poll
+      title: Poll Contact Research
+      read-only: true
+      description: |
+        Get the results/status of a contact research request.
+
+        Polling guidance: - Pass every pending requestId in one call (up to 500) instead of polling each separately. -
+        Only poll with request IDs you received. If /contacts/research failed and returned none, retry the research
+        instead of polling. - Poll every 5 seconds or more, backing off while results stay queued or researching. -
+        After a 429 (wait until X-RateLimit-Reset) or 500, poll again later; these responses don't change any
+        request's status. - Stop polling a request ID once its status is anything other than queued or researching.
+        missing can appear briefly right after the research is accepted, so treat it as final only if a later poll
+        repeats it. - A request still queued or researching 5 minutes after creation is reported as error with a
+        "timed out" message. The research may still finish (and use credits) in the background.
+      input-schema:
+        type: object
+        properties:
+          requestIds:
+            type: array
+            items:
+              type: string
+            description: Comma-separated list of request IDs returned from the /contacts/research endpoint.
+        required:
+          - requestIds
+    - id: POST /v1/contacts/research
+      title: Research contacts
+      read-only: false
+      description: |
+        Research contacts by searchResultId from contact search results or Contact enrich.
+
+        Credits:** each contact is charged for the components it researches, at the prices in Credits. researchTypes
+        defaults to email and phone, or to your Contact Data setting if it's set to emails or phones only. Credits for
+        data that isn't found are refunded. The request is rejected with a 422 when your balance can't cover every
+        contact, priced at the most it can cost.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v1/companies
+      title: Get Org Companies
+      read-only: true
+      description: Get a list of companies from your orgs
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+            description: The page number to retrieve.
+          limit:
+            type: integer
+            description: The number of results per page.
+          startDate:
+            type: string
+            description: An ISO8601 date time string that defines the start date of the lookback period to return results from.
+          endDate:
+            type: string
+            description: An ISO8601 date time string that defines the end date of the lookback period to return results from.
+        required:
+          - startDate
+          - endDate
+    - id: GET /v1/companies/research/poll
+      title: Poll Company Research
+      read-only: true
+      description: |
+        Get the results/status of a company research request.
+
+        Polling guidance: - Pass every pending requestId in one call (up to 500) instead of polling each separately. -
+        Only poll with request IDs you received. If /companies/research failed and returned none, retry the research
+        instead of polling. - Poll every 5 seconds or more, backing off while results stay researching. - After a 429
+        (wait until X-RateLimit-Reset) or 500, poll again later; these responses don't change any request's status. -
+        Stop polling a request ID once its status is done, missing, or error. missing can appear briefly right after
+        the research is accepted, so treat it as final only if a later poll repeats it. - A request still researching
+        5 minutes after creation is reported as error. The research may still finish in the background.
+      input-schema:
+        type: object
+        properties:
+          requestIds:
+            type: array
+            items:
+              type: string
+            description: One or more research request IDs returned from /companies/research.
+        required:
+          - requestIds
+    - id: POST /v1/companies/research
+      title: Research companies
+      read-only: false
+      description: |
+        Research companies by search result IDs from /search/companies and/or direct company identifiers (domain,
+        companyName).
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+  x-operations-source: https://docs.seamless.ai/openapi.json

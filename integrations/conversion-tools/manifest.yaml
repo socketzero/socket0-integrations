@@ -40,3 +40,218 @@ version:
       value: Bearer ${ref.api-key}
   docs: https://conversiontools.io/api-documentation
   x-maturity: alpha
+  scopes:
+    - id: configuration.read
+      title: Read configuration
+      description: Read-only operations on configuration.
+      operations:
+        - GET /v1/config
+        - GET /v1/conversions
+        - GET /v1/conversions/{type}
+        - GET /v1/auth
+    - id: files.write
+      title: Change files
+      description: Create, change and delete operations on files.
+      operations:
+        - POST /v1/files
+    - id: files.read
+      title: Read files
+      description: Read-only operations on files.
+      operations:
+        - GET /v1/files/{file_id}
+        - GET /v1/files/{file_id}/info
+    - id: tasks.write
+      title: Change tasks
+      description: Create, change and delete operations on tasks.
+      operations:
+        - POST /v1/tasks
+        - PATCH /v1/tasks/{task_id}/retention
+        - POST /v1/tasks/{task_id}/delete
+    - id: tasks.read
+      title: Read tasks
+      description: Read-only operations on tasks.
+      operations:
+        - GET /v1/tasks
+        - GET /v1/tasks/{task_id}
+  operations:
+    - id: POST /v1/files
+      title: Upload a file
+      read-only: false
+      description: |
+        Upload a file to the server for conversion. The file will be stored temporarily and can be used in task
+        creation.
+
+        Note:** File upload does NOT count against your quota. Only task creation counts.
+
+        For large files (100MB):** Consider using chunked upload with Content-Range header.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v1/files/{file_id}
+      title: Download a file
+      read-only: true
+      description: |
+        Download a file by its ID. This is typically used to download conversion results.
+
+        Note:** File download does NOT count against your quota.
+      input-schema:
+        type: object
+        properties:
+          file_id:
+            type: string
+            description: The file ID returned from upload or task completion
+        required:
+          - file_id
+    - id: GET /v1/files/{file_id}/info
+      title: Get file metadata
+      read-only: true
+      description: |
+        Get metadata about a file including size, name, and preview (for text files).
+
+        Note:** This does NOT count against your quota.
+      input-schema:
+        type: object
+        properties:
+          file_id:
+            type: string
+            description: The file ID
+        required:
+          - file_id
+    - id: GET /v1/tasks
+      title: List all tasks
+      read-only: true
+      description: |
+        Get all tasks for the authenticated user (up to 50 most recent tasks).
+
+        Note:** This does NOT count against your quota.
+      input-schema:
+        type: object
+        properties:
+          status:
+            type: string
+            description: Filter tasks by status
+    - id: POST /v1/tasks
+      title: Create a conversion task
+      read-only: false
+      description: |
+        Create a new conversion task. This is the main endpoint for performing conversions.
+
+        WARNING: This counts against your quota** (unless using sandbox mode).
+
+        Sandbox Mode:** Add sandbox: true to the options to test without consuming quota. Returns mock data in 2-5
+        seconds.
+
+        Workflow:** 1. Upload file (or provide URL for some conversions) 2. Create task with conversion type and
+        options 3. Poll /tasks/task_id for status 4. Download result file when status is SUCCESS
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v1/tasks/{task_id}
+      title: Get task status
+      read-only: true
+      description: |
+        Get the current status of a conversion task. Poll this endpoint every 5-10 seconds until the task completes.
+
+        Note:** Polling does NOT count against your quota.
+
+        Status values:** - PENDING: Task is queued - RUNNING: Task is being processed - SUCCESS: Task completed
+        successfully - download the result file - ERROR: Task failed - check the error field
+      input-schema:
+        type: object
+        properties:
+          task_id:
+            type: string
+            description: The task ID returned from task creation
+        required:
+          - task_id
+    - id: PATCH /v1/tasks/{task_id}/retention
+      title: Update task retention mode
+      read-only: false
+      description: |
+        Update the retention mode for a task. Only paid users can use ttl_15m mode. If the task is already completed,
+        dateExpires will be recomputed immediately.
+
+        Retention modes:** - standard_24h: Files deleted after 24 hours (default for API tasks) - standard_2h: Files
+        deleted after 2 hours (default for conversions made on the website) - ttl_15m: Files deleted after 15 minutes
+        (paid users only)
+      input-schema:
+        type: object
+        properties:
+          task_id:
+            type: string
+            description: Task ID
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - task_id
+    - id: POST /v1/tasks/{task_id}/delete
+      title: Delete task files immediately
+      read-only: false
+      description: |
+        Permanently delete all files associated with a task (source, result, artifacts). Available on every plan. This
+        action is irreversible.
+
+        After deletion, download endpoints will return 410 Gone.
+      input-schema:
+        type: object
+        properties:
+          task_id:
+            type: string
+            description: Task ID
+        required:
+          - task_id
+    - id: GET /v1/config
+      title: Get API configuration
+      read-only: true
+      description: |
+        Returns the custom converters enabled for your account and your published AI Studio converters. Most accounts
+        have none. For the standard conversion catalog, use GET /conversions.
+
+        Note:** This does NOT count against your quota.
+    - id: GET /v1/conversions
+      title: List available conversion types
+      read-only: true
+      description: |
+        Lists every standard conversion type with its input and output format and its options. Use the type value when
+        creating a task, and pass the source as file_id (an uploaded file) or url (a public link to the input) in the
+        task options.
+
+        No API token is required, and this does NOT count against your quota.
+      input-schema:
+        type: object
+        properties:
+          input:
+            type: string
+            description: Only conversions from this format. Accepts a format or an alias, e.g. xml, pdf.
+          output:
+            type: string
+            description: Only conversions to this format. Accepts a format or an alias, e.g. excel, xlsx.
+          ai:
+            type: boolean
+            description: true for AI-powered conversions only, false to leave them out.
+    - id: GET /v1/conversions/{type}
+      title: Get one conversion type
+      read-only: true
+      description: Returns one conversion type with its options. No API token is required.
+      input-schema:
+        type: object
+        properties:
+          type:
+            type: string
+        required:
+          - type
+    - id: GET /v1/auth
+      title: Get authenticated user info
+      read-only: true
+      description: |
+        Get information about the authenticated user.
+
+        Note:** This does NOT count against your quota.
+  x-operations-source: https://api.conversiontools.io/openapi.yaml
