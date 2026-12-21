@@ -1,0 +1,154 @@
+vendor:
+  name: squad
+  description: 'Squad. Category: payment.'
+
+provider:
+  name: squad
+  auth-type: api-key
+  description: |
+    The Squad payments API, authenticated with a secret key sent as a Bearer token. Alpha: written from the
+    vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api-d.squadco.com
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: Secret key
+        description: Secret key from your Squad dashboard. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: Authorization
+      value: Bearer ${ref.api-key}
+  docs: https://docs.squadco.com
+  x-categories:
+    - payment
+  x-maturity: alpha
+  scopes:
+    - id: transactions.read
+      title: Read transactions
+      description: Read-only operations on transactions and refunds.
+      operations:
+        - GET /transaction/verify/{transaction_ref}
+        - GET /transaction/refund-details/{ref}
+    - id: transactions.write
+      title: Change transactions
+      description: Start payments and refunds.
+      operations:
+        - POST /transaction/initiate
+        - POST /transaction/refund
+    - id: payouts.read
+      title: Read payouts
+      description: Read-only operations on transfers.
+      operations:
+        - GET /payout/list
+    - id: payouts.write
+      title: Change payouts
+      description: Look up accounts, requery and send transfers.
+      operations:
+        - POST /payout/account/lookup
+        - POST /payout/requery
+        - POST /payout/transfer
+    - id: disputes.read
+      title: Read disputes
+      description: Read-only operations on disputes.
+      operations:
+        - GET /dispute
+  operations:
+    - id: POST /transaction/initiate
+      title: Initiate a payment
+      read-only: false
+      description: Starts a payment and returns a hosted checkout address for the customer.
+    - id: GET /transaction/verify/{transaction_ref}
+      title: Verify a transaction
+      read-only: true
+      description: Checks the status of a transaction by its reference.
+      input-schema:
+        type: object
+        properties:
+          transaction_ref:
+            type: string
+        required:
+          - transaction_ref
+    - id: POST /transaction/refund
+      title: Refund a transaction
+      read-only: false
+      description: Starts a full or partial refund of a paid transaction.
+      input-schema:
+        type: object
+        properties:
+          gateway_transaction_ref:
+            type: string
+          transaction_ref:
+            type: string
+          refund_type:
+            type: string
+          reason_for_refund:
+            type: string
+          refund_amount:
+            type: string
+        required:
+          - gateway_transaction_ref
+          - transaction_ref
+          - refund_type
+          - reason_for_refund
+    - id: GET /transaction/refund-details/{ref}
+      title: Get refund details
+      read-only: true
+      description: Returns the status and details of a refund.
+      input-schema:
+        type: object
+        properties:
+          ref:
+            type: string
+        required:
+          - ref
+    - id: POST /payout/account/lookup
+      title: Look up a bank account
+      read-only: false
+      description: Resolves the account name for a bank code and account number.
+      input-schema:
+        type: object
+        properties:
+          bank_code:
+            type: string
+          account_number:
+            type: string
+        required:
+          - bank_code
+          - account_number
+    - id: POST /payout/transfer
+      title: Transfer funds
+      read-only: false
+      description: Sends money from the Squad account to a bank account.
+    - id: POST /payout/requery
+      title: Requery a transfer
+      read-only: false
+      description: Checks the current status of an earlier transfer.
+    - id: GET /payout/list
+      title: List transfers
+      read-only: true
+      description: Returns the transfers made from the account.
+    - id: GET /dispute
+      title: List disputes
+      read-only: true
+      description: Returns the disputes and chargebacks raised on the account.
+  x-operations-source: https://docs.squadco.com
