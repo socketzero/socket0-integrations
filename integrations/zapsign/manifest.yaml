@@ -1,0 +1,329 @@
+vendor:
+  name: zapsign
+  description: 'ZapSign. Category: legal.'
+
+provider:
+  name: zapsign
+  auth-type: api-key
+  description: |
+    The ZapSign e-signature API, authenticated with the account API token.
+    Alpha: written from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.zapsign.com.br/api/v1
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API token
+        description: API token from Settings, Integrations in your ZapSign account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: Authorization
+      value: Bearer ${ref.api-key}
+  docs: https://docs.zapsign.com.br/english/
+  x-categories:
+    - legal
+    - productivity
+  x-maturity: alpha
+  scopes:
+    - id: documents.write
+      title: Change documents
+      description: Create, change and delete operations on documents.
+      operations:
+        - POST /docs/
+        - POST /models/create-doc/
+        - PUT /docs/{doc_token}/
+        - DELETE /docs/{doc_token}/
+        - POST /refuse/
+    - id: documents.read
+      title: Read documents
+      description: Read-only operations on documents.
+      operations:
+        - GET /docs/
+        - GET /docs/{doc_token}/
+        - GET /docs/signer-log/{doc_token}
+    - id: signers.read
+      title: Read signers
+      description: Read-only operations on signers.
+      operations:
+        - GET /signers/{signer_token}/
+    - id: signers.write
+      title: Change signers
+      description: Create, change and delete operations on signers.
+      operations:
+        - POST /signers/{signer_token}/
+        - POST /docs/{doc_token}/add-signer/
+        - DELETE /signer/{signer_token}/remove/
+    - id: templates.read
+      title: Read templates
+      description: Read-only operations on templates.
+      operations:
+        - GET /templates/
+        - GET /templates/{template_token}/
+  operations:
+    - id: POST /docs/
+      title: Create a document
+      description: Creates a document from a PDF address or base64 content and registers its signers.
+      read-only: false
+      input-schema:
+        type: object
+        properties:
+          name:
+            type: string
+            description: Document name.
+          url_pdf:
+            type: string
+            description: Public address of the PDF to upload.
+          base64_pdf:
+            type: string
+            description: PDF content as plain base64, without a data prefix.
+          lang:
+            type: string
+            description: Language of the signing pages.
+          signers:
+            type: array
+            description: People who must sign.
+            items:
+              type: object
+              properties:
+                name:
+                  type: string
+                  description: Signer name.
+              required:
+                - name
+        required:
+          - name
+    - id: POST /models/create-doc/
+      title: Create a document from a template
+      description: Creates a document from a saved template and fills its variables.
+      read-only: false
+      input-schema:
+        type: object
+        properties:
+          template_id:
+            type: string
+            description: Template identifier.
+          signer_name:
+            type: string
+            description: Name of the signer.
+          data:
+            type: array
+            description: Variable replacements.
+            items:
+              type: object
+              properties:
+                de:
+                  type: string
+                  description: Variable name in the template.
+                para:
+                  type: string
+                  description: Value to insert.
+        required:
+          - template_id
+          - signer_name
+    - id: GET /docs/
+      title: List documents
+      description: Lists documents page by page with optional filters.
+      read-only: true
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+            description: Page number.
+          status:
+            type: string
+            enum:
+              - pending
+              - signed
+              - refused
+            description: Filter by status.
+          folder_path:
+            type: string
+            description: Filter by folder; use a slash for the root.
+          deleted:
+            type: boolean
+            description: List deleted documents when true.
+          signer_email:
+            type: string
+            description: Only documents with a signer using this email.
+          created_from:
+            type: string
+            description: Start date, YYYY-MM-DD.
+          created_to:
+            type: string
+            description: End date, YYYY-MM-DD.
+          sort_order:
+            type: string
+            enum:
+              - asc
+              - desc
+            description: Sort by creation date.
+          include_signers:
+            type: boolean
+            description: Include the signers of each document.
+    - id: GET /docs/{doc_token}/
+      title: Get a document
+      description: Returns the details of a document, including its signers and file links.
+      read-only: true
+      input-schema:
+        type: object
+        properties:
+          doc_token:
+            type: string
+            description: Document token.
+        required:
+          - doc_token
+    - id: PUT /docs/{doc_token}/
+      title: Update a document
+      description: Changes settings of an existing document.
+      read-only: false
+      input-schema:
+        type: object
+        properties:
+          doc_token:
+            type: string
+            description: Document token.
+        required:
+          - doc_token
+    - id: DELETE /docs/{doc_token}/
+      title: Delete a document
+      description: Deletes a document.
+      read-only: false
+      input-schema:
+        type: object
+        properties:
+          doc_token:
+            type: string
+            description: Document token.
+        required:
+          - doc_token
+    - id: GET /docs/signer-log/{doc_token}
+      title: Get the audit trail of a document
+      description: Returns the signing audit trail of a document, optionally as a PDF.
+      read-only: true
+      input-schema:
+        type: object
+        properties:
+          doc_token:
+            type: string
+            description: Document token.
+          download_pdf:
+            type: boolean
+            description: Return the trail as a PDF.
+        required:
+          - doc_token
+    - id: POST /refuse/
+      title: Cancel a document
+      description: Cancels a document that is still in progress so it can no longer be signed.
+      read-only: false
+      input-schema:
+        type: object
+        properties:
+          doc_token:
+            type: string
+            description: Document token.
+          rejected_reason:
+            type: string
+            description: Reason for the cancellation.
+        required:
+          - doc_token
+    - id: GET /signers/{signer_token}/
+      title: Get a signer
+      description: Returns the details of a signer.
+      read-only: true
+      input-schema:
+        type: object
+        properties:
+          signer_token:
+            type: string
+            description: Signer token.
+        required:
+          - signer_token
+    - id: POST /signers/{signer_token}/
+      title: Update a signer
+      description: Changes the details of a signer.
+      read-only: false
+      input-schema:
+        type: object
+        properties:
+          signer_token:
+            type: string
+            description: Signer token.
+        required:
+          - signer_token
+    - id: POST /docs/{doc_token}/add-signer/
+      title: Add a signer
+      description: Adds a signer to an existing document.
+      read-only: false
+      input-schema:
+        type: object
+        properties:
+          doc_token:
+            type: string
+            description: Document token.
+          name:
+            type: string
+            description: Signer name.
+          email:
+            type: string
+            description: Signer email.
+          redirect_link:
+            type: string
+            description: Address to open after signing.
+        required:
+          - doc_token
+          - name
+    - id: DELETE /signer/{signer_token}/remove/
+      title: Remove a signer
+      description: Removes a signer from a document.
+      read-only: false
+      input-schema:
+        type: object
+        properties:
+          signer_token:
+            type: string
+            description: Signer token.
+        required:
+          - signer_token
+    - id: GET /templates/
+      title: List templates
+      description: Lists document templates page by page.
+      read-only: true
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+            description: Page number.
+    - id: GET /templates/{template_token}/
+      title: Get a template
+      description: Returns the details of a template.
+      read-only: true
+      input-schema:
+        type: object
+        properties:
+          template_token:
+            type: string
+            description: Template token.
+        required:
+          - template_token
+  x-operations-source: https://docs.zapsign.com.br/llms.txt

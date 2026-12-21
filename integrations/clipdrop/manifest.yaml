@@ -1,0 +1,237 @@
+vendor:
+  name: clipdrop
+  description: 'Clipdrop. Category: design.'
+
+provider:
+  name: clipdrop
+  auth-type: api-key
+  description: |
+    The Clipdrop image API, authenticated with an API key.
+    Alpha: written from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://clipdrop-api.co
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API Key
+        description: API key for your Clipdrop account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: x-api-key
+      value: ${ref.api-key}
+  docs: https://clipdrop.co/apis/docs
+  x-categories:
+    - design
+    - dev-tools
+  x-maturity: alpha
+  scopes:
+    - id: image.write
+      title: Change image
+      description: Create, change and delete operations on image.
+      operations:
+        - POST /remove-background/v1
+        - POST /cleanup/v1
+        - POST /remove-text/v1
+        - POST /replace-background/v1
+        - POST /uncrop/v1
+        - POST /text-to-image/v1
+        - POST /image-upscaling/v1/upscale
+        - POST /image-upscaling/v1/async-upscale
+    - id: task.read
+      title: Read task
+      description: Read-only operations on task.
+      operations:
+        - GET /async-tasks/v1/task-status/{taskId}
+        - GET /async-tasks/v1/result/{taskId}
+  operations:
+    - id: POST /remove-background/v1
+      title: Remove the background
+      description: Cuts out the subject of an image and returns it with a transparent background.
+      read-only: false
+      input-schema:
+        type: object
+        properties:
+          image_file:
+            type: string
+            description: The image file to process, sent as multipart form data.
+          transparency_handling:
+            type: string
+            enum:
+              - return_input_if_non_opaque
+              - discard_alpha_layer
+            description: How to treat an input that already has transparency.
+        required:
+          - image_file
+    - id: POST /cleanup/v1
+      title: Clean up an image
+      description: Removes objects from an image using a black and white mask that marks the areas to erase.
+      read-only: false
+      input-schema:
+        type: object
+        properties:
+          image_file:
+            type: string
+            description: The image file to process, sent as multipart form data.
+          mask_file:
+            type: string
+            description: PNG mask of the same size as the image; white pixels mark what to remove.
+          mode:
+            type: string
+            enum:
+              - fast
+              - quality
+            description: Speed against quality trade-off.
+        required:
+          - image_file
+          - mask_file
+    - id: POST /remove-text/v1
+      title: Remove text from an image
+      description: Erases text found in an image and returns the cleaned PNG.
+      read-only: false
+      input-schema:
+        type: object
+        properties:
+          image_file:
+            type: string
+            description: The image file to process, sent as multipart form data.
+        required:
+          - image_file
+    - id: POST /replace-background/v1
+      title: Replace the background
+      description: Generates a new scene behind the main subject of an image from a text prompt.
+      read-only: false
+      input-schema:
+        type: object
+        properties:
+          image_file:
+            type: string
+            description: The image file to process, sent as multipart form data.
+          prompt:
+            type: string
+            description: Description of the new scene. An empty string lets the API choose a scene.
+        required:
+          - image_file
+          - prompt
+    - id: POST /uncrop/v1
+      title: Extend an image
+      description: Extends the canvas of an image on any side and fills the new area with generated content.
+      read-only: false
+      input-schema:
+        type: object
+        properties:
+          image_file:
+            type: string
+            description: The image file to process, sent as multipart form data.
+          extend_left:
+            type: integer
+            description: Pixels to add on the left.
+          extend_right:
+            type: integer
+            description: Pixels to add on the right.
+          extend_up:
+            type: integer
+            description: Pixels to add at the top.
+          extend_down:
+            type: integer
+            description: Pixels to add at the bottom.
+          seed:
+            type: integer
+            description: Value from 0 to 100000 that makes the output repeatable.
+        required:
+          - image_file
+    - id: POST /text-to-image/v1
+      title: Generate an image from text
+      description: Creates a 1024 by 1024 image from a text prompt of up to 1000 characters.
+      read-only: false
+      input-schema:
+        type: object
+        properties:
+          prompt:
+            type: string
+            description: Description of the image to create.
+        required:
+          - prompt
+    - id: POST /image-upscaling/v1/upscale
+      title: Upscale an image
+      description: Enlarges an image to a target width and height and returns the result at once.
+      read-only: false
+      input-schema:
+        type: object
+        properties:
+          image_file:
+            type: string
+            description: The image file to process, sent as multipart form data.
+          target_width:
+            type: integer
+            description: Target width in pixels, 1 to 4096.
+          target_height:
+            type: integer
+            description: Target height in pixels, 1 to 4096.
+        required:
+          - image_file
+          - target_width
+          - target_height
+    - id: POST /image-upscaling/v1/async-upscale
+      title: Start an asynchronous upscale
+      description: Queues an image enlargement of up to 12000 pixels per side and returns a task identifier.
+      read-only: false
+      input-schema:
+        type: object
+        properties:
+          image_file:
+            type: string
+            description: The image file to process, sent as multipart form data.
+          target_width:
+            type: integer
+            description: Target width in pixels, 1 to 12000.
+          target_height:
+            type: integer
+            description: Target height in pixels, 1 to 12000.
+        required:
+          - image_file
+          - target_width
+          - target_height
+    - id: GET /async-tasks/v1/task-status/{taskId}
+      title: Get an upscale task status
+      description: Returns the processing status of an asynchronous task.
+      read-only: true
+      input-schema:
+        type: object
+        properties:
+          taskId:
+            type: string
+            description: Task identifier returned when the task was queued.
+        required:
+          - taskId
+    - id: GET /async-tasks/v1/result/{taskId}
+      title: Get an upscale task result
+      description: Returns a temporary download address for the finished result of an asynchronous task.
+      read-only: true
+      input-schema:
+        type: object
+        properties:
+          taskId:
+            type: string
+            description: Task identifier returned when the task was queued.
+        required:
+          - taskId
+  x-operations-source: https://clipdrop.co/apis/docs
