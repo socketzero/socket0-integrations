@@ -1,0 +1,504 @@
+vendor:
+  name: abby
+  description: 'Abby. Category: invoicing.'
+
+provider:
+  name: abby
+  auth-type: api-key
+  description: |
+    The Abby API for invoicing, authenticated with an API key sent as a Bearer token. Alpha: written from the
+    vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.abby.fr
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API Key
+        description: API key created in the Abby app integrations settings. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: Authorization
+      value: Bearer ${ref.api-key}
+  docs: https://docs.abby.fr/
+  x-categories:
+    - invoicing
+  x-maturity: alpha
+  scopes:
+    - id: company.read
+      title: Read company
+      description: Read-only operations on company.
+      operations:
+        - GET /v2/company/me
+    - id: contacts.read
+      title: Read contacts
+      description: Read-only operations on contacts.
+      operations:
+        - GET /contacts
+        - GET /contact/{id}
+        - GET /contact/by-legacy/{legacyId}
+    - id: contacts.write
+      title: Change contacts
+      description: Create, change and delete operations on contacts.
+      operations:
+        - POST /contact
+        - PUT /contact/{id}
+        - DELETE /contact/{id}
+    - id: organizations.read
+      title: Read organizations
+      description: Read-only operations on organizations.
+      operations:
+        - GET /organizations
+        - GET /organization/{id}
+        - GET /organization/{id}/contacts
+    - id: organizations.write
+      title: Change organizations
+      description: Create, change and delete operations on organizations.
+      operations:
+        - POST /organization
+        - PUT /organization/{id}
+        - DELETE /organization/{organizationId}
+        - POST /organization/{id}/contact
+    - id: billing.read
+      title: Read billing
+      description: Read-only operations on billing.
+      operations:
+        - GET /v2/billings
+        - GET /v2/billing/invoice/{invoiceId}
+        - GET /v2/billing/asset/{assetId}
+        - GET /v2/billing/{billingId}/download
+        - GET /v2/billing/payment-account
+    - id: billing.write
+      title: Change billing
+      description: Create, change and delete operations on billing.
+      operations:
+        - POST /v2/billing/invoice/{customerId}
+        - POST /v2/billing/estimate/{customerId}
+        - POST /v2/billing/asset/{customerId}
+        - PATCH /v2/billing/{billingId}/lines
+        - PATCH /v2/billing/{billingId}/finalize
+        - PATCH /v2/billing/invoice/{invoiceId}/general-informations
+        - POST /v2/billing/invoice/{invoiceId}/cancel
+        - POST /v2/billing/estimate/{id}/final-invoice
+        - PATCH /v2/billing/estimate/{estimateId}/sign
+        - POST /v2/accounting-billing/invoice/{invoiceId}/reconciliate
+        - POST /v2/accounting-billing/invoice/{invoiceId}/mark-as-unpaid
+    - id: catalog.read
+      title: Read catalog
+      description: Read-only operations on catalog.
+      operations:
+        - GET /v2/catalog
+        - GET /v2/catalog/product/{productId}
+    - id: catalog.write
+      title: Change catalog
+      description: Create, change and delete operations on catalog.
+      operations:
+        - POST /v2/catalog/product
+        - PUT /v2/catalog/product/{productId}
+  operations:
+    - id: GET /v2/company/me
+      title: Get current company
+      read-only: true
+      description: Return the company, user and preferences tied to the API key.
+    - id: GET /contacts
+      title: List contacts
+      read-only: true
+      description: List contacts page by page, with optional search and ordering.
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: number
+          limit:
+            type: number
+          search:
+            type: string
+          orderBy:
+            type: string
+          orderDirection:
+            type: string
+          archived:
+            type: boolean
+    - id: GET /contact/{id}
+      title: Get a contact
+      read-only: true
+      description: Fetch one contact by its identifier.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: GET /contact/by-legacy/{legacyId}
+      title: Get a contact by legacy ID
+      read-only: true
+      description: Fetch one contact by its legacy identifier.
+      input-schema:
+        type: object
+        properties:
+          legacyId:
+            type: string
+        required:
+          - legacyId
+    - id: POST /contact
+      title: Create a contact
+      read-only: false
+      description: Create a new contact (a person who is a customer).
+    - id: PUT /contact/{id}
+      title: Update a contact
+      read-only: false
+      description: Replace the details of a contact.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: DELETE /contact/{id}
+      title: Delete a contact
+      read-only: false
+      description: Delete a contact that has no billing documents.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: GET /organizations
+      title: List organizations
+      read-only: true
+      description: List organizations page by page, with optional search and ordering.
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: number
+          limit:
+            type: number
+          search:
+            type: string
+          orderBy:
+            type: string
+          orderDirection:
+            type: string
+          archived:
+            type: boolean
+        required:
+          - page
+          - limit
+    - id: GET /organization/{id}
+      title: Get an organization
+      read-only: true
+      description: Fetch one organization by its identifier.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: GET /organization/{id}/contacts
+      title: List contacts of an organization
+      read-only: true
+      description: List the contacts that belong to an organization.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: POST /organization
+      title: Create an organization
+      read-only: false
+      description: Create a new organization (a company customer).
+    - id: PUT /organization/{id}
+      title: Update an organization
+      read-only: false
+      description: Replace the details of an organization.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: DELETE /organization/{organizationId}
+      title: Delete an organization
+      read-only: false
+      description: Delete an organization.
+      input-schema:
+        type: object
+        properties:
+          organizationId:
+            type: string
+        required:
+          - organizationId
+    - id: POST /organization/{id}/contact
+      title: Add a contact to an organization
+      read-only: false
+      description: Create a contact inside an organization.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: GET /v2/billings
+      title: List billing documents
+      read-only: true
+      description: List invoices, quotes, deposits and credit notes with filters.
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: number
+          limit:
+            type: number
+          test:
+            type: boolean
+          search:
+            type: string
+          late:
+            type: boolean
+          customerId:
+            type: string
+          organizationId:
+            type: string
+          opportunityId:
+            type: string
+          archived:
+            type: boolean
+        required:
+          - page
+          - limit
+          - test
+    - id: GET /v2/billing/invoice/{invoiceId}
+      title: Get an invoice
+      read-only: true
+      description: Fetch one invoice by its identifier.
+      input-schema:
+        type: object
+        properties:
+          invoiceId:
+            type: string
+        required:
+          - invoiceId
+    - id: GET /v2/billing/asset/{assetId}
+      title: Get a credit note
+      read-only: true
+      description: Fetch one credit note (asset) by its identifier.
+      input-schema:
+        type: object
+        properties:
+          assetId:
+            type: string
+        required:
+          - assetId
+    - id: GET /v2/billing/{billingId}/download
+      title: Download a billing document
+      read-only: true
+      description: Download the document of a billing record, with an optional locale.
+      input-schema:
+        type: object
+        properties:
+          billingId:
+            type: string
+          locale:
+            type: string
+        required:
+          - billingId
+    - id: GET /v2/billing/payment-account
+      title: Get payment account
+      read-only: true
+      description: Retrieve the payment account of the company.
+    - id: POST /v2/billing/invoice/{customerId}
+      title: Create an invoice
+      read-only: false
+      description: Create a draft invoice for a contact or organization.
+      input-schema:
+        type: object
+        properties:
+          customerId:
+            type: string
+        required:
+          - customerId
+    - id: POST /v2/billing/estimate/{customerId}
+      title: Create a quote
+      read-only: false
+      description: Create a draft quote for a contact or organization.
+      input-schema:
+        type: object
+        properties:
+          customerId:
+            type: string
+        required:
+          - customerId
+    - id: POST /v2/billing/asset/{customerId}
+      title: Create a credit note
+      read-only: false
+      description: Create a draft credit note for a contact or organization.
+      input-schema:
+        type: object
+        properties:
+          customerId:
+            type: string
+        required:
+          - customerId
+    - id: PATCH /v2/billing/{billingId}/lines
+      title: Update billing lines
+      read-only: false
+      description: Set the lines of a billing document.
+      input-schema:
+        type: object
+        properties:
+          billingId:
+            type: string
+        required:
+          - billingId
+    - id: PATCH /v2/billing/{billingId}/finalize
+      title: Finalize a billing document
+      read-only: false
+      description: Give the document its number and lock its content.
+      input-schema:
+        type: object
+        properties:
+          billingId:
+            type: string
+        required:
+          - billingId
+    - id: PATCH /v2/billing/invoice/{invoiceId}/general-informations
+      title: Update invoice general information
+      read-only: false
+      description: Change the general fields of an invoice.
+      input-schema:
+        type: object
+        properties:
+          invoiceId:
+            type: string
+        required:
+          - invoiceId
+    - id: POST /v2/billing/invoice/{invoiceId}/cancel
+      title: Cancel an invoice
+      read-only: false
+      description: Cancel an invoice.
+      input-schema:
+        type: object
+        properties:
+          invoiceId:
+            type: string
+        required:
+          - invoiceId
+    - id: POST /v2/billing/estimate/{id}/final-invoice
+      title: Create a final invoice from a quote
+      read-only: false
+      description: Create the final invoice from a signed quote.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: PATCH /v2/billing/estimate/{estimateId}/sign
+      title: Sign a quote
+      read-only: false
+      description: Mark a quote or purchase order as signed.
+      input-schema:
+        type: object
+        properties:
+          estimateId:
+            type: string
+        required:
+          - estimateId
+    - id: POST /v2/accounting-billing/invoice/{invoiceId}/reconciliate
+      title: Mark an invoice as paid
+      read-only: false
+      description: Record an invoice as paid.
+      input-schema:
+        type: object
+        properties:
+          invoiceId:
+            type: string
+        required:
+          - invoiceId
+    - id: POST /v2/accounting-billing/invoice/{invoiceId}/mark-as-unpaid
+      title: Mark an invoice as unpaid
+      read-only: false
+      description: Record an invoice as unpaid.
+      input-schema:
+        type: object
+        properties:
+          invoiceId:
+            type: string
+        required:
+          - invoiceId
+    - id: GET /v2/catalog
+      title: List products
+      read-only: true
+      description: List catalog products page by page.
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: number
+          limit:
+            type: number
+          search:
+            type: string
+          orderBy:
+            type: string
+          orderDirection:
+            type: string
+        required:
+          - page
+          - limit
+    - id: GET /v2/catalog/product/{productId}
+      title: Get a product
+      read-only: true
+      description: Fetch one catalog product by its identifier.
+      input-schema:
+        type: object
+        properties:
+          productId:
+            type: string
+        required:
+          - productId
+    - id: POST /v2/catalog/product
+      title: Create a product
+      read-only: false
+      description: Create a new catalog product.
+    - id: PUT /v2/catalog/product/{productId}
+      title: Update a product
+      read-only: false
+      description: Replace the details of a catalog product.
+      input-schema:
+        type: object
+        properties:
+          productId:
+            type: string
+        required:
+          - productId
+  x-operations-source: https://docs.abby.fr/reference-de-lapi/llms.txt
