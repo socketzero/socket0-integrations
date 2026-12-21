@@ -1,0 +1,251 @@
+vendor:
+  name: assemblyai
+  description: AssemblyAI. Speech-to-text and audio intelligence.
+
+provider:
+  name: assemblyai
+  auth-type: api-key
+  description: |
+    The AssemblyAI API, authenticated with an API key. Alpha: written from the vendor's public docs, not yet
+    checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.assemblyai.com
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API Key
+        description: API key from your AssemblyAI account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: Authorization
+      value: ${ref.api-key}
+  docs: https://www.assemblyai.com/docs
+  x-categories:
+    - communication
+    - analytics
+  x-maturity: alpha
+  scopes:
+    - id: transcript.write
+      title: Change transcript
+      description: Create, change and delete operations on transcript.
+      operations:
+        - POST /v2/upload
+        - POST /v2/transcript
+        - DELETE /v2/transcript/{transcript_id}
+    - id: transcript.read
+      title: Read transcript
+      description: Read-only operations on transcript.
+      operations:
+        - GET /v2/transcript
+        - GET /v2/transcript/{transcript_id}
+        - GET /v2/transcript/{transcript_id}/{subtitle_format}
+        - GET /v2/transcript/{transcript_id}/sentences
+        - GET /v2/transcript/{transcript_id}/paragraphs
+        - GET /v2/transcript/{transcript_id}/word-search
+        - GET /v2/transcript/{transcript_id}/redacted-audio
+  operations:
+    - id: POST /v2/upload
+      title: Upload a media file
+      read-only: false
+      description: |
+        Upload a media file to AssemblyAI's servers.
+
+        To upload a media file to our EU server, replace api.assemblyai.com with api.eu.assemblyai.com. Requests to
+        transcribe uploaded files must use an API key from the same project as the key that was used to upload the
+        file. If you use an API key from a different project you will get a 403 error and "Cannot access uploaded
+        file" message.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v2/transcript
+      title: List transcripts
+      read-only: true
+      description: |
+        To retrieve your transcriptions on our EU server, replace api.assemblyai.com with api.eu.assemblyai.com.
+        Retrieve a list of transcripts you created. Transcripts are sorted from newest to oldest. The previous URL
+        always points to a page with older transcripts.
+
+        Pagination**
+
+        This endpoint returns paginated results. The response includes a page_details object with the following
+        properties: - page_details.limit - Maximum number of transcripts per page. - page_details.result_count - Total
+        number of transcripts returned on the current page. - page_details.current_url - URL to the current page. -
+        page_details.prev_url - URL to the previous page of older transcripts. - page_details.next_url - URL to the
+        next page of newer transcripts.
+      input-schema:
+        type: object
+        properties:
+          limit:
+            type: integer
+            description: Maximum amount of transcripts to retrieve
+          status:
+            type: string
+            description: Filter by transcript status
+          created_on:
+            type: string
+            description: Only get transcripts created on this date
+          before_id:
+            type: string
+            description: Get transcripts that were created before this transcript ID
+          after_id:
+            type: string
+            description: Get transcripts that were created after this transcript ID
+          throttled_only:
+            type: boolean
+            description: Only get throttled transcripts, overrides the status filter
+    - id: POST /v2/transcript
+      title: Transcribe audio
+      read-only: false
+      description: |
+        To use our EU server for transcription, replace api.assemblyai.com with api.eu.assemblyai.com. Create a
+        transcript from a media file that is accessible via a URL.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v2/transcript/{transcript_id}
+      title: Get transcript
+      read-only: true
+      description: |
+        To retrieve your transcriptions on our EU server, replace api.assemblyai.com with api.eu.assemblyai.com. Get
+        the transcript resource. The transcript is ready when the "status" is "completed".
+
+        Requests to this endpoint are limited to 60 per minute for each API key and transcript combination. If you
+        exceed this limit, the API returns a 429 response with a Retry-After header that indicates how many seconds to
+        wait before retrying. To avoid polling, use webhooks.
+      input-schema:
+        type: object
+        properties:
+          transcript_id:
+            type: string
+            description: ID of the transcript
+        required:
+          - transcript_id
+    - id: DELETE /v2/transcript/{transcript_id}
+      title: Delete transcript
+      read-only: false
+      description: |
+        To delete your transcriptions on our EU server, replace api.assemblyai.com with api.eu.assemblyai.com. Remove
+        the data from the transcript and mark it as deleted. Files uploaded via the /upload endpoint are immediately
+        deleted alongside the transcript when you make a DELETE request, ensuring your data is removed from our
+        systems right away.
+      input-schema:
+        type: object
+        properties:
+          transcript_id:
+            type: string
+            description: ID of the transcript
+        required:
+          - transcript_id
+    - id: GET /v2/transcript/{transcript_id}/{subtitle_format}
+      title: Get subtitles for transcript
+      read-only: true
+      description: |
+        To retrieve your transcriptions on our EU server, replace api.assemblyai.com with api.eu.assemblyai.com.
+        Export your transcript in SRT or VTT format to use with a video player for subtitles and closed captions.
+      input-schema:
+        type: object
+        properties:
+          transcript_id:
+            type: string
+            description: ID of the transcript
+          subtitle_format:
+            type: string
+            description: The format of the captions
+          chars_per_caption:
+            type: integer
+            description: The maximum number of characters per caption
+        required:
+          - transcript_id
+          - subtitle_format
+    - id: GET /v2/transcript/{transcript_id}/sentences
+      title: Get sentences in transcript
+      read-only: true
+      description: |
+        To retrieve your transcriptions on our EU server, replace api.assemblyai.com with api.eu.assemblyai.com. Get
+        the transcript split by sentences. The API will attempt to semantically segment the transcript into sentences
+        to create more reader-friendly transcripts.
+      input-schema:
+        type: object
+        properties:
+          transcript_id:
+            type: string
+            description: ID of the transcript
+        required:
+          - transcript_id
+    - id: GET /v2/transcript/{transcript_id}/paragraphs
+      title: Get paragraphs in transcript
+      read-only: true
+      description: |
+        To retrieve your transcriptions on our EU server, replace api.assemblyai.com with api.eu.assemblyai.com. Get
+        the transcript split by paragraphs. The API will attempt to semantically segment your transcript into
+        paragraphs to create more reader-friendly transcripts.
+      input-schema:
+        type: object
+        properties:
+          transcript_id:
+            type: string
+            description: ID of the transcript
+        required:
+          - transcript_id
+    - id: GET /v2/transcript/{transcript_id}/word-search
+      title: Search words in transcript
+      read-only: true
+      description: |
+        To search through a transcription created on our EU server, replace api.assemblyai.com with
+        api.eu.assemblyai.com. Search through the transcript for keywords. You can search for individual words,
+        numbers, or phrases containing up to five words or numbers.
+      input-schema:
+        type: object
+        properties:
+          transcript_id:
+            type: string
+            description: ID of the transcript
+          words:
+            type: array
+            items:
+              type: string
+            description: Keywords to search for
+        required:
+          - transcript_id
+          - words
+    - id: GET /v2/transcript/{transcript_id}/redacted-audio
+      title: Get redacted audio
+      read-only: true
+      description: |
+        To retrieve the redacted audio on the EU server, replace api.assemblyai.com with api.eu.assemblyai.com in the
+        GET request above. Redacted audio files are only available for 24 hours. Make sure to download the file within
+        this time frame. Retrieve the redacted audio object containing the status and URL to the redacted audio.
+      input-schema:
+        type: object
+        properties:
+          transcript_id:
+            type: string
+            description: ID of the transcript
+        required:
+          - transcript_id
+  x-operations-source: https://www.assemblyai.com/docs/openapi.yaml
