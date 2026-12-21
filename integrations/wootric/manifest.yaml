@@ -1,0 +1,556 @@
+vendor:
+  name: wootric
+  description: 'Wootric. Category: surveys.'
+
+provider:
+  name: wootric
+  auth-type: oauth2-client-credentials
+  description: |
+    The Wootric API (US region), authenticated with an OAuth 2.0 access token from the client-credentials
+    grant. Alpha: written from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.wootric.com
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      access-token:
+        type: string
+        title: Access token
+        description: Written by the authorization flow, never typed. The relay presents it on every call.
+        x-sealed: true
+        x-scope: edge
+        x-source: oauth
+      expires-at:
+        type: integer
+        title: Access token expiry
+        description: 'UNIX seconds. Not secret: the relay reads it to decide when to renew.'
+        x-sealed: false
+        x-scope: edge
+        x-source: oauth
+  filters:
+    - type: set
+      in: header
+      name: authorization
+      value: Bearer ${ref.access-token}
+  token-url: https://api.wootric.com/oauth/token
+  token-auth-method: client_secret_post
+  docs: https://docs.wootric.com/api/
+  x-categories:
+    - surveys
+  x-maturity: alpha
+  scopes:
+    - id: end-users.read
+      title: Read end users
+      description: Read-only operations on end users.
+      operations:
+        - GET /v1/end_users
+        - GET /v1/end_users/{id}
+        - GET /v1/end_users/phone_number/{phone}
+        - GET /v1/end_users/{id}/export
+        - GET /v1/end_users/{id}/settings
+    - id: end-users.write
+      title: Change end users
+      description: Create, change and delete operations on end users.
+      operations:
+        - POST /v1/end_users
+        - PUT /v1/end_users/{id}
+        - DELETE /v1/end_users/{id}
+        - PUT /v1/end_users/{id}/settings
+    - id: responses.read
+      title: Read responses and declines
+      description: Read-only operations on responses and declines.
+      operations:
+        - GET /v1/responses
+        - GET /v1/end_users/{id}/responses
+        - GET /v1/end_users/{id}/responses/promoters
+        - GET /v1/end_users/{id}/responses/passives
+        - GET /v1/end_users/{id}/responses/detractors
+        - GET /v1/end_users/{end_user_id}/responses/{id}
+        - GET /v1/declines
+        - GET /v1/end_users/{id}/declines
+        - GET /v1/end_users/{end_user_id}/declines/{id}
+    - id: responses.write
+      title: Change responses and declines
+      description: Create, change and delete operations on responses and declines.
+      operations:
+        - POST /v1/end_users/{end_user_id}/responses
+        - PUT /v1/responses/{id}
+        - DELETE /v1/end_users/{end_user_id}/responses/{response_id}
+        - POST /v1/end_users/{end_user_id}/declines
+        - DELETE /v1/end_users/{end_user_id}/declines/{decline_id}
+    - id: metrics.read
+      title: Read metrics and settings
+      description: Read-only operations on NPS metrics, segments, templates and email statistics.
+      operations:
+        - GET /v1/nps_summary
+        - GET /v1/segments
+        - GET /v1/survey_templates
+        - GET /v2/email_stats
+        - GET /v2/email_stats/sources
+    - id: email-surveys.write
+      title: Send email surveys
+      description: Send email surveys.
+      operations:
+        - POST /v1/email_survey
+  operations:
+    - id: GET /v1/end_users
+      title: List end users
+      read-only: true
+      description: List the end users of the account, with paging, date and email filters.
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+          per_page:
+            type: integer
+          created:
+            type: string
+          updated:
+            type: string
+          sort_order:
+            type: string
+          sort_key:
+            type: string
+          email:
+            type: string
+          surveys_disabled:
+            type: boolean
+    - id: GET /v1/end_users/{id}
+      title: Get an end user
+      read-only: true
+      description: Fetch one end user by its Wootric id.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: GET /v1/end_users/phone_number/{phone}
+      title: Get an end user by phone
+      read-only: true
+      description: Find an end user by phone number.
+      input-schema:
+        type: object
+        properties:
+          phone:
+            type: string
+        required:
+          - phone
+    - id: POST /v1/end_users
+      title: Create an end user
+      read-only: false
+      description: Create an end user record. The email is required.
+      input-schema:
+        type: object
+        properties:
+          email:
+            type: string
+          external_id:
+            type: string
+          last_surveyed:
+            type: integer
+          external_created_at:
+            type: integer
+          properties:
+            type: object
+        required:
+          - email
+    - id: PUT /v1/end_users/{id}
+      title: Update an end user
+      read-only: false
+      description: Change the fields of an existing end user.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+          email:
+            type: string
+          external_id:
+            type: string
+          last_surveyed:
+            type: integer
+          external_created_at:
+            type: integer
+          properties:
+            type: object
+        required:
+          - id
+    - id: DELETE /v1/end_users/{id}
+      title: Delete an end user
+      read-only: false
+      description: Delete an end user by id.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: GET /v1/end_users/{id}/export
+      title: Export end user data
+      read-only: true
+      description: Request an export of one end user's data. The result is delivered later by email.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: GET /v1/end_users/{id}/settings
+      title: Get end user settings
+      read-only: true
+      description: Read the survey settings of one end user.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: PUT /v1/end_users/{id}/settings
+      title: Update end user settings
+      read-only: false
+      description: Change which survey channels are enabled for one end user.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+          email_nps:
+            type: boolean
+          mobile_nps:
+            type: boolean
+          web_nps:
+            type: boolean
+          force_web_survey:
+            type: boolean
+          force_mobile_survey:
+            type: boolean
+        required:
+          - id
+    - id: GET /v1/responses
+      title: List responses
+      read-only: true
+      description: List survey responses across all end users.
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+          per_page:
+            type: integer
+          created:
+            type: string
+          updated:
+            type: string
+          sort_order:
+            type: string
+          sort_key:
+            type: string
+          excluded_from_calculations:
+            type: boolean
+    - id: GET /v1/end_users/{id}/responses
+      title: List responses of an end user
+      read-only: true
+      description: List the survey responses of one end user.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+          page:
+            type: integer
+          per_page:
+            type: integer
+          created:
+            type: string
+          updated:
+            type: string
+          sort_order:
+            type: string
+          sort_key:
+            type: string
+        required:
+          - id
+    - id: GET /v1/end_users/{id}/responses/promoters
+      title: List promoter responses of an end user
+      read-only: true
+      description: List the promoter responses of one end user.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+          page:
+            type: integer
+          per_page:
+            type: integer
+          created:
+            type: string
+          sort_order:
+            type: string
+        required:
+          - id
+    - id: GET /v1/end_users/{id}/responses/passives
+      title: List passive responses of an end user
+      read-only: true
+      description: List the passive responses of one end user.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+          page:
+            type: integer
+          per_page:
+            type: integer
+          created:
+            type: string
+          sort_order:
+            type: string
+        required:
+          - id
+    - id: GET /v1/end_users/{id}/responses/detractors
+      title: List detractor responses of an end user
+      read-only: true
+      description: List the detractor responses of one end user.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+          page:
+            type: integer
+          per_page:
+            type: integer
+          created:
+            type: string
+          sort_order:
+            type: string
+        required:
+          - id
+    - id: GET /v1/end_users/{end_user_id}/responses/{id}
+      title: Get a response
+      read-only: true
+      description: Fetch one response of an end user.
+      input-schema:
+        type: object
+        properties:
+          end_user_id:
+            type: string
+          id:
+            type: string
+        required:
+          - end_user_id
+          - id
+    - id: POST /v1/end_users/{end_user_id}/responses
+      title: Create a response
+      read-only: false
+      description: Record a survey score for an end user.
+      input-schema:
+        type: object
+        properties:
+          end_user_id:
+            type: string
+          score:
+            type: integer
+          ip_address:
+            type: string
+          origin_url:
+            type: string
+          text:
+            type: string
+          created_at:
+            type: integer
+        required:
+          - end_user_id
+          - score
+          - ip_address
+          - origin_url
+    - id: PUT /v1/responses/{id}
+      title: Update a response
+      read-only: false
+      description: Mark a response completed or excluded from the calculations.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+          completed:
+            type: boolean
+          excluded_from_calculations:
+            type: boolean
+        required:
+          - id
+    - id: DELETE /v1/end_users/{end_user_id}/responses/{response_id}
+      title: Delete a response
+      read-only: false
+      description: Delete one response of an end user.
+      input-schema:
+        type: object
+        properties:
+          end_user_id:
+            type: string
+          response_id:
+            type: string
+        required:
+          - end_user_id
+          - response_id
+    - id: GET /v1/declines
+      title: List declines
+      read-only: true
+      description: List the declines, where an end user refused to answer a survey.
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+          per_page:
+            type: integer
+          created:
+            type: string
+          updated:
+            type: string
+          sort_order:
+            type: string
+          sort_key:
+            type: string
+    - id: GET /v1/end_users/{id}/declines
+      title: List declines of an end user
+      read-only: true
+      description: List the declines of one end user.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+          page:
+            type: integer
+          per_page:
+            type: integer
+          created:
+            type: string
+          updated:
+            type: string
+          sort_order:
+            type: string
+          sort_key:
+            type: string
+        required:
+          - id
+    - id: GET /v1/end_users/{end_user_id}/declines/{id}
+      title: Get a decline
+      read-only: true
+      description: Fetch one decline of an end user.
+      input-schema:
+        type: object
+        properties:
+          end_user_id:
+            type: string
+          id:
+            type: string
+        required:
+          - end_user_id
+          - id
+    - id: POST /v1/end_users/{end_user_id}/declines
+      title: Create a decline
+      read-only: false
+      description: Record that an end user declined a survey.
+      input-schema:
+        type: object
+        properties:
+          end_user_id:
+            type: string
+          origin_url:
+            type: string
+          created_at:
+            type: integer
+        required:
+          - end_user_id
+    - id: DELETE /v1/end_users/{end_user_id}/declines/{decline_id}
+      title: Delete a decline
+      read-only: false
+      description: Delete one decline of an end user.
+      input-schema:
+        type: object
+        properties:
+          end_user_id:
+            type: string
+          decline_id:
+            type: string
+        required:
+          - end_user_id
+          - decline_id
+    - id: GET /v1/nps_summary
+      title: Get the NPS summary
+      read-only: true
+      description: Read the NPS metric summary for a date range. The default range is the last month.
+      input-schema:
+        type: object
+        properties:
+          date[start]:
+            type: string
+          date[end]:
+            type: string
+    - id: GET /v1/segments
+      title: List segments
+      read-only: true
+      description: List the segments defined in the account.
+    - id: GET /v1/survey_templates
+      title: List survey templates
+      read-only: true
+      description: List the survey templates of the account.
+    - id: POST /v1/email_survey
+      title: Send an email survey
+      read-only: false
+      description: Send email surveys to up to 100 addresses in one call.
+      input-schema:
+        type: object
+        properties:
+          emails:
+            type: array
+            items:
+              type: string
+          subject:
+            type: string
+          intro:
+            type: string
+          senders_name:
+            type: string
+          reply_to_email:
+            type: string
+          delay:
+            type: integer
+          survey_immediately:
+            type: boolean
+        required:
+          - emails
+    - id: GET /v2/email_stats
+      title: Get email survey statistics
+      read-only: true
+      description: Read email survey send statistics for a date range.
+      input-schema:
+        type: object
+        properties:
+          date_range:
+            type: string
+    - id: GET /v2/email_stats/sources
+      title: List email survey sources
+      read-only: true
+      description: List the sources of email survey sends.
+  x-operations-source: https://docs.wootric.com/api/

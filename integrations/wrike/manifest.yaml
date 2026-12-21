@@ -1,0 +1,255 @@
+vendor:
+  name: wrike
+  description: 'Wrike. Work management and project tracking. Category: productivity.'
+
+provider:
+  name: wrike
+  auth-type: oauth2
+  description: |
+    The Wrike API, authenticated with an OAuth 2.0 access token from the authorization-code flow. Each account
+    lives in one data center host (for example www, app-eu or app-us2). Alpha: written from the vendor's public docs,
+    not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - subdomain
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: |
+          The Wrike data center host of your account, for example `https://www.wrike.com/api/v4` or
+          `https://app-eu.wrike.com/api/v4`. Only wrike.com hosts are accepted.
+        pattern: ^https://[a-z0-9-]+\.wrike\.com/api/v4$
+        x-scope: edge
+        x-sealed: false
+        x-source: user
+        x-order: 0
+      subdomain:
+        type: string
+        title: Wrike host label
+        description: The first part of your Wrike host, such as `www`, `app-eu` or `app-us2`. It is the `host` value the sign-in returns.
+        pattern: ^[a-z0-9-]{1,63}$
+        x-sealed: false
+        x-scope: edge
+        x-source: user
+        x-order: 1
+      access-token:
+        type: string
+        title: Access token
+        description: Written by the authorization flow, never typed. The relay presents it on every call.
+        x-sealed: true
+        x-scope: edge
+        x-source: oauth
+      refresh-token:
+        type: string
+        title: Refresh token
+        description: 'Broker scope: never compiled into a bundle. Used only to renew the access token.'
+        x-sealed: true
+        x-scope: broker
+        x-source: oauth
+      expires-at:
+        type: integer
+        title: Access token expiry
+        description: 'UNIX seconds. Not secret: the relay reads it to decide when to renew.'
+        x-sealed: false
+        x-scope: edge
+        x-source: oauth
+  filters:
+    - type: set
+      in: header
+      name: authorization
+      value: Bearer ${ref.access-token}
+  authorization-url: https://login.wrike.com/oauth2/authorize/v4
+  token-url: https://login.wrike.com/oauth2/token
+  token-auth-method: client_secret_post
+  default-scopes:
+    - wsReadOnly
+    - amReadOnlyUser
+  docs: https://developers.wrike.com/overview/
+  x-categories:
+    - productivity
+  x-maturity: alpha
+  scopes:
+    - id: tasks.read
+      title: Read tasks
+      description: Read-only operations on tasks.
+      operations:
+        - GET /tasks
+        - GET /folders/{folderId}/tasks
+        - GET /spaces/{spaceId}/tasks
+    - id: folders.read
+      title: Read folders and projects
+      description: Read-only operations on folders and projects.
+      operations:
+        - GET /folders
+    - id: spaces.read
+      title: Read spaces
+      description: Read-only operations on spaces.
+      operations:
+        - GET /spaces
+    - id: contacts.read
+      title: Read contacts
+      description: Read-only operations on contacts.
+      operations:
+        - GET /contacts
+    - id: users.read
+      title: Read users
+      description: Read-only operations on users.
+      operations:
+        - GET /users/{userId}
+    - id: comments.read
+      title: Read comments
+      description: Read-only operations on comments.
+      operations:
+        - GET /comments
+    - id: timelogs.read
+      title: Read time logs
+      description: Read-only operations on time logs.
+      operations:
+        - GET /timelogs
+  operations:
+    - id: GET /tasks
+      title: List tasks
+      read-only: true
+      description: List tasks across the account, filtered by status, dates, assignees and more.
+      input-schema:
+        type: object
+        properties:
+          title:
+            type: string
+          descendants:
+            type: boolean
+          pageSize:
+            type: integer
+          nextPageToken:
+            type: string
+          limit:
+            type: integer
+          fields:
+            type: string
+    - id: GET /folders/{folderId}/tasks
+      title: List tasks in a folder
+      read-only: true
+      description: List tasks inside one folder or project.
+      input-schema:
+        type: object
+        properties:
+          folderId:
+            type: string
+        required:
+          - folderId
+    - id: GET /spaces/{spaceId}/tasks
+      title: List tasks in a space
+      read-only: true
+      description: List tasks inside one space.
+      input-schema:
+        type: object
+        properties:
+          spaceId:
+            type: string
+        required:
+          - spaceId
+    - id: GET /folders
+      title: List folders
+      read-only: true
+      description: List folders and projects of the account, optionally filtered.
+      input-schema:
+        type: object
+        properties:
+          title:
+            type: string
+          project:
+            type: boolean
+          deleted:
+            type: boolean
+          descendants:
+            type: boolean
+          pageSize:
+            type: integer
+          nextPageToken:
+            type: string
+          fields:
+            type: string
+    - id: GET /spaces
+      title: List spaces
+      read-only: true
+      description: List the spaces the user can see.
+      input-schema:
+        type: object
+        properties:
+          withArchived:
+            type: boolean
+          userIsMember:
+            type: boolean
+          title:
+            type: string
+          fields:
+            type: string
+    - id: GET /contacts
+      title: List contacts
+      read-only: true
+      description: List contacts of the account, filtered by name, type or activity.
+      input-schema:
+        type: object
+        properties:
+          me:
+            type: boolean
+          deleted:
+            type: boolean
+          active:
+            type: boolean
+          name:
+            type: string
+          fields:
+            type: string
+    - id: GET /users/{userId}
+      title: Get a user
+      read-only: true
+      description: Fetch one user by id.
+      input-schema:
+        type: object
+        properties:
+          userId:
+            type: string
+        required:
+          - userId
+    - id: GET /comments
+      title: List comments
+      read-only: true
+      description: List comments created within a window of at most seven days.
+      input-schema:
+        type: object
+        properties:
+          plainText:
+            type: boolean
+          limit:
+            type: integer
+          fields:
+            type: string
+    - id: GET /timelogs
+      title: List time logs
+      read-only: true
+      description: List tracked time entries, filtered by date, billing type or approval status.
+      input-schema:
+        type: object
+        properties:
+          me:
+            type: boolean
+          descendants:
+            type: boolean
+          plainText:
+            type: boolean
+          limit:
+            type: integer
+          pageSize:
+            type: integer
+          nextPageToken:
+            type: string
+          fields:
+            type: string
+  x-operations-source: https://developers.wrike.com/llms.txt
