@@ -1,0 +1,720 @@
+vendor:
+  name: hedy
+  description: 'Hedy. AI meeting coach with sessions, transcripts, highlights and to-dos. Category: productivity.'
+
+provider:
+  name: hedy
+  auth-type: api-key
+  description: |
+    The Hedy API, authenticated with an API key sent as a bearer token. Alpha: written from the vendor's public
+    docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.hedy.bot
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API Key
+        description: API key created in the API section of your Hedy account settings. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: Authorization
+      value: Bearer ${ref.api-key}
+  docs: https://api.hedy.bot/docs
+  x-categories:
+    - productivity
+  x-maturity: alpha
+  scopes:
+    - id: account.read
+      title: Read account
+      description: Read-only operations on account.
+      operations:
+        - GET /me
+    - id: highlights.read
+      title: Read highlights
+      description: Read-only operations on highlights.
+      operations:
+        - GET /highlights
+        - GET /highlights/{highlightId}
+    - id: planned-sessions.write
+      title: Change planned sessions
+      description: Create, change and delete operations on planned sessions.
+      operations:
+        - POST /planned-sessions
+        - PATCH /planned-sessions/{id}
+        - DELETE /planned-sessions/{id}
+    - id: planned-sessions.read
+      title: Read planned sessions
+      description: Read-only operations on planned sessions.
+      operations:
+        - GET /planned-sessions
+        - GET /planned-sessions/{id}
+    - id: session-contexts.write
+      title: Change session contexts
+      description: Create, change and delete operations on session contexts.
+      operations:
+        - POST /contexts
+        - PATCH /contexts/{contextId}
+        - DELETE /contexts/{contextId}
+    - id: session-contexts.read
+      title: Read session contexts
+      description: Read-only operations on session contexts.
+      operations:
+        - GET /contexts
+        - GET /contexts/{contextId}
+    - id: sessions.write
+      title: Change sessions
+      description: Create, change and delete operations on sessions.
+      operations:
+        - PATCH /sessions/{sessionId}/summary
+        - PATCH /sessions/{sessionId}
+        - PATCH /sessions/{sessionId}/todos/{todoId}
+    - id: sessions.read
+      title: Read sessions
+      description: Read-only operations on sessions.
+      operations:
+        - GET /sessions
+        - GET /sessions/{sessionId}
+        - GET /sessions/{sessionId}/todos
+        - GET /sessions/{sessionId}/highlights
+        - GET /sessions/{sessionId}/todos/{todoId}
+    - id: team-topics.read
+      title: Read team topics
+      description: Read-only operations on team topics.
+      operations:
+        - GET /team/topics
+        - GET /team/topics/{topicId}/sessions
+        - GET /team/topics/{topicId}/sessions/{ownerUid}/{sessionId}
+    - id: todos.read
+      title: Read todos
+      description: Read-only operations on todos.
+      operations:
+        - GET /todos
+    - id: topics.write
+      title: Change topics
+      description: Create, change and delete operations on topics.
+      operations:
+        - POST /topics
+        - PATCH /topics/{topicId}
+        - DELETE /topics/{topicId}
+    - id: topics.read
+      title: Read topics
+      description: Read-only operations on topics.
+      operations:
+        - GET /topics/{topicId}/sessions
+        - GET /topics
+        - GET /topics/{topicId}
+    - id: vocabulary.write
+      title: Change vocabulary
+      description: Create, change and delete operations on vocabulary.
+      operations:
+        - PUT /vocabulary
+    - id: vocabulary.read
+      title: Read vocabulary
+      description: Read-only operations on vocabulary.
+      operations:
+        - GET /vocabulary
+    - id: webhooks.write
+      title: Change webhooks
+      description: Create, change and delete operations on webhooks.
+      operations:
+        - POST /webhooks
+        - DELETE /webhooks/{webhookId}
+    - id: webhooks-credentials.read
+      title: Read webhooks credentials
+      description: Read keys, tokens or secrets of webhooks. Grant with care.
+      operations:
+        - GET /webhooks
+  operations:
+    - id: GET /vocabulary
+      title: Get custom vocabulary
+      read-only: true
+      description: Returns the complete account custom vocabulary list and whether vocabulary matching is enabled.
+    - id: PUT /vocabulary
+      title: Replace custom vocabulary
+      read-only: false
+      description: |
+        Replaces the complete account custom vocabulary list. Any stored terms omitted from the supplied list are
+        removed; omit enabled to preserve its current value.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /me
+      title: Get the authenticated user's profile
+      read-only: true
+      description: |
+        Returns the profile of the user the API key belongs to. Useful as a lightweight credential check: it exercises
+        the same authentication, region routing and subscription checks as every other API-key endpoint, but reads a
+        single document rather than a collection.
+    - id: GET /sessions
+      title: List sessions
+      read-only: true
+      description: |
+        Returns a list of meeting sessions. Sessions are sorted by start time, newest first.
+
+        Supports two response formats: - Standard API format with pagination (default) - Zapier format (flat array)
+        when ?format=zapier is used
+
+        Zapier format returns the newest 100 sessions by default. When limit or after parameters are provided with
+        format=zapier, the flat array is paginated accordingly.
+
+        Note: Only sessions with cloudSyncEnabled=true are returned.
+      input-schema:
+        type: object
+        properties:
+          limit:
+            type: integer
+            description: 'Number of items to return per page (default: 50, max: 100)'
+          after:
+            type: string
+            description: Cursor for fetching next page. Use the 'next' value from the previous response.
+          format:
+            type: string
+            description: Response format. Use 'zapier' for a flat array without pagination wrapper.
+    - id: PATCH /sessions/{sessionId}/summary
+      title: Replace session recap and Details text
+      read-only: false
+      description: |
+        Each supplied field replaces its entire text; fetch the current text with GET /sessions/sessionId and send the
+        complete corrected version. recap replaces the recap; meetingMinutes replaces Details (stored as
+        meeting_minutes). Omitted fields stay unchanged. The Notes tab (session_notes) is not editable. Empty or
+        whitespace-only strings cannot be used to clear these fields. Each field is limited to 60,000 characters. The
+        whole JSON request must stay under ~100 KB, including UTF-8 encoding and JSON escaping; send very long Details
+        text alone in its own call. Responses contain sessionId and only the supplied text fields; ?format=zapier
+        returns these fields without the success/data wrapper.
+      input-schema:
+        type: object
+        properties:
+          sessionId:
+            type: string
+          format:
+            type: string
+            description: Response format. Use 'zapier' for a flat array without pagination wrapper.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - sessionId
+    - id: GET /sessions/{sessionId}
+      title: Get session details
+      read-only: true
+      description: |
+        Returns detailed information about a specific meeting session, including transcript, conversations, and
+        meeting minutes.
+      input-schema:
+        type: object
+        properties:
+          sessionId:
+            type: string
+            description: Unique identifier of the session
+        required:
+          - sessionId
+    - id: PATCH /sessions/{sessionId}
+      title: Assign session to topic
+      read-only: false
+      description: |
+        Moves a cloud-synced session to a topic and invalidates affected topic overview caches. Set topicId to null or
+        an empty string to remove the assignment. Repeating the current assignment succeeds without writing unless the
+        session has Cloud Sync off or the target topic is being deleted. Only topicId is accepted; other request
+        fields are ignored.
+      input-schema:
+        type: object
+        properties:
+          sessionId:
+            type: string
+          format:
+            type: string
+            description: Response format. Use 'zapier' for a flat array without pagination wrapper.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - sessionId
+    - id: GET /highlights
+      title: List highlights
+      read-only: true
+      description: |
+        Returns a list of highlights. Highlights are sorted by timestamp, newest first.
+
+        Supports two response formats: - Standard API format with pagination (default) - Zapier format (flat array)
+        when ?format=zapier is used
+
+        Zapier format returns the newest 100 highlights by default. When limit or after parameters are provided with
+        format=zapier, the flat array is paginated accordingly.
+      input-schema:
+        type: object
+        properties:
+          limit:
+            type: integer
+            description: 'Number of items to return per page (default: 50, max: 100)'
+          after:
+            type: string
+            description: Cursor for fetching next page. Use the 'next' value from the previous response.
+          format:
+            type: string
+            description: Response format. Use 'zapier' for a flat array without pagination wrapper.
+    - id: GET /highlights/{highlightId}
+      title: Get highlight details
+      read-only: true
+      description: |
+        Returns detailed information about a specific highlight, including the original quote, cleaned quote, and AI
+        insights.
+      input-schema:
+        type: object
+        properties:
+          highlightId:
+            type: string
+            description: Unique identifier of the highlight
+        required:
+          - highlightId
+    - id: GET /webhooks
+      title: List webhooks
+      read-only: true
+      description: Returns a list of configured webhooks for the authenticated user.
+    - id: POST /webhooks
+      title: Create webhook
+      read-only: false
+      description: |
+        Creates a new webhook subscription. Maximum of 50 webhooks per account.
+
+        The webhook URL must be HTTPS in production and will receive POST requests containing webhook event data.
+
+        The delivered body is described by the WebhookEvent schema** (see the Schemas section). It is flat: the event-
+        specific fields sit at the top level alongside event, with no nested data object and no top-level timestamp.
+
+        Available event types: - session.created: Sent when a new session is started. Payload is a minimal stub
+        containing only sessionId, title, and startTime; the remaining WebhookSessionPayload fields are populated on
+        the subsequent session.ended event. - session.ended: Sent when a session finishes processing. Includes
+        highlights array, structured_conversations, sessionType, and session_notes (user-authored notes in Parchment
+        JSON / Delta format, or an empty string if none) in addition to the base WebhookSessionPayload fields. A
+        linked Topic can add topicId, topicName, and topicInsights. App versions with the setting omit topicInsights
+        when the linked Topic keeps sessions separate. - session.exported: Sent when a user manually exports a session
+        via the app. Includes the same Session fields as session.ended, with an exportedAt timestamp instead of
+        endTime. App versions with the setting omit topicInsights when the linked Topic keeps sessions separate. When
+        present, topicInsights uses the Topic's cached overview at export time, which may have been regenerated since
+        session.ended. - highlight.created: Sent when a new highlight is generated. Payload uses the HighlightDetail
+        schema. - todo.exported: Sent when a to-do item is marked for export. Payload uses the TodoExportedData schema
+        (includes 'id', 'sessionId', 'text', 'dueDate'). - suggestion.created: Sent each time Hedy displays an
+        automatic feedback suggestion during a live session. Payload uses the SuggestionData schema (suggestionId —
+        the id of the suggestion message, sessionId, message, sessionType, timestamp). Fires once…
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: DELETE /webhooks/{webhookId}
+      title: Delete webhook
+      read-only: false
+      description: Deletes a webhook subscription.
+      input-schema:
+        type: object
+        properties:
+          webhookId:
+            type: string
+            description: ID of the webhook to delete
+        required:
+          - webhookId
+    - id: GET /todos
+      title: Get all To-Do items
+      read-only: true
+      description: |
+        Retrieves a list of all to-do items across all sessions for the authenticated user. Results are eventually
+        consistent: session changes normally appear within seconds, while failed updates are repaired by a rebuild
+        after 7 days. For very large EU sessions whose write events exceed the 512 KB delivery limit, some to-do
+        changes appear only at that 7-day rebuild.
+    - id: GET /sessions/{sessionId}/todos
+      title: List to-do items for a session
+      read-only: true
+      description: |
+        Returns a list of all user-specific to-do items associated with a specific session. Supports returning a flat
+        array for Zapier integration via the format=zapier query parameter.
+      input-schema:
+        type: object
+        properties:
+          sessionId:
+            type: string
+            description: Unique identifier of the session
+          format:
+            type: string
+            description: Set to 'zapier' to receive a flat array response suitable for Zapier triggers.
+        required:
+          - sessionId
+    - id: GET /sessions/{sessionId}/highlights
+      title: List highlights for a session
+      read-only: true
+      description: |
+        Returns a list of all highlights associated with a specific session. Supports returning a flat array for
+        Zapier integration via the format=zapier query parameter.
+      input-schema:
+        type: object
+        properties:
+          sessionId:
+            type: string
+            description: Unique identifier of the session
+          format:
+            type: string
+            description: Set to 'zapier' to receive a flat array response suitable for Zapier triggers.
+        required:
+          - sessionId
+    - id: GET /sessions/{sessionId}/todos/{todoId}
+      title: Get specific to-do item
+      read-only: true
+      description: Returns details for a specific user to-do item within a session, identified by its unique ID.
+      input-schema:
+        type: object
+        properties:
+          sessionId:
+            type: string
+            description: Unique identifier of the session
+          todoId:
+            type: string
+            description: Unique identifier of the to-do item (UUID)
+        required:
+          - sessionId
+          - todoId
+    - id: PATCH /sessions/{sessionId}/todos/{todoId}
+      title: Update to-do state
+      read-only: false
+      description: |
+        Updates completion, due date, or both for a stable-id to-do item without replacing the session's to-do array.
+        An empty dueDate clears the due date.
+      input-schema:
+        type: object
+        properties:
+          sessionId:
+            type: string
+          todoId:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - sessionId
+          - todoId
+    - id: GET /team/topics
+      title: List Team Topics
+      read-only: true
+      description: |
+        List Topics shared with you in your Hedy Team organization. Requires an active Team seat with Cloud Sync on.
+        For EU organizations, use For other organizations, use
+      input-schema:
+        type: object
+        properties:
+          limit:
+            type: integer
+            description: Number of Topics per page. Use decimal digits only.
+          cursor:
+            type: string
+            description: Pass nextCursor from the previous page of this list unchanged.
+          format:
+            type: string
+            description: Set to 'zapier' to return the data without the response envelope.
+    - id: GET /team/topics/{topicId}/sessions
+      title: List Sessions in a Team Topic
+      read-only: true
+      description: |
+        List visible Sessions in a Team Topic. Sessions may belong to colleagues. Use ownerUid and sessionId from this
+        list to read Session details. Requires an active Team seat with Cloud Sync on. For EU organizations, use For
+        other organizations, use
+      input-schema:
+        type: object
+        properties:
+          topicId:
+            type: string
+            description: Team Topic ID from the Topics list.
+          cursor:
+            type: string
+            description: Pass nextCursor from the previous page of this list unchanged.
+          format:
+            type: string
+            description: Set to 'zapier' to return the data without the response envelope.
+        required:
+          - topicId
+    - id: GET /team/topics/{topicId}/sessions/{ownerUid}/{sessionId}
+      title: Read a Session in a Team Topic
+      read-only: true
+      description: |
+        Read a Session shared in your Hedy Team organization. It may belong to a colleague. Use ownerUid and sessionId
+        from the Team Topic Sessions list. Requires an active Team seat with Cloud Sync on. For EU organizations, use
+        For other organizations, use
+      input-schema:
+        type: object
+        properties:
+          topicId:
+            type: string
+            description: Team Topic ID from the Topics list.
+          ownerUid:
+            type: string
+            description: Session owner's ID from the Team Topic Sessions list.
+          sessionId:
+            type: string
+            description: Session ID from the Team Topic Sessions list.
+          format:
+            type: string
+            description: Set to 'zapier' to return the data without the response envelope.
+        required:
+          - topicId
+          - ownerUid
+          - sessionId
+    - id: GET /topics/{topicId}/sessions
+      title: List sessions for a topic
+      read-only: true
+      description: |
+        Returns a page of sessions associated with a specific topic, ordered by start time (descending); use the
+        startAfter cursor to retrieve subsequent pages. Each session includes its own details and the parent topic's
+        information.
+      input-schema:
+        type: object
+        properties:
+          topicId:
+            type: string
+            description: Unique identifier of the topic
+          limit:
+            type: integer
+            description: 'Maximum number of sessions to return (default: 50, max: 100)'
+          startAfter:
+            type: string
+            description: Session ID cursor for pagination. Returns sessions after this ID.
+          format:
+            type: string
+            description: Response format. Use 'zapier' for a flat array without pagination wrapper.
+        required:
+          - topicId
+    - id: GET /topics
+      title: List topics
+      read-only: true
+      description: |
+        Returns a list of all topics for the authenticated user, ordered by last update time (descending). Each topic
+        includes insights such as sessionCount, dominantSessionType, and overview when available.
+      input-schema:
+        type: object
+        properties:
+          format:
+            type: string
+            description: Response format. Use 'zapier' for a flat array without pagination wrapper.
+    - id: POST /topics
+      title: Create topic
+      read-only: false
+      description: |
+        Creates a new topic for organizing meeting sessions. Optionally include custom instructions (topicContext)
+        that will be used for sessions under this topic.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /topics/{topicId}
+      title: Get topic details
+      read-only: true
+      description: |
+        Returns detailed information about a specific topic, including its topicContext if set and topic insights
+        (sessionCount, dominantSessionType, overview, lastSessionDate).
+      input-schema:
+        type: object
+        properties:
+          topicId:
+            type: string
+            description: Unique identifier of the topic
+          format:
+            type: string
+            description: Response format. Use 'zapier' for a flat array without pagination wrapper.
+        required:
+          - topicId
+    - id: PATCH /topics/{topicId}
+      title: Update topic
+      read-only: false
+      description: Updates an existing topic. Only provided fields will be modified. Set topicContext to null to clear it.
+      input-schema:
+        type: object
+        properties:
+          topicId:
+            type: string
+            description: Unique identifier of the topic to update
+          format:
+            type: string
+            description: Response format. Use 'zapier' for a flat array without pagination wrapper.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - topicId
+    - id: DELETE /topics/{topicId}
+      title: Delete topic
+      read-only: false
+      description: |
+        Deletes a topic and unlinks all associated sessions. Sessions are NOT deleted, only disassociated from the
+        topic (their topicId is set to null).
+      input-schema:
+        type: object
+        properties:
+          topicId:
+            type: string
+            description: Unique identifier of the topic to delete
+        required:
+          - topicId
+    - id: GET /planned-sessions
+      title: List planned sessions
+      read-only: true
+      description: |
+        Returns up to 200 plans for the account, earliest dates first. Undated plans come last and are included only
+        when neither date bound is set.
+      input-schema:
+        type: object
+        properties:
+          from:
+            type: string
+            description: Inclusive start bound in ISO 8601 with Z or a UTC offset.
+          before:
+            type: string
+            description: Exclusive end bound in ISO 8601 with Z or a UTC offset.
+          format:
+            type: string
+            description: Set to 'zapier' to return the data without the response envelope.
+    - id: POST /planned-sessions
+      title: Create a planned session
+      read-only: false
+      description: Create a planned session
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /planned-sessions/{id}
+      title: Get a planned session
+      read-only: true
+      description: Get a planned session
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Unique identifier of the planned session.
+          format:
+            type: string
+            description: Set to 'zapier' to return the data without the response envelope.
+        required:
+          - id
+    - id: PATCH /planned-sessions/{id}
+      title: Update a planned session
+      read-only: false
+      description: An unsynced edit from an app can overwrite an API update when it syncs.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Unique identifier of the planned session.
+          format:
+            type: string
+            description: Set to 'zapier' to return the data without the response envelope.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: DELETE /planned-sessions/{id}
+      title: Delete a planned session
+      read-only: false
+      description: An unsynced edit from an app can recreate a deleted plan when it syncs.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Unique identifier of the planned session.
+        required:
+          - id
+    - id: GET /contexts
+      title: List session contexts
+      read-only: true
+      description: Returns all saved session contexts for the authenticated user, ordered by most recently updated.
+      input-schema:
+        type: object
+        properties:
+          format:
+            type: string
+            description: Set to 'zapier' to receive a flat array response.
+    - id: POST /contexts
+      title: Create session context
+      read-only: false
+      description: |
+        Creates a new session context. Free tier users are limited to 1 context. If isDefault is true, any existing
+        default context will be unset.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /contexts/{contextId}
+      title: Get session context
+      read-only: true
+      description: Returns a specific session context by its identifier.
+      input-schema:
+        type: object
+        properties:
+          contextId:
+            type: string
+            description: Unique identifier of the session context
+          format:
+            type: string
+            description: Set to 'zapier' to receive a flat response.
+        required:
+          - contextId
+    - id: PATCH /contexts/{contextId}
+      title: Update session context
+      read-only: false
+      description: |
+        Updates an existing session context. Only provided fields will be modified. If isDefault is set to true, any
+        existing default will be unset.
+      input-schema:
+        type: object
+        properties:
+          contextId:
+            type: string
+            description: Unique identifier of the session context to update
+          format:
+            type: string
+            description: Response format. Use 'zapier' for a flat array without pagination wrapper.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - contextId
+    - id: DELETE /contexts/{contextId}
+      title: Delete session context
+      read-only: false
+      description: Deletes a session context. Deleting the default context leaves no default.
+      input-schema:
+        type: object
+        properties:
+          contextId:
+            type: string
+            description: Unique identifier of the session context to delete
+        required:
+          - contextId
+  x-operations-source: https://api.hedy.bot/docs

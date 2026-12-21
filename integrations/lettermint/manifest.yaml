@@ -1,0 +1,95 @@
+vendor:
+  name: lettermint
+  description: 'Lettermint. Transactional email delivery service. Category: communication.'
+
+provider:
+  name: lettermint
+  auth-type: api-key
+  description: |
+    The Lettermint Sending API, authenticated with a project API token. Alpha: written from the vendor's public
+    docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-token
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.lettermint.co/v1
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-token:
+        type: string
+        title: Project API token
+        description: Project API token from your Lettermint project settings. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: x-lettermint-token
+      value: ${ref.api-token}
+  docs: https://lettermint.co/docs/api-reference/introduction
+  x-categories:
+    - communication
+  x-maturity: alpha
+  scopes:
+    - id: generic.read
+      title: Read generic
+      description: Read-only operations on generic.
+      operations:
+        - GET /ping
+    - id: send.write
+      title: Change send
+      description: Create, change and delete operations on send.
+      operations:
+        - POST /send
+        - POST /send/batch
+  operations:
+    - id: POST /send
+      title: Send an email
+      read-only: false
+      description: |
+        The request body can be at most 50 MB, including base64-encoded attachments. A larger request is rejected with
+        a 413 Request Entity Too Large before it reaches the API, and the email is not sent.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /send/batch
+      title: Send multiple emails in a batch
+      read-only: false
+      description: |
+        Send up to 500 emails in a single request. Each email in the batch supports the same parameters as the single
+        send endpoint. The whole request body can be at most 50 MB, including base64-encoded attachments. A larger
+        request is rejected with a 413 Request Entity Too Large before it reaches the API, and none of its emails are
+        sent, so split larger batches into several requests.
+
+        Emails are accepted in order. When an email fails, the emails before it may already be accepted and are not
+        rolled back. The error then lists them in details.accepted, with their index in the batch and their
+        message_id. Give each email an idempotency_key to retry safely: a retry returns the original result of every
+        email that was accepted and sends only the rest.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /ping
+      title: Ping the API
+      read-only: true
+      description: |
+        This endpoint can be used to check the API status and verify authentication. It accepts both Team API tokens
+        (via Bearer authentication) and Project API tokens (via X-Lettermint-Token header).
+  x-operations-source: https://lettermint.co/docs/api-reference/sending/openapi.json
