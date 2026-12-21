@@ -1,0 +1,292 @@
+vendor:
+  name: flashyapp
+  description: 'Flashy. Category: marketing.'
+
+provider:
+  name: flashyapp
+  auth-type: api-key
+  description: |
+    The Flashy API, authenticated with an account API key.
+    Alpha: written from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.flashy.app
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API Key
+        description: API key of your Flashy account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: x-api-key
+      value: ${ref.api-key}
+  docs: https://flashy.app/docs/api
+  x-categories:
+    - marketing
+    - communication
+  x-maturity: alpha
+  scopes:
+    - id: flashy.read
+      title: Read Flashy data
+      description: Read-only operations on contacts, lists, reports and webhooks.
+      operations:
+        - GET /account
+        - GET /contact/{identifier}
+        - GET /lists
+        - GET /search
+        - GET /reports/emails
+        - GET /reports/sms
+        - GET /reports/automations
+    - id: flashy.write
+      title: Change Flashy data
+      description: Create and change contacts, send messages and events, and register webhooks.
+      operations:
+        - POST /contact
+        - PUT /contact/{identifier}
+        - POST /contact/{identifier}/block
+        - POST /messages/email
+        - POST /messages/sms
+        - POST /event
+        - POST /event/offline
+        - POST /webhook
+    - id: webhooks-credentials.read
+      title: Read webhooks
+      description: Read webhook registrations, which can include signing secrets.
+      operations:
+        - GET /webhooks
+        - GET /webhooks/list
+  operations:
+    - id: GET /account
+      title: Get the account
+      read-only: true
+      description: Return details of the Flashy account that owns the API key.
+    - id: POST /contact
+      title: Create a contact
+      read-only: false
+      description: Create a contact, or update it when overwrite is set.
+      input-schema:
+        type: object
+        properties:
+          primary_key:
+            type: string
+          overwrite:
+            type: boolean
+          contact:
+            type: object
+            description: Contact fields such as email, first_name, last_name, phone, birthday, source and lists.
+        required:
+          - primary_key
+          - contact
+    - id: GET /contact/{identifier}
+      title: Get a contact
+      read-only: true
+      description: Return one contact, found by its identifier.
+      input-schema:
+        type: object
+        properties:
+          identifier:
+            type: string
+            description: Contact identifier, by default the email address.
+          primary_key:
+            type: string
+            description: Field used as the identifier. Defaults to email.
+        required:
+          - identifier
+    - id: PUT /contact/{identifier}
+      title: Update a contact
+      read-only: false
+      description: Change fields of an existing contact. The primary key itself cannot change.
+      input-schema:
+        type: object
+        properties:
+          identifier:
+            type: string
+            description: Contact identifier, by default the email address.
+          primary_key:
+            type: string
+            description: Field used as the identifier. Defaults to email.
+          contact:
+            type: object
+            description: Fields to change.
+        required:
+          - identifier
+          - contact
+    - id: POST /contact/{identifier}/block
+      title: Block a contact
+      read-only: false
+      description: Block a contact so it receives no further messages.
+      input-schema:
+        type: object
+        properties:
+          identifier:
+            type: string
+            description: Contact identifier, by default the email address.
+          primary_key:
+            type: string
+            description: Field used as the identifier. Defaults to email.
+        required:
+          - identifier
+    - id: GET /lists
+      title: List contact lists
+      read-only: true
+      description: Return the contact lists of the account.
+    - id: POST /messages/email
+      title: Send an email
+      read-only: false
+      description: Send a single transactional email, from HTML or a template.
+      input-schema:
+        type: object
+        properties:
+          message:
+            type: object
+            description: Email with subject, from, to, html or template, and optional vars.
+        required:
+          - message
+    - id: POST /messages/sms
+      title: Send an SMS
+      read-only: false
+      description: Send a single SMS message to a number with a country code.
+      input-schema:
+        type: object
+        properties:
+          message:
+            type: object
+            description: SMS with from, to, message and optional transactional flag.
+        required:
+          - message
+    - id: GET /search
+      title: Search contacts
+      read-only: true
+      description: Find contacts by email address or phone number.
+      input-schema:
+        type: object
+        properties:
+          type:
+            type: string
+            description: What to search for. Defaults to contacts.
+          query:
+            type: string
+            description: Email address or phone number.
+        required:
+          - type
+          - query
+    - id: POST /event
+      title: Send a tracking event
+      read-only: false
+      description: Record a tracking event for a contact.
+      input-schema:
+        type: object
+        properties:
+          event:
+            type: string
+          body:
+            type: object
+        required:
+          - event
+          - body
+    - id: POST /event/offline
+      title: Send an offline event
+      read-only: false
+      description: Record an offline tracking event. Needs the Master plan or higher.
+      input-schema:
+        type: object
+        properties:
+          event:
+            type: string
+          body:
+            type: object
+        required:
+          - event
+          - body
+    - id: GET /reports/emails
+      title: Get the email report
+      read-only: true
+      description: Return email statistics for a time range.
+      input-schema:
+        type: object
+        properties:
+          from:
+            type: integer
+            description: Start of the range as a Unix timestamp.
+          to:
+            type: integer
+            description: End of the range as a Unix timestamp.
+        required:
+          - from
+          - to
+    - id: GET /reports/sms
+      title: Get the SMS report
+      read-only: true
+      description: Return SMS statistics for a time range.
+      input-schema:
+        type: object
+        properties:
+          from:
+            type: integer
+            description: Start of the range as a Unix timestamp.
+          to:
+            type: integer
+            description: End of the range as a Unix timestamp.
+        required:
+          - from
+          - to
+    - id: GET /reports/automations
+      title: Get the automations report
+      read-only: true
+      description: Return automation statistics for a time range of at most 31 days.
+      input-schema:
+        type: object
+        properties:
+          from:
+            type: integer
+            description: Start of the range as a Unix timestamp.
+          to:
+            type: integer
+            description: End of the range as a Unix timestamp.
+        required:
+          - from
+          - to
+    - id: GET /webhooks
+      title: List webhooks
+      read-only: true
+      description: Return the webhooks registered for the account.
+    - id: GET /webhooks/list
+      title: List webhook events
+      read-only: true
+      description: Return the webhook events the account can subscribe to.
+    - id: POST /webhook
+      title: Create a webhook
+      read-only: false
+      description: Register a webhook address for a list of events.
+      input-schema:
+        type: object
+        properties:
+          endpoint:
+            type: string
+            description: Address that receives the events.
+          events:
+            type: array
+            items:
+              type: string
+        required:
+          - endpoint
+          - events
+  x-operations-source: https://flashy.app/docs/api
