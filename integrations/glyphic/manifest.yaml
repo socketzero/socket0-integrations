@@ -40,3 +40,301 @@ version:
       value: ${ref.api-key}
   docs: https://api.glyphic.ai/docs
   x-maturity: alpha
+  scopes:
+    - id: call-bots.write
+      title: Change call bots
+      description: Create, change and delete operations on call bots.
+      operations:
+        - POST /v1/call_bots
+    - id: call-tags.read
+      title: Read call tags
+      description: Read-only operations on call tags.
+      operations:
+        - GET /v1/call_tags/
+    - id: calls.read
+      title: Read calls
+      description: Read-only operations on calls.
+      operations:
+        - GET /v1/calls/
+        - GET /v1/calls/removed
+        - GET /v1/calls/{call_id}
+        - GET /v1/calls/{call_id}/media
+        - GET /v1/calls/{call_id}/snippets
+    - id: forecast-submissions.read
+      title: Read forecast submissions
+      description: Read-only operations on forecast submissions.
+      operations:
+        - GET /v1/forecasting/submissions/
+    - id: forecasting-config.read
+      title: Read forecasting config
+      description: Read-only operations on forecasting config.
+      operations:
+        - GET /v1/forecasting/config/
+    - id: ping.read
+      title: Read ping
+      description: Read-only operations on ping.
+      operations:
+        - GET /v1/test/ping
+    - id: playbooks.read
+      title: Read playbooks
+      description: Read-only operations on playbooks.
+      operations:
+        - GET /v1/playbooks/
+        - GET /v1/playbooks/{playbook_id}
+        - GET /v1/playbooks/{playbook_id}/versions
+        - GET /v1/playbooks/{playbook_id}/versions/{version_id}
+  operations:
+    - id: GET /v1/test/ping
+      title: Check your API key
+      read-only: true
+      description: Return pong when the API key in X-API-Key is valid.
+    - id: GET /v1/calls/
+      title: List calls
+      read-only: true
+      description: |
+        Retrieve list of calls for your organization.
+
+        Only public calls are returned (all private calls are excluded) - Results are sorted by start time in
+        descending order (newest first), or by last change in ascending order when updated_since is given -
+        crm_deal_id limits results to calls linked to that CRM deal
+      input-schema:
+        type: object
+        properties:
+          participant_email:
+            type: string
+            description: A participant's email to filter by (case insensitive). Only calls with this participant will be shown.
+          start_time_from:
+            type: string
+            description: Filter calls starting from this time (UTC ISO 8601)
+          start_time_to:
+            type: string
+            description: Filter calls starting up to this time (UTC ISO 8601)
+          title_filter:
+            type: string
+            description: Query to filter calls by call title.
+          tag_ids:
+            type: string
+            description: Filter calls by tag IDs. Only calls with at least one of the specified tags will be returned.
+          crm_deal_id:
+            type: string
+            description: CRM deal or opportunity ID. Only calls linked to this deal are returned. Surrounding whitespace is ignored.
+          updated_since:
+            type: string
+            description: |
+              Only calls changed at or after this time (UTC ISO 8601, millisecond precision). Results are then sorted by
+              last change, ascending. Timestamps come from the server that wrote the call; overlap your watermark by a few
+              minutes. A cursor is only valid with the same query parameters. Deleted calls and…
+          cursor:
+            type: string
+            description: Cursor for pagination
+          limit:
+            type: integer
+            description: Number of items per page
+          direction:
+            type: string
+            description: Pagination direction
+    - id: GET /v1/calls/removed
+      title: List removed calls
+      read-only: true
+      description: |
+        List calls that were deleted or made private, so they no longer appear in the call list.
+
+        Only calls that were public at some point are listed - A call made public again is no longer listed; this is
+        the current state, not an event history - Results are sorted by removal time in ascending order - Calls
+        removed before removal times were recorded never appear
+      input-schema:
+        type: object
+        properties:
+          since:
+            type: string
+            description: |
+              Calls removed at or after this time (UTC ISO 8601, millisecond precision). Timestamps come from the server
+              that removed the call; overlap your watermark by a few minutes. A cursor is only valid with the same since.
+          cursor:
+            type: string
+            description: Cursor for pagination
+          limit:
+            type: integer
+            description: Number of items per page
+          direction:
+            type: string
+            description: Pagination direction
+        required:
+          - since
+    - id: GET /v1/calls/{call_id}
+      title: Get a call
+      read-only: true
+      description: |
+        Retrieve a call by its ID.
+
+        media_url is a presigned URL that expires in 24 hours - group_insights=true merges insights that share a name
+        into one entry, with the same bulleted text Airspeed writes to CRM fields
+      input-schema:
+        type: object
+        properties:
+          call_id:
+            type: string
+          group_insights:
+            type: boolean
+            description: |
+              Return one insight per name, with all of its moments joined into a bulleted list in value. By default, each
+              moment is its own entry.
+        required:
+          - call_id
+    - id: GET /v1/calls/{call_id}/media
+      title: Get a call's media
+      read-only: true
+      description: |
+        Retrieve a call's media URL and type by its ID.
+
+        media_url is a presigned URL that expires in 24 hours
+      input-schema:
+        type: object
+        properties:
+          call_id:
+            type: string
+        required:
+          - call_id
+    - id: GET /v1/calls/{call_id}/snippets
+      title: List a call's snippets
+      read-only: true
+      description: |
+        Retrieve a call's snippets by its ID.
+
+        snippets are sorted by created_at_utc in descending order (newest first) - media_url is a presigned URL that
+        expires in 24 hours - transcript_turns are filtered to the snippet time range
+      input-schema:
+        type: object
+        properties:
+          call_id:
+            type: string
+        required:
+          - call_id
+    - id: POST /v1/call_bots
+      title: Send a bot to a meeting
+      read-only: false
+      description: |
+        Join a call by creating a bot that will join the specified meeting URL.
+
+        The bot will join the meeting and record it. Once the call is complete, it can be processed and retrieved
+        through other API endpoints.
+
+        Multiple bots cannot be created for the same meeting URL within 2 minutes.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v1/call_tags/
+      title: List call tags
+      read-only: true
+      description: |
+        Retrieve all call tags for your organization.
+
+        Tags are sorted by creation time (oldest first).
+    - id: GET /v1/playbooks/
+      title: List playbooks
+      read-only: true
+      description: |
+        Retrieve a paginated list of playbooks for your organization.
+
+        Results are sorted by playbook creation time in descending order (newest first). - updated_at reflects the
+        latest version's update timestamp, falling back to its creation time, and finally to the playbook's own
+        creation time when no version exists. (Because results are sorted by playbook creation time, this field is not
+        monotonic across pages.) - Soft-deleted playbooks are excluded.
+      input-schema:
+        type: object
+        properties:
+          cursor:
+            type: string
+            description: Cursor for pagination
+          limit:
+            type: integer
+            description: Number of items per page
+          direction:
+            type: string
+            description: Pagination direction
+    - id: GET /v1/playbooks/{playbook_id}
+      title: Get a playbook
+      read-only: true
+      description: Retrieve a playbook by its ID, including the latest version's content.
+      input-schema:
+        type: object
+        properties:
+          playbook_id:
+            type: string
+        required:
+          - playbook_id
+    - id: GET /v1/playbooks/{playbook_id}/versions
+      title: List playbook versions
+      read-only: true
+      description: |
+        List all versions for a playbook.
+
+        Results are sorted by created time in descending order (newest first).
+      input-schema:
+        type: object
+        properties:
+          playbook_id:
+            type: string
+        required:
+          - playbook_id
+    - id: GET /v1/playbooks/{playbook_id}/versions/{version_id}
+      title: Get a playbook version
+      read-only: true
+      description: Retrieve a specific version of a playbook by its ID.
+      input-schema:
+        type: object
+        properties:
+          playbook_id:
+            type: string
+          version_id:
+            type: string
+        required:
+          - playbook_id
+          - version_id
+    - id: GET /v1/forecasting/config/
+      title: Get forecasting config
+      read-only: true
+      description: Return public forecasting configuration for an API-key organization.
+    - id: GET /v1/forecasting/submissions/
+      title: List forecast submissions
+      read-only: true
+      description: |
+        List historic forecast submissions for the API key's organization.
+
+        Results include resubmissions and are ordered by submission time, newest first. Omit user_id to read the whole
+        organization. Embedded deal snapshots are included only when include_deals is true; deal_count always
+        describes the frozen snapshot size.
+      input-schema:
+        type: object
+        properties:
+          user_id:
+            type: string
+            description: Filter to submissions by one or more Airspeed user IDs.
+          period:
+            type: string
+            description: Filter to one exact period label from forecasting config.
+          board_id:
+            type: string
+            description: Filter to one forecast board ID from forecasting config.
+          submitted_after:
+            type: string
+            description: Include submissions posted at or after this UTC timestamp.
+          submitted_before:
+            type: string
+            description: Include submissions posted at or before this UTC timestamp.
+          include_deals:
+            type: boolean
+            description: Include each rep submission's frozen deal snapshot.
+          cursor:
+            type: string
+            description: Cursor for pagination
+          limit:
+            type: integer
+            description: Number of items per page
+          direction:
+            type: string
+            description: Pagination direction
+  x-operations-source: https://api.glyphic.ai/openapi.json

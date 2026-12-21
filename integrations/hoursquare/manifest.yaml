@@ -47,3 +47,178 @@ version:
   token-auth-method: client_secret_post
   docs: https://api.hoursquare.com/docs
   x-maturity: alpha
+  scopes:
+    - id: attendance.write
+      title: Change attendance
+      description: Create, change and delete operations on attendance.
+      operations:
+        - POST /api/public/v1/time-clock/events
+        - POST /api/public/v1/time-entries
+    - id: attendance.read
+      title: Read attendance
+      description: Read-only operations on attendance.
+      operations:
+        - GET /api/public/v1/time-entries
+    - id: employees.write
+      title: Change employees
+      description: Create, change and delete operations on employees.
+      operations:
+        - PUT /api/public/v1/employees/{id}/external-id
+    - id: employees.read
+      title: Read employees
+      description: Read-only operations on employees.
+      operations:
+        - GET /api/public/v1/employees
+    - id: me.read
+      title: Read me
+      description: Read-only operations on me.
+      operations:
+        - GET /api/public/v1/me
+    - id: oauth.write
+      title: Change oauth
+      description: Create, change and delete operations on oauth.
+      operations:
+        - POST /api/public/v1/oauth/token
+  operations:
+    - id: GET /api/public/v1/employees
+      title: List employees.
+      read-only: true
+      description: |
+        The company's employees (never deleted ones) with the fields an integrator needs to build its badge map: id,
+        external id, name, e-mail, employment status, department and position ids. Ordered by id; pass nextCursor back
+        as cursor while hasMore is true.
+
+        Requires scope employees.read (52).
+      input-schema:
+        type: object
+        properties:
+          cursor:
+            type: string
+            description: The nextCursor of the previous page.
+          limit:
+            type: integer
+            description: Page size, 1 to 100. Default 25.
+          status:
+            type: string
+            description: 'Only employees with this employment status: active, inactive, on_leave, suspended, terminated.'
+    - id: PUT /api/public/v1/employees/{id}/external-id
+      title: Set an employee's external id.
+      read-only: false
+      description: |
+        Sets (or, with a null / blank value, clears) the badge / HRIS id this employee is matched by in
+        employee.externalId. At most 64 characters, compared exactly as sent (case-sensitive), unique inside your
+        company: a value another employee already carries returns 409 already_exists naming them. X-HourSquare-Dry-
+        Run: true checks the value without writing.
+
+        Requires scope attendance.record (86).
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The employee's HourSquare id.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: GET /api/public/v1/me
+      title: Describe the current token.
+      read-only: true
+      description: |
+        Works with any valid token, key or person: which kind of principal it is, its id (and the key's hsq_ public
+        id), the company it belongs to, the scopes it may use, when it expires, and the quota it is charged against
+        (requestsPerMinute, per pod — so "approximately"). No scope required.
+    - id: POST /api/public/v1/time-clock/events
+      title: Record a clock event.
+      read-only: false
+      description: |
+        Records a clock_in, clock_out or toggle punch for one employee of your company, identified by employee.id
+        and/or employee.externalId.
+
+        occurredAt is RFC 3339 **with an offset** (2026-09-14T08:59:12+04:00), at most 5 minutes in the future (clock
+        skew) and 30 days in the past. It is converted into the employee's workplace time zone (else the company's);
+        when neither is configured the wall-clock you sent is kept. The response echoes which (timeZone: an IANA id or
+        offset) and the server-resolved occurredAt. * clock_in opens a session; clock_out completes the open session
+        of that day (or the previous day's still-open one — an overnight shift stays one entry on the day it started,
+        endsNextDay: true) and submits it for approval; toggle picks whichever applies and is the recommended type for
+        dumb clocks. * Sessions of 24 hours or more are refused (session_too_long); record such shifts with POST
+        /time-entries. * Send an Idempotency-Key to make retries safe. Without it, the same employee, type and caller
+        within 60 seconds of an existing entry returns that entry with 200 instead of creating a duplicate. *
+        X-HourSquare-Dry-Run: true runs every check and resolution, writes nothing and returns the would-be result
+        with dryRun: true and status 200.
+
+        Requires scope attendance.record (86).
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /api/public/v1/time-entries
+      title: List an employee's time entries.
+      read-only: true
+      description: |
+        Exactly one of employeeId / externalId selects the employee. from and to are inclusive work dates (YYYY-MM-DD)
+        spanning at most 92 days; by default the last 30 days. Ordered by work date, then id; pass nextCursor back as
+        cursor while hasMore is true.
+
+        Requires scope attendance.read (47).
+      input-schema:
+        type: object
+        properties:
+          employeeId:
+            type: string
+            description: The employee's HourSquare id (send this or externalId).
+          externalId:
+            type: string
+            description: The employee's external id (send this or employeeId).
+          from:
+            type: string
+            description: 'First work date, inclusive. Default: to minus 30 days.'
+          to:
+            type: string
+            description: 'Last work date, inclusive. Default: today.'
+          cursor:
+            type: string
+            description: The nextCursor of the previous page.
+          limit:
+            type: integer
+            description: Page size, 1 to 100. Default 25.
+    - id: POST /api/public/v1/time-entries
+      title: Record a completed shift.
+      read-only: false
+      description: |
+        Records a shift that is already over — including an overnight one — as one time entry on the day it started,
+        and submits it for approval exactly like a shift logged in HourSquare.
+
+        clockIn and clockOut are RFC 3339 **with an offset**; clockOut must be after clockIn and less than 24 hours
+        later; clockIn at most 30 days in the past, clockOut at most 5 minutes in the future. * The same time-zone
+        rule as clock events applies (workplace zone, else company zone, else the wall-clock you sent); timeZone in
+        the response says which. * breakMinutes is recorded as one unpaid break in the middle of the shift. Not
+        allowed on an overnight shift. * Idempotency-Key makes retries safe; X-HourSquare-Dry-Run: true validates
+        without writing.
+
+        Requires scope attendance.record (86).
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /api/public/v1/oauth/token
+      title: Exchange an API key for an access token.
+      read-only: false
+      description: |
+        OAuth 2.0 client credentials (RFC 6749 §4.4). Send grant_type=client_credentials as application/x-www-form-
+        urlencoded and the key either as the client_secret field or as the HTTP Basic password (Authorization: Basic
+        base64(hsq_xxxxxxxx: )). The token lives 15 minutes (expires_in, seconds): cache it and request a new one when
+        it elapses or on a 401. This endpoint is served by the identity service under the same host; it allows 60
+        requests per minute per key. Every response is Cache-Control: no-store.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+  x-operations-source: https://api.hoursquare.com/api/public/v1/openapi.json
