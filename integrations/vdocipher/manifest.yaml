@@ -1,0 +1,354 @@
+vendor:
+  name: vdocipher
+  description: 'VdoCipher. Category: video.'
+
+provider:
+  name: vdocipher
+  auth-type: api-key
+  description: |
+    The VdoCipher server API for managing protected videos, playback OTPs, tags and webhooks, authenticated with
+    an API secret key. Alpha: written from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://dev.vdocipher.com/api
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API secret key
+        description: The API secret key from your VdoCipher dashboard. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: authorization
+      value: Apisecret ${ref.api-key}
+  docs: https://www.vdocipher.com/docs/server/
+  x-categories:
+    - video
+  x-maturity: alpha
+  scopes:
+    - id: advanced.write
+      title: Change advanced
+      description: Create, change and delete operations on advanced.
+      operations:
+        - POST /videos/{videoId}/params
+        - POST /videos/{videoId}/files
+        - DELETE /videos/{videoId}/files/{fileId}
+        - POST /hooks/
+        - DELETE /hooks/
+    - id: advanced.read
+      title: Read advanced
+      description: Read-only operations on advanced.
+      operations:
+        - GET /videos/{videoId}/params
+        - GET /videos/{videoId}/files
+        - GET /videos/{videoId}/files/{fileId}
+        - GET /hooks/
+    - id: video.write
+      title: Change video
+      description: Create, change and delete operations on video.
+      operations:
+        - PUT /videos
+        - DELETE /videos
+        - PUT /videos/importUrl
+        - POST /videos/{videoId}
+        - PUT /videos/{videoId}
+        - POST /videos/{videoId}/otp
+        - POST /videos/tags/
+        - PUT /videos/tags/
+        - PUT /videos/{videoId}/chapters
+    - id: video.read
+      title: Read video
+      description: Read-only operations on video.
+      operations:
+        - GET /videos
+        - GET /videos/{videoId}
+        - GET /videos/tags/
+        - GET /videos/{videoId}/chapters
+  operations:
+    - id: GET /videos
+      title: Search and list videos
+      read-only: true
+      description: Search and list videos
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: number
+          limit:
+            type: number
+          tags:
+            type: string
+            description: comma separated tags
+    - id: PUT /videos
+      title: Obtain policy file for uploading new video
+      read-only: false
+      description: |
+        This API call replaces the Step 1 as described here After this, use the step 2 provided in the above link to
+        make the actual upload to uploadLink.
+
+        A new video record is created the moment this call is made. This new video will have a status of 'PRE-Upload'
+        with length 0. When the system detects that the video upload is complete, it changes the status to Queued. It
+        can take a few minutes to update the video state.
+      input-schema:
+        type: object
+        properties:
+          title:
+            type: string
+    - id: DELETE /videos
+      title: Delete a video and all its files
+      read-only: false
+      description: Delete a video and all its files
+      input-schema:
+        type: object
+        properties:
+          videos:
+            type: array
+            items:
+              type: string
+            description: Array of video ids Maximum 50
+        required:
+          - videos
+    - id: PUT /videos/importUrl
+      title: Adds video by URL
+      read-only: false
+      description: Adds video by URL
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /videos/{videoId}
+      title: Get detailed information about a video
+      read-only: true
+      description: Get detailed information about a video
+      input-schema:
+        type: object
+        properties:
+          videoId:
+            type: string
+        required:
+          - videoId
+    - id: POST /videos/{videoId}
+      title: Update video related information
+      read-only: false
+      description: Update video related information
+      input-schema:
+        type: object
+        properties:
+          videoId:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - videoId
+    - id: PUT /videos/{videoId}
+      title: Obtain policy file for uploading new version of video
+      read-only: false
+      description: Obtain policy file for uploading new version of video
+      input-schema:
+        type: object
+        properties:
+          videoId:
+            type: string
+        required:
+          - videoId
+    - id: POST /videos/{videoId}/otp
+      title: retrieves the otp for video
+      read-only: false
+      description: retrieves the otp for video
+      input-schema:
+        type: object
+        properties:
+          videoId:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - videoId
+    - id: GET /videos/{videoId}/params
+      title: retrieves specific parameter value for video
+      read-only: true
+      description: retrieves specific parameter value for video
+      input-schema:
+        type: object
+        properties:
+          videoId:
+            type: string
+          keys:
+            type: string
+            description: CSV value of keys
+        required:
+          - videoId
+          - keys
+    - id: POST /videos/{videoId}/params
+      title: updates specific parameters of videos
+      read-only: false
+      description: updates specific parameters of videos
+      input-schema:
+        type: object
+        properties:
+          videoId:
+            type: string
+          keys:
+            type: string
+            description: CSV value of keys
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - videoId
+          - keys
+    - id: GET /videos/{videoId}/files
+      title: Get list of files and their properties
+      read-only: true
+      description: Get list of files and their properties
+      input-schema:
+        type: object
+        properties:
+          videoId:
+            type: string
+        required:
+          - videoId
+    - id: POST /videos/{videoId}/files
+      title: Upload new file poster or subtitle
+      read-only: false
+      description: Upload new file poster or subtitle
+      input-schema:
+        type: object
+        properties:
+          videoId:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - videoId
+    - id: GET /videos/{videoId}/files/{fileId}
+      title: Download a file
+      read-only: true
+      description: Download a file
+      input-schema:
+        type: object
+        properties:
+          videoId:
+            type: string
+          fileId:
+            type: number
+        required:
+          - videoId
+          - fileId
+    - id: DELETE /videos/{videoId}/files/{fileId}
+      title: Delete a file
+      read-only: false
+      description: Delete a file
+      input-schema:
+        type: object
+        properties:
+          videoId:
+            type: string
+          fileId:
+            type: string
+        required:
+          - videoId
+          - fileId
+    - id: GET /videos/tags/
+      title: Get list of tags for this user account, useful for auto-completion, filters etc.
+      read-only: true
+      description: Get list of tags for this user account, useful for auto-completion, filters etc.
+      input-schema:
+        type: object
+        properties:
+          q:
+            type: string
+          page:
+            type: number
+            description: page size will always be 10
+    - id: POST /videos/tags/
+      title: Bulk add tags to a group of videos
+      read-only: false
+      description: Append tags to these videos
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: PUT /videos/tags/
+      title: Sets tags for a single video, delete previous tag records
+      read-only: false
+      description: Sets tags for a single video, delete previous tag records
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /videos/{videoId}/chapters
+      title: Fetch chapters of a video
+      read-only: true
+      description: Fetch chapters of a video
+      input-schema:
+        type: object
+        properties:
+          videoId:
+            type: string
+        required:
+          - videoId
+    - id: PUT /videos/{videoId}/chapters
+      title: Update chapters of a video
+      read-only: false
+      description: |
+        Chapter title can not be empty and there must be at-least two chapters in a video or none. None can be be set
+        by passing an empty array '' for chapters. The start time of each chapter must be unique and each chapter must
+        be at-least 10 second long.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /hooks/
+      title: get all web hooks
+      read-only: true
+      description: get all web hooks
+    - id: POST /hooks/
+      title: create new web hook
+      read-only: false
+      description: create new web hook
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: DELETE /hooks/
+      title: delete exisiting hook
+      read-only: false
+      description: delete exisiting hook
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+  x-operations-source: https://www.vdocipher.com/docs/swagger/swagger.json
