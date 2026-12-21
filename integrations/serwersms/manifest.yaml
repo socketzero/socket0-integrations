@@ -1,0 +1,354 @@
+vendor:
+  name: serwersms
+  description: 'SerwerSMS. Category: communication.'
+
+provider:
+  name: serwersms
+  auth-type: api-key
+  description: |
+    The SerwerSMS HTTPS API v2, authenticated with an API token sent as a Bearer header.
+    Alpha: written from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-token
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api2.serwersms.pl
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-token:
+        type: string
+        title: API token
+        description: HTTPS API token from the SerwerSMS customer panel. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: authorization
+      value: Bearer ${ref.api-token}
+  docs: https://dev.serwersms.pl/https-api-v2/
+  x-categories:
+    - communication
+  x-maturity: alpha
+  scopes:
+    - id: messages.write
+      title: Change messages
+      description: Operations on messages. The vendor sends every call as POST, including reads.
+      operations:
+        - POST /messages/send_sms
+        - POST /messages/reports
+        - POST /messages/received
+    - id: account.write
+      title: Change account
+      description: Operations on account. The vendor sends every call as POST, including reads.
+      operations:
+        - POST /account/limits
+    - id: groups.write
+      title: Change contact groups
+      description: Operations on contact groups. The vendor sends every call as POST, including reads.
+      operations:
+        - POST /groups/index
+        - POST /groups/add
+        - POST /groups/edit
+        - POST /groups/delete
+        - POST /groups/check
+    - id: contacts.write
+      title: Change contacts
+      description: Operations on contacts. The vendor sends every call as POST, including reads.
+      operations:
+        - POST /contacts/index
+        - POST /contacts/add
+        - POST /contacts/edit
+        - POST /contacts/delete
+  operations:
+    - id: POST /messages/send_sms
+      title: Send SMS messages
+      read-only: false
+      description: Send one text to one or more phone numbers, or to contact groups. Set test to true to validate without sending.
+      input-schema:
+        type: object
+        properties:
+          phone:
+            description: One number or a list, in international format such as `+48500600700`.
+            oneOf:
+              - type: string
+              - type: array
+                items:
+                  type: string
+          text:
+            type: string
+            description: Message text.
+          sender:
+            type: string
+            description: Approved sender name or number.
+          test:
+            type: boolean
+          flash:
+            type: boolean
+          utf:
+            type: boolean
+          details:
+            type: boolean
+          date:
+            type: string
+            description: Scheduled send time, ISO format.
+          unique_id:
+            type: string
+            description: Your own message id, 3 to 50 characters.
+          group_id:
+            type: string
+            description: Panel group id.
+          contact_id:
+            type: string
+            description: Panel contact id.
+          validity:
+            type: integer
+            description: Delivery window in minutes.
+          dlr_url:
+            type: string
+            description: Address that receives delivery reports.
+        required:
+          - phone
+          - text
+    - id: POST /messages/reports
+      title: Get delivery reports
+      read-only: false
+      description: Look up delivery reports of sent messages by number, id, status or date range.
+      input-schema:
+        type: object
+        properties:
+          phone:
+            description: One number or a list, in international format such as `+48500600700`.
+            oneOf:
+              - type: string
+              - type: array
+                items:
+                  type: string
+          date_from:
+            type: string
+            description: Start of range, ISO format.
+          date_to:
+            type: string
+            description: End of range, ISO format.
+          id:
+            type: string
+            description: Message id.
+          unique_id:
+            type: string
+            description: Your own message id.
+          status:
+            type: string
+            description: delivered, undelivered, pending, sent, unsent, in_progress or saved.
+          show_contact:
+            type: boolean
+    - id: POST /messages/received
+      title: Get incoming messages
+      read-only: false
+      description: Fetch messages received by the account. Set read to true to mark them as read so they are not returned again.
+      input-schema:
+        type: object
+        properties:
+          phone:
+            description: One number or a list, in international format such as `+48500600700`.
+            oneOf:
+              - type: string
+              - type: array
+                items:
+                  type: string
+          date_from:
+            type: string
+            description: Start of range, ISO format.
+          date_to:
+            type: string
+            description: End of range, ISO format.
+          type:
+            type: string
+            description: eco, 2way, nd, ndi, pre or mms.
+          ndi:
+            type: string
+            description: Receiving number to filter by.
+          read:
+            type: boolean
+          show_contact:
+            type: boolean
+    - id: POST /account/limits
+      title: Check account balance
+      read-only: false
+      description: Get the remaining limits of the account.
+      input-schema:
+        type: object
+        properties:
+          show_type:
+            type: boolean
+    - id: POST /groups/index
+      title: List contact groups
+      read-only: false
+      description: List contact groups, optionally filtered or sorted.
+      input-schema:
+        type: object
+        properties:
+          search:
+            type: string
+          sort:
+            type: string
+          order:
+            type: string
+    - id: POST /groups/add
+      title: Add a contact group
+      read-only: false
+      description: Create a contact group.
+      input-schema:
+        type: object
+        properties:
+          name:
+            type: string
+            description: Group name, up to 100 characters.
+        required:
+          - name
+    - id: POST /groups/edit
+      title: Rename a contact group
+      read-only: false
+      description: Change the name of a contact group.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+          name:
+            type: string
+            description: Group name, up to 100 characters.
+        required:
+          - id
+          - name
+    - id: POST /groups/delete
+      title: Delete a contact group
+      read-only: false
+      description: Delete a group. Its contacts stay unless delete_contacts is true.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+          delete_contacts:
+            type: boolean
+        required:
+          - id
+    - id: POST /groups/check
+      title: Check groups of a number
+      read-only: false
+      description: Find the groups that hold a phone number.
+      input-schema:
+        type: object
+        properties:
+          phone:
+            type: string
+            description: Phone number.
+        required:
+          - phone
+    - id: POST /contacts/index
+      title: List contacts
+      read-only: false
+      description: List contacts, optionally filtered by search text or group.
+      input-schema:
+        type: object
+        properties:
+          search:
+            type: string
+          group_id:
+            type: string
+            description: Group id, or none.
+          sort:
+            type: string
+          order:
+            type: string
+    - id: POST /contacts/add
+      title: Add a contact
+      read-only: false
+      description: Create a contact in one or more groups.
+      input-schema:
+        type: object
+        properties:
+          group_id:
+            type: string
+            description: Group id.
+          phone:
+            type: string
+            description: Phone number.
+          email:
+            type: string
+          first_name:
+            type: string
+          last_name:
+            type: string
+          company:
+            type: string
+          tax_id:
+            type: string
+          address:
+            type: string
+          city:
+            type: string
+          description:
+            type: string
+        required:
+          - group_id
+          - phone
+    - id: POST /contacts/edit
+      title: Edit a contact
+      read-only: false
+      description: Change a contact.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+          group_id:
+            type: string
+            description: Group id.
+          phone:
+            type: string
+            description: Phone number.
+          email:
+            type: string
+          first_name:
+            type: string
+          last_name:
+            type: string
+          company:
+            type: string
+          tax_id:
+            type: string
+          address:
+            type: string
+          city:
+            type: string
+          description:
+            type: string
+        required:
+          - id
+          - group_id
+          - phone
+    - id: POST /contacts/delete
+      title: Delete a contact
+      read-only: false
+      description: Delete a contact.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+  x-operations-source: https://dev.serwersms.pl/https-api-v2/

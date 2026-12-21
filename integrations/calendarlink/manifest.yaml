@@ -1,0 +1,329 @@
+vendor:
+  name: calendarlink
+  description: 'CalendarLink. Add-to-calendar and RSVP event pages. Category: productivity.'
+
+provider:
+  name: calendarlink
+  auth-type: api-key
+  description: |
+    The CalendarLink API, authenticated with an API token sent as a Bearer token. Alpha: written from the vendor's
+    public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://my.calendarlink.com/api/v1
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API token
+        description: API token created in your CalendarLink account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: Authorization
+      value: Bearer ${ref.api-key}
+  docs: https://docs.calendarlink.com/en/articles/11665959-api-documentation
+  x-categories:
+    - productivity
+  x-maturity: alpha
+  scopes:
+    - id: appearance.read
+      title: Read appearance
+      description: Read-only operations on appearance.
+      operations:
+        - GET /{organisation}/appearance
+    - id: collection.write
+      title: Change collection
+      description: Create, change and delete operations on collection.
+      operations:
+        - POST /{organisation}/collection
+        - PUT /{organisation}/collection/{collection}
+    - id: collection.read
+      title: Read collection
+      description: Read-only operations on collection.
+      operations:
+        - GET /{organisation}/collection
+    - id: contact.read
+      title: Read contact
+      description: Read-only operations on contact.
+      operations:
+        - GET /{organisation}/contact
+        - GET /{organisation}/contact/{contact}
+    - id: event.write
+      title: Change event
+      description: Create, change and delete operations on event.
+      operations:
+        - POST /{organisation}/event
+    - id: event.read
+      title: Read event
+      description: Read-only operations on event.
+      operations:
+        - GET /{organisation}/event/past
+        - GET /{organisation}/event
+        - GET /{organisation}/event/{event}
+    - id: event-registration.read
+      title: Read event registration
+      description: Read-only operations on event registration.
+      operations:
+        - GET /{organisation}/event/{event}/registration
+    - id: team-member.write
+      title: Change team member
+      description: Create, change and delete operations on team member.
+      operations:
+        - DELETE /teams/{team}/members/{user}
+    - id: team-member.read
+      title: Read team member
+      description: Read-only operations on team member.
+      operations:
+        - GET /teams/{team}/members
+    - id: user.read
+      title: Read user
+      description: Read-only operations on user.
+      operations:
+        - GET /user
+  operations:
+    - id: GET /user
+      title: Get the current user and organizations
+      read-only: true
+      description: |
+        Returns the user that owns the API token and the organizations they belong to. Call this first: use
+        organizations.id as the organisation path parameter of all other endpoints.
+    - id: GET /{organisation}/appearance
+      title: List designs
+      read-only: true
+      description: |
+        Returns all designs (appearances) of the organization. Use an id as appearance_id when you create or update a
+        collection. Not paginated.
+      input-schema:
+        type: object
+        properties:
+          organisation:
+            type: string
+            description: Organization ID (UUID). Get it from GET /user → organizations.id.
+        required:
+          - organisation
+    - id: GET /{organisation}/collection
+      title: List collections
+      read-only: true
+      description: |
+        Returns all collections of the organization with their event and subscriber counts. Use an id as collection_id
+        when you create an event. Not paginated.
+      input-schema:
+        type: object
+        properties:
+          organisation:
+            type: string
+            description: Organization ID (UUID). Get it from GET /user → organizations.id.
+        required:
+          - organisation
+    - id: POST /{organisation}/collection
+      title: Create a collection
+      read-only: false
+      description: |
+        Creates a collection with a public page that lists its events, and returns it including its public_url.
+        Requires a token with the event:all permission.
+      input-schema:
+        type: object
+        properties:
+          organisation:
+            type: string
+            description: Organization ID (UUID). Get it from GET /user → organizations.id.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - organisation
+    - id: PUT /{organisation}/collection/{collection}
+      title: Update a collection
+      read-only: false
+      description: |
+        Updates the settings of a collection. name and appearance_id are always required; omitted settings keep their
+        current value. Requires a token with the event:all permission.
+      input-schema:
+        type: object
+        properties:
+          organisation:
+            type: string
+            description: Organization ID (UUID). Get it from GET /user → organizations.id.
+          collection:
+            type: string
+            description: Collection ID (UUID), the code after /collections/ in the dashboard URL. Also returned by listCollections.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - organisation
+          - collection
+    - id: GET /{organisation}/event/past
+      title: List past events
+      read-only: true
+      description: |
+        Returns the events of the organization that started in the past, including occurrences of recurring events. 15
+        per page, sorted by start descending (most recent first).
+      input-schema:
+        type: object
+        properties:
+          organisation:
+            type: string
+            description: Organization ID (UUID). Get it from GET /user → organizations.id.
+          page:
+            type: integer
+            description: Page number, starting at 1. Keep requesting the next page while links.next is not null.
+        required:
+          - organisation
+    - id: GET /{organisation}/event
+      title: List upcoming events
+      read-only: true
+      description: |
+        Returns the events of the organization that start now or later, including occurrences of recurring events. 15
+        per page, sorted by start ascending. Use listPastEvents for events that already started.
+      input-schema:
+        type: object
+        properties:
+          organisation:
+            type: string
+            description: Organization ID (UUID). Get it from GET /user → organizations.id.
+          page:
+            type: integer
+            description: Page number, starting at 1. Keep requesting the next page while links.next is not null.
+        required:
+          - organisation
+    - id: POST /{organisation}/event
+      title: Create an event
+      read-only: false
+      description: |
+        Creates a published event in a collection and returns it. The returned url ( is the public add-to-calendar and
+        RSVP page: share that link with attendees. start, end and rsvp.deadline are local times in timezone, formatted
+        as date_format (default Y-m-d H:i:s). Requires a token with the event:all permission.
+      input-schema:
+        type: object
+        properties:
+          organisation:
+            type: string
+            description: Organization ID (UUID). Get it from GET /user → organizations.id.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - organisation
+    - id: GET /{organisation}/event/{event}
+      title: Get an event
+      read-only: true
+      description: Returns one event, including its public url, RSVP status and RSVP counts.
+      input-schema:
+        type: object
+        properties:
+          organisation:
+            type: string
+            description: Organization ID (UUID). Get it from GET /user → organizations.id.
+          event:
+            type: string
+            description: |
+              Event ID (UUID), as returned in id by createEvent, listUpcomingEvents or listPastEvents. The short code in the
+              public event URL is not accepted.
+        required:
+          - organisation
+          - event
+    - id: GET /{organisation}/event/{event}/registration
+      title: List RSVPs of an event
+      read-only: true
+      description: |
+        Returns the RSVPs of an event with each answer and any custom form answers. 15 per page. Only works for events
+        with RSVP enabled.
+      input-schema:
+        type: object
+        properties:
+          organisation:
+            type: string
+            description: Organization ID (UUID). Get it from GET /user → organizations.id.
+          event:
+            type: string
+            description: |
+              Event ID (UUID), as returned in id by createEvent, listUpcomingEvents or listPastEvents. The short code in the
+              public event URL is not accepted.
+          page:
+            type: integer
+            description: Page number, starting at 1. Keep requesting the next page while links.next is not null.
+        required:
+          - organisation
+          - event
+    - id: GET /{organisation}/contact
+      title: List contacts
+      read-only: true
+      description: Returns the contacts of the organization with their activity counts. 15 per page.
+      input-schema:
+        type: object
+        properties:
+          organisation:
+            type: string
+            description: Organization ID (UUID). Get it from GET /user → organizations.id.
+          page:
+            type: integer
+            description: Page number, starting at 1. Keep requesting the next page while links.next is not null.
+        required:
+          - organisation
+    - id: GET /{organisation}/contact/{contact}
+      title: Get a contact
+      read-only: true
+      description: Returns one contact with their activity counts.
+      input-schema:
+        type: object
+        properties:
+          organisation:
+            type: string
+            description: Organization ID (UUID). Get it from GET /user → organizations.id.
+          contact:
+            type: string
+            description: Contact ID (UUID), as returned by listContacts.
+        required:
+          - organisation
+          - contact
+    - id: GET /teams/{team}/members
+      title: List organization members
+      read-only: true
+      description: |
+        Returns the owner and all members of the organization. Only the organization owner may call this. Not
+        paginated.
+      input-schema:
+        type: object
+        properties:
+          team:
+            type: string
+            description: Organization ID (UUID). Get it from GET /user → organizations.id.
+        required:
+          - team
+    - id: DELETE /teams/{team}/members/{user}
+      title: Remove an organization member
+      read-only: false
+      description: |
+        Removes the user from the organization. Only the owner may remove other members; any member may remove
+        themselves. The owner cannot be removed (422). The removed user loses access on their next web or API request.
+      input-schema:
+        type: object
+        properties:
+          team:
+            type: string
+            description: Organization ID (UUID). Get it from GET /user → organizations.id.
+          user:
+            type: string
+            description: User ID (UUID) of the member, as returned in id by listTeamMembers.
+        required:
+          - team
+          - user
+  x-operations-source: https://my.calendarlink.com/openapi.json

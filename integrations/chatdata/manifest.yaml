@@ -1,0 +1,1079 @@
+provider:
+  auth-type: api-key
+  description: |
+    The Chat Data API, authenticated with an API key sent as a bearer token. Alpha: written from the vendor's
+    public docs, not yet checked against the live API.
+  name: chatdata
+
+vendor:
+  description: 'Chat Data. Category: support.'
+  name: chatdata
+
+version:
+  config-schema:
+    additionalProperties: false
+    properties:
+      api-key:
+        description: API key from your Chat Data account settings. Sealed and sent only by the edge.
+        title: API key
+        type: string
+        x-order: 1
+        x-scope: edge
+        x-sealed: true
+        x-source: user
+      base-url:
+        const: https://api.chat-data.com/api/v2
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        title: API base URL
+        type: string
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+    required:
+      - base-url
+      - api-key
+    type: object
+  docs: https://www.chat-data.com/api-reference
+  filters:
+    - in: header
+      name: authorization
+      type: set
+      value: Bearer ${ref.api-key}
+  operations:
+    - description: |
+        Create a chatbot using one of our medical chat models, your own uploaded data, or a custom model. model is
+        required; a request without a valid model is rejected with a 400.
+
+        Available models: - custom-data-upload: For training with your own data using OpenAI GPT models including GPT
+        5.6 Sol, GPT 5.6 Terra, and GPT 5.6 Luna; Anthropic Claude models including Claude Opus 5 and Claude Sonnet 5;
+        Google Gemini models including Gemini 3.7 Flash and Gemini 3.5 Flash Lite; plus earlier supported models. -
+        medical-chat-human: For human medical questions - medical-chat-vet: For veterinary medical questions - custom-
+        model: For using a custom model
+
+        For the custom-data-upload model, you can provide training data using sourceText, urlsToScrape, products or
+        qAndAs. Other models do not use these fields, but urlsToScrape must still contain valid URLs and products must
+        still be an array.
+
+        For the custom-model model, customBackend is required and bearer is optional. Chat Data sends a test request
+        to the backend first and creates the chatbot only if the backend answers as expected.
+
+        You can poll the status of the training with GET /chatbot/status/chatbotId at an interval of 10 seconds.
+        Training generally takes 1-2 minutes, depending on the length of the provided text or websites.
+
+        Note: The training data is subject to character limits based on your plan.
+
+        This operation requires a workspace API key; chatbot-scoped keys get a 403.
+
+        Minimum API key access level:** Full.
+      id: POST /create-chatbot
+      input-schema:
+        properties:
+          body:
+            description: The JSON request body.
+            type: object
+        type: object
+      read-only: false
+      title: Create and train a chatbot
+    - description: |
+        The Chatbot Retrain API enables you to retrain an existing chatbot. This API is applicable for chatbots with
+        the custom-data-upload model. It allows you to update the chatbot's knowledge base with new information or
+        remove existing data.
+
+        You can provide new training data through various methods: - Text data via sourceText - URLs to scrape via
+        urlsToScrape - Product information via products - Q&A pairs via qAndAs - Document text via files
+
+        You can also remove specific knowledge chunks using the deletes array.
+
+        Note: The amount of new data you can add is subject to character limits based on your plan.
+
+        Minimum API key access level:** Train.
+      id: POST /retrain-chatbot
+      input-schema:
+        properties:
+          body:
+            description: The JSON request body.
+            type: object
+        type: object
+      read-only: false
+      title: Retrain an existing chatbot
+    - description: |
+        Get the current training progress of the chatbot.
+
+        Minimum API key access level:** Read.
+      id: GET /chatbot/status/{chatbotId}
+      input-schema:
+        properties:
+          chatbotId:
+            description: The unique identifier allocated to the chatbot.
+            type: string
+        required:
+          - chatbotId
+        type: object
+      read-only: true
+      title: Get chatbot training status
+    - description: |
+        This API enables the deletion of a chatbot by specifying its ID. It removes the chatbot along with its
+        associated data from the system, including training data, user monitoring data, conversations, leads
+        information, etc. Exercise caution when using this deletion action, as all deleted sources are unrecoverable.
+
+        Minimum API key access level:** Admin.
+      id: DELETE /delete-chatbot/{chatbotId}
+      input-schema:
+        properties:
+          chatbotId:
+            description: The unique identifier allocated to the chatbot.
+            type: string
+        required:
+          - chatbotId
+        type: object
+      read-only: false
+      title: Delete a chatbot
+    - description: |
+        Returns the chatbots the API key can reach, with related information: every chatbot in the workspace for a
+        workspace key, or only its own chatbot for a chatbot-scoped key.
+
+        Minimum API key access level:** Read.
+      id: GET /get-chatbots
+      read-only: true
+      title: Get all chatbots
+    - description: |
+        Returns the related information about a single chatbot. The returned chatbot schema is the same as in the
+        /get-chatbots endpoint.
+
+        Minimum API key access level:** Read.
+      id: GET /get-chatbot/{chatbotId}
+      input-schema:
+        properties:
+          chatbotId:
+            description: The unique identifier allocated to the chatbot.
+            type: string
+        required:
+          - chatbotId
+        type: object
+      read-only: true
+      title: Get a chatbot
+    - description: |
+        This API endpoint allows you to edit your chatbot. Only the fields you send are changed; fields set to null
+        are ignored.
+
+        Minimum API key access level:** Full.
+      id: POST /update-chatbot-settings
+      input-schema:
+        properties:
+          body:
+            description: The JSON request body.
+            type: object
+        type: object
+      read-only: false
+      title: Update chatbot settings
+    - description: |
+        This API endpoint allows you to update white label settings for your chatbot. Only the fields you send are
+        changed.
+
+        showPowerby, powerbyText, company and companyUrl require your plan to include Remove Brand or Remove Label.
+        embeddingDomain and fromEmail require Remove Brand. Sending a field your plan does not include returns a 403.
+
+        Minimum API key access level:** Full.
+      id: POST /update-white-label
+      input-schema:
+        properties:
+          body:
+            description: The JSON request body.
+            type: object
+        type: object
+      read-only: false
+      title: Update white-label settings
+    - description: |
+        This API endpoint allows you to configure analytics sharing settings for your chatbot. The response always
+        contains the link of the public analytics dashboard. Setting public requires a plan that includes sharing
+        analytics. Only the fields you send are changed.
+
+        Minimum API key access level:** Full.
+      id: POST /update-metrics-share
+      input-schema:
+        properties:
+          body:
+            description: The JSON request body.
+            type: object
+        type: object
+      read-only: false
+      title: Update analytics sharing
+    - description: |
+        Add a webhook endpoint that receives real-time events from the chatbot: chat, live-chat-escalation, lead-
+        submission, user-online, user-offline or phone-call-summary. Your plan must include webhooks. A chatbot can
+        have up to 5 webhook endpoints; adding an event to an existing url subscribes that endpoint to one more event.
+
+        The Webhooks page documents every event's body and how to verify deliveries. A chat event triggered by a /chat
+        request with skipCache: true carries regenerate: true (the field is absent otherwise). A live-chat-escalation
+        matches its chat event by conversation_id; a lead-submission has no conversation_id, so pass its lead.uuid as
+        leadId to Get conversations.
+
+        Minimum API key access level:** Full.
+      id: POST /add-webhook
+      input-schema:
+        properties:
+          body:
+            description: The JSON request body.
+            type: object
+        type: object
+      read-only: false
+      title: Add a webhook
+    - description: |
+        Delete the webhook registered with the given URL, together with all of its event subscriptions. The response
+        lists the chatbot's remaining webhooks. If no webhook matches url, nothing is deleted and the response is
+        still 200 with the unchanged list.
+
+        Minimum API key access level:** Full.
+      id: POST /delete-webhook
+      input-schema:
+        properties:
+          body:
+            description: The JSON request body.
+            type: object
+        type: object
+      read-only: false
+      title: Delete a webhook
+    - description: |
+        This API endpoint allows you to update the profile picture of your chatbot. The image is resized to 100×100
+        pixels.
+
+        Minimum API key access level:** Full.
+      id: POST /upload-chatbot-profile-picture/{chatbotId}
+      input-schema:
+        properties:
+          body:
+            description: The JSON request body.
+            type: object
+          chatbotId:
+            description: The unique identifier allocated to the chatbot.
+            type: string
+        required:
+          - chatbotId
+        type: object
+      read-only: false
+      title: Upload a profile picture
+    - description: |
+        Delete the chatbot's profile picture.
+
+        Minimum API key access level:** Full.
+      id: DELETE /delete-chatbot-profile-picture/{chatbotId}
+      input-schema:
+        properties:
+          chatbotId:
+            description: The unique identifier allocated to the chatbot.
+            type: string
+        required:
+          - chatbotId
+        type: object
+      read-only: false
+      title: Delete the profile picture
+    - description: |
+        This API endpoint allows you to update the chat icon of your chatbot. The image is resized to 100×100 pixels.
+
+        Minimum API key access level:** Full.
+      id: POST /upload-chatbot-icon/{chatbotId}
+      input-schema:
+        properties:
+          body:
+            description: The JSON request body.
+            type: object
+          chatbotId:
+            description: The unique identifier allocated to the chatbot.
+            type: string
+        required:
+          - chatbotId
+        type: object
+      read-only: false
+      title: Upload a chat icon
+    - description: |
+        Delete the chatbot's chat icon.
+
+        Minimum API key access level:** Full.
+      id: DELETE /delete-chatbot-icon/{chatbotId}
+      input-schema:
+        properties:
+          chatbotId:
+            description: The unique identifier allocated to the chatbot.
+            type: string
+        required:
+          - chatbotId
+        type: object
+      read-only: false
+      title: Delete the chat icon
+    - description: |
+        This operation retrieves the confidence scores of the related chunks used to generate answers. You can use it
+        to obtain confidence scores before calling the /chat API endpoint, providing an estimate of the chatbot's
+        ability to deliver high-quality answers based on the context. Chunks are cached based on the messages array,
+        so subsequent calls to the /chat API with the same messages array will incur minimal latency in retrieving
+        related vector embeddings from the database. Therefore, calling this API endpoint before /chat should not
+        significantly impact overall chat performance.
+
+        Minimum API key access level:** Read.
+      id: POST /get-confidence-score
+      input-schema:
+        properties:
+          body:
+            description: The JSON request body.
+            type: object
+        type: object
+      read-only: false
+      title: Get confidence scores
+    - description: |
+        This operation fetches segments pertinent to generating responses. Designed for seamless chatbot integration
+        with the GPTs store, this API endpoint allows users to supply relevant document fragments to the GPTs. As with
+        the /get-confidence-score endpoint, results are cached by query for efficiency.
+
+        Credit Cost:** Each query costs **0.5 message credits**. If reranking runs, the total cost is **1.0 message
+        credit** (0.5 base + 0.5 reranking); a cached result costs 0.5 even with reranking enabled. Requests are
+        rejected if the available credits are insufficient.
+
+        Minimum API key access level:** Read.
+      id: POST /query-knowledge-base/{chatbotId}
+      input-schema:
+        properties:
+          body:
+            description: The JSON request body.
+            type: object
+          chatbotId:
+            description: The unique identifier allocated to the chatbot.
+            type: string
+        required:
+          - chatbotId
+        type: object
+      read-only: false
+      title: Query the knowledge base
+    - description: |
+        Upload a file to be used with a chatbot, for example as a files attachment in /chat or /live-chat. The file is
+        stored in the chatbot's folder under its original name. If a file with that name already exists, it is not
+        replaced: nothing is uploaded and the existing file's URL is returned. Uploads count toward the workspace's
+        file storage limit.
+
+        Minimum API key access level:** Train.
+      id: POST /upload-file/{chatbotId}
+      input-schema:
+        properties:
+          body:
+            description: The JSON request body.
+            type: object
+          chatbotId:
+            description: The unique identifier allocated to the chatbot.
+            type: string
+        required:
+          - chatbotId
+        type: object
+      read-only: false
+      title: Upload a file
+    - description: |
+        This API endpoint allows you to delete a previously uploaded file associated with a chatbot.
+
+        Minimum API key access level:** Train.
+      id: POST /delete-file
+      input-schema:
+        properties:
+          body:
+            description: The JSON request body.
+            type: object
+        type: object
+      read-only: false
+      title: Delete an uploaded file
+    - description: |
+        Send messages to a chatbot and receive a response. The API supports both streaming and non-streaming modes, as
+        well as OpenAI-compatible response formats.
+
+        When stream is set to true, the response is a stream of text chunks that should be consumed with a
+        ReadableStream reader and TextDecoder.
+
+        When openAIFormat is set to true, responses match OpenAI's /chat/completions API format. For streaming
+        responses, this means Server-Sent Events (SSE) in OpenAI's chunk format. If the request fails after the stream
+        has started, it ends with HTTP 200 and no data: DONE.
+
+        When skipCache is set to true, the response cache is bypassed and the LLM is invoked even if a cached response
+        exists for the same messages array. This is useful for regenerating answers. Credits, rate limits, AI actions,
+        and the chat webhook all behave identically to a normal send — its payload for a skipCache: true request
+        includes regenerate: true. The persisted conversation's trailing assistant message (if any) is replaced by the
+        new response.
+
+        Minimum API key access level:** Read.
+      id: POST /chat
+      input-schema:
+        properties:
+          body:
+            description: The JSON request body.
+            type: object
+        type: object
+      read-only: false
+      title: Send a message
+    - description: |
+        Get conversations from a chatbot, most recently active first. Only conversations with at least one user
+        message are returned. Results are paginated.
+
+        Minimum API key access level:** Read.
+      id: GET /get-conversations/{chatbotId}
+      input-schema:
+        properties:
+          chatbotId:
+            description: The unique identifier allocated to the chatbot.
+            type: string
+          endTimestamp:
+            type: number
+          leadId:
+            type: string
+          liveChatEnded:
+            type: boolean
+          overalRating:
+            type: number
+          requestedLiveChat:
+            type: boolean
+          size:
+            type: number
+          source:
+            items:
+              type: string
+            type: array
+          start:
+            type: number
+          startTimestamp:
+            type: number
+        required:
+          - chatbotId
+        type: object
+      read-only: true
+      title: Get conversations
+    - description: |
+        Get detailed information about a specific conversation, including messages, customer details if available, and
+        metadata.
+
+        If chatbotId is provided, the conversation is retrieved from that chatbot. If chatbotId is not provided, the
+        conversation is retrieved from any chatbot in your workspace (or, with a chatbot-scoped key, from that key's
+        chatbot).
+
+        Minimum API key access level:** Read.
+      id: GET /get-conversation/{conversationId}
+      input-schema:
+        properties:
+          chatbotId:
+            description: |
+              The unique identifier of the chatbot to retrieve the conversation from. If not provided, the conversation is
+              retrieved from any chatbot in your workspace.
+            type: string
+          conversationId:
+            description: The unique identifier of the conversation.
+            type: string
+        required:
+          - conversationId
+        type: object
+      read-only: true
+      title: Get a conversation
+    - description: |
+        Deletes a specific conversation associated with a chatbot. This operation requires both chatbotId and
+        conversationId.
+
+        Minimum API key access level:** Admin.
+      id: DELETE /delete-conversation
+      input-schema:
+        properties:
+          chatbotId:
+            description: The unique identifier of the chatbot.
+            type: string
+          conversationId:
+            description: The unique identifier of the conversation to be deleted.
+            type: string
+        required:
+          - chatbotId
+          - conversationId
+        type: object
+      read-only: false
+      title: Delete a conversation
+    - description: |
+        Attach or update a lead for a specific conversation. This endpoint allows you to associate customer
+        information with a conversation.
+
+        UUID immutability:** Once a lead exists, its uuid can never be changed. Attempting to change an existing
+        lead's uuid returns a 400 error.
+
+        Behavior:** - If the conversation already has a lead attached, that lead is updated with the provided fields
+        (its uuid cannot be changed). - If no lead is attached, the system searches for an existing lead using ALL
+        provided identifiers together in a single query (best-effort matching). - If an existing lead is found, it is
+        updated and attached to the conversation (its uuid cannot be changed). - If no lead is found, a new lead is
+        created with the provided information and attached to the conversation.
+
+        Search strategy:** Best-effort matching using all provided fields in a single query. For example, if you
+        provide both email and phone, the system will search for a lead that matches BOTH values, not just email OR
+        phone.
+
+        Name matching:** Names are compared with an exact, case-sensitive string match. If several leads match the
+        provided fields (for example, two leads share the same name), one of them is used, and which one is not
+        guaranteed. For deterministic matching, use unique identifiers (email, phone, leadId, etc.).
+
+        Creating new leads:** To create a new lead, provide at least one field besides leadId (name, email, phone,
+        psid, ig_username, username, or info); info must come with another lead field. UUID alone is not sufficient
+        for creation.
+
+        UUID handling:** Pass a lead's uuid as leadId. When creating a new lead, the provided leadId becomes its uuid;
+        otherwise a new UUID is generated. A uuid must be unique within the chatbot; creating a lead with a uuid that
+        is already in use returns a 400 error.
+
+        Example body, updating an existing lead found by email: json
+
+        "chatbotId": "6650f1c2a9e4b83d2c7a1f05", "conversationId": "3f2b8c1e-9a4d-4e7b-8c2a-5d1e6f7a8b9c", "email":
+        "(address removed)", "phone"…
+      id: POST /attach-lead
+      input-schema:
+        properties:
+          body:
+            description: The JSON request body.
+            type: object
+        type: object
+      read-only: false
+      title: Attach a lead to a conversation
+    - description: |
+        Generate a shareable portal link for a specific conversation. The conversation portal must be enabled for the
+        chatbot. The link is valid for 30 days.
+
+        Both conversationId (path parameter) and chatbotId (query parameter) are required. The conversation itself is
+        not looked up, so a link is returned for any conversationId.
+
+        Minimum API key access level:** Read.
+      id: GET /get-conversation-portal-link/{conversationId}
+      input-schema:
+        properties:
+          chatbotId:
+            description: The unique identifier of the chatbot.
+            type: string
+          conversationId:
+            description: The UUID of the conversation.
+            type: string
+        required:
+          - conversationId
+          - chatbotId
+        type: object
+      read-only: true
+      title: Get the conversation portal link
+    - description: |
+        Generate an admin live chat portal link for a specific conversation. This endpoint allows authorized users to
+        access the admin interface for managing live chat conversations.
+
+        Requirements: - Your plan must include live chat. - Live chat must be enabled in the chatbot's settings.
+
+        Both conversationId (path parameter) and chatbotId (query parameter) are required.
+
+        Minimum API key access level:** Full.
+      id: GET /get-admin-live-chat-link/{conversationId}
+      input-schema:
+        properties:
+          chatbotId:
+            description: The unique identifier of the chatbot.
+            type: string
+          conversationId:
+            description: The UUID of the conversation.
+            type: string
+        required:
+          - conversationId
+          - chatbotId
+        type: object
+      read-only: true
+      title: Get the admin live chat link
+    - description: |
+        Retrieves all configured actions for the specified chatbot.
+
+        Minimum API key access level:** Read.
+      id: GET /list-actions/{chatbotId}
+      input-schema:
+        properties:
+          chatbotId:
+            description: The unique identifier allocated to the chatbot.
+            type: string
+        required:
+          - chatbotId
+        type: object
+      read-only: true
+      title: List actions
+    - description: |
+        Retrieves a specific action by name or index for the specified chatbot. Send exactly one of name or index.
+
+        Minimum API key access level:** Read.
+      id: GET /get-action/{chatbotId}
+      input-schema:
+        properties:
+          chatbotId:
+            description: The unique identifier allocated to the chatbot.
+            type: string
+          index:
+            description: The index of the action to retrieve (mutually exclusive with name).
+            type: integer
+          name:
+            description: The name of the action to retrieve (mutually exclusive with index).
+            type: string
+        required:
+          - chatbotId
+        type: object
+      read-only: true
+      title: Get an action
+    - description: |
+        Adds a new action to the specified chatbot. Top-level fields are checked (see the 400 response); headers,
+        pathParams, queryParams and bodyParams items are stored as sent, without schema checks. An api action is also
+        tested before it is saved: Chat Data sends a request to its url, filling each parameter with its example
+        value, and rejects the action if that request fails.
+
+        mcp actions cannot be added with this endpoint. A new action is enabled unless enabled is false; enabled
+        actions count toward your plan's action limit.
+
+        Minimum API key access level:** Full.
+      id: POST /add-action
+      input-schema:
+        properties:
+          body:
+            description: The JSON request body.
+            type: object
+        type: object
+      read-only: false
+      title: Add an action
+    - description: |
+        Deletes a specific action from the chatbot by either name or index. Send exactly one of name or index.
+
+        Minimum API key access level:** Full.
+      id: DELETE /delete-action/{chatbotId}
+      input-schema:
+        properties:
+          chatbotId:
+            description: The unique identifier of the chatbot.
+            type: string
+          index:
+            description: The index of the action to delete (mutually exclusive with name).
+            type: integer
+          name:
+            description: The name of the action to delete (mutually exclusive with index).
+            type: string
+        required:
+          - chatbotId
+        type: object
+      read-only: false
+      title: Delete an action
+    - description: |
+        Send a live chat message to an existing conversation of a chatbot. The message can be sent as a human agent
+        (role: 'human'), as an assistant response (role: 'assistant') or as a user message (role: 'user').
+
+        Role behavior:** - **'human' (default)**: The message is sent as a human agent, and the AI bot stops answering
+        so it does not interfere. In the website widget the conversation then goes to the agent. On WhatsApp, WhatsApp
+        Web, Instagram, Messenger, Telegram and LINE the bot pauses for the integration's auto-off time after the last
+        human message (30 minutes by default), and not at all if auto-off is turned off; use /bot-control to take over
+        for longer. The name and avatar parameters are used for the human agent's identity. - **'assistant'**: The
+        message is sent as an AI assistant response. The AI bot continues to operate normally. The name and avatar
+        parameters are ignored. - **'user'**: The message is sent as a user message. The AI bot continues to operate
+        normally. The name and avatar parameters are ignored.
+
+        If you want to take over the conversation as a human agent, use the default 'human' role. If you want to send
+        assistant responses without stopping the AI bot, use the 'assistant' role.
+
+        Minimum API key access level:** Full.
+      id: POST /live-chat
+      input-schema:
+        properties:
+          body:
+            description: The JSON request body.
+            type: object
+        type: object
+      read-only: false
+      title: Send a live chat message
+    - description: |
+        Send an outbound WhatsApp Web message to a phone number. The message is added to the conversation with that
+        number, which is created if it does not exist yet, and a lead is created for the number if there is none. When
+        the recipient replies, their message is threaded into the same conversation.
+
+        An identical request (same chatbot, recipient, text, files and format) within 5 minutes of an accepted one is
+        rejected with a 409 and not sent again.
+
+        🚨 CRITICAL: WhatsApp Web Ban Prevention Guide
+
+        IMPORTANT:** This endpoint uses the unofficial WhatsApp Web protocol. **Account bans are common and
+        permanent.** Follow these guidelines carefully to avoid losing your WhatsApp number.
+
+        ⚠️ Terms of Service Warning
+
+        Using WhatsApp Web for bulk messaging or automation violates WhatsApp's Terms of Service.** - Risk of
+        permanent account ban with no appeal process - You could lose your personal WhatsApp number forever - WhatsApp
+        does not officially support automation on personal accounts - **For compliant messaging, follow the "Sending
+        WhatsApp template messages" guide to send template messages via make.com or n8n using the WhatsApp Business
+        API. When users reply, our workflow AI action can be configured to fetch the conversation context and use AI
+        to respond automatically.**
+
+        Use this endpoint at your own risk. These guidelines help reduce ban risk but do not guarantee safety.**
+
+        📊 Daily Limits by Account Age
+
+        Account Age Max NEW Contacts/Day Total Messages/Day
+        ------------------------------------------------------------------ First 10 days 20 contacts 40-50 messages
+        New (2-6 months) 100-150 contacts 100-200 messages Established (6-12 mo) 200-300 contacts 200-300 messages
+        Mature (2+ years) Up to 500 contacts 400-500 messages
+
+        Note:** These are community-reported estimates, not official WhatsApp limits. Actual limits may vary by
+        region, account history, and WhatsApp's detection algorithms.
+
+        Conservative recommendation:** Max 200 new contacts/day regardless of account age.
+
+        🌍…
+      id: POST /send-whatsapp-web-message-outbound
+      input-schema:
+        properties:
+          body:
+            description: The JSON request body.
+            type: object
+        type: object
+      read-only: false
+      title: Send an outbound WhatsApp Web message
+    - description: |
+        Lists every approved template of every WhatsApp Business Account behind the chatbot's connected official
+        WhatsApp numbers, with the values each one needs.
+
+        variables groups the slots to fill by component: header, body, and buttons for dynamic URL and copy-code
+        buttons. Positional templates use keys 1, 2, ...; named templates use the parameter names. Pass the same
+        structure as template.variables when sending.
+
+        Authentication templates (apiOnly: true) take a one-time code in otp instead of variables. Templates with
+        supported: false (carousel, limited-time-offer, catalog or location headers) cannot be sent yet.
+
+        One account that cannot be read does not fail the request: complete is false and its id is in
+        unavailableAccountIds.
+
+        Minimum API key access level:** Read.
+      id: GET /whatsapp-templates
+      input-schema:
+        properties:
+          chatbotId:
+            type: string
+        required:
+          - chatbotId
+        type: object
+      read-only: true
+      title: List approved WhatsApp templates
+    - description: |
+        Sends an approved template from the chatbot's official WhatsApp integration to one recipient. Use it to start
+        a conversation, or to reach a customer whose last message is more than 24 hours old.
+
+        The message is added to the conversation with the recipient (created if needed), and the customer's reply
+        continues in that same conversation, keyed by the canonical WhatsApp id returned in to. A lead is created for
+        the recipient if there is none.
+
+        Values are checked before anything is sent: every slot listed in the template's variables needs a value, and
+        values cannot be empty or contain line breaks, tabs or five or more spaces in a row. Copy-code values are at
+        most 20 characters and one-time codes at most 15. Dynamic URL values are URL-encoded for you.
+
+        Quick-reply buttons need no value. A FLOW button is sent with a token that links the customer's form
+        submission back to this message; pass template.flow.data to set the Flow's initial data. Media headers use the
+        template's approved sample unless template.media gives a replacement.
+
+        Sends with the same idempotencyKey within 5 minutes return the first result instead of sending again. Delivery
+        progress (sent, delivered, read, failed) is available from /whatsapp-message-status and the whatsapp-message-
+        status webhook.
+
+        Minimum API key access level:** Full.
+      id: POST /send-whatsapp-template
+      input-schema:
+        properties:
+          body:
+            description: The JSON request body.
+            type: object
+        type: object
+      read-only: false
+      title: Send a WhatsApp template message
+    - description: |
+        Returns the delivery status of a template message sent through Chat Data, by WhatsApp message id. Status moves
+        forward only: accepted → sent → delivered → read → replied → form_completed, or failed with WhatsApp's error
+        code and title. Each step's time is in statusAt.
+
+        Minimum API key access level:** Full.
+      id: GET /whatsapp-message-status
+      input-schema:
+        properties:
+          chatbotId:
+            type: string
+          messageId:
+            description: The messageId returned when the template was sent.
+            type: string
+        required:
+          - chatbotId
+          - messageId
+        type: object
+      read-only: true
+      title: Get a WhatsApp template message's status
+    - description: |
+        Lists the chatbot's campaigns, newest first, 20 per page, with their counters.
+
+        Minimum API key access level:** Full.
+      id: GET /whatsapp-campaigns
+      input-schema:
+        properties:
+          chatbotId:
+            type: string
+          page:
+            type: integer
+          search:
+            type: string
+          status:
+            type: string
+        required:
+          - chatbotId
+        type: object
+      read-only: true
+      title: List WhatsApp campaigns
+    - description: |
+        Creates a campaign that sends one approved template to an audience from the chatbot's official WhatsApp
+        integration, and starts it now or at schedule.at.
+
+        The audience is either a lead filter (the same filters as the dashboard builder) or a list of phone numbers.
+        When the campaign starts, the audience is resolved once into one message per phone number. Numbers are
+        excluded when they are invalid, blocked, opted out of marketing (marketing templates), US numbers on a
+        marketing template, already sent a marketing template by this chatbot in the last 24 hours, or missing a
+        variable value with no fallback.
+
+        mapping gives each slot of the template (named as in /whatsapp-templates, e.g. body1, buttons01) a source: a
+        lead field (name, first_name, email, phone), a custom lead attribute, or fixed text, with an optional fallback
+        used when the lead's value is empty.
+
+        With replyMode: live_chat, a recipient's reply is handed to a human agent in Live chats instead of the AI
+        (requires the live chat plan feature).
+
+        Minimum API key access level:** Full.
+      id: POST /whatsapp-campaigns
+      input-schema:
+        properties:
+          body:
+            description: The JSON request body.
+            type: object
+        type: object
+      read-only: false
+      title: Create a WhatsApp campaign
+    - description: |
+        Returns one campaign with its counters and exclusions.
+
+        Minimum API key access level:** Full.
+      id: GET /whatsapp-campaigns/{campaignId}
+      input-schema:
+        properties:
+          campaignId:
+            type: string
+          chatbotId:
+            type: string
+        required:
+          - campaignId
+          - chatbotId
+        type: object
+      read-only: true
+      title: Get a WhatsApp campaign
+    - description: |
+        Cancels a draft, scheduled, sending or paused campaign. Recipients not yet sent are marked cancelled; messages
+        already sent are not recalled.
+
+        Minimum API key access level:** Full.
+      id: POST /whatsapp-campaigns/{campaignId}/cancel
+      input-schema:
+        properties:
+          body:
+            description: The JSON request body.
+            type: object
+          campaignId:
+            type: string
+        required:
+          - campaignId
+        type: object
+      read-only: false
+      title: Cancel a WhatsApp campaign
+    - description: |
+        Toggle or set the state of a live chat session for a specific conversation. Your plan must include live chat,
+        and live chat must be enabled in the chatbot's settings.
+
+        Minimum API key access level:** Full.
+      id: POST /livechat-state
+      input-schema:
+        properties:
+          body:
+            description: The JSON request body.
+            type: object
+        type: object
+      read-only: false
+      title: Start or end live chat
+    - description: |
+        Toggle or set the activation status of a WhatsApp, Messenger, Instagram or LINE integration for a specific
+        chatbot. Telegram and WhatsappWebAPI cannot be toggled: the call returns active: null and changes nothing.
+
+        Minimum API key access level:** Full.
+      id: POST /toggle-bot-activation
+      input-schema:
+        properties:
+          body:
+            description: The JSON request body.
+            type: object
+        type: object
+      read-only: false
+      title: Turn a messaging integration on or off
+    - description: |
+        Toggle or set the bot control state for a conversation. When bot control is -1, the bot does not respond to
+        user messages. When bot control is 1, the bot responds to user messages. This endpoint only works for
+        conversations originating from WhatsApp, Instagram, Messenger, WhatsApp Web API, Telegram or LINE.
+
+        Minimum API key access level:** Full.
+      id: POST /bot-control
+      input-schema:
+        properties:
+          body:
+            description: The JSON request body.
+            type: object
+        type: object
+      read-only: false
+      title: Pause or resume the bot in a conversation
+    - description: |
+        Get the customers (leads) collected by a chatbot, newest first. Results are paginated.
+
+        Minimum API key access level:** Read.
+      id: GET /get-customers/{chatbotId}
+      input-schema:
+        properties:
+          chatbotId:
+            description: The unique identifier allocated to the chatbot.
+            type: string
+          email:
+            type: string
+          endTimestamp:
+            type: number
+          ig_username:
+            type: string
+          leadId:
+            type: string
+          name:
+            type: string
+          phone:
+            type: string
+          psid:
+            type: string
+          size:
+            type: number
+          source:
+            items:
+              type: string
+            type: array
+          start:
+            type: number
+          startTimestamp:
+            type: number
+          username:
+            type: string
+        required:
+          - chatbotId
+        type: object
+      read-only: true
+      title: Get customers
+    - description: |
+        Get the aggregated statistics of a chatbot.
+
+        Minimum API key access level:** Read.
+      id: GET /get-analysis/{chatbotId}
+      input-schema:
+        properties:
+          chatbotId:
+            description: The unique identifier allocated to the chatbot.
+            type: string
+          endTimestamp:
+            type: number
+          source:
+            items:
+              type: string
+            type: array
+          startTimestamp:
+            type: number
+        required:
+          - chatbotId
+        type: object
+      read-only: true
+      title: Get analytics
+    - description: |
+        Get a summary of the workspace's current subscriptions and privileges.
+
+        This operation requires a workspace API key; chatbot-scoped keys get a 403.
+
+        Minimum API key access level:** Read.
+      id: GET /current-plan
+      read-only: true
+      title: Get the current plan
+  scopes:
+    - description: Read-only operations on chatbot analytics.
+      id: chatbot-analytics.read
+      operations:
+        - GET /get-customers/{chatbotId}
+        - GET /get-analysis/{chatbotId}
+      title: Read chatbot analytics
+    - description: Create, change and delete operations on chatbot operations.
+      id: chatbot-operations.write
+      operations:
+        - POST /create-chatbot
+        - POST /retrain-chatbot
+        - DELETE /delete-chatbot/{chatbotId}
+        - POST /update-chatbot-settings
+        - POST /update-white-label
+        - POST /update-metrics-share
+        - POST /add-webhook
+        - POST /delete-webhook
+        - POST /upload-chatbot-profile-picture/{chatbotId}
+        - DELETE /delete-chatbot-profile-picture/{chatbotId}
+        - POST /upload-chatbot-icon/{chatbotId}
+        - DELETE /delete-chatbot-icon/{chatbotId}
+        - POST /get-confidence-score
+        - POST /query-knowledge-base/{chatbotId}
+        - POST /chat
+        - POST /add-action
+        - DELETE /delete-action/{chatbotId}
+        - POST /live-chat
+        - POST /send-whatsapp-web-message-outbound
+        - POST /send-whatsapp-template
+        - POST /whatsapp-campaigns
+        - POST /whatsapp-campaigns/{campaignId}/cancel
+        - POST /livechat-state
+        - POST /toggle-bot-activation
+        - POST /bot-control
+      title: Change chatbot operations
+    - description: Read-only operations on chatbot operations.
+      id: chatbot-operations.read
+      operations:
+        - GET /chatbot/status/{chatbotId}
+        - GET /get-chatbots
+        - GET /get-chatbot/{chatbotId}
+        - GET /list-actions/{chatbotId}
+        - GET /get-action/{chatbotId}
+        - GET /whatsapp-templates
+        - GET /whatsapp-message-status
+        - GET /whatsapp-campaigns
+        - GET /whatsapp-campaigns/{campaignId}
+      title: Read chatbot operations
+    - description: Create, change and delete operations on conversation operations.
+      id: conversation-operations.write
+      operations:
+        - DELETE /delete-conversation
+        - POST /attach-lead
+      title: Change conversation operations
+    - description: Read-only operations on conversation operations.
+      id: conversation-operations.read
+      operations:
+        - GET /get-conversations/{chatbotId}
+        - GET /get-conversation/{conversationId}
+      title: Read conversation operations
+    - description: Create, change and delete operations on file operations.
+      id: file-operations.write
+      operations:
+        - POST /upload-file/{chatbotId}
+        - POST /delete-file
+      title: Change file operations
+    - description: Read-only operations on user account.
+      id: user-account.read
+      operations:
+        - GET /current-plan
+      title: Read user account
+    - description: Read keys, tokens or secrets of conversations. Grant with care.
+      id: conversations-credentials.read
+      operations:
+        - GET /get-conversation-portal-link/{conversationId}
+        - GET /get-admin-live-chat-link/{conversationId}
+      title: Read conversations credentials
+  x-categories:
+    - support
+    - communication
+  x-maturity: alpha
+  x-operations-source: https://www.chat-data.com/openapi.json

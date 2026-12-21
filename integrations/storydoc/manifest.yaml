@@ -1,0 +1,377 @@
+vendor:
+  name: storydoc
+  description: 'Storydoc. Category: marketing.'
+
+provider:
+  name: storydoc
+  auth-type: api-key
+  description: |
+    The Storydoc API, authenticated with an API key sent as a bearer token. Alpha: written from the vendor's public
+    docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.storydoc.com
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API Key
+        description: API key from the Automations tab of the Storydoc integrations page. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: Authorization
+      value: Bearer ${ref.api-key}
+  docs: https://docs.storydoc.com/
+  x-categories:
+    - marketing
+    - productivity
+  x-maturity: alpha
+  scopes:
+    - id: account.read
+      title: Read account
+      description: Read-only operations on account.
+      operations:
+        - GET /v2/account
+    - id: analytics.read
+      title: Read analytics
+      description: Read-only operations on analytics.
+      operations:
+        - GET /v2/analytics/events
+    - id: folders.read
+      title: Read folders
+      description: Read-only operations on folders.
+      operations:
+        - GET /v2/folders
+    - id: stories.write
+      title: Change stories
+      description: Create, change and delete operations on stories.
+      operations:
+        - POST /v2/stories/generate
+        - GET /v2/stories/generate/{jobId}
+    - id: stories.read
+      title: Read stories
+      description: Read-only operations on stories.
+      operations:
+        - GET /v2/stories/{storyId}
+        - GET /v2/stories
+    - id: versions.write
+      title: Change versions
+      description: Create, change and delete operations on versions.
+      operations:
+        - POST /v2/versions
+        - POST /v2/versions/{versionId}
+        - POST /v2/versions/{versionId}/send
+    - id: versions.read
+      title: Read versions
+      description: Read-only operations on versions.
+      operations:
+        - GET /v2/versions
+        - GET /v2/versions/{versionId}
+    - id: stories-credentials.read
+      title: Read stories credentials
+      description: Read keys, tokens or secrets of stories. Grant with care.
+      operations:
+        - GET /v2/stories/{storyId}/variables
+  operations:
+    - id: GET /v2/versions
+      title: List versions
+      read-only: true
+      description: |
+        Lists the versions in your organization, newest first - the same versions the Versions tab shows to the person
+        who created the API key: versions of Live stories in folders they can open (or in no folder), with each
+        story's primary version left out. An administrator's key sees every folder. Every row carries the version's
+        status (Live, Expired, Draft or Accepted, derived exactly as in the Versions tab), its story, the story's
+        folder and the sender. Use it to find versions nobody has opened yet, or poll it with
+        dateField=updatedAt&dateFrom= to pick up changes (edits and acceptances update updatedAt; expiry does not - it
+        follows from expireAt). A key scoped to one story only ever lists that story's versions. Variable values are
+        not included; fetch one version with GET /v2/versions/versionId for those.
+      input-schema:
+        type: object
+        properties:
+          storyId:
+            type: string
+            description: Only versions created from this story (template). Must be a Live story.
+          folderId:
+            type: string
+            description: |
+              Only versions whose story is in this folder or any folder under it - the Versions tab's Location filter. A
+              version sits in its story's folder. Folder ids come from GET /v2/folders. 404 if the folder does not exist.
+          senderEmail:
+            type: string
+            description: Only versions sent by this user of your organization
+          title:
+            type: string
+            description: Only versions whose title contains this text (case-insensitive, at most 200 characters)
+          status:
+            type: string
+            description: Comma-separated list of statuses to include
+          hasAcceptButton:
+            type: boolean
+            description: |
+              true: only proposals - versions with an Accept button. false: only versions without one. Combine with status
+              for open proposals: hasAcceptButton=true&status=Live.
+          dateField:
+            type: string
+            description: Which date dateFrom/dateTo apply to
+          dateFrom:
+            type: string
+            description: Inclusive start (ISO 8601, UTC)
+          dateTo:
+            type: string
+            description: Inclusive end (ISO 8601, UTC). A date without a time covers that whole day.
+          page:
+            type: integer
+            description: based page number
+          pageSize:
+            type: integer
+            description: Versions per page
+    - id: POST /v2/versions
+      title: Create a new story version
+      read-only: false
+      description: |
+        Creates a personalized version of an existing story template with custom data. Each version gets a unique URL
+        and can be tracked independently.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v2/versions/{versionId}
+      title: Get a version
+      read-only: true
+      description: |
+        Returns one version - 404 for any version GET /v2/versions would not list: a story's primary version, a
+        version of a story that is not Live (draft, archived or deleted), or one in a folder the API key's creator
+        cannot open. Returns everything a list row carries, plus data - the version's current variable values, in the
+        same shape POST /v2/versions takes. To change a value without changing the link, send just the fields you want
+        to change to POST /v2/versions/versionId; it merges them into these. The link password, if one is set, is
+        never returned.
+      input-schema:
+        type: object
+        properties:
+          versionId:
+            type: string
+            description: The ID of the version
+          include:
+            type: string
+            description: |
+              optionalContent adds the version's own optional content (see OptionalEntity) - the ids POST
+              /v2/versions/versionId accepts in data._optionalContent. It can differ from the story's: a version keeps the
+              content it was made from. Reads the content file, so only ask when needed.
+        required:
+          - versionId
+    - id: POST /v2/versions/{versionId}
+      title: Update an existing version
+      read-only: false
+      description: |
+        Updates the data in an existing version, keeping the same version and the same link. By default the version's
+        own content is preserved - including any manual edits made to it in the editor - and only the fields you send
+        in data are changed. Pass force: true only to DISCARD those edits and re-render the version from the master
+        story template.
+      input-schema:
+        type: object
+        properties:
+          versionId:
+            type: string
+            description: The ID of the version to update
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - versionId
+    - id: POST /v2/versions/{versionId}/send
+      title: Send a version by email
+      read-only: false
+      description: |
+        Emails a link to a version, on behalf of a team member (senderEmail), the way sending it from the editor does:
+        the email carries the member's name and replies go to them.
+
+        The version must be published: it has a live link that hasn't expired. - The sender must be a team member with
+        edit access to the version. Viewer and commenter seats can't send. - An API key created by a team member sends
+        only as that member, unless they are an administrator. An organization-wide API token created by an
+        administrator can send as anyone in the organization. - Every recipient, and every reminder, counts against
+        the sender's email allowance. quota in the response is what is left of it after this send. - Available to
+        every workspace. - The API key's own limits apply first: a version the key can't open (a key limited to
+        another story, or a version in a folder the key's creator can't open) answers 404.
+      input-schema:
+        type: object
+        properties:
+          versionId:
+            type: string
+            description: The ID of the version to send
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - versionId
+    - id: GET /v2/account
+      title: Get account details
+      read-only: true
+      description: Retrieves basic information about the authenticated account/organization
+    - id: GET /v2/stories/{storyId}
+      title: Get story details
+      read-only: true
+      description: Retrieves detailed information about a specific story including its settings and dynamic variables
+      input-schema:
+        type: object
+        properties:
+          storyId:
+            type: string
+            description: The ID of the story to retrieve
+          include:
+            type: string
+            description: |
+              optionalContent adds the story's optional content (see OptionalEntity). Reads the story's content file, so
+              only ask when needed. Always included on GET /v2/stories/storyId/variables.
+        required:
+          - storyId
+    - id: GET /v2/stories/{storyId}/variables
+      title: Get all variables of a story
+      read-only: true
+      description: |
+        Everything needed to fill a story's variables when creating versions: the dynamic variables manifest, the
+        story's repeatable-content groups (as a tree of fields with example rows), and a ready-to-edit payloadExample
+        for the data object of POST /v2/versions. A repeatable group is sent as an array of row objects under its key;
+        nested groups sit inside their parent row under the child key. Fields flagged generated: true (AI,
+        calculations) are produced by Storydoc and should not be sent.
+      input-schema:
+        type: object
+        properties:
+          storyId:
+            type: string
+            description: The ID of the story
+        required:
+          - storyId
+    - id: GET /v2/stories
+      title: List all stories
+      read-only: true
+      description: |
+        Retrieves a list of all stories in the organization with optional status and folder filtering. Each story
+        carries its folder.
+      input-schema:
+        type: object
+        properties:
+          status:
+            type: string
+            description: Filter stories by status
+          folderId:
+            type: string
+            description: |
+              Only stories in this folder or any folder under it, including templates no version was created from yet.
+              Folder ids come from GET /v2/folders or a story's or version's folder.id. 404 if the folder does not exist or
+              the API key's creator cannot open it.
+    - id: POST /v2/stories/generate
+      title: Generate a new story from a prompt
+      read-only: false
+      description: |
+        Generates a brand-new presentation from a natural-language prompt using AI, the same way Storydoc's editor
+        creates a document with AI: it writes an outline from the prompt (8–10 slides unless the prompt asks for
+        another count), then builds every slide from Storydoc's layout library with pictures, in the brand of the
+        supplied website (else the look of the sender's recent documents or the account's theme).
+
+        The request is answered at once (**202**) with the story's links and a jobId; the deck is built into them in
+        one to three minutes. Poll statusUrl (GET /v2/stories/generate/jobId) every few seconds: when its status is
+        done the links show the finished deck and the story is **Live**. Until then the live link shows an empty
+        document.
+
+        Use pageId as storyId in POST /v2/versions to create personalized variants of the generated story once it is
+        done.
+
+        Rate Limit 150 requests per minute per organization. Every response includes x-rate-limit-counter and x-rate-
+        limit-maximum headers. Polling the status does not count.
+
+        Busy When Storydoc is already building several decks, or two for your organization, the request is refused
+        with 503 before anything is created; retry after a minute.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v2/stories/generate/{jobId}
+      title: Get a generated story's progress
+      read-only: false
+      description: |
+        How far the deck started by POST /v2/stories/generate is: building while its outline and slides are written,
+        done once it is published (the links show it), or failed with an error. slides.built counts the slides placed
+        so far out of slides.total; a done deck that missed some slides has fewer built than total, and can be
+        completed in the editor. Poll every few seconds; this does not count toward the rate limit.
+      input-schema:
+        type: object
+        properties:
+          jobId:
+            type: string
+            description: The jobId from POST /v2/stories/generate.
+        required:
+          - jobId
+    - id: GET /v2/folders
+      title: List folders
+      read-only: true
+      description: |
+        The story folders the API key's creator can open - the folder tree they see in the dashboard (an
+        administrator's key sees every folder) - with each folder's path and who can open it, in the same shape as a
+        version's folder. A parent they cannot open is left out of path, and the folder's parentId is then null. Use
+        it to pick a folderId for GET /v2/versions or GET /v2/stories. A key scoped to one story lists only the folder
+        that story is in (none if it sits at the root).
+    - id: GET /v2/analytics/events
+      title: Query analytics events
+      read-only: true
+      description: |
+        Returns paginated raw engagement events (views and clicks) for the authenticated organization, filtered by
+        date range and optional storyId / versionId / userEmail.
+
+        Plan This endpoint is available on the **Team** plan only.
+
+        Date Range Both dateFrom and dateTo are required ISO 8601 strings. The dateTo boundary is inclusive (events on
+        the supplied day are returned). The maximum range is 92 days (3 months).
+
+        Pagination Results are paginated with a fixed page size of 1000. Pages are 1-indexed. Use the
+        pagination.hasMore flag to determine whether to request the next page.
+
+        Filtering by user Pass userEmail to restrict results to events on versions created by that user. The email is
+        resolved to a user in the authenticated organization before querying.
+      input-schema:
+        type: object
+        properties:
+          dateFrom:
+            type: string
+            description: Inclusive start of the date range (ISO 8601, UTC)
+          dateTo:
+            type: string
+            description: Inclusive end of the date range (ISO 8601, UTC). Must be at most 92 days after dateFrom.
+          storyId:
+            type: string
+            description: Restrict events to a single story
+          versionId:
+            type: string
+            description: Restrict events to a single version
+          userEmail:
+            type: string
+            description: |
+              Restrict events to versions created by the user with this email. Must match a user in the authenticated
+              organization.
+          page:
+            type: integer
+            description: indexed page number. Defaults to 1.
+        required:
+          - dateFrom
+          - dateTo
+  x-operations-source: https://docs.storydoc.com/source.json
