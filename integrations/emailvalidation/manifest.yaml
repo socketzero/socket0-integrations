@@ -40,3 +40,176 @@ version:
       value: ${ref.api-key}
   docs: https://emailvalidation.io/docs/
   x-maturity: alpha
+  scopes:
+    - id: bulk.write
+      title: Change bulk
+      description: Create, change and delete operations on bulk.
+      operations:
+        - POST /v1/bulk
+        - DELETE /v1/bulk/{job_id}
+    - id: bulk.read
+      title: Read bulk
+      description: Read-only operations on bulk.
+      operations:
+        - GET /v1/bulk
+        - GET /v1/bulk/{job_id}
+        - GET /v1/bulk/{job_id}/results
+    - id: metadata.read
+      title: Read metadata
+      description: Read-only operations on metadata.
+      operations:
+        - GET /v1/status
+    - id: validation.read
+      title: Read validation
+      description: Read-only operations on validation.
+      operations:
+        - GET /v1/info
+  operations:
+    - id: GET /v1/info
+      title: Validate an email address
+      read-only: true
+      description: |
+        Validates a single email address and returns deliverability signals including syntax, MX, SMTP check,
+        disposable/role/free classification, a quality score and an overall state. To verify a list of addresses,
+        submit it as a bulk job (createBulkJob) instead.
+
+        To decide what to do with an address, use status (valid, invalid, catch_all, risky, do_not_mail, unknown),
+        sub_status (why) and recommended_action (send, send_with_caution, suppress, retry_later). explanation is a
+        fixed English sentence for people; do not parse it. state and reason are returned as before.
+
+        Billing: a definitive result (deliverable or undeliverable) costs one request of your quota (X-Cost). Results
+        with the state unknown (including timeouts and errors on our side) and invalid_format are free within a fair-
+        use allowance: 2% of your monthly quota per hour, 20% per day and 30% per month (at least 5, 10 and 30; the
+        month counts the last 32 days), the daily and monthly parts shared with bulk refunds; a repeat of the same
+        address within an hour of an unknown result and anything past the allowance cost one request. catch_all=1 on a
+        plan without catch-all detection is rejected with 403 plan_upgrade_required and not billed. Sandbox keys are
+        not billed.
+
+        Limits: on plans with a minute rate limit, every call counts as one request against it (sandbox keys
+        excepted). An account runs at most 5 (free plan) or 25 (paid plans) validations at the same time; a call past
+        that is answered with 429 concurrency_limit_exceeded and a Retry-After header, and not billed.
+      input-schema:
+        type: object
+        properties:
+          email:
+            type: string
+            description: The email address to validate.
+          catch_all:
+            type: string
+            description: |
+              When 1, populates the catch_all field with the catch-all result for the domain (otherwise catch_all is null).
+              Accepted values are 1 and 0 (the default); any other value — including true/false — is rejected with a 422
+              validation error. Catch-all detection is only available in paid plans: on a plan…
+          timeout:
+            type: integer
+            description: |
+              How many seconds the check may take (3-60, default 30). Slow mail servers can need more time; ask for less
+              when you need a quick answer. A mail server that has not answered in time gives state unknown with reason
+              timeout. Set your HTTP client's timeout a few seconds above it.
+        required:
+          - email
+    - id: GET /v1/bulk
+      title: List your bulk jobs
+      read-only: true
+      description: |
+        Your account's bulk jobs, newest first, in pages. Sandbox keys list the jobs created with sandbox keys only,
+        live keys the live jobs only. Free.
+      input-schema:
+        type: object
+        properties:
+          limit:
+            type: integer
+            description: Jobs per page.
+          before:
+            type: string
+            description: The job_id of the last job of the previous page, to get the next (older) page.
+    - id: POST /v1/bulk
+      title: Submit a list for bulk verification
+      read-only: false
+      description: |
+        Submits a list of up to 100,000 addresses for asynchronous verification and returns the queued job (201). Send
+        the addresses as a JSON array (emails). Over REST you can instead upload a CSV or TXT file of up to 25 MB as
+        multipart/form-data (file); the MCP tool accepts emails only.
+
+        Billing: every unique, syntactically valid address costs one request of your quota, charged when the job is
+        created (X-Cost and quota.charged). Duplicates (compared case-insensitively) and rows without a valid address
+        are free. Addresses that could not be verified because of a failure on our side are refunded when the job
+        completes (quota.refunded), and so are the other addresses whose result is unknown, within the fair-use
+        allowance for unknown results (20% of your monthly quota per day and 30% per month, at least 10 and 30, shared
+        with getInfo). A job is only accepted if your monthly (or grace) quota has more requests left than the job
+        costs; otherwise the request is rejected with 429 quota_exceeded (or grace_quota_exceeded while on a grace
+        quota) and quota.required before anything is stored or checked. Bulk jobs do not use the overage allowance. On
+        plans with a minute rate limit, submitting a job counts as one request against it. Sandbox keys are not billed
+        and accept lists of up to 1,000 rows.
+
+        Then poll getBulkJob (free) about once a minute or wait for the webhook, and download the results from
+        links.results (GET /v1/bulk/job_id/results) once the status is completed. Lists and results are stored
+        encrypted and deleted 30 days after the job finished (expires_at), or right away with deleteBulkJob.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v1/bulk/{job_id}
+      title: Get a bulk job's status
+      read-only: true
+      description: |
+        Status, counts and progress of a bulk job. Free; poll it about once a minute, or use a webhook instead. When
+        status is completed, download the results from links.results. Sandbox keys see the jobs created with sandbox
+        keys only, live keys the live jobs only.
+      input-schema:
+        type: object
+        properties:
+          job_id:
+            type: string
+            description: The job_id returned when the job was created.
+        required:
+          - job_id
+    - id: DELETE /v1/bulk/{job_id}
+      title: Delete a bulk job
+      read-only: false
+      description: |
+        Deletes the job with its stored list and results, whatever its status. Addresses that were not verified yet
+        are refunded: all of them for a queued job; for a running job, the addresses not checked yet and those that
+        could not be verified because of a failure on our side. Free.
+      input-schema:
+        type: object
+        properties:
+          job_id:
+            type: string
+            description: The job_id returned when the job was created.
+        required:
+          - job_id
+    - id: GET /v1/bulk/{job_id}/results
+      title: Download a bulk job's results
+      read-only: true
+      description: |
+        The results of a completed job as a file: one entry per row of your list, in your order (a header row is not
+        counted). Duplicate rows repeat their address's result; rows without a valid address get undeliverable /
+        invalid_format. The CSV keeps your columns (email for JSON lists; for TXT lists, the file's title line or
+        email) and appends 18 emailvalidation_* columns (the last three are status, sub_status and recommended_action;
+        explanation is in the JSON results only); a CSV without a header row gets column1, column2, … as column names,
+        and cells that start with =, +, - or @ get a leading ' so spreadsheet programs do not run them as formulas.
+        The results of jobs that finished before status, sub_status, explanation and recommended_action were added
+        were stored then: they have the 15 earlier fields and columns only. Free. Not available as an MCP tool:
+        download the file over REST.
+      input-schema:
+        type: object
+        properties:
+          job_id:
+            type: string
+            description: The job_id returned when the job was created.
+          format:
+            type: string
+            description: The file format.
+        required:
+          - job_id
+    - id: GET /v1/status
+      title: Account quota status
+      read-only: true
+      description: |
+        Returns your current monthly and grace quota usage and the plan of your API key's account. Requests to this
+        endpoint do not count against your quota or minute rate limit, but while your key is blocked (quota used up,
+        or the free plan's minute rate limit reached) they are answered with 429 like any other request.
+  x-operations-source: https://emailvalidation.io/docs/openapi.yaml
