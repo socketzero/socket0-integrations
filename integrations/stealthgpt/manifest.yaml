@@ -1,0 +1,176 @@
+vendor:
+  name: stealthgpt
+  description: 'StealthGPT. Category: productivity.'
+
+provider:
+  name: stealthgpt
+  auth-type: api-key
+  description: |
+    The StealthGPT API, authenticated with an API token sent in the api-token header.
+    Alpha: written from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://www.stealthgpt.ai
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API token
+        description: API token from the StealthGPT dashboard. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: api-token
+      value: ${ref.api-key}
+  docs: https://docs.stealthgpt.ai/api-reference/authentication
+  x-categories:
+    - productivity
+  x-maturity: alpha
+  scopes:
+    - id: api.write
+      title: Change api
+      description: Create, change and delete operations on api.
+      operations:
+        - POST /api/stealthify
+        - POST /api/stealthify/detect
+        - POST /api/stealthify/agent
+        - POST /api/stealthify/agent/runs
+        - POST /api/stealthify/runs
+        - POST /api/stealthify/runs/bulk
+    - id: api.read
+      title: Read api
+      description: Read-only operations on api.
+      operations:
+        - GET /api/stealthify/balance
+        - GET /api/stealthify/agent/runs/{runId}
+        - GET /api/stealthify/runs/{runId}
+  operations:
+    - id: POST /api/stealthify
+      title: Generate or rephrase content
+      read-only: false
+      description: |
+        This endpoint allows you to generate new content based on a prompt or rephrase existing text to be
+        undetectable by AI detection tools.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /api/stealthify/balance
+      title: Check account balance
+      read-only: true
+      description: |
+        This endpoint allows you to check your current account balance and available words without making any content
+        generation requests.
+    - id: POST /api/stealthify/detect
+      title: Detect AI-generated text
+      read-only: false
+      description: |
+        Run an AI-detection check on a piece of text using GPTZero. Returns a 0-100 score indicating how likely the
+        text is to be flagged as AI-generated.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /api/stealthify/agent
+      title: Run Stealth Agent and wait for the result
+      read-only: false
+      description: |
+        Runs a Stealth Agent pipeline (research, generation, humanization, optional fact-check and images) and returns
+        the finished document. Requests can take several minutes, so use a client timeout of at least 10 minutes, or
+        the async POST /api/stealthify/agent/runs.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /api/stealthify/agent/runs
+      title: Create an async Stealth Agent run
+      read-only: false
+      description: |
+        Queues a long-running Stealth Agent generation job and returns immediately with a run id for polling or
+        webhook reconciliation.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /api/stealthify/agent/runs/{runId}
+      title: Get async Stealth Agent run status
+      read-only: true
+      description: |
+        Returns the current status for an async Stealth Agent run. Terminal responses use the same payload shape as
+        webhook callbacks.
+      input-schema:
+        type: object
+        properties:
+          runId:
+            type: string
+            description: Run id returned by POST /api/stealthify/agent/runs.
+        required:
+          - runId
+    - id: POST /api/stealthify/runs
+      title: Create an async writer or humanizer run
+      read-only: false
+      description: |
+        Queues an async writer or humanizer job and returns immediately with a run id for polling or webhook
+        reconciliation. rephrase true (default) humanizes existing text. rephrase false writes new content from the
+        prompt, then humanizes that draft. Send text as JSON, or upload a PDF/DOCX/TXT/MD file as multipart/form-data;
+        the result is always returned as text.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /api/stealthify/runs/bulk
+      title: Create async writer or humanizer runs in bulk
+      read-only: false
+      description: |
+        Queues up to 100 async runs in one request. Each item is a POST /api/stealthify/runs JSON body and becomes its
+        own run, with its own run id, status and webhook. The batch is checked against the balance as a whole, using
+        an estimate: if it can't be covered, nothing is queued. Each run is billed when it finishes. One batch per
+        account runs at a time: while the previous one has runs queued or running, a new request gets 409. The request
+        body can be at most 4.5 MB.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /api/stealthify/runs/{runId}
+      title: Get async humanization run status
+      read-only: true
+      description: |
+        Returns the current status for an async humanization run. Terminal responses use the same payload shape as
+        webhook callbacks.
+      input-schema:
+        type: object
+        properties:
+          runId:
+            type: string
+            description: Run id returned by POST /api/stealthify/runs.
+        required:
+          - runId
+  x-operations-source: https://docs.stealthgpt.ai/api-reference/openapi.json
