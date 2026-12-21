@@ -40,3 +40,763 @@ version:
       value: ${ref.api-key}
   docs: https://currencyapi.com/docs/
   x-maturity: alpha
+  scopes:
+    - id: metadata.read
+      title: Read metadata
+      description: Read-only operations on metadata.
+      operations:
+        - GET /v3/currencies
+        - GET /v3/countries
+        - GET /v3/status
+    - id: official-rates.read
+      title: Read official rates
+      description: Read-only operations on official rates.
+      operations:
+        - GET /v3/official
+        - GET /v3/official/range
+        - GET /v3/official/compare
+        - GET /v3/official/sources
+    - id: rates.read
+      title: Read rates
+      description: Read-only operations on rates.
+      operations:
+        - GET /v3/latest
+        - GET /v3/historical
+        - GET /v3/convert
+        - GET /v3/rate
+        - GET /v3/matrix
+        - GET /v3/range
+        - GET /v3/ohlc
+        - GET /v3/fluctuation
+        - GET /v3/average
+  operations:
+    - id: GET /v3/latest
+      title: Latest exchange rates
+      read-only: true
+      description: |
+        Returns the latest exchange rates for a given base currency (default USD). The update interval of the returned
+        data depends on your subscription plan (from daily down to minutely).
+
+        Optional representations, none of which changes the default response: shape=compact for plain values ("EUR":
+        0.918456), precision to round, inverse=true for the value of one unit of each currency in the base currency,
+        include=change for the change since the previous day's close, and format=csv.
+      input-schema:
+        type: object
+        properties:
+          base_currency:
+            type: string
+            description: The base currency that all returned values are relative to. Defaults to USD.
+          currencies:
+            type: array
+            items:
+              type: string
+            description: |
+              Comma-separated list of currency codes to include (e.g. EUR,USD,CAD). The array form currencies=EUR¤cies=USD
+              is also accepted. By default all supported currencies are returned.
+          type:
+            type: string
+            description: Filter the returned currencies by type.
+          include:
+            type: string
+            description: |
+              change adds change and change_pct to every rate: the difference to the close of the day before last_updated_at
+              (meta.change_since), computed like /v3/fluctuation. Null when that close has no rate for the currency. Not
+              with shape=compact.
+          shape:
+            type: string
+            description: 'default: every rate as "code": "EUR", "value": 0.918456. compact: plain values, "EUR": 0.918456.'
+          inverse:
+            type: boolean
+            description: |
+              true adds inverse to every rate: the value of one unit of the currency in the base currency (1 / value). Not
+              with shape=compact.
+          precision:
+            type: integer
+            description: |
+              Round every value to this many decimals (0 to 10). By default values carry up to 10 decimals (10 significant
+              digits below 0.1).
+          format:
+            type: string
+            description: |
+              json (default), csv or xlsx. CSV has a header line and one row per currency (and point in time), values
+              without exponent notation. xlsx is the same table as an Excel workbook (one sheet, bold frozen header row,
+              numbers as numbers), sent as a download named after the endpoint, e.g. latest.xlsx.
+    - id: GET /v3/historical
+      title: Historical exchange rates
+      read-only: true
+      description: |
+        Returns the exchange rates for a specific date. Historical data is available back to 1999. The date must be at
+        least one day in the past.
+
+        Send dates instead of date for up to 31 days in one request: data is then keyed by date and the request costs
+        one request per date (see X-Cost). Takes the same optional representations as /v3/latest (shape, precision,
+        inverse, format=csv).
+      input-schema:
+        type: object
+        properties:
+          date:
+            type: string
+            description: |
+              Date to retrieve historical rates for (format YYYY-MM-DD). Required unless dates is sent; not together with
+              dates.
+          dates:
+            type: array
+            items:
+              type: string
+            description: |
+              Up to 31 dates (format YYYY-MM-DD), comma-separated or as dates=. Each date is answered once, oldest first,
+              and costs one request.
+          base_currency:
+            type: string
+            description: The base currency that all returned values are relative to. Defaults to USD.
+          currencies:
+            type: array
+            items:
+              type: string
+            description: |
+              Comma-separated list of currency codes to include (e.g. EUR,USD,CAD). The array form currencies=EUR¤cies=USD
+              is also accepted. By default all supported currencies are returned.
+          type:
+            type: string
+            description: Filter the returned currencies by type.
+          shape:
+            type: string
+            description: 'default: every rate as "code": "EUR", "value": 0.918456. compact: plain values, "EUR": 0.918456.'
+          inverse:
+            type: boolean
+            description: |
+              true adds inverse to every rate: the value of one unit of the currency in the base currency (1 / value). Not
+              with shape=compact.
+          precision:
+            type: integer
+            description: |
+              Round every value to this many decimals (0 to 10). By default values carry up to 10 decimals (10 significant
+              digits below 0.1).
+          format:
+            type: string
+            description: |
+              json (default), csv or xlsx. CSV has a header line and one row per currency (and point in time), values
+              without exponent notation. xlsx is the same table as an Excel workbook (one sheet, bold frozen header row,
+              numbers as numbers), sent as a download named after the endpoint, e.g. latest.xlsx.
+    - id: GET /v3/convert
+      title: Convert a value between currencies
+      read-only: true
+      description: |
+        Converts a value from the base currency into all (or a filtered set of) currencies, for today or for a given
+        historical date. Requires a plan that includes the convert endpoint. Optional: shape=compact, precision and
+        format=csv.
+
+        Send values instead of value to convert up to 100 amounts in one request: data is then a list with one value,
+        currencies entry per amount, in the order sent, and meta.values replaces meta.value. datetime converts at a
+        moment within your plan's intraday history, like /v3/rate (the minute, quarter hour or hour it falls in:
+        minutes for the last 7 days, hours for the last 3 months); it needs a plan with intraday updates.
+
+        For shop prices, round_step or price_ending (with round_mode) add rounded to every converted value, and locale
+        adds formatted, the amount as text for that locale (e.g. "€ 1.233,99" for de_AT). value itself always stays
+        exact. Rounding and locale are not available with shape=compact.
+      input-schema:
+        type: object
+        properties:
+          value:
+            type: number
+            description: |
+              The value to convert. Must be greater than 0 and at most 10^18. Required unless values is sent; not together
+              with values.
+          values:
+            type: array
+            items:
+              type: string
+            description: |
+              Up to 100 values to convert (each greater than 0 and at most 10^18), comma-separated or as values=. data
+              becomes a list with one entry per value, in the order sent. The request costs one request.
+          date:
+            type: string
+            description: |
+              Optional date to convert against historical rates (format YYYY-MM-DD). Must be at least one day in the past.
+              Omit for the latest rates. Not together with datetime.
+          datetime:
+            type: string
+            description: |
+              Convert at this moment within your plan's intraday history (ISO 8601): the rate of the minute, quarter hour or
+              hour it falls in, as /v3/rate finds it. meta.last_updated_at is that point. Needs a plan with intraday updates
+              (403 on daily plans); moments beyond the plan's history return a 422.
+          base_currency:
+            type: string
+            description: The base currency that all returned values are relative to. Defaults to USD.
+          currencies:
+            type: array
+            items:
+              type: string
+            description: |
+              Comma-separated list of currency codes to include (e.g. EUR,USD,CAD). The array form currencies=EUR¤cies=USD
+              is also accepted. By default all supported currencies are returned.
+          type:
+            type: string
+            description: Filter the returned currencies by type.
+          round_step:
+            type: number
+            description: |
+              Adds rounded: every converted value rounded to a multiple of this step (greater than 0, at most 10^18), e.g.
+              0.05, 1 or 10. Not together with price_ending; not with shape=compact.
+          price_ending:
+            type: number
+            description: |
+              Adds rounded: every converted value rounded to a price with this ending (at least 0, below 1), e.g. 0.99 turns
+              10.97 into 10.99. Not together with round_step; not with shape=compact.
+          round_mode:
+            type: string
+            description: 'How round_step and price_ending round: to the nearest candidate (default), always up or always down.'
+          locale:
+            type: string
+            description: |
+              Adds formatted: every converted value as text in this ICU locale (e.g. de_AT, en-US), with the currency's
+              symbol and decimal places (at most 8; none with a whole-number round_step). With rounding, the rounded price
+              is formatted. An unknown locale returns a 422. Not with shape=compact.
+          shape:
+            type: string
+            description: 'default: every rate as "code": "EUR", "value": 0.918456. compact: plain values, "EUR": 0.918456.'
+          precision:
+            type: integer
+            description: |
+              Round every value to this many decimals (0 to 10). By default values carry up to 10 decimals (10 significant
+              digits below 0.1).
+          format:
+            type: string
+            description: |
+              json (default), csv or xlsx. CSV has a header line and one row per currency (and point in time), values
+              without exponent notation. xlsx is the same table as an Excel workbook (one sheet, bold frozen header row,
+              numbers as numbers), sent as a download named after the endpoint, e.g. latest.xlsx.
+    - id: GET /v3/rate
+      title: Exchange rate of one currency pair
+      read-only: true
+      description: |
+        Returns the rate of one pair as a single number: how many units of to one unit of from buys, and the inverse.
+        Latest at your plan's update interval by default, the close of a past date, or the rate at a datetime within
+        your plan's intraday history (the minute, quarter hour or hour it falls in, as /v3/range reports it: minutes
+        for the last 7 days, hours for the last 3 months). datetime needs a plan with intraday updates.
+
+        format=text answers with the bare number, so spreadsheets can read it directly, e.g. Google Sheets
+        =IMPORTDATA(" or Excel =WEBSERVICE(...).
+      input-schema:
+        type: object
+        properties:
+          from:
+            type: string
+            description: The currency to convert from.
+          to:
+            type: string
+            description: The currency to convert to.
+          date:
+            type: string
+            description: The close of this past day (format YYYY-MM-DD). Not together with datetime.
+          datetime:
+            type: string
+            description: A moment within your plan's intraday history (ISO 8601). A moment not stored yet gets the newest rate.
+          precision:
+            type: integer
+            description: |
+              Round every value to this many decimals (0 to 10). By default values carry up to 10 decimals (10 significant
+              digits below 0.1).
+          format:
+            type: string
+            description: |
+              json (default), csv (from,to,rate,inverse,last_updated_at), xlsx (the same table as an Excel workbook,
+              rate.xlsx) or text (only the rate, as plain text without exponent notation).
+        required:
+          - from
+          - to
+    - id: GET /v3/matrix
+      title: Cross rates between several currencies
+      read-only: true
+      description: |
+        Returns every cross rate between 2 to 25 currencies in one request: data.EUR.USD is the price of 1 EUR in USD.
+        Latest at your plan's update interval, or the close of a past date. format=csv gives the table with one row
+        per base currency.
+      input-schema:
+        type: object
+        properties:
+          currencies:
+            type: array
+            items:
+              type: string
+            description: to 25 currency codes, comma-separated (e.g. USD,EUR,GBP) or as currencies=. Rows and columns keep this order.
+          date:
+            type: string
+            description: The close of this past day (format YYYY-MM-DD).
+          precision:
+            type: integer
+            description: |
+              Round every value to this many decimals (0 to 10). By default values carry up to 10 decimals (10 significant
+              digits below 0.1).
+          format:
+            type: string
+            description: |
+              json (default), csv or xlsx. CSV has a header line and one row per currency (and point in time), values
+              without exponent notation. xlsx is the same table as an Excel workbook (one sheet, bold frozen header row,
+              numbers as numbers), sent as a download named after the endpoint, e.g. latest.xlsx.
+        required:
+          - currencies
+    - id: GET /v3/range
+      title: Historical exchange rates for a time range
+      read-only: true
+      description: |
+        Returns exchange rates for every interval between datetime_start and datetime_end at the requested accuracy.
+        Requires a plan that includes the range endpoint (pro and up). The allowed span and look-back depend on the
+        chosen accuracy:
+
+        day: not more than 366 days between start and end. - hour: not more than 7 days between start and end, and not
+        more than 3 months back.
+
+        quarter_hour: not more than 24 hours between start and end, and not more than 7 days back.
+
+        minute: not more than 6 hours between start and end, and not more than 7 days back.
+
+        week: the daily rate at the end of each week (Sunday), not more than 1830 days between start and end.
+
+        month: the daily rate at the end of each month, any span back to 1999.
+
+        For week and month the last point is datetime_end itself when it falls inside a period. Add format=csv for one
+        row per point and currency: datetime,base_currency,currency,value.
+
+        orient=currency returns one series per currency instead of one point per datetime (data.EUR is a list of
+        datetime, value), shape=compact drops the code/value objects (with orient=currency each point is datetime,
+        value), and precision rounds.
+      input-schema:
+        type: object
+        properties:
+          datetime_start:
+            type: string
+            description: |
+              Start of the range as an ISO 8601 datetime (e.g. 2021-11-30T23:59:59Z). Must be before or equal to
+              datetime_end.
+          datetime_end:
+            type: string
+            description: |
+              End of the range as an ISO 8601 datetime (e.g. 2021-12-31T23:59:59Z). Must be after or equal to
+              datetime_start.
+          accuracy:
+            type: string
+            description: The interval accuracy of the returned data.
+          base_currency:
+            type: string
+            description: The base currency that all returned values are relative to. Defaults to USD.
+          currencies:
+            type: array
+            items:
+              type: string
+            description: |
+              Comma-separated list of currency codes to include (e.g. EUR,USD,CAD). The array form currencies=EUR¤cies=USD
+              is also accepted. By default all supported currencies are returned.
+          type:
+            type: string
+            description: Filter the returned currencies by type.
+          orient:
+            type: string
+            description: 'datetime (default): one point per datetime. currency: one series per currency, keyed by code.'
+          shape:
+            type: string
+            description: 'default: every rate as "code": "EUR", "value": 0.918456. compact: plain values, "EUR": 0.918456.'
+          precision:
+            type: integer
+            description: |
+              Round every value to this many decimals (0 to 10). By default values carry up to 10 decimals (10 significant
+              digits below 0.1).
+          format:
+            type: string
+            description: |
+              json (default), csv or xlsx. CSV has a header line and one row per currency (and point in time), values
+              without exponent notation. xlsx is the same table as an Excel workbook (one sheet, bold frozen header row,
+              numbers as numbers), sent as a download named after the endpoint, e.g. latest.xlsx.
+        required:
+          - datetime_start
+          - datetime_end
+    - id: GET /v3/ohlc
+      title: Hourly or daily OHLC candles
+      read-only: true
+      description: |
+        Returns open, high, low and close per hour or per day for 1 to 10 currencies, built from the stored rates.
+        Requires a plan that includes the range endpoint (pro and up).
+
+        hour: from the minute rates. datetime_start not more than 7 days back, not more than 7 days between start and
+        end. Needs a plan with quarter-hourly updates or finer.
+
+        day (default): from the hourly rates. datetime_start not more than 3 months back, not more than 92 days
+        between start and end. Needs a plan with hourly updates or finer.
+
+        Each candle closes on the stored rate at the end of its hour or day and opens on the close of the candle
+        before it (on its own close after a gap); high and low are the extremes of the finer rates in between and
+        always include the open and the close. datetime is the start of the candle. Candles whose close is not stored
+        yet (e.g. the hour or day still running) are left out. A request costs one request, however many currencies
+        and candles it holds.
+
+        shape=compact gives every candle as datetime, open, high, low, close, precision rounds, and format=csv gives
+        one row per candle: datetime,base_currency,currency,open,high,low,close.
+      input-schema:
+        type: object
+        properties:
+          currencies:
+            type: array
+            items:
+              type: string
+            description: to 10 currency codes, comma-separated (e.g. EUR,GBP) or as currencies=.
+          base_currency:
+            type: string
+            description: The base currency that all returned values are relative to. Defaults to USD.
+          interval:
+            type: string
+            description: The length of each candle.
+          datetime_start:
+            type: string
+            description: |
+              Start of the range as an ISO 8601 datetime or date (e.g. 2026-09-29T00:00:00Z). The first candle is the one
+              this moment falls in.
+          datetime_end:
+            type: string
+            description: |
+              End of the range as an ISO 8601 datetime or date, on or after datetime_start. The last candle is the one this
+              moment falls in.
+          shape:
+            type: string
+            description: 'default: every rate as "code": "EUR", "value": 0.918456. compact: plain values, "EUR": 0.918456.'
+          precision:
+            type: integer
+            description: |
+              Round every value to this many decimals (0 to 10). By default values carry up to 10 decimals (10 significant
+              digits below 0.1).
+          format:
+            type: string
+            description: |
+              json (default), csv or xlsx. CSV has a header line and one row per currency (and point in time), values
+              without exponent notation. xlsx is the same table as an Excel workbook (one sheet, bold frozen header row,
+              numbers as numbers), sent as a download named after the endpoint, e.g. latest.xlsx.
+        required:
+          - currencies
+          - datetime_start
+          - datetime_end
+    - id: GET /v3/fluctuation
+      title: How rates changed between two dates
+      read-only: true
+      description: |
+        Returns, for every requested currency, its rate at the end of date_from and of date_to and how much it changed
+        in between, in absolute terms and in percent. Both days are UTC days back to 1999-01-01; the newest allowed is
+        yesterday.
+
+        The JSON response also has the high, low and average of the daily closes from date_from to date_to (null when
+        the two days are more than 1830 days apart or the span has no data). The CSV keeps its columns.
+      input-schema:
+        type: object
+        properties:
+          date_from:
+            type: string
+            description: First day (YYYY-MM-DD).
+          date_to:
+            type: string
+            description: Last day (YYYY-MM-DD), on or after date_from.
+          base_currency:
+            type: string
+            description: The base currency that all returned values are relative to. Defaults to USD.
+          currencies:
+            type: array
+            items:
+              type: string
+            description: |
+              Comma-separated list of currency codes to include (e.g. EUR,USD,CAD). The array form currencies=EUR¤cies=USD
+              is also accepted. By default all supported currencies are returned.
+          type:
+            type: string
+            description: Filter the returned currencies by type.
+          format:
+            type: string
+            description: |
+              json (default), csv or xlsx. CSV has a header line and one row per currency (and point in time), values
+              without exponent notation. xlsx is the same table as an Excel workbook (one sheet, bold frozen header row,
+              numbers as numbers), sent as a download named after the endpoint, e.g. latest.xlsx.
+        required:
+          - date_from
+          - date_to
+    - id: GET /v3/average
+      title: Average, low and high rates per month, quarter or year
+      read-only: true
+      description: |
+        Averages the daily rates per calendar period (month, quarter, year, or total for the whole span) and reports
+        each period's low and high. Daily rates are first expressed against base_currency and then averaged, so the
+        average EUR rate in GBP is the mean of the daily EUR/GBP rates. Average rates are what IFRS and US GAAP allow
+        for translating income and expenses. With source, the same figures are computed from a central bank's official
+        publications, e.g. the ECB's monthly average EUR/USD for your books.
+
+        date_from and date_to may be at most 1830 days apart. The first and last period are cut to the requested span;
+        date_from, date_to and days of each period tell exactly which days went into it.
+      input-schema:
+        type: object
+        properties:
+          date_from:
+            type: string
+            description: First day (YYYY-MM-DD), 1999-01-01 or later.
+          date_to:
+            type: string
+            description: Last day (YYYY-MM-DD), yesterday at the latest.
+          period:
+            type: string
+            description: How to group the days.
+          source:
+            type: string
+            description: |
+              Average a central bank's official publications instead of market rates (see /v3/official/sources). Rates are
+              then against the bank's own currency unless base_currency is set, date_from and date_to may be at most 366
+              days apart, days counts publications and currencies are those the bank publishes.…
+          base_currency:
+            type: string
+            description: The base currency that all returned values are relative to. Defaults to USD.
+          currencies:
+            type: array
+            items:
+              type: string
+            description: |
+              Comma-separated list of currency codes to include (e.g. EUR,USD,CAD). The array form currencies=EUR¤cies=USD
+              is also accepted. By default all supported currencies are returned.
+          type:
+            type: string
+            description: Filter the returned currencies by type.
+          format:
+            type: string
+            description: |
+              json (default), csv or xlsx. CSV has a header line and one row per currency (and point in time), values
+              without exponent notation. xlsx is the same table as an Excel workbook (one sheet, bold frozen header row,
+              numbers as numbers), sent as a download named after the endpoint, e.g. latest.xlsx.
+        required:
+          - date_from
+          - date_to
+    - id: GET /v3/official
+      title: Official central bank exchange rates
+      read-only: true
+      description: |
+        Returns the official exchange rates a central bank published for a date, or its newest publication when date
+        is omitted. Values are the bank's own figures, never blended with market data, and are normalised to "units of
+        currency per 1 unit of base_currency".
+
+        Central banks publish only on their business days. When nothing was published on the requested date (a weekend
+        or holiday), the newest publication from up to 14 days before it is returned; meta.date is the date the
+        returned rates are for and meta.requested_date the date you asked for.
+
+        By default rates are against the bank's own currency (EUR for ecb, PLN for nbp, ...) and are official as-is.
+        With any other base_currency, values are cross rates calculated from the official ones and meta.cross_rates is
+        true.
+
+        compare=market puts the market rate of the publication day next to each official rate: market (that day's
+        close from /v3/historical; for a publication dated today, the latest market rate at your plan's update
+        interval) and difference_pct, how far the official rate is from it in percent. meta.market_last_updated_at
+        says when that market rate is from. The official values themselves are unchanged. Responses carry an ETag and
+        Cache-Control: private. Send the ETag back in If-None-Match and an unchanged response is answered with 304 Not
+        Modified and no body (it counts as a request).
+      input-schema:
+        type: object
+        properties:
+          source:
+            type: string
+            description: |
+              The central bank whose official rates to return. See /v3/official/sources for each bank's currencies and
+              history.
+          date:
+            type: string
+            description: |
+              Date to get the official rates for (format YYYY-MM-DD). Omit for the newest publication. May be tomorrow,
+              since some banks (e.g. the NBU) set their rate a day ahead.
+          base_currency:
+            type: string
+            description: |
+              The currency all values are relative to. Defaults to the bank's own currency, which gives the official values
+              as published; any other currency the bank publishes gives cross rates calculated from them.
+          currencies:
+            type: array
+            items:
+              type: string
+            description: |
+              Comma-separated list of currency codes to include (e.g. USD,GBP). Codes the bank does not publish are left
+              out. By default every currency of the publication is returned.
+          compare:
+            type: string
+            description: |
+              market adds the market rate of the publication day to each rate: market, that day's close from /v3/historical
+              (for a publication dated today, the latest market rate at your plan's update interval), and difference_pct,
+              (official / market − 1) × 100 with 4 decimals. Both are null where the market…
+          format:
+            type: string
+            description: |
+              json (default), csv or xlsx. CSV has one row per currency and publication:
+              date,source,base_currency,currency,value,reference (plus market,difference_pct with compare=market), values
+              without exponent notation, ready for spreadsheets. xlsx is the same table as an Excel workbook (one sheet,
+              bold…
+        required:
+          - source
+    - id: GET /v3/official/range
+      title: Official central bank exchange rates for a date range
+      read-only: true
+      description: |
+        Returns every publication of a central bank between date_from and date_to (at most 366 days apart), oldest
+        first. Only the bank's publication days are included; nothing is filled in for weekends or holidays. Requires
+        a plan that includes the range endpoint (pro and up). Responses carry an ETag and Cache-Control: private. Send
+        the ETag back in If-None-Match and an unchanged response is answered with 304 Not Modified and no body (it
+        counts as a request).
+
+        accuracy=week or accuracy=month keeps only the last publication of each week (Monday to Sunday) or month, e.g.
+        the month-end rates to revalue balances with. Works with every format.
+
+        compare=market puts the market rate of each publication day next to each official rate (market,
+        difference_pct) and adds market_last_updated_at to each entry, as on /v3/official. Not with format=datev,
+        erpnext or odoo (422): the import files carry the official rates only.
+
+        format=datev, erpnext or odoo returns a file to import as the rate table of that accounting software, as an
+        attachment named source-format-date_from-date_to.csv:
+
+        datev: DATEV Kanzlei-Rechnungswesen / Rechnungswesen, Kurstabelle import (DATEV Dok.-Nr. 1015760). One line
+        per currency and publication, Währung 1;Währung 2;Datum von;Datum bis;Kurs;Notiz;Kurstyp (e.g.
+        EUR;USD;25.09.2026;25.09.2026;1,140300;European Central Bank;5): no header, CRLF line ends, windows-1252, 6
+        decimals with a decimal comma, Kurstyp 5 (Freier Kurs). Rates must be against EUR, so base_currency must be
+        (or default to) EUR, else 422.
+
+        erpnext: ERPNext Data Import into "Currency Exchange", Date,From Currency,To Currency,Exchange Rate,For
+        Buying,For Selling. From is the foreign currency, To the base currency, and the rate the base currency units
+        for 1 unit of the foreign currency (9 decimals).
+
+        odoo: Odoo, Import records on a currency's rates. Exactly one currency in currencies (else 422);
+        name,company_rate, newest first, company_rate being units of the currency per 1 unit of the base currency.
+      input-schema:
+        type: object
+        properties:
+          source:
+            type: string
+            description: |
+              The central bank whose official rates to return. See /v3/official/sources for each bank's currencies and
+              history.
+          date_from:
+            type: string
+            description: First date of the range (format YYYY-MM-DD).
+          date_to:
+            type: string
+            description: Last date of the range (format YYYY-MM-DD), at most 366 days after date_from.
+          base_currency:
+            type: string
+            description: |
+              The currency all values are relative to. Defaults to the bank's own currency, which gives the official values
+              as published; any other currency the bank publishes gives cross rates calculated from them.
+          currencies:
+            type: array
+            items:
+              type: string
+            description: |
+              Comma-separated list of currency codes to include (e.g. USD,GBP). Codes the bank does not publish are left
+              out. By default every currency of the publication is returned.
+          compare:
+            type: string
+            description: |
+              market adds the market rate of the publication day to each rate: market, that day's close from /v3/historical
+              (for a publication dated today, the latest market rate at your plan's update interval), and difference_pct,
+              (official / market − 1) × 100 with 4 decimals. Both are null where the market…
+          accuracy:
+            type: string
+            description: |
+              day (default): every publication. week: only the last publication of each week (Monday to Sunday). month: only
+              the last publication of each month (the month-end rates).
+          format:
+            type: string
+            description: |
+              json (default), csv (date,source,base_currency,currency,value,reference, plus market,difference_pct with
+              compare=market), xlsx (the same table as an Excel workbook, official-range.xlsx), or a file to import into
+              accounting software: datev (rates against EUR only), erpnext or odoo (exactly one…
+        required:
+          - source
+          - date_from
+          - date_to
+    - id: GET /v3/official/compare
+      title: Compare one currency pair across central banks
+      read-only: true
+      description: |
+        Returns one currency pair as every central bank published it: how many currency one base_currency buys in each
+        bank's newest publication on or before date (within the usual 14 days), or in its newest publication when date
+        is omitted. Banks are listed in the order of /v3/official/sources.
+
+        A bank that publishes against one of the two currencies gives the rate directly. A bank that publishes both
+        against its own currency gives a cross rate computed from those two rates (cross_rates is true), e.g. the Bank
+        of England for EUR to USD. Banks that do not publish both codes are left out; when none does, the answer is
+        404 (no_rates_published).
+
+        meta gives the high and low value and spread_pct, how far the highest is above the lowest in percent.
+        Responses carry an ETag and Cache-Control: private. Send the ETag back in If-None-Match and an unchanged
+        response is answered with 304 Not Modified and no body (it counts as a request).
+      input-schema:
+        type: object
+        properties:
+          base_currency:
+            type: string
+            description: The currency to convert from.
+          currency:
+            type: string
+            description: The currency to convert to. Must differ from base_currency.
+          date:
+            type: string
+            description: |
+              Compare the publications for this date (format YYYY-MM-DD): each bank's newest publication on or before it,
+              from up to 14 days before. Omit for each bank's newest publication.
+          sources:
+            type: array
+            items:
+              type: string
+            description: |
+              Comma-separated list of the central banks to compare (codes of /v3/official/sources, e.g. ecb,fed). By default
+              every bank.
+          format:
+            type: string
+            description: |
+              json (default), csv (source,source_name,country,date,base_currency,currency,value,cross_rates,reference) or
+              xlsx (the same table as an Excel workbook, official-compare.xlsx).
+        required:
+          - base_currency
+          - currency
+    - id: GET /v3/official/sources
+      title: List central bank sources
+      read-only: true
+      description: |
+        Returns every central bank available as a source, with its country and region, the currency it publishes
+        against, the kind of rate, its publication schedule, the dates of the stored history and the currencies of its
+        newest publication. Filter by currency to find every bank that publishes a rate for it. Free: requests to this
+        endpoint do not count against your quota.
+      input-schema:
+        type: object
+        properties:
+          currency:
+            type: string
+            description: Only banks that publish a rate for this currency, or publish against it.
+          region:
+            type: string
+            description: Only banks in this region.
+    - id: GET /v3/currencies
+      title: List supported currencies
+      read-only: true
+      description: Returns metadata for all supported currencies, optionally filtered by code or type.
+      input-schema:
+        type: object
+        properties:
+          currencies:
+            type: array
+            items:
+              type: string
+            description: |
+              Comma-separated list of currency codes to include (e.g. EUR,USD,CAD). The array form currencies=EUR¤cies=USD
+              is also accepted. By default all supported currencies are returned.
+          type:
+            type: string
+            description: Filter the returned currencies by type.
+          as_html:
+            type: boolean
+            description: When true, returns an HTML table of currency codes and names instead of a JSON payload.
+    - id: GET /v3/countries
+      title: List countries
+      read-only: true
+      description: Returns the list of countries known to currencyapi, including their associated currency information.
+    - id: GET /v3/status
+      title: Account quota status
+      read-only: true
+      description: |
+        Returns your current monthly and grace quota usage and the plan of your API key's account. Requests to this
+        endpoint do not count against your quota or rate limit.
+  x-operations-source: https://currencyapi.com/docs/openapi.yaml

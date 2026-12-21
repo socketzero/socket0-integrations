@@ -55,3 +55,487 @@ version:
   token-auth-method: client_secret_post
   docs: https://api.productboard.com
   x-maturity: alpha
+  scopes:
+    - id: entities.write
+      title: Change entities
+      description: Create, change and delete operations on entities.
+      operations:
+        - POST /v2/entities
+        - PATCH /v2/entities/{id}
+        - DELETE /v2/entities/{id}
+        - POST /v2/entities/search
+        - POST /v2/entities/{id}/relationships
+        - PUT /v2/entities/{id}/relationships/parent
+        - DELETE /v2/entities/{id}/relationships/{type}/{targetId}
+    - id: entities.read
+      title: Read entities
+      description: Read-only operations on entities.
+      operations:
+        - GET /v2/entities/configurations
+        - GET /v2/entities/configurations/{type}
+        - GET /v2/entities
+        - GET /v2/entities/{id}
+        - GET /v2/entities/{id}/relationships
+    - id: fields.write
+      title: Change fields
+      description: Create, change and delete operations on fields.
+      operations:
+        - POST /v2/entities/fields/{id}/values
+        - PATCH /v2/entities/fields/{id}/values/{valueId}
+        - DELETE /v2/entities/fields/{id}/values/{valueId}
+    - id: fields.read
+      title: Read fields
+      description: Read-only operations on fields.
+      operations:
+        - GET /v2/entities/fields/{id}/values
+  operations:
+    - id: GET /v2/entities/configurations
+      title: List configurations
+      read-only: true
+      description: |
+        Returns metadata for all available Entities type, including supported fields, patch operations, and validation
+        rules. Use this to programmatically discover what entity types are available for your workspace, which fields
+        are required, what types are available, and how your workspace is configured.
+      input-schema:
+        type: object
+        properties:
+          type[]:
+            type: array
+            items:
+              type: string
+            description: You can specify multiple entity types for filtering.
+    - id: GET /v2/entities/configurations/{type}
+      title: Get configuration
+      read-only: true
+      description: |
+        Returns metadata for a specific Entities type, including supported fields, patch operations, and validation
+        rules. Use this to programmatically discover which fields are required, what types are available, and how your
+        workspace is configured.
+      input-schema:
+        type: object
+        properties:
+          type:
+            type: string
+            description: The type of the entity
+        required:
+          - type
+    - id: GET /v2/entities
+      title: List entities
+      read-only: true
+      description: |
+        Retrieves a paginated list of Entities. You can filter results, sort them, and control which fields are
+        returned.
+
+        Without the members:pii:read scope, owner email fields are returned as redacted. Filtering by owneremail
+        requires the members:pii:read scope. Without the users:pii:read scope, user entity name and email fields are
+        returned as redacted.
+
+        Use the type query parameter to filter by one or more entity types (e.g. type=feature&type=initiative). Use
+        the fields parameter to request only the fields you need.
+
+        Filter availability Not all filters apply to all entity types. For example, status filtering is only available
+        for types that have a status field (e.g. feature, initiative), and parentid only works for types that have a
+        parent relationship.
+
+        Use GET /v2/entities/configurations/type to check which filters are supported for a specific type. The filters
+        array in the configuration response lists all available filter parameters, their exact query parameter names,
+        and value schemas.
+
+        Limitations - Only the AND operator is supported when applying multiple filters. OR, NOT, or nested conditions
+        are not supported.
+      input-schema:
+        type: object
+        properties:
+          pageCursor:
+            type: string
+            description: Cursor for pagination. Use the value from links.next to fetch the next page.
+          type[]:
+            type: array
+            items:
+              type: string
+            description: |
+              Filter by one or more entity types. Use array notation: type=feature&type=initiative. Common values: - product
+              - component - feature - subfeature - initiative - competitor - objective - keyResult - release - releaseGroup
+              - task - user - company
+
+              The set available to you depends on your workspace.…
+          fields[]:
+            type: array
+            items:
+              type: string
+            description: |
+              Controls which fields are returned in the response to optimize bandwidth and tailor data to your needs.
+
+              Options:** - Not specified: Returns only fields with non-empty values (default) - fields=all: Returns all
+              fields, including those with null values - fields=name&fields=status: Returns only the…
+          name:
+            type: string
+            description: Filter by entity name
+          owner[id]:
+            type: string
+            description: Filter by owner ID
+          owner[email]:
+            type: string
+            description: Filter by owner email
+          status[id]:
+            type: string
+            description: Filter by status ID
+          status[name]:
+            type: string
+            description: Filter by status name
+          teams[id]:
+            type: string
+            description: Filter by team ID. Mutually exclusive with teamsname.
+          teams[name]:
+            type: string
+            description: Filter by team name. Mutually exclusive with teamsid.
+          archived:
+            type: boolean
+            description: Filter by archived status (true/false)
+          parent[id]:
+            type: string
+            description: Filter by parent PM entity ID
+          metadata[source][system]:
+            type: string
+            description: |
+              Filter entities by the source system name from metadata.source. Can be combined with metadatasourcerecordId
+              and other filters.
+          metadata[source][recordId]:
+            type: string
+            description: |
+              Filter entities by the source record ID from metadata.source. Can be combined with metadatasourcesystem and
+              other filters.
+    - id: POST /v2/entities
+      title: Create entity
+      read-only: false
+      description: |
+        Creates a new Entities of the specified type. You must specify the type (e.g. feature, initiative) and provide
+        required fields based on your workspace configuration.
+
+        Use the /configuration endpoint to discover what fields are available and required.
+
+        Limitations - The field names and availability depend on your workspace setup.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v2/entities/{id}
+      title: Get entity
+      read-only: true
+      description: |
+        Retrieves all configured fields and values for the specified Entities. Use this endpoint to load complete data
+        for a single entity.
+
+        Without the members:pii:read scope, owner email is returned as redacted. Without the users:pii:read scope,
+        user entity name and email fields are returned as redacted.
+
+        You can limit the fields returned using the fields query parameter.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Entity identifier.
+          fields[]:
+            type: array
+            items:
+              type: string
+            description: |
+              Controls which fields are returned in the response to optimize bandwidth and tailor data to your needs.
+
+              Options:** - Not specified: Returns only fields with non-empty values (default) - fields=all: Returns all
+              fields, including those with null values - fields=name&fields=status: Returns only the…
+        required:
+          - id
+    - id: PATCH /v2/entities/{id}
+      title: Update entity
+      read-only: false
+      description: |
+        Updates one or more fields of a Entities. Use fields for full replacement of values, or patch for granular
+        changes like adding/removing items in list-type fields. You must use either fields or patch – not both.
+
+        The patch property supports these operations: - set – same as setting a value via fields - addItems – add one
+        or more values to a list field - removeItems – remove values from a list field - clear – erase the value of
+        the field
+
+        Limitations - Providing both fields and patch in the same request will return an error.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Entity identifier.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: DELETE /v2/entities/{id}
+      title: Delete entity
+      read-only: false
+      description: |
+        Deletes a Product Management entity by ID. This operation permanently removes the specified entity from your
+        workspace.
+
+        If the entity has any child entities (e.g. a product with components, or a feature with subfeatures), those
+        children will be **deleted automatically** as part of a cascading delete.
+
+        Use this endpoint with caution — deletion is irreversible.**
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The ID of the PM entity to delete.
+        required:
+          - id
+    - id: POST /v2/entities/search
+      title: Search entities
+      read-only: false
+      description: |
+        Performs a filtered search over Entities using a POST request. This endpoint supports the same filtering
+        capabilities as GET /v2/entities, but allows a larger and more complex payload. It's useful when filtering by
+        a long list of foreign key IDs or when URL length limits become a problem.
+
+        Filter availability Not all filters apply to all entity types. For example, status filtering is only available
+        for types that have a status field (e.g. feature, initiative), and parent filtering only works for types that
+        have a parent relationship.
+
+        Use GET /v2/entities/configurations/type to check which filters are supported for a specific type. The filters
+        array in the configuration response lists all available filter parameters, their exact query parameter names,
+        and value schemas.
+
+        Filtering by owneremail requires the members:pii:read scope.
+
+        Limitations - Only the AND operator is supported when applying multiple filters. OR, NOT, or nested conditions
+        are not supported. - You can search only within one entity type at a time.
+      input-schema:
+        type: object
+        properties:
+          pageCursor:
+            type: string
+            description: Cursor for pagination. Use the value from links.next to fetch the next page.
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v2/entities/{id}/relationships
+      title: List relationships
+      read-only: true
+      description: |
+        Retrieves all relationships associated with a specific Entities. This includes parent, child, and linked
+        entities. Use this endpoint to understand how an entity is connected within the product hierarchy or planning
+        structure.
+
+        The source entity is implicit (this entity).
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Entity identifier.
+          type:
+            type: string
+            description: The type of the relationship to filter by (optional)
+          target[type]:
+            type: string
+            description: The entity type of the target to filter relationships by (optional)
+          target[id]:
+            type: string
+            description: The ID of the target entity to filter the relationships by (optional)
+          pageCursor:
+            type: string
+            description: Cursor for pagination. Use the value from links.next to fetch the next page.
+        required:
+          - id
+    - id: POST /v2/entities/{id}/relationships
+      title: Create relationship
+      read-only: false
+      description: |
+        Creates a relationship between two Entities. Specify the source entity via the URL path (id), and the target
+        entity and relationship type in the request body.
+
+        The type field determines the direction and nature of the relationship. Supported values: - parent – declare
+        the target as the parent of the source - child – declare the target as the child of the source - link – create
+        a non-hierarchical connection between entities - isBlockedBy – create a dependency between entities -
+        isBlocking – create a dependency between entities
+
+        Limitations - Only valid combinations of source and target entities are allowed for each relationship type. -
+        The target entity must exist and be accessible.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Entity identifier.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: PUT /v2/entities/{id}/relationships/parent
+      title: Set parent relationship
+      read-only: false
+      description: |
+        Replaces the parent of a specific Entities. Some entity types (such as features and subfeatures) are required
+        to have a parent. This endpoint allows you to update the parent entity when the relationship changes.
+
+        The new parent is specified in the request body using the target.id field.
+
+        Limitations - Only valid parent relationships are allowed (e.g. feature → component, subfeature → feature). -
+        The target entity must exist and be a valid parent type. - This will overwrite any existing parent
+        relationship.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Entity identifier.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: DELETE /v2/entities/{id}/relationships/{type}/{targetId}
+      title: Delete relationship
+      read-only: false
+      description: |
+        Removes a relationship between two Entities. Use the type query parameter to indicate which kind of
+        relationship you want to remove.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Entity identifier.
+          type:
+            type: string
+          targetId:
+            type: string
+            description: The ID of the target entity to delete the relationship with.
+        required:
+          - id
+          - type
+          - targetId
+    - id: GET /v2/entities/fields/{id}/values
+      title: List field values
+      read-only: true
+      description: |
+        Returns a paginated list of allowed values for select-type and status fields (SINGLE_SELECT, MULTI_SELECT,
+        TAG, STATUS). Use this endpoint to retrieve all available options for fields with many values, or when you
+        need to paginate through all values.
+
+        For fields with fewer values (≤1000), the values are returned inline in the field response. For fields with
+        more values, the field response contains a reference to this endpoint.
+
+        Tag fields are returned using the same SelectOptionValue shape as MULTI_SELECT, since tags are multi-select
+        internally.
+
+        Use the query parameter to search TAG field values by name — see the parameter description for details.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Field identifier (UUID for custom fields, API name for default fields).
+          assignedEntityType[]:
+            type: array
+            items:
+              type: string
+            description: |
+              Filter values by assigned entity type. Useful for status fields where different entity types have different
+              status sets.
+          query:
+            type: string
+            description: |
+              Search TAG field values by name. Matching is case- and accent-insensitive and tolerates minor misspellings.
+              Results are ordered by trigram similarity, limited to 20 values, and do not include a pagination link.
+              pageCursor is ignored when query is provided. An explicitly supplied blank query or a…
+          pageCursor:
+            type: string
+            description: Cursor for pagination. Use the value from links.next to fetch the next page.
+        required:
+          - id
+    - id: POST /v2/entities/fields/{id}/values
+      title: Create field value
+      read-only: false
+      description: |
+        Creates a new value (option) for a select-type field (SINGLE_SELECT, MULTI_SELECT, TAG). The field must be a
+        select-type field, otherwise the request will be rejected.
+
+        STATUS fields are not supported.** Although status values look similar to single-select options, they are
+        managed through the status lifecycle (not this endpoint) and cannot be created here.
+
+        If color is omitted, the system automatically assigns the next available color.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Field identifier (UUID for custom fields, API name for default fields).
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: PATCH /v2/entities/fields/{id}/values/{valueId}
+      title: Update field value
+      read-only: false
+      description: |
+        Updates an existing value (option) for a select-type field (SINGLE_SELECT, MULTI_SELECT, TAG). Only provided
+        fields are updated, omitted fields remain unchanged.
+
+        STATUS fields are not supported.** Status values are managed through the status lifecycle (not this endpoint)
+        and cannot be updated here.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Field identifier (UUID for custom fields, API name for default fields).
+          valueId:
+            type: string
+            description: The ID of the field value to update.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+          - valueId
+    - id: DELETE /v2/entities/fields/{id}/values/{valueId}
+      title: Delete field value
+      read-only: false
+      description: |
+        Deletes a value (option) from a select-type field (SINGLE_SELECT, MULTI_SELECT, TAG).
+
+        STATUS fields are not supported.** Status values are managed through the status lifecycle (not this endpoint)
+        and cannot be deleted here.
+
+        By default, deletion is rejected if the value is currently assigned to any entities. Use force to unset the
+        value from all entities, or replaceWith to move all assignments to another value.
+
+        These two parameters are mutually exclusive - providing both results in a 400 error.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Field identifier (UUID for custom fields, API name for default fields).
+          valueId:
+            type: string
+            description: The ID of the field value to delete.
+          force:
+            type: boolean
+            description: |
+              When true, deletes the value and unsets it from all entities that currently use it. For multi-select fields,
+              only this specific option is removed from each entity's selection. Mutually exclusive with replaceWith.
+          replaceWith:
+            type: string
+            description: |
+              ID of another value on the same field to reassign all current assignments to before deletion. Mutually
+              exclusive with force.
+        required:
+          - id
+          - valueId
+  x-operations-source: https://developer.productboard.com/openapi/entities.yaml

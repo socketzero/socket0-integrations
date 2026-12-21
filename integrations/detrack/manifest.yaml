@@ -40,3 +40,608 @@ version:
       value: ${ref.api-key}
   docs: https://detrack.mintlify.app/
   x-maturity: alpha
+  scopes:
+    - id: contact-imports.write
+      title: Change contact imports
+      description: Create, change and delete operations on contact imports.
+      operations:
+        - POST /v2/dn/contacts/import
+        - GET /v2/dn/contacts/import/presign
+        - GET /v2/dn/contacts/import/last
+        - GET /v2/dn/contacts/import/{id}
+        - GET /v2/dn/contacts/import/sample.{format}
+    - id: contacts.write
+      title: Change contacts
+      description: Create, change and delete operations on contacts.
+      operations:
+        - POST /v2/dn/contacts
+        - POST /v2/dn/contacts/bulk
+        - PUT /v2/dn/contacts/{id}
+        - DELETE /v2/dn/contacts/{id}
+    - id: contacts.read
+      title: Read contacts
+      description: Read-only operations on contacts.
+      operations:
+        - GET /v2/dn/contacts
+        - GET /v2/dn/contacts/{id}
+    - id: depots.write
+      title: Change depots
+      description: Create, change and delete operations on depots.
+      operations:
+        - POST /v2/dn/depots
+        - PUT /v2/dn/depots
+        - DELETE /v2/dn/depots
+        - POST /v2/dn/depots/bulk
+    - id: depots.read
+      title: Read depots
+      description: Read-only operations on depots.
+      operations:
+        - GET /v2/dn/depots
+        - GET /v2/dn/depots/{name}
+    - id: jobs.write
+      title: Change jobs
+      description: Create, change and delete operations on jobs.
+      operations:
+        - POST /v2/dn/jobs
+        - PUT /v2/dn/jobs
+        - DELETE /v2/dn/jobs
+        - POST /v2/dn/jobs/bulk
+        - PUT /v2/dn/jobs/update
+        - DELETE /v2/dn/jobs/delete
+        - POST /v2/dn/jobs/reattempt
+        - POST /v2/dn/jobs/search
+        - POST /v2/dn/jobs/bulk/export
+    - id: jobs.read
+      title: Read jobs
+      description: Read-only operations on jobs.
+      operations:
+        - GET /v2/dn/jobs
+        - GET /v2/dn/jobs/show
+        - GET /v2/dn/jobs/export/status/{id}
+        - GET /v2/dn/jobs/export
+    - id: routes.write
+      title: Change routes
+      description: Create, change and delete operations on routes.
+      operations:
+        - POST /v2/dn/routes/plan
+    - id: routes.read
+      title: Read routes
+      description: Read-only operations on routes.
+      operations:
+        - GET /v2/dn/routes
+        - GET /v2/dn/routes/{name}
+    - id: vehicle-checks.read
+      title: Read vehicle checks
+      description: Read-only operations on vehicle checks.
+      operations:
+        - GET /v2/dn/vehicle_checklist_submissions
+        - GET /v2/dn/vehicle_checklist_submissions/{id}
+  operations:
+    - id: GET /v2/dn/jobs
+      title: List jobs
+      read-only: true
+      description: Returns a paginated list of jobs, newest date first.
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+            description: Page number.
+          limit:
+            type: integer
+            description: Records per page. The API doesn't cap it, but keep it to 100 or fewer.
+          sort:
+            type: string
+            description: |
+              Comma-separated fields to sort by. Prefix a field with - for descending, for example -created_at. Allowed:
+              do_number, start_date, date, created_at, assign_to, status, job_sequence, job_time, customer. Other fields are
+              ignored.
+          date:
+            type: string
+            description: Filter by job date (YYYY-MM-DD).
+          type:
+            type: string
+            description: Filter by job type.
+          assign_to:
+            type: string
+            description: Filter by assigned driver name. Send it empty to list unassigned jobs.
+          status:
+            type: string
+            description: Filter by status. Separate several with commas, for example dispatched,completed.
+          do_number:
+            type: string
+            description: Filter by exact DO number.
+          query:
+            type: string
+            description: |
+              Free-text search. With date, it matches DO number, recipient name, address, assignee, zone, and item
+              description (partial, case-insensitive) or the exact tracking number; email isn't searched, and status must be
+              a single exact value (or unassigned). When query is set, do_number, assign_to, and…
+    - id: POST /v2/dn/jobs
+      title: Create a job
+      read-only: false
+      description: Create a job
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: PUT /v2/dn/jobs
+      title: Bulk update jobs
+      read-only: false
+      description: |
+        Updates up to 100 jobs. The items you send replace each job's existing items. Jobs that are no longer
+        editable, such as completed ones, are only updated when overwrite is true.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: DELETE /v2/dn/jobs
+      title: Bulk delete jobs
+      read-only: false
+      description: Deletes up to 100 jobs.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /v2/dn/jobs/bulk
+      title: Bulk create jobs
+      read-only: false
+      description: |
+        Creates up to 100 jobs. Any beyond the first 100 are ignored. Each job is validated on its own, so one bad row
+        doesn't block the rest.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v2/dn/jobs/show
+      title: Retrieve a job
+      read-only: true
+      description: Returns one job, including its items and milestones.
+      input-schema:
+        type: object
+        properties:
+          do_number:
+            type: string
+            description: DO number of the job.
+          date:
+            type: string
+            description: |
+              Job date (YYYY-MM-DD). If several jobs share the DO number and you leave this out, the one with the latest
+              date is used.
+          type:
+            type: string
+            description: Job type.
+        required:
+          - do_number
+    - id: PUT /v2/dn/jobs/update
+      title: Update a job
+      read-only: false
+      description: Updates one job. The items you send replace the job's existing items. Dispatchers can only change assign_to.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: DELETE /v2/dn/jobs/delete
+      title: Delete a job
+      read-only: false
+      description: Delete a job
+      input-schema:
+        type: object
+        properties:
+          do_number:
+            type: string
+            description: DO number of the job.
+          date:
+            type: string
+            description: |
+              Job date (YYYY-MM-DD). If several jobs share the DO number and you leave this out, the one with the latest
+              date is used.
+          type:
+            type: string
+            description: Job type.
+        required:
+          - do_number
+    - id: POST /v2/dn/jobs/reattempt
+      title: Reattempt a job
+      read-only: false
+      description: |
+        Schedules a new attempt for a job that failed or was partially completed. Returns the new attempt: a new job
+        with attempt one higher and date set to new_date. Point-to-point jobs are updated in place instead.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /v2/dn/jobs/search
+      title: Search jobs
+      read-only: false
+      description: |
+        Searches jobs using the filters in data. Pagination and sorting aren't part of data: send page, limit, and
+        sort as query parameters. Filters on job and item fields only apply if they're enabled in your account's job
+        search settings; other filters are ignored without an error. data is optional: without it, all jobs are
+        returned, newest first.
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+            description: Page number.
+          limit:
+            type: integer
+            description: Records per page. The API doesn't cap it, but keep it to 100 or fewer.
+          sort:
+            type: string
+            description: |
+              Comma-separated fields to sort by. Prefix a field with - for descending, for example -created_at. Allowed:
+              do_number, start_date, date, created_at, assign_to, status, job_sequence, job_time, customer. Other fields are
+              ignored.
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /v2/dn/jobs/bulk/export
+      title: Bulk export PODs or shipping labels
+      read-only: false
+      description: Queues an export of PODs or shipping labels. Poll the returned status_url until the export completes.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v2/dn/jobs/export/status/{id}
+      title: Get bulk export status
+      read-only: true
+      description: |
+        Returns processing until the export is ready, then completed with a signed download_url that expires after
+        about 15 minutes. Each call returns a freshly signed URL. Poll every 5 to 10 seconds.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Export ID, the last part of status_url.
+        required:
+          - id
+    - id: GET /v2/dn/jobs/export
+      title: Download a job document
+      read-only: true
+      description: Downloads one job's POD or shipping label as a file.
+      input-schema:
+        type: object
+        properties:
+          do_number:
+            type: string
+            description: DO number of the job.
+          date:
+            type: string
+            description: |
+              Job date (YYYY-MM-DD). If several jobs share the DO number and you leave this out, the one with the latest
+              date is used.
+          type:
+            type: string
+            description: Job type.
+          format:
+            type: string
+            description: File format. Always send it, so the downloaded file gets the right extension.
+          document:
+            type: string
+            description: Document type. shipping-label is singular here; bulk export uses shipping-labels.
+        required:
+          - do_number
+    - id: GET /v2/dn/depots
+      title: List depots
+      read-only: true
+      description: Returns a paginated list of depots, newest first.
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+            description: Page number.
+          limit:
+            type: integer
+            description: Records per page. The API doesn't cap it, but keep it to 100 or fewer.
+    - id: POST /v2/dn/depots
+      title: Create a depot
+      read-only: false
+      description: Creates a depot, or updates the existing depot with the same name.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: PUT /v2/dn/depots
+      title: Bulk update depots
+      read-only: false
+      description: Updates up to 100 depots, matched by name.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: DELETE /v2/dn/depots
+      title: Bulk delete depots
+      read-only: false
+      description: Deletes up to 100 depots, matched by name.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /v2/dn/depots/bulk
+      title: Bulk create depots
+      read-only: false
+      description: Creates up to 100 depots. An existing depot with the same name is updated instead.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v2/dn/depots/{name}
+      title: Retrieve a depot
+      read-only: true
+      description: Retrieve a depot
+      input-schema:
+        type: object
+        properties:
+          name:
+            type: string
+            description: Exact depot name, URL-encoded.
+        required:
+          - name
+    - id: GET /v2/dn/contacts
+      title: List contacts
+      read-only: true
+      description: |
+        Returns a paginated list of the contacts your API key's user can see. Without sort, contacts are sorted by
+        company_name and then deliver_to_collect_from if your account uses the company name field, or by
+        deliver_to_collect_from if it doesn't.
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+            description: Page number.
+          limit:
+            type: integer
+            description: Records per page, up to 100. A larger value returns 100 records.
+          q:
+            type: string
+            description: Search text. Matches deliver_to_collect_from, last_name, or company_name (partial, case-insensitive).
+          sort:
+            type: string
+            description: |
+              Comma-separated fields to sort by, using the field names in the response. Prefix a field with - for
+              descending, for example -company_name.
+    - id: POST /v2/dn/contacts
+      title: Create a contact
+      read-only: false
+      description: Create a contact
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /v2/dn/contacts/bulk
+      title: Bulk create contacts
+      read-only: false
+      description: |
+        Creates up to 100 contacts. Each is checked and saved as Create a contact does, so one invalid contact doesn't
+        stop the rest.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v2/dn/contacts/{id}
+      title: Retrieve a contact
+      read-only: true
+      description: Retrieve a contact
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The contact's id, from List contacts or Create a contact.
+        required:
+          - id
+    - id: PUT /v2/dn/contacts/{id}
+      title: Update a contact
+      read-only: false
+      description: Updates one contact. Send only the fields you want to change.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The contact's id, from List contacts or Create a contact.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: DELETE /v2/dn/contacts/{id}
+      title: Delete a contact
+      read-only: false
+      description: Delete a contact
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The contact's id, from List contacts or Create a contact.
+        required:
+          - id
+    - id: GET /v2/dn/routes
+      title: List routes
+      read-only: true
+      description: Returns the route plans for a date, newest first.
+      input-schema:
+        type: object
+        properties:
+          date:
+            type: string
+            description: Route date (YYYY-MM-DD).
+          page:
+            type: integer
+            description: Page number.
+          limit:
+            type: integer
+            description: Records per page. The API doesn't cap it, but keep it to 100 or fewer.
+        required:
+          - date
+    - id: GET /v2/dn/routes/{name}
+      title: Retrieve a route
+      read-only: true
+      description: Returns route plans with this name across all dates, newest first. This endpoint doesn't filter by date.
+      input-schema:
+        type: object
+        properties:
+          name:
+            type: string
+            description: Exact name of the route plan, URL-encoded.
+          page:
+            type: integer
+            description: Page number.
+          limit:
+            type: integer
+            description: Records per page. The API doesn't cap it, but keep it to 100 or fewer.
+        required:
+          - name
+    - id: POST /v2/dn/routes/plan
+      title: Plan a route
+      read-only: false
+      description: |
+        Creates a route plan, or replaces the plan with the same name and date, then optimizes it. The existing plan
+        is currently deleted before the request is validated, so a 422 still removes it (DTR-6207). Returns 200 with
+        the plan in data when optimization has finished, or 202 with the plan unwrapped while it's still running.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v2/dn/vehicle_checklist_submissions
+      title: List vehicle check submissions
+      read-only: true
+      description: Returns a paginated list of the vehicle checks your drivers submitted, newest first.
+      input-schema:
+        type: object
+        properties:
+          from:
+            type: string
+            description: Earliest submission date (YYYY-MM-DD) in your organisation's time zone, inclusive.
+          to:
+            type: string
+            description: Latest submission date (YYYY-MM-DD) in your organisation's time zone, inclusive.
+          assign_to:
+            type: string
+            description: |
+              Vehicle IDs (trackable_id), comma-separated. Currently has no effect for a manager whose access is limited to
+              groups.
+          checklist_id:
+            type: string
+            description: Checklist IDs (vehicle_checklist_id), comma-separated.
+          status:
+            type: string
+            description: |
+              fail returns submissions with at least one failed pass/fail question. pass returns submissions with no failed
+              question, which includes submissions that have no pass/fail questions at all.
+          q:
+            type: string
+            description: Case-insensitive text to match in the vehicle name (trackable_name) or the checklist name.
+          id:
+            type: string
+            description: Submission IDs, comma-separated.
+          page:
+            type: integer
+            description: Page number.
+          limit:
+            type: integer
+            description: Records per page. Values over 100 are treated as 100.
+    - id: GET /v2/dn/vehicle_checklist_submissions/{id}
+      title: Retrieve a vehicle check submission
+      read-only: true
+      description: Retrieve a vehicle check submission
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The submission's id.
+        required:
+          - id
+    - id: GET /v2/dn/contacts/import/presign
+      title: Get an upload URL
+      read-only: false
+      description: Returns a signed URL to upload a contact import file to, and the id to start the import with.
+      input-schema:
+        type: object
+        properties:
+          filename:
+            type: string
+            description: Your file's name. Its extension, .csv, .xlsx, or .xls, tells Detrack how to read the file.
+        required:
+          - filename
+    - id: POST /v2/dn/contacts/import
+      title: Import contacts
+      read-only: false
+      description: |
+        Starts importing a file you uploaded with Get an upload URL. A file can be up to 10 MB and 2,000 rows. The
+        import runs in the background: poll Get import status with the returned id.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v2/dn/contacts/import/last
+      title: Get the last import
+      read-only: false
+      description: Returns the most recent contact import started by your API key's user, from the API or the dashboard.
+    - id: GET /v2/dn/contacts/import/{id}
+      title: Get import status
+      read-only: false
+      description: |
+        Returns a contact import your API key's user started, with its status, the number of contacts added, and the
+        rows that failed. Poll it after Import contacts until status is completed or failed.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The id returned by Import contacts.
+        required:
+          - id
+    - id: GET /v2/dn/contacts/import/sample.{format}
+      title: Download a sample file
+      read-only: false
+      description: |
+        Returns an empty import file with one header row: the contact columns your account uses, named the way your
+        account names them.
+      input-schema:
+        type: object
+        properties:
+          format:
+            type: string
+            description: File format.
+        required:
+          - format
+  x-operations-source: https://detrack.mintlify.app/openapi.yaml
