@@ -1,0 +1,353 @@
+vendor:
+  name: timing
+  description: 'Timing. Category: productivity.'
+
+provider:
+  name: timing
+  auth-type: api-key
+  description: |
+    The Timing API, authenticated with an API key sent as a bearer token. Alpha: written from the vendor's public
+    docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://web.timingapp.com/api/v1
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API key
+        description: API key from the API Keys section of your Timing web app. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: authorization
+      value: Bearer ${ref.api-key}
+  docs: https://web.timingapp.com/docs/
+  x-categories:
+    - productivity
+  x-maturity: alpha
+  scopes:
+    - id: activity.read
+      title: Read activity
+      description: Read-only operations on activity.
+      operations:
+        - GET /activity-hierarchy
+    - id: projects.read
+      title: Read projects
+      description: Read-only operations on projects.
+      operations:
+        - GET /projects/hierarchy
+        - GET /projects
+        - GET /projects/{project_id}
+    - id: projects.write
+      title: Change projects
+      description: Create, change and delete operations on projects.
+      operations:
+        - POST /projects
+        - PATCH /projects/{project_id}
+        - DELETE /projects/{project_id}
+    - id: teams.read
+      title: Read teams
+      description: Read-only operations on teams.
+      operations:
+        - GET /teams
+        - GET /teams/{team_id}/members
+    - id: time-entries.write
+      title: Change time entries
+      description: Create, change and delete operations on time entries.
+      operations:
+        - POST /time-entries/start
+        - PUT /time-entries/stop
+        - PATCH /time-entries/batch-update
+        - POST /time-entries
+        - PATCH /time-entries/{time_entry_id}
+        - DELETE /time-entries/{time_entry_id}
+    - id: time-entries.read
+      title: Read time entries
+      description: Read-only operations on time entries.
+      operations:
+        - GET /time-entries/latest
+        - GET /time-entries
+        - GET /time-entries/{time_entry_id}
+    - id: report.write
+      title: Change report
+      description: Operations that change report data.
+      operations:
+        - GET /report
+  operations:
+    - id: GET /activity-hierarchy
+      title: Get activity hierarchy
+      read-only: true
+      description: Return a plain-text outline of tracked activities grouped by project and app for a date range.
+      input-schema:
+        type: object
+        properties:
+          start_date:
+            type: string
+          end_date:
+            type: string
+        required:
+          - start_date
+          - end_date
+    - id: GET /projects/hierarchy
+      title: Get project tree
+      read-only: true
+      description: Return the full tree of projects, optionally for one team.
+      input-schema:
+        type: object
+        properties:
+          team_id:
+            type: string
+    - id: GET /projects
+      title: List projects
+      read-only: true
+      description: List projects, optionally filtered by title or team, with archived ones hidden on request.
+      input-schema:
+        type: object
+        properties:
+          title:
+            type: string
+          hide_archived:
+            type: boolean
+          team_id:
+            type: string
+    - id: POST /projects
+      title: Create a project
+      read-only: false
+      description: Create a project. Only the title is required.
+      input-schema:
+        type: object
+        properties:
+          title:
+            type: string
+          parent:
+            type: string
+          color:
+            type: string
+          notes:
+            type: string
+          team_id:
+            type: string
+          is_archived:
+            type: boolean
+        required:
+          - title
+    - id: GET /projects/{project_id}
+      title: Get a project
+      read-only: true
+      description: Return one project by its identifier.
+      input-schema:
+        type: object
+        properties:
+          project_id:
+            type: string
+        required:
+          - project_id
+    - id: PATCH /projects/{project_id}
+      title: Update a project
+      read-only: false
+      description: Change fields of a project. Fields left out stay as they are.
+      input-schema:
+        type: object
+        properties:
+          project_id:
+            type: string
+          title:
+            type: string
+          color:
+            type: string
+          notes:
+            type: string
+          is_archived:
+            type: boolean
+        required:
+          - project_id
+    - id: DELETE /projects/{project_id}
+      title: Delete a project
+      read-only: false
+      description: Delete a project together with its child projects.
+      input-schema:
+        type: object
+        properties:
+          project_id:
+            type: string
+        required:
+          - project_id
+    - id: GET /report
+      title: Generate a report
+      read-only: false
+      description: Build a report of time entries, optionally with app usage, for a date range, projects and teammates.
+      input-schema:
+        type: object
+        properties:
+          start_date_min:
+            type: string
+          start_date_max:
+            type: string
+          include_app_usage:
+            type: boolean
+          include_team_members:
+            type: boolean
+          search_query:
+            type: string
+    - id: GET /teams
+      title: List teams
+      read-only: true
+      description: List the teams the current user belongs to.
+    - id: GET /teams/{team_id}/members
+      title: List team members
+      read-only: true
+      description: List the active members of a team.
+      input-schema:
+        type: object
+        properties:
+          team_id:
+            type: string
+        required:
+          - team_id
+    - id: POST /time-entries/start
+      title: Start a timer
+      read-only: false
+      description: Start a new timer. Any timer that is already running stops.
+      input-schema:
+        type: object
+        properties:
+          start_date:
+            type: string
+          project:
+            type: string
+          title:
+            type: string
+          notes:
+            type: string
+          replace_existing:
+            type: boolean
+    - id: PUT /time-entries/stop
+      title: Stop the running timer
+      read-only: false
+      description: Stop the timer that is running now.
+    - id: GET /time-entries/latest
+      title: Get the latest time entry
+      read-only: true
+      description: Redirect to the most recent time entry. Returns 404 when there is none.
+    - id: PATCH /time-entries/batch-update
+      title: Update time entries in bulk
+      read-only: false
+      description: Apply the same changes to several time entries at once.
+      input-schema:
+        type: object
+        properties:
+          time_entries:
+            type: array
+            items:
+              type: string
+          data:
+            type: object
+          allow_editing_other_users:
+            type: boolean
+        required:
+          - time_entries
+          - data
+    - id: GET /time-entries
+      title: List time entries
+      read-only: true
+      description: List time entries, newest first, filtered by dates, projects, search text or team members.
+      input-schema:
+        type: object
+        properties:
+          start_date_min:
+            type: string
+          start_date_max:
+            type: string
+          search_query:
+            type: string
+          include_project_data:
+            type: boolean
+          include_team_members:
+            type: boolean
+    - id: POST /time-entries
+      title: Create a time entry
+      read-only: false
+      description: Create a time entry with a start and end date. Give a title, a project, or both.
+      input-schema:
+        type: object
+        properties:
+          start_date:
+            type: string
+          end_date:
+            type: string
+          project:
+            type: string
+          title:
+            type: string
+          notes:
+            type: string
+          other_user_id:
+            type: string
+        required:
+          - start_date
+          - end_date
+    - id: GET /time-entries/{time_entry_id}
+      title: Get a time entry
+      read-only: true
+      description: Return one time entry by its identifier.
+      input-schema:
+        type: object
+        properties:
+          time_entry_id:
+            type: string
+        required:
+          - time_entry_id
+    - id: PATCH /time-entries/{time_entry_id}
+      title: Update a time entry
+      read-only: false
+      description: Change fields of a time entry. Fields left out stay as they are.
+      input-schema:
+        type: object
+        properties:
+          time_entry_id:
+            type: string
+          start_date:
+            type: string
+          end_date:
+            type: string
+          project:
+            type: string
+          title:
+            type: string
+          notes:
+            type: string
+          other_user_id:
+            type: string
+        required:
+          - time_entry_id
+    - id: DELETE /time-entries/{time_entry_id}
+      title: Delete a time entry
+      read-only: false
+      description: Delete a time entry. The API answers with no body.
+      input-schema:
+        type: object
+        properties:
+          time_entry_id:
+            type: string
+          other_user_id:
+            type: string
+        required:
+          - time_entry_id
+  x-operations-source: https://web.timingapp.com/docs/
