@@ -24,7 +24,7 @@ def humanized(name: str) -> str:
     return name.replace("-", " ").capitalize()
 
 
-def build_manifest(key: str, provider_name: str, entry: dict, vendor: dict, docs_dir: Path) -> dict:
+def build_manifest(key: str, provider_name: str, entry: dict, vendor: dict, docs_dir: Path, categories: tuple = ()) -> dict:
     """Returns the manifest as a dict in the key order of the hand-written manifests.
 
     vendor is {'name': slug, 'description': text}, worked out once for all providers of that vendor.
@@ -100,6 +100,8 @@ def build_manifest(key: str, provider_name: str, entry: dict, vendor: dict, docs
         manifest_version["filters"] = filters
     manifest_version.update(version)
     manifest_version["docs"] = docs_link(docs_dir, key, str(entry.get("docs") or ""), base.host)
+    if categories:
+        manifest_version["x-categories"] = list(categories)
     manifest_version["x-maturity"] = "alpha"
     return {
         "vendor": vendor,

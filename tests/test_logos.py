@@ -1,0 +1,53 @@
+import io
+
+from PIL import Image
+
+from importers.logos.icon_image import logo_png
+from importers.logos.icon_links import icon_links
+from importers.logos.vendor_site import fixed_part, vendor_site
+from manifest_tools.logo_problems import logo_problems
+
+
+def png(size, fmt="PNG"):
+    out = io.BytesIO()
+    Image.new("RGBA", size, (200, 0, 0, 255)).save(out, format=fmt)
+    return out.getvalue()
+
+
+def test_vendor_site_is_the_registrable_domain_of_the_const():
+    manifest = {"version": {"config-schema": {"properties": {"base-url": {"const": "https://api.abuseipdb.com/api"}}}}}
+    assert vendor_site(manifest) == "https://abuseipdb.com/"
+
+
+def test_vendor_site_of_a_pattern_is_its_fixed_part():
+    assert fixed_part(r"^https://[a-z0-9-]+\.bird\.com$") == "bird.com"
+
+
+def test_icon_links_prefer_apple_touch_icon_and_skip_svg():
+    html = ('<link rel="icon" href="/a.svg"><link rel="icon" sizes="32x32" href="/i32.png">'
+            '<link rel="apple-touch-icon" href="/touch.png">')
+    links = icon_links("https://x.com/", html)
+    assert links[:2] == ["https://x.com/touch.png", "https://x.com/i32.png"]
+    assert all(not link.endswith(".svg") for link in links)
+    assert links[-1] == "https://x.com/favicon.ico"
+
+
+def test_logo_png_is_64_square_and_passes_the_check(tmp_path):
+    data = logo_png(png((180, 90)))
+    path = tmp_path / "logo.png"
+    path.write_bytes(data)
+    assert Image.open(path).size == (64, 64)
+    assert logo_problems(path) == []
+
+
+def test_tiny_or_non_image_data_is_refused():
+    assert logo_png(png((8, 8))) is None
+    assert logo_png(b"<svg onload=alert(1)>") is None
+
+
+def test_check_refuses_a_wrong_size_or_non_png(tmp_path):
+    path = tmp_path / "logo.png"
+    path.write_bytes(png((32, 32)))
+    assert logo_problems(path) == ["logo.png is 32x32, expected 64x64"]
+    path.write_bytes(b"GIF89a....")
+    assert logo_problems(path) == ["logo.png is not a PNG file"]
