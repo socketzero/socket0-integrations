@@ -1,0 +1,331 @@
+vendor:
+  name: ship24
+  description: 'Ship24. Category: e-commerce.'
+
+provider:
+  name: ship24
+  auth-type: api-key
+  description: |
+    The Ship24 shipment tracking API, authenticated with an API key sent as a Bearer token. Alpha: written from the
+    vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.ship24.com
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API Key
+        description: API key from your Ship24 dashboard. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: Authorization
+      value: Bearer ${ref.api-key}
+  docs: https://docs.ship24.com
+  x-categories:
+    - e-commerce
+  x-maturity: alpha
+  scopes:
+    - id: api-for-per-call-plans.write
+      title: Change api for per call plans
+      description: Create, change and delete operations on api for per call plans.
+      operations:
+        - POST /public/v1/tracking/search
+    - id: couriers.read
+      title: Read couriers
+      description: Read-only operations on couriers.
+      operations:
+        - GET /public/v1/couriers
+    - id: quotas.read
+      title: Read quotas
+      description: Read-only operations on quotas.
+      operations:
+        - GET /public/v1/quotas
+    - id: trackers.write
+      title: Change trackers
+      description: Create, change and delete operations on trackers.
+      operations:
+        - POST /public/v1/trackers
+        - POST /public/v1/trackers/bulk
+        - POST /public/v1/trackers/track
+        - PATCH /public/v1/trackers/{trackerId}
+        - POST /public/v1/trackers/{trackerId}/webhook-events/resend
+    - id: trackers.read
+      title: Read trackers
+      description: Read-only operations on trackers.
+      operations:
+        - GET /public/v1/trackers
+        - GET /public/v1/trackers/{trackerId}
+        - GET /public/v1/trackers/search/{trackingNumber}/results
+        - GET /public/v1/trackers/{trackerId}/results
+        - GET /public/v1/trackers/{trackerId}/webhook-history/download
+  operations:
+    - id: GET /public/v1/trackers
+      title: List existing Trackers
+      read-only: true
+      description: This endpoint return a list of all existing Trackers, using page-based pagination.
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+            description: The page index.
+          limit:
+            type: integer
+            description: The maximum number of trackers returned per page.
+          sort:
+            type: integer
+            description: |
+              Defines the sorting order of trackers. Use 1 for ascending (oldest tracker first) and -1 for descending
+              (newest tracker first). The default is ascending (1) to ensure stable pagination.
+    - id: POST /public/v1/trackers
+      title: Create a tracker
+      read-only: false
+      description: |
+        This endpoint allows you to create a new Tracker, based on the specified information. Once a Tracker is
+        created, you will be able to receive webhook notifications and/or fetch its tracking result.
+
+        This endpoint is idempotent, any subsequent calls with the same parameters won't duplicate Tracker. However,
+        providing different information in any of the fields will create a new Tracker, as it will be considered as a
+        new shipment.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /public/v1/trackers/bulk
+      title: Bulk create trackers
+      read-only: false
+      description: |
+        This endpoint allows you to create up to 100 new Trackers in a single operation, based on the specified
+        information. Once the Trackers are created, you will be able to receive webhook notifications and/or fetch
+        their tracking results.
+
+        While tracker creation is idempotent, this endpoint itself is not. Any duplicate within the request or any
+        tracker parameters matching an existing tracker will not create a duplicate Tracker. However, providing
+        different information in any of the fields will create a new Tracker, as it will be considered as a new
+        shipment.
+
+        The response will include a summary of: - The number of trackers successfully created. - The number of
+        trackers ignored because they already exist. - The number of trackers that could not be created due to errors.
+
+        Additionally, the response will provide details about the created trackers and any errors that occurred during
+        the tracker creation process.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /public/v1/trackers/track
+      title: Create a tracker and get tracking results
+      read-only: false
+      description: |
+        This endpoint creates a new Tracker on the specified tracking number , if it does not exist, and returns the
+        tracking results directly. We advise using this endpoint if you are not interested in receiving webhook
+        notifications and just want to fetch tracking results. This way, you can always call this unified endpoint to
+        get tracking results, without worrying about Tracker creation and management.
+
+        🛑 During the very first call for a tracking number, this endpoint will create a Tracker and try to return
+        tracking results synchronously if the courier allows it, which can delay the initial answer, at the benefit of
+        getting the tracking results from the first call. **Initial response time may range from a few seconds, up to
+        1 minute, and results will depend on the courier's system availability at that time.** Subsequent calls will
+        be instantaneous as the Tracker will already exist with tracking results ready to use and constantly updated.
+
+        This endpoint is idempotent, any subsequent calls with the same parameters won't duplicate Tracker. However,
+        providing different information in any of the fields will create a new Tracker as it will be considered as a
+        new shipment.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /public/v1/trackers/{trackerId}
+      title: Get an existing tracker
+      read-only: true
+      description: This endpoint return an existing Tracker for a given trackerId.
+      input-schema:
+        type: object
+        properties:
+          trackerId:
+            type: string
+            description: |
+              Required** Id of the tracker, provided by Ship24 at creation. clientTrackerId can also be used in this field
+              by employing the searchBy parameter.
+          searchBy:
+            type: string
+            description: Parameter allowing to search either by trackerIdor clientTrackerId. Default behavior is by trackerId.
+        required:
+          - trackerId
+    - id: PATCH /public/v1/trackers/{trackerId}
+      title: Update an existing tracker
+      read-only: false
+      description: |
+        This endpoint allows to modify an existing Tracker matching with the given trackerId.
+
+        Once the Tracker has gathered shipment tracking information, certain fields related to the shipment data
+        cannot be modified. These include: - courierCode - originCountryCode - destinationCountryCode - shippingDate
+
+        destinationPostCode can still be updated after the shipment has been detected.
+      input-schema:
+        type: object
+        properties:
+          trackerId:
+            type: string
+            description: |
+              Required** Id of the tracker, provided by Ship24 at creation. clientTrackerId can also be used in this field
+              by employing the searchBy parameter.
+          searchBy:
+            type: string
+            description: Parameter allowing to search either by trackerIdor clientTrackerId. Default behavior is by trackerId.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - trackerId
+    - id: GET /public/v1/trackers/search/{trackingNumber}/results
+      title: Get tracking results for existing trackers by tracking number
+      read-only: true
+      description: |
+        This endpoint will return the tracking result corresponding to the tracking number provided as a parameter.
+
+        The tracking object is detailed in the SCHEMAS section.
+
+        Unlike the /v1/trackers/track endpoint, a **Tracker** **must first be created on this tracking number before
+        using this endpoint.** As a tracking number is not unique, the endpoint may return multiple trackings
+        associated with different Trackers.
+      input-schema:
+        type: object
+        properties:
+          trackingNumber:
+            type: string
+            description: Required** Tracking number of the parcel.
+        required:
+          - trackingNumber
+    - id: GET /public/v1/trackers/{trackerId}/results
+      title: Get tracking results for an existing tracker
+      read-only: true
+      description: |
+        This endpoint return the Tracking results of an existing Tracker matching with the given trackerId. As
+        trackerId are unique, the Trackings array will always have only one item.
+
+        The tracking object is detailed in the SCHEMAS section.
+
+        Unlike the /v1/trackers/track endpoint, a **Tracker** **must first be created on this tracking number before
+        using this endpoint.** As a tracking number is not unique, the endpoint may return multiple trackings
+        associated with different Trackers.
+      input-schema:
+        type: object
+        properties:
+          trackerId:
+            type: string
+            description: |
+              Required** Id of the tracker, provided by Ship24 at creation. clientTrackerId can also be used in this field
+              by employing the searchBy parameter.
+          searchBy:
+            type: string
+            description: Parameter allowing to search either by trackerIdor clientTrackerId. Default behavior is by trackerId.
+        required:
+          - trackerId
+    - id: GET /public/v1/couriers
+      title: Get all couriers
+      read-only: true
+      description: This endpoint will return the list of all couriers supported by Ship24, identified by their courierCode.
+    - id: POST /public/v1/tracking/search
+      title: Get tracking results by tracking number
+      read-only: false
+      description: |
+        This endpoint will return the tracking corresponding to the tracking number provided as a parameter.
+
+        The tracking object is detailed in the SCHEMAS section.
+
+        For better accuracy, we strongly advise to provide extra information such as the origin country, destination
+        postcode & country, and the shipping date.
+
+        🛑 You need an active "Per-call" subscription to use this endpoint. Our standard "Per-shipment" product & plans
+        remain the best choice as it offers more features, allow faster tracking information fetching with less
+        dependency on courier's system availability at a lower cost overall.
+
+        🛑 As this endpoint is synchronously fetching tracking results from couriers, **response time may be up to 1
+        minute, and results depend on the courier's system availability** at the time of the call.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /public/v1/trackers/{trackerId}/webhook-events/resend
+      title: Resend webhooks of an existing tracker
+      read-only: false
+      description: |
+        This endpoint allows to resend all webhook messages of an existing tracker.
+
+        This can be useful in case you missed some webhook messages or if you need to reprocess them for any reason.
+      input-schema:
+        type: object
+        properties:
+          trackerId:
+            type: string
+            description: |
+              Required** Id of the tracker, provided by Ship24 at creation. clientTrackerId can also be used in this field
+              by employing the searchBy parameter.
+          searchBy:
+            type: string
+            description: Parameter allowing to search either by trackerIdor clientTrackerId. Default behavior is by trackerId.
+        required:
+          - trackerId
+    - id: GET /public/v1/trackers/{trackerId}/webhook-history/download
+      title: Download webhook history of an existing tracker
+      read-only: true
+      description: |
+        This endpoint allows you to download the full webhook history of an existing tracker as a JSON file
+        attachment.
+
+        The response is a JSON file download containing metadata about the tracker and a list of all sent or failed
+        webhook pushes, including the request body, response body, response headers, and HTTP status code for each.
+
+        Pending webhooks (not yet sent or failed) are excluded from the result. The list is sorted from most recent to
+        oldest based on the last update timestamp.
+      input-schema:
+        type: object
+        properties:
+          trackerId:
+            type: string
+            description: |
+              Required** Id of the tracker, provided by Ship24 at creation. clientTrackerId can also be used in this field
+              by employing the searchBy parameter.
+          searchBy:
+            type: string
+            description: Parameter allowing to search either by trackerId or clientTrackerId. Default behavior is by trackerId.
+        required:
+          - trackerId
+    - id: GET /public/v1/quotas
+      title: Get quota usage
+      read-only: true
+      description: |
+        Returns the quota usage of each active plan on the account: one entry for a per-shipment plan and one for a
+        per-call plan, when active.
+
+        quota.limit and quota.remaining are null for unlimited plans, and overage is null for unlimited plans.
+
+        This endpoint does not consume quota. It is limited to 5 requests per minute per account.
+  x-operations-source: https://docs.ship24.com/assets/openapi/ship24-tracking-api.yaml

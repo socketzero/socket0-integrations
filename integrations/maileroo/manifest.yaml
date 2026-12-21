@@ -1,0 +1,207 @@
+vendor:
+  name: maileroo
+  description: 'Maileroo. Category: communication.'
+
+provider:
+  name: maileroo
+  auth-type: api-key
+  description: |
+    The Maileroo transactional email API, authenticated with a sending key sent as a bearer token.
+    Alpha: written from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://smtp.maileroo.com/api/v2
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: Sending key
+        description: Sending key of a Maileroo domain or application. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: authorization
+      value: Bearer ${ref.api-key}
+  docs: https://maileroo.com/docs/api-reference/emails/introduction
+  x-categories:
+    - communication
+    - marketing
+  x-maturity: alpha
+  scopes:
+    - id: emails.read
+      title: Read scheduled emails
+      description: Read-only operations on scheduled emails.
+      operations:
+        - GET /emails/scheduled
+    - id: emails.write
+      title: Send and cancel emails
+      description: Send emails and delete scheduled emails.
+      operations:
+        - POST /emails
+        - POST /emails/template
+        - POST /emails/bulk
+        - DELETE /emails/scheduled/{reference_id}
+  operations:
+    - id: POST /emails
+      title: Send an email
+      read-only: false
+      description: Send one email with an HTML or plain text body, optionally scheduled for later.
+      input-schema:
+        type: object
+        properties:
+          from:
+            type: object
+            description: Sender with `address` and optional `display_name`. The domain must be verified.
+          to:
+            type: object
+            description: Recipient or list of recipients, each with `address` and optional `display_name`.
+          cc:
+            type: object
+            description: Carbon copy recipients.
+          bcc:
+            type: object
+            description: Blind carbon copy recipients.
+          reply_to:
+            type: object
+            description: Reply-to addresses.
+          subject:
+            type: string
+          html:
+            type: string
+          plain:
+            type: string
+          tracking:
+            type: boolean
+          tags:
+            type: object
+          headers:
+            type: object
+          attachments:
+            type: array
+            items:
+              type: object
+          scheduled_at:
+            type: string
+          reference_id:
+            type: string
+        required:
+          - from
+          - to
+          - subject
+    - id: POST /emails/template
+      title: Send a templated email
+      read-only: false
+      description: Send one email built from a stored template and the data you pass for it.
+      input-schema:
+        type: object
+        properties:
+          from:
+            type: object
+            description: Sender with `address` and optional `display_name`.
+          to:
+            type: object
+            description: Recipient or list of recipients, each with `address` and optional `display_name`.
+          cc:
+            type: object
+          bcc:
+            type: object
+          reply_to:
+            type: object
+          subject:
+            type: string
+          template_id:
+            type: integer
+          template_data:
+            type: object
+          tracking:
+            type: boolean
+          tags:
+            type: object
+          headers:
+            type: object
+          attachments:
+            type: array
+            items:
+              type: object
+          scheduled_at:
+            type: string
+          reference_id:
+            type: string
+        required:
+          - from
+          - to
+          - subject
+          - template_id
+    - id: POST /emails/bulk
+      title: Send bulk emails
+      read-only: false
+      description: Send up to 500 individual messages in one request, with shared content or a shared template.
+      input-schema:
+        type: object
+        properties:
+          subject:
+            type: string
+          messages:
+            type: array
+            items:
+              type: object
+          template_id:
+            type: integer
+          html:
+            type: string
+          plain:
+            type: string
+          tracking:
+            type: boolean
+          tags:
+            type: object
+          headers:
+            type: object
+          attachments:
+            type: array
+            items:
+              type: object
+        required:
+          - subject
+          - messages
+    - id: GET /emails/scheduled
+      title: List scheduled emails
+      read-only: true
+      description: List emails that are scheduled to be sent later, with paging.
+      input-schema:
+        type: object
+        properties:
+          domain:
+            type: string
+          page:
+            type: integer
+          per_page:
+            type: integer
+    - id: DELETE /emails/scheduled/{reference_id}
+      title: Delete a scheduled email
+      read-only: false
+      description: Cancel a scheduled email by its reference id.
+      input-schema:
+        type: object
+        properties:
+          reference_id:
+            type: string
+        required:
+          - reference_id
+  x-operations-source: https://maileroo.com/docs/api-reference/emails/introduction
