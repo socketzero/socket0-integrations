@@ -16,7 +16,7 @@ from importers.nango.base_address import base_address
 from importers.nango.catalog import load_providers
 from importers.nango.categories import catalog_categories
 from importers.nango.manifest_builder import build_manifest
-from importers.nango.naming import slug, vendor_name
+from importers.nango.naming import prefixed_vendors, slug, vendor_name
 from importers.nango.prose import plain_name, vendor_description
 from importers.nango.unsupported import Unsupported
 from manifest_tools.canonical_yaml import canonical
@@ -39,6 +39,19 @@ def vendor_of(key: str, entry: dict) -> str:
     return vendor_name(host, slug(key))
 
 
+def vendors_by_key(providers: dict) -> dict[str, str]:
+    """Each Nango key's vendor: the domain vendor, then the prefix rule over the providers that share it."""
+    by_domain: dict[str, list[str]] = collections.defaultdict(list)
+    for key, entry in providers.items():
+        by_domain[vendor_of(key, entry)].append(key)
+    out = {}
+    for vendor, keys in by_domain.items():
+        names = prefixed_vendors(vendor, [slug(key) for key in keys])
+        for key in keys:
+            out[key] = names[slug(key)]
+    return out
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--nango", type=Path, required=True)
@@ -49,9 +62,10 @@ def main() -> int:
     docs_dir = args.nango / "docs" / "api-integrations"
     only = {k for k in args.only.split(",") if k}
 
+    vendor_by_key = vendors_by_key(providers)
     members: dict[str, list[str]] = collections.defaultdict(list)
-    for key, entry in providers.items():
-        members[vendor_of(key, entry)].append(key)
+    for key in providers:
+        members[vendor_by_key[key]].append(key)
     vendors = {}
     vendor_categories: dict[str, tuple] = {}
     for vendor, keys in members.items():
@@ -74,7 +88,7 @@ def main() -> int:
             names_seen.add(name)
             if hand_written(folder):
                 raise Unsupported("hand-written-manifest-exists")
-            vendor = vendor_of(key, entry)
+            vendor = vendor_by_key[key]
             manifest = build_manifest(key, name, entry, vendors[vendor], docs_dir, vendor_categories[vendor])
         except Unsupported as reason:
             skipped.append((key, str(reason), entry.get("auth_mode")))

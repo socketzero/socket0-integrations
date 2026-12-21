@@ -7,7 +7,7 @@ import pytest
 from importers.nango.auth_filters import auth_filters
 from importers.nango.base_address import base_address
 from importers.nango.manifest_builder import build_manifest
-from importers.nango.naming import vendor_name
+from importers.nango.naming import prefixed_vendors, vendor_name
 from importers.nango.oauth_settings import oauth_address
 from importers.nango.unsupported import Unsupported
 from manifest_tools.host_pattern import pattern_problems
@@ -59,6 +59,14 @@ def test_oauth_token_address_on_another_domain_is_refused():
 
 def test_google_apis_belong_to_google():
     assert vendor_name("www.googleapis.com", "google-drive") == "google"
+
+
+def test_vendor_follows_the_provider_name_prefix_rule():
+    assert prefixed_vendors("brexapis", ["brex", "brex-api-key"]) == {"brex": "brex", "brex-api-key": "brex"}
+    assert prefixed_vendors("ashbyhq", ["ashby"]) == {"ashby": "ashby"}
+    assert prefixed_vendors("atlassian", ["confluence", "jira-basic", "atlassian-admin"]) == {
+        "confluence": "confluence", "jira-basic": "jira-basic", "atlassian-admin": "atlassian"}
+    assert prefixed_vendors("microsoft", ["one-drive", "one-note"]) == {"one-drive": "one-drive", "one-note": "one-note"}
 
 
 def test_client_credentials_manifest_has_token_url_and_no_authorization_url(tmp_path: Path):
