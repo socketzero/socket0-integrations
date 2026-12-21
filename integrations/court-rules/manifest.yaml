@@ -40,3 +40,388 @@ version:
       value: Bearer ${ref.api-key}
   docs: https://docs.courtrules.app/api-reference/overview
   x-maturity: alpha
+  scopes:
+    - id: api.write
+      title: Change api
+      description: Create, change and delete operations on api.
+      operations:
+        - POST /api/v1/check
+        - POST /api/v1/classify
+    - id: api.read
+      title: Read api
+      description: Read-only operations on api.
+      operations:
+        - GET /api/v1/courts/{district_id}/holidays
+        - GET /api/v1/courts
+        - GET /api/v1/courts/{district_id}
+        - GET /api/v1/holidays
+        - GET /api/v1/extracted-rules
+        - GET /api/v1/judges
+        - GET /api/v1/rules
+        - GET /api/v1/profile
+        - GET /api/v1/documents
+        - GET /api/v1/documents/{id}/pdf
+        - GET /api/v1/documents/reference/{key}/pdf
+        - GET /api/v1/rulebooks
+        - GET /api/v1/rulebooks/{rulebook_id}
+        - GET /api/v1/rulebooks/{rulebook_id}/rules
+        - GET /api/v1/rulebooks/{rulebook_id}/rules/{number}
+  operations:
+    - id: GET /api/v1/courts/{district_id}/holidays
+      title: Get holidays for a court
+      read-only: true
+      description: Returns court holidays and closure dates for a single court. Filter by calendar year or date range.
+      input-schema:
+        type: object
+        properties:
+          district_id:
+            type: string
+            description: Court identifier
+          year:
+            type: integer
+            description: Calendar year
+          date_from:
+            type: string
+            description: Only include holidays on or after this date
+          date_to:
+            type: string
+            description: Only include holidays on or before this date
+          limit:
+            type: integer
+            description: Maximum number of holidays to return
+        required:
+          - district_id
+    - id: GET /api/v1/courts
+      title: List all courts
+      read-only: true
+      description: |
+        Returns every court we map, with its circuit, state, status, and roster size. Courts with status live have
+        rules you can read with /rules and /extracted-rules. The full list is returned in one response.
+    - id: GET /api/v1/courts/{district_id}
+      title: Get court details
+      read-only: true
+      description: 'Returns details for one court: circuit, state, status, and roster size.'
+      input-schema:
+        type: object
+        properties:
+          district_id:
+            type: string
+            description: Court identifier (e.g. edny, sdny, ca-los-angeles-superior)
+        required:
+          - district_id
+    - id: GET /api/v1/holidays
+      title: List court holidays
+      read-only: true
+      description: Returns court holidays and closure dates. Filter by court, calendar year, or date range.
+      input-schema:
+        type: object
+        properties:
+          district_id:
+            type: string
+            description: Court identifier
+          year:
+            type: integer
+            description: Calendar year
+          date_from:
+            type: string
+            description: Only include holidays on or after this date
+          date_to:
+            type: string
+            description: Only include holidays on or before this date
+          limit:
+            type: integer
+            description: Maximum number of holidays to return
+    - id: GET /api/v1/extracted-rules
+      title: Search extracted filing rules
+      read-only: true
+      description: |
+        Returns validated extracted filing rules from active source documents, newest first. Use this for e-filing,
+        service, fee, timing, courtesy copy, and courtroom preference rules in any court we cover. Results are paged:
+        meta.total is the number of matching rules, and meta.next_offset is the offset of the next page (null on the
+        last page). Searches with q or case_type examine at most 10,000 candidate rules, which covers any single
+        court; narrow broader searches with district_id, judge_slug, logic_type, or workflow_phase. A rule that
+        belongs to a topic, such as the rules about the use of artificial intelligence, carries a topics field. Pass
+        topic to keep only the rules of that topic; it applies before the count and the paging, so meta.total and the
+        pages are those of the topic's rules, and it combines with the other filters. Pass rulebook_id, and optionally
+        rule_number, to read the requirements of an official rulebook instead: each result names the rulebook rule it
+        was read from, and results are ordered by rule number. A request cannot name a rulebook together with a court,
+        a judge or a topic.
+      input-schema:
+        type: object
+        properties:
+          district_id:
+            type: string
+            description: Court identifier
+          judge_slug:
+            type: string
+            description: Judge, calendar, department, or courtroom slug. Court-level rules use "court".
+          include_court_rules:
+            type: boolean
+            description: When judge_slug is supplied, also include court-level rules where judge_slug is "court".
+          logic_type:
+            type: string
+            description: Filter by structured filing rule type
+          workflow_phase:
+            type: string
+            description: Filter by workflow phase
+          case_type:
+            type: string
+            description: Filter by case type. General rules and rules without a case-type limit are included.
+          q:
+            type: string
+            description: Search summary, source text, tags, and structured data
+          topic:
+            type: string
+            description: |
+              Only rules that have this topic. ai_use: Rules in which a court or judge says something about artificial
+              intelligence (AI) in filings and proceedings, whether or not they ask something of the filer. Cannot be
+              combined with rulebook_id.
+          rulebook_id:
+            type: string
+            description: |
+              Rulebook identifier from GET /api/v1/rulebooks. Returns the requirements read from that rulebook's current
+              rules instead of a court's documents. Cannot be combined with district_id, judge_slug, include_court_rules or
+              topic.
+          rule_number:
+            type: string
+            description: 'With rulebook_id: only the requirements read from this rule, by its official number. Requires rulebook_id.'
+          limit:
+            type: integer
+            description: Maximum number of rules to return in this page
+          offset:
+            type: integer
+            description: Number of matching rules to skip. Use meta.next_offset to fetch the next page.
+    - id: GET /api/v1/judges
+      title: List judges
+      read-only: true
+      description: |
+        Returns the current judges (and, in some state courts, departments or courtrooms) for a court. Use a judge's
+        slug with /rules and /extracted-rules.
+      input-schema:
+        type: object
+        properties:
+          district_id:
+            type: string
+            description: Court identifier
+        required:
+          - district_id
+    - id: GET /api/v1/rules
+      title: Get rules for a judge
+      read-only: true
+      description: |
+        Returns the rules that apply to a judge. For courts with compliance profiles (edny today), returns the
+        hierarchical rule set (FRCP, Local Rules, Standing Order), optionally filtered by document scope and motion
+        type. For every other court, returns the court-wide rules and the judge's own rules with their source quotes;
+        document_scope and motion_type do not apply there.
+      input-schema:
+        type: object
+        properties:
+          judge_slug:
+            type: string
+            description: Judge slug identifier
+          district_id:
+            type: string
+            description: District identifier
+          document_scope:
+            type: string
+            description: Filter rules relevant to this document type
+          motion_type:
+            type: string
+            description: Filter rules relevant to this motion type
+        required:
+          - judge_slug
+          - district_id
+    - id: GET /api/v1/profile
+      title: Get judge profile with citations
+      read-only: true
+      description: |
+        For courts with compliance profiles (edny today), returns the judge's full compliance profile, including
+        verbatim source citations from standing order PDFs. For every other court, returns the court-wide rules and
+        the judge's own rules with their source quotes, the same data as /rules.
+      input-schema:
+        type: object
+        properties:
+          judge_slug:
+            type: string
+            description: Judge URL slug
+          district_id:
+            type: string
+            description: Court identifier
+        required:
+          - judge_slug
+          - district_id
+    - id: GET /api/v1/documents
+      title: List source documents for a judge
+      read-only: true
+      description: |
+        Returns the current source documents (standing orders, individual practices, court rules pages) for a judge,
+        with metadata and document version IDs. Use judge_slug "court" for a court's court-wide documents. Documents
+        with mime_type application/pdf can be downloaded from /documents/id/pdf; read other formats at their
+        source_url.
+      input-schema:
+        type: object
+        properties:
+          judge_slug:
+            type: string
+            description: Judge URL slug
+          district_id:
+            type: string
+            description: Court identifier
+        required:
+          - judge_slug
+          - district_id
+    - id: GET /api/v1/documents/{id}/pdf
+      title: Get source PDF
+      read-only: true
+      description: |
+        Returns the stored PDF for a document version. Documents stored in another format (HTML pages, Word files)
+        return 415 with the source_url to read instead.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Document version ID
+        required:
+          - id
+    - id: GET /api/v1/documents/reference/{key}/pdf
+      title: Get reference PDF (FRCP or local rules)
+      read-only: true
+      description: Returns a reference PDF (Federal Rules of Civil Procedure or district local rules).
+      input-schema:
+        type: object
+        properties:
+          key:
+            type: string
+            description: Reference document key
+        required:
+          - key
+    - id: POST /api/v1/check
+      title: Check document compliance
+      read-only: false
+      description: |
+        Runs the deterministic lint engine against the provided document metadata and filing context. Returns
+        structured compliance results with per-rule pass/fail status.
+
+        Only page_count and word_count are required in the document object. Omitted optional sections cause their
+        corresponding checks to be silently skipped.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /api/v1/classify
+      title: Classify a PDF document for compliance checking
+      read-only: false
+      description: |
+        Upload a PDF and receive document classification (scope, motion type) plus a partial request body for POST
+        /check. The response includes a supported boolean: true for classifiable federal court filings, false (with
+        confidence: "low") for state court forms, blank templates, or non-legal documents. The check_request includes
+        judge, district, scope, and document metadata; you must add is_pro_se, pmc_completed, opposing_party_pro_se,
+        and filing_role before sending to /check.
+
+        May take 10 to 30 seconds to respond.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /api/v1/rulebooks
+      title: List rulebooks
+      read-only: true
+      description: |
+        Returns the official rulebooks you can read, such as the California Rules of Court. A rulebook is an official
+        set of numbered rules published as one book. Filter by jurisdiction, scope, a court the rulebook names, or
+        words in its name. The full list comes in one response. Read a rulebook's rules with
+        /rulebooks/rulebook_id/rules.
+      input-schema:
+        type: object
+        properties:
+          jurisdiction:
+            type: string
+            description: 'Only rulebooks that apply in this jurisdiction: a state code, DC, or US'
+          scope:
+            type: string
+            description: 'Only rulebooks of this scope: national, statewide or court'
+          district_id:
+            type: string
+            description: |
+              Court identifier. Returns the court-level rulebooks that name this court in governed_court_ids. Statewide and
+              national rulebooks name no courts, so find them with jurisdiction and scope.
+          q:
+            type: string
+            description: Words to find in a rulebook's name, abbreviations, identifier or issuer. Every word must appear.
+    - id: GET /api/v1/rulebooks/{rulebook_id}
+      title: Get a rulebook
+      read-only: true
+      description: |
+        Returns one rulebook: its name, abbreviations, jurisdiction, issuer, official page, the number of rules in
+        force, and when Court Rules last read the official source.
+      input-schema:
+        type: object
+        properties:
+          rulebook_id:
+            type: string
+            description: Rulebook identifier from GET /api/v1/rulebooks
+        required:
+          - rulebook_id
+    - id: GET /api/v1/rulebooks/{rulebook_id}/rules
+      title: List the rules of a rulebook
+      read-only: true
+      description: |
+        Returns the rules of one rulebook in rulebook order, without their text. Search by number, heading or text,
+        filter by status or by whether a rule has requirements, and page with limit and offset: meta.total is the
+        number of matching rules, and meta.next_offset is the offset of the next page (null on the last page). Read
+        one rule's text with /rulebooks/rulebook_id/rules/number, and its requirements with /extracted-rules.
+      input-schema:
+        type: object
+        properties:
+          rulebook_id:
+            type: string
+            description: Rulebook identifier from GET /api/v1/rulebooks
+          q:
+            type: string
+            description: |
+              Words to find in a rule's number, heading or operative text. Every word must appear. History notes and
+              committee comments are not searched.
+          legal_status:
+            type: string
+            description: 'Only rules with this status: in_force, repealed or reserved'
+          has_requirements:
+            type: boolean
+            description: |
+              true: only rules whose current text has at least one requirement. false: only rules with none, including rules
+              whose requirements have not been read yet.
+          limit:
+            type: integer
+            description: Maximum number of rules to return in this page
+          offset:
+            type: integer
+            description: Number of matching rules to skip. Use meta.next_offset to fetch the next page.
+        required:
+          - rulebook_id
+    - id: GET /api/v1/rulebooks/{rulebook_id}/rules/{number}
+      title: Get a rule of a rulebook
+      read-only: true
+      description: |
+        Returns one rule with its official text as structured blocks and as plain text. The number must match the
+        rulebook's own number exactly, such as 3.1113 or 4:46-2, and must be URL-encoded. History notes and committee
+        comments come in blocks and are left out of plain_text. Read the rule's requirements with /extracted-
+        rules?rulebook_id=...&rule_number=....
+      input-schema:
+        type: object
+        properties:
+          rulebook_id:
+            type: string
+            description: Rulebook identifier from GET /api/v1/rulebooks
+          number:
+            type: string
+            description: |
+              Official rule number, exactly as the rulebook prints it and without the word Rule. URL-encode it: numbers can
+              hold dots, colons, hyphens and spaces. Leading and trailing spaces are not allowed.
+        required:
+          - rulebook_id
+          - number
+  x-operations-source: https://api.courtrules.app/openapi.json
