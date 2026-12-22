@@ -1,0 +1,565 @@
+vendor:
+  name: happyfox
+  description: 'HappyFox, a help desk and ticketing platform. Category: support.'
+
+provider:
+  name: happyfox-help-desk
+  auth-type: basic
+  description: |
+    The HappyFox Help Desk API, signed in with an API key and auth code sent as HTTP basic authentication.
+    Each account has its own host. Alpha: written from the vendor public docs, not yet checked against the live API.
+    Only accounts on happyfox.com are accepted, not EU happyfox.net.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - username
+      - password
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: |
+          The address of your own HappyFox account, for example `https://your-account.happyfox.com/api/1.1/json`.
+          Only that domain is accepted.
+        pattern: ^https://[a-z0-9-]+\.happyfox\.com/api/1\.1/json$
+        x-scope: edge
+        x-sealed: false
+        x-source: user
+        x-order: 0
+      username:
+        type: string
+        title: API key
+        description: API key from your HappyFox account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+      password:
+        type: string
+        title: Auth code
+        description: Auth code paired with the API key. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 2
+  docs: https://support.happyfox.com/kb/article/360-api-for-happyfox-help-desk/
+  x-categories:
+    - support
+    - ticketing
+  x-maturity: alpha
+  scopes:
+    - id: contact-groups.read
+      title: Read contact groups
+      description: Read-only operations on contact groups.
+      operations:
+        - GET /contact_groups/
+        - GET /contact_group/{id}/
+    - id: contact-groups.write
+      title: Change contact groups
+      description: Operations that change contact groups.
+      operations:
+        - POST /contact_groups/
+        - POST /contact_group/{id}/
+        - POST /contact_group/{id}/delete_contacts/
+    - id: contacts.read
+      title: Read contacts
+      description: Read-only operations on contacts.
+      operations:
+        - GET /users/
+        - GET /user/{id}/
+    - id: contacts.write
+      title: Change contacts
+      description: Operations that change contacts.
+      operations:
+        - POST /users/
+        - POST /user/{id}/
+    - id: kb.read
+      title: Read kb
+      description: Read-only operations on kb.
+      operations:
+        - GET /kb/articles/
+        - GET /kb/internal-articles/
+        - GET /kb/sections/
+        - GET /kb/article/{article_id}
+        - GET /kb/section/{section_id}
+    - id: settings.read
+      title: Read settings
+      description: Read-only operations on settings.
+      operations:
+        - GET /categories/
+        - GET /staff/
+        - GET /statuses/
+        - GET /priorities/
+        - GET /ticket_custom_fields/
+        - GET /user_custom_fields/
+    - id: tickets.read
+      title: Read tickets
+      description: Read-only operations on tickets.
+      operations:
+        - GET /tickets/
+        - GET /ticket/{ticket_number}/
+    - id: tickets.write
+      title: Change tickets
+      description: Operations that change tickets.
+      operations:
+        - POST /tickets/
+        - POST /ticket/{ticket_number}/staff_update/
+        - POST /ticket/{ticket_number}/staff_pvtnote/
+        - POST /ticket/{ticket_number}/update_custom_fields/
+        - POST /ticket/{ticket_number}/update_tags/
+        - POST /ticket/{ticket_number}/subscribe/
+        - POST /ticket/{ticket_number}/unsubscribe/
+        - POST /ticket/{ticket_number}/forward/
+        - POST /ticket/{ticket_number}/move/
+        - POST /ticket/{ticket_number}/delete/
+  operations:
+    - id: GET /tickets/
+      title: List tickets
+      read-only: true
+      description: List tickets with optional status, category, search and sort filters.
+      input-schema:
+        type: object
+        properties:
+          size:
+            type: integer
+            description: Page size, up to 50.
+          page:
+            type: integer
+          status:
+            type: string
+          category:
+            type: string
+          q:
+            type: string
+            description: Search text and advanced filters.
+          sort:
+            type: string
+          fields:
+            type: string
+            description: Comma-separated top-level fields to return.
+    - id: GET /ticket/{ticket_number}/
+      title: Get a ticket
+      read-only: true
+      description: Fetch the full detail of one ticket, including its updates.
+      input-schema:
+        type: object
+        properties:
+          ticket_number:
+            type: string
+            description: Ticket id as returned in the id attribute.
+          show_cf_changes:
+            type: boolean
+            description: Include custom field change history.
+        required:
+          - ticket_number
+    - id: POST /tickets/
+      title: Create a ticket
+      read-only: false
+      description: Create a ticket in a category from a contact name and email or an existing contact id.
+      input-schema:
+        type: object
+        properties:
+          subject:
+            type: string
+          text:
+            type: string
+          category:
+            type: integer
+          name:
+            type: string
+          email:
+            type: string
+          client:
+            type: integer
+            description: Existing contact id.
+          priority:
+            type: integer
+          assignee:
+            type: integer
+          tags:
+            type: string
+          cc:
+            type: string
+          bcc:
+            type: string
+        required:
+          - subject
+          - text
+          - category
+    - id: POST /ticket/{ticket_number}/staff_update/
+      title: Reply or update a ticket
+      read-only: false
+      description: Add a public agent reply and or change ticket properties.
+      input-schema:
+        type: object
+        properties:
+          ticket_number:
+            type: string
+            description: Ticket id as returned in the id attribute.
+          staff:
+            type: integer
+            description: Acting agent id.
+          plaintext:
+            type: string
+          html:
+            type: string
+          status:
+            type: string
+          priority:
+            type: string
+          assignee:
+            type: string
+          tags:
+            type: string
+          time_spent:
+            type: string
+          due_date:
+            type: string
+        required:
+          - ticket_number
+          - staff
+    - id: POST /ticket/{ticket_number}/staff_pvtnote/
+      title: Add a private note
+      read-only: false
+      description: Add an internal note to a ticket, optionally changing its properties.
+      input-schema:
+        type: object
+        properties:
+          ticket_number:
+            type: string
+            description: Ticket id as returned in the id attribute.
+          staff:
+            type: integer
+          plaintext:
+            type: string
+          html:
+            type: string
+          alert:
+            type: string
+            description: 'Who to alert: s, c or an agent id.'
+          status:
+            type: string
+          priority:
+            type: string
+          assignee:
+            type: string
+        required:
+          - ticket_number
+          - staff
+    - id: POST /ticket/{ticket_number}/update_custom_fields/
+      title: Update ticket custom fields
+      read-only: false
+      description: Set custom field values on a ticket using `t-cf-<id>` keys.
+      input-schema:
+        type: object
+        properties:
+          ticket_number:
+            type: string
+            description: Ticket id as returned in the id attribute.
+          staff:
+            type: integer
+        required:
+          - ticket_number
+          - staff
+    - id: POST /ticket/{ticket_number}/update_tags/
+      title: Add or remove tags
+      read-only: false
+      description: Add and or remove tags on a ticket.
+      input-schema:
+        type: object
+        properties:
+          ticket_number:
+            type: string
+            description: Ticket id as returned in the id attribute.
+          add:
+            type: string
+            description: Comma-separated tags to add.
+          remove:
+            type: string
+            description: Comma-separated tags to remove.
+          staff_id:
+            type: integer
+        required:
+          - ticket_number
+    - id: POST /ticket/{ticket_number}/subscribe/
+      title: Subscribe agents
+      read-only: false
+      description: Subscribe agents to updates of a ticket.
+      input-schema:
+        type: object
+        properties:
+          ticket_number:
+            type: string
+            description: Ticket id as returned in the id attribute.
+          staff_id:
+            type: integer
+          data:
+            type: array
+            items:
+              type: integer
+            description: Agent ids to subscribe.
+        required:
+          - ticket_number
+          - staff_id
+          - data
+    - id: POST /ticket/{ticket_number}/unsubscribe/
+      title: Unsubscribe an agent
+      read-only: false
+      description: Remove an agent subscriber from a ticket.
+      input-schema:
+        type: object
+        properties:
+          ticket_number:
+            type: string
+            description: Ticket id as returned in the id attribute.
+          staff_id:
+            type: integer
+        required:
+          - ticket_number
+          - staff_id
+    - id: POST /ticket/{ticket_number}/forward/
+      title: Forward a ticket
+      read-only: false
+      description: Email a ticket to external addresses.
+      input-schema:
+        type: object
+        properties:
+          ticket_number:
+            type: string
+            description: Ticket id as returned in the id attribute.
+          staff_id:
+            type: integer
+          to:
+            type: string
+          subject:
+            type: string
+          message:
+            type: string
+          cc:
+            type: string
+          bcc:
+            type: string
+        required:
+          - ticket_number
+          - staff_id
+          - to
+          - subject
+          - message
+    - id: POST /ticket/{ticket_number}/move/
+      title: Move a ticket
+      read-only: false
+      description: Move a ticket to another category.
+      input-schema:
+        type: object
+        properties:
+          ticket_number:
+            type: string
+            description: Ticket id as returned in the id attribute.
+          staff_id:
+            type: integer
+          target_category_id:
+            type: integer
+          move_note:
+            type: string
+          assign_to:
+            type: integer
+        required:
+          - ticket_number
+          - staff_id
+          - target_category_id
+    - id: POST /ticket/{ticket_number}/delete/
+      title: Delete a ticket
+      read-only: false
+      description: Delete a ticket.
+      input-schema:
+        type: object
+        properties:
+          ticket_number:
+            type: string
+            description: Ticket id as returned in the id attribute.
+          staff_id:
+            type: integer
+        required:
+          - ticket_number
+          - staff_id
+    - id: GET /categories/
+      title: List categories
+      read-only: true
+      description: List ticket categories.
+    - id: GET /staff/
+      title: List agents
+      read-only: true
+      description: List staff members and their ids.
+    - id: GET /statuses/
+      title: List statuses
+      read-only: true
+      description: List ticket statuses.
+    - id: GET /priorities/
+      title: List priorities
+      read-only: true
+      description: List ticket priorities.
+    - id: GET /ticket_custom_fields/
+      title: List ticket custom fields
+      read-only: true
+      description: List ticket custom field definitions.
+    - id: GET /user_custom_fields/
+      title: List contact custom fields
+      read-only: true
+      description: List contact custom field definitions.
+    - id: GET /kb/articles/
+      title: List knowledge base articles
+      read-only: true
+      description: List external knowledge base articles.
+    - id: GET /kb/internal-articles/
+      title: List internal knowledge base articles
+      read-only: true
+      description: List internal knowledge base articles.
+    - id: GET /kb/sections/
+      title: List knowledge base sections
+      read-only: true
+      description: List knowledge base sections.
+    - id: GET /kb/article/{article_id}
+      title: Get a knowledge base article
+      read-only: true
+      description: Export one external knowledge base article.
+      input-schema:
+        type: object
+        properties:
+          article_id:
+            type: string
+        required:
+          - article_id
+    - id: GET /kb/section/{section_id}
+      title: Get a knowledge base section
+      read-only: true
+      description: Export one knowledge base section.
+      input-schema:
+        type: object
+        properties:
+          section_id:
+            type: string
+        required:
+          - section_id
+    - id: GET /users/
+      title: List contacts
+      read-only: true
+      description: List or search contacts with paging.
+      input-schema:
+        type: object
+        properties:
+          size:
+            type: integer
+          page:
+            type: integer
+          q:
+            type: string
+            description: Search by name, email, phone and date filters.
+    - id: GET /user/{id}/
+      title: Get a contact
+      read-only: true
+      description: Fetch one contact by id or email address.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: POST /users/
+      title: Create a contact
+      read-only: false
+      description: Create a contact with a name and an email or phone.
+      input-schema:
+        type: object
+        properties:
+          name:
+            type: string
+          email:
+            type: string
+          is_login_enabled:
+            type: boolean
+        required:
+          - name
+    - id: POST /user/{id}/
+      title: Edit a contact
+      read-only: false
+      description: Edit a contact by id.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+          name:
+            type: string
+          email:
+            type: string
+          is_login_enabled:
+            type: string
+        required:
+          - id
+    - id: GET /contact_groups/
+      title: List contact groups
+      read-only: true
+      description: List all contact groups.
+    - id: GET /contact_group/{id}/
+      title: Get a contact group
+      read-only: true
+      description: Fetch a contact group with its contacts.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: POST /contact_groups/
+      title: Create a contact group
+      read-only: false
+      description: Create a contact group.
+      input-schema:
+        type: object
+        properties:
+          name:
+            type: string
+          description:
+            type: string
+          tagged_domains:
+            type: string
+        required:
+          - name
+    - id: POST /contact_group/{id}/
+      title: Edit a contact group
+      read-only: false
+      description: Edit the description or tagged domains of a group.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+          description:
+            type: string
+          tagged_domains:
+            type: string
+        required:
+          - id
+    - id: POST /contact_group/{id}/delete_contacts/
+      title: Remove contacts from a group
+      read-only: false
+      description: Remove contacts from a contact group.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+          contacts:
+            type: array
+            items:
+              type: integer
+        required:
+          - id
+          - contacts
+  x-operations-source: https://support.happyfox.com/kb/article/1039-tickets-endpoint/
