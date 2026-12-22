@@ -1,0 +1,230 @@
+vendor:
+  name: winsms
+  description: 'WinSMS. Category: communication.'
+
+provider:
+  name: winsms
+  auth-type: api-key
+  description: |
+    The WinSMS REST API for sending SMS and reading credits, authenticated with an API key. Alpha: written from the
+    vendor's OpenAPI spec, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://www.winsms.co.za/api/rest/v1
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API Key
+        description: API key issued by WinSMS for your account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: AUTHORIZATION
+      value: ${ref.api-key}
+  docs: https://www.winsms.co.za/api/restdocs/
+  x-categories:
+    - communication
+  x-maturity: alpha
+  scopes:
+    - id: credits.write
+      title: Change credits
+      description: Create, change and delete operations on credits.
+      operations:
+        - POST /credits/transfer
+    - id: credits.read
+      title: Read credits
+      description: Read-only operations on credits.
+      operations:
+        - GET /credits/balance
+    - id: shortcode.read
+      title: Read shortcode
+      description: Read-only operations on shortcode.
+      operations:
+        - GET /shortcode/incoming
+    - id: sms.write
+      title: Change sms
+      description: Create, change and delete operations on sms.
+      operations:
+        - POST /sms/outgoing/send
+        - POST /sms/outgoing/sendmulti
+        - POST /sms/outgoing/status
+        - POST /sms/scheduled/delete
+    - id: sms.incoming.read
+      title: Read incoming sms
+      description: Read-only operations on received messages and opt-out numbers, which hold sender phone numbers and message text.
+      operations:
+        - GET /sms/incoming
+        - GET /sms/incoming/optout
+    - id: sms.read
+      title: Read sms
+      description: Read-only operations on sms.
+      operations:
+        - GET /sms/scheduled
+    - id: subaccounts.read
+      title: Read subaccounts
+      description: Read-only operations on subaccounts.
+      operations:
+        - GET /subaccounts
+  operations:
+    - id: GET /credits/balance
+      title: Get your current WinSMS credit balance
+      read-only: true
+      description: |
+        Get the current remaining credit balance for the account.
+
+        Note*** - The credit balance is expressed as a value with a single decimal place.
+    - id: POST /credits/transfer
+      title: Transfer credits between main and sub accounts.
+      read-only: false
+      description: |
+        Transfer credits between accounts. - From Main account to Sub account.
+
+        From Sub account to Main account.
+
+        From Sub account to another Sub account.
+
+        Your WinSMS account number and sub account number/s can be obtained by logging in to the WinSMS Client Zone
+        (www.winsms.co.za/cz) with the main account's credentials.
+
+        The main account number is on the home tab and the sub account numbers are under the sub accounts tab.
+
+        Account numbers should be submitted as integers. Do not add the 'W' prefix.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /shortcode/incoming
+      title: Get a list of incoming short/long code messages
+      read-only: true
+      description: |
+        Only available to users with a WinSMS Short/Long Code.*** Get a list of all incoming short/long code messages
+        received by the account.
+
+        Only the first 100 incoming short/long code messages will be returned if no ***offset*** and ***limit***
+        parameters are specified.
+      input-schema:
+        type: object
+        properties:
+          offset:
+            type: integer
+            description: Optional*** - The number of items to skip before starting to return results. Default 0. Minimum 0.
+          limit:
+            type: integer
+            description: Optional*** - The number of items to return. Default 100. Minimum 1. Maximum 1000.
+    - id: GET /sms/incoming
+      title: Get a list of incoming SMS messages
+      read-only: true
+      description: |
+        Get a list of all incoming SMS messages received by the account.
+
+        Only the first 100 incoming messages will be returned if no ***offset*** and ***limit*** parameters are
+        specified.
+      input-schema:
+        type: object
+        properties:
+          offset:
+            type: integer
+            description: Optional*** - The number of items to skip before starting to return results. Default 0. Minimum 0.
+          limit:
+            type: integer
+            description: Optional*** - The number of items to return. Default 100. Minimum 1. Maximum 1000.
+    - id: GET /sms/incoming/optout
+      title: Get a list of incoming opt-out SMS messages
+      read-only: true
+      description: Get a list of all opt-out SMS messages received by the account, as well as all manually added opt-out numbers.
+    - id: POST /sms/outgoing/send
+      title: Send SMS messages
+      read-only: false
+      description: |
+        Submit 1 or more SMS messages to be sent by WinSMS. Maximum 1000 recipients per request.
+
+        The SMS message text can be a maximum of 918 characters long. If you are submitting a message longer than 160
+        characters, you should change the value of ***maxSegments***.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /sms/outgoing/sendmulti
+      title: Send multiple different SMS messages
+      read-only: false
+      description: |
+        Submit multiple different SMS messages to be sent to multiple recipients. Maximum 1000 recipients across all
+        messages.
+
+        Each SMS message text can be a maximum of 918 characters long. If you are submitting a message longer than 160
+        characters, you should change the value of ***maxSegments***.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /sms/outgoing/status
+      title: Get SMS delivery statuses
+      read-only: false
+      description: |
+        Get a list of previously submitted SMS message delivery statuses.
+
+        Post an array of API Message Ids received from the ***/sms/outgoing/send*** endpoint.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /sms/scheduled
+      title: Get a list of scheduled SMS messages
+      read-only: true
+      description: |
+        Get a list of all scheduled SMS messages that have not yet been sent.
+
+        Only the first 100 scheduled messages will be returned if no ***offset*** and ***limit*** parameters are
+        specified.
+      input-schema:
+        type: object
+        properties:
+          offset:
+            type: integer
+            description: Optional*** - The number of items to skip before starting to return results. Default 0. Minimum 0.
+          limit:
+            type: integer
+            description: Optional*** - The number of items to return. Default 100. Minimum 1. Maximum 1000.
+    - id: POST /sms/scheduled/delete
+      title: Delete scheduled SMS messages and refund credits
+      read-only: false
+      description: |
+        Delete a list of previously scheduled SMS messages that have not yet been sent.
+
+        Credits originally deducted for each SMS message will be refunded to your account upon successful deletion.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /subaccounts
+      title: Get a list of all Sub Accounts.
+      read-only: true
+      description: Get a list of all the Sub Accounts owned by the Main Account.
+  x-operations-source: https://api.apis.guru/v2/specs/winsms.co.za/1.0.0/swagger.json
