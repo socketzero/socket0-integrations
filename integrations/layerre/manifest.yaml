@@ -1,0 +1,325 @@
+vendor:
+  name: layerre
+  description: 'Layerre. Category: design.'
+
+provider:
+  name: layerre
+  auth-type: api-key
+  description: |
+    The Layerre API, authenticated with an API key sent as a Bearer token. Alpha: written from the vendor's public
+    docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.layerre.com
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API Key
+        description: API key from your Layerre account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: Authorization
+      value: Bearer ${ref.api-key}
+  docs: https://layerre.com/docs/
+  x-categories:
+    - design
+  x-maturity: alpha
+  scopes:
+    - id: analyze.write
+      title: Change analyze
+      description: Create, change and delete operations on analyze.
+      operations:
+        - POST /v1/analyze/canva-design
+    - id: layers.write
+      title: Change layers
+      description: Create, change and delete operations on layers.
+      operations:
+        - POST /v1/template/{template_id}/layer
+        - PATCH /v1/template/{template_id}/layer/{layer_id}
+        - DELETE /v1/template/{template_id}/layer/{layer_id}
+    - id: layers.read
+      title: Read layers
+      description: Read-only operations on layers.
+      operations:
+        - GET /v1/template/{template_id}/layer/{layer_id}
+    - id: templates.write
+      title: Change templates
+      description: Create, change and delete operations on templates.
+      operations:
+        - POST /v1/template
+        - PATCH /v1/template/{template_id}
+        - DELETE /v1/template/{template_id}
+    - id: templates.read
+      title: Read templates
+      description: Read-only operations on templates.
+      operations:
+        - GET /v1/template/{template_id}
+        - GET /v1/templates/tags
+        - GET /v1/templates
+    - id: variants.write
+      title: Change variants
+      description: Create, change and delete operations on variants.
+      operations:
+        - POST /v1/template/{template_id}/variant
+        - POST /v1/template/{template_id}/variant/bulk
+        - DELETE /v1/template/{template_id}/variant/{variant_id}
+    - id: variants.read
+      title: Read variants
+      description: Read-only operations on variants.
+      operations:
+        - GET /v1/template/{template_id}/variant/{variant_id}
+        - GET /v1/template/{template_id}/variants
+  operations:
+    - id: POST /v1/template
+      title: Create Template
+      read-only: false
+      description: |
+        Create a template from a Canva URL.
+
+        This endpoint processes a Canva URL and extracts template information including layers, dimensions, and other
+        metadata.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v1/template/{template_id}
+      title: Get Template
+      read-only: true
+      description: Get a template by ID with all its layers. Refreshes signed URLs for all image layers.
+      input-schema:
+        type: object
+        properties:
+          template_id:
+            type: string
+        required:
+          - template_id
+    - id: PATCH /v1/template/{template_id}
+      title: Update Template
+      read-only: false
+      description: Update a template (name, width, height, backgrounds) and/or layers.
+      input-schema:
+        type: object
+        properties:
+          template_id:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - template_id
+    - id: DELETE /v1/template/{template_id}
+      title: Delete Template
+      read-only: false
+      description: Soft delete a template.
+      input-schema:
+        type: object
+        properties:
+          template_id:
+            type: string
+        required:
+          - template_id
+    - id: GET /v1/templates/tags
+      title: List Template Tags
+      read-only: true
+      description: |
+        List all unique tags for the current user's templates with their counts. Sorted by count descending, then
+        alphabetically.
+    - id: GET /v1/templates
+      title: List Templates
+      read-only: true
+      description: List all templates for the current user, sorted by last modified. Includes variant counts.
+      input-schema:
+        type: object
+        properties:
+          skip:
+            type: integer
+            description: Number of templates to skip
+          limit:
+            type: integer
+            description: Maximum number of templates to return
+          include_layers:
+            type: boolean
+            description: Whether to include layers in the response (slower for large templates)
+          tag:
+            type: string
+            description: Filter templates to those that have this tag. Case-insensitive.
+          q:
+            type: string
+            description: Search templates by name (case-insensitive substring).
+    - id: POST /v1/template/{template_id}/layer
+      title: Create Layer
+      read-only: false
+      description: |
+        Create a new layer for a template.
+
+        Accepts either img_url or text to create image or text layers respectively.
+      input-schema:
+        type: object
+        properties:
+          template_id:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - template_id
+    - id: GET /v1/template/{template_id}/layer/{layer_id}
+      title: Get Layer
+      read-only: true
+      description: Get a specific layer by ID. Refreshes signed URL if expired.
+      input-schema:
+        type: object
+        properties:
+          template_id:
+            type: string
+          layer_id:
+            type: string
+        required:
+          - template_id
+          - layer_id
+    - id: PATCH /v1/template/{template_id}/layer/{layer_id}
+      title: Update Layer
+      read-only: false
+      description: |
+        Update a layer.
+
+        Supports updating text content, img_url, or any other layer properties.
+      input-schema:
+        type: object
+        properties:
+          template_id:
+            type: string
+          layer_id:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - template_id
+          - layer_id
+    - id: DELETE /v1/template/{template_id}/layer/{layer_id}
+      title: Delete Layer
+      read-only: false
+      description: Soft delete a layer.
+      input-schema:
+        type: object
+        properties:
+          template_id:
+            type: string
+          layer_id:
+            type: string
+        required:
+          - template_id
+          - layer_id
+    - id: POST /v1/template/{template_id}/variant
+      title: Create Variant
+      read-only: false
+      description: |
+        Render one variant per request from a template, optionally overriding layers.
+
+        Overrides is an array of objects with layer_id (from GET /v1/template/template_id) and optional properties;
+        layers you omit keep template defaults.
+      input-schema:
+        type: object
+        properties:
+          template_id:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - template_id
+    - id: POST /v1/template/{template_id}/variant/bulk
+      title: Create Variants Bulk
+      read-only: false
+      description: |
+        Create multiple variants in one request (single export_type per batch).
+
+        When combine_pdf=true (Plus+ only, PDF export), renders all items into one multi-page PDF via a single
+        Chromium print pass instead of per-item files.
+      input-schema:
+        type: object
+        properties:
+          template_id:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - template_id
+    - id: GET /v1/template/{template_id}/variant/{variant_id}
+      title: Get Variant
+      read-only: true
+      description: Get a variant by ID. Refreshes signed URL if expired.
+      input-schema:
+        type: object
+        properties:
+          template_id:
+            type: string
+          variant_id:
+            type: string
+        required:
+          - template_id
+          - variant_id
+    - id: DELETE /v1/template/{template_id}/variant/{variant_id}
+      title: Delete Variant
+      read-only: false
+      description: Soft delete a variant.
+      input-schema:
+        type: object
+        properties:
+          template_id:
+            type: string
+          variant_id:
+            type: string
+        required:
+          - template_id
+          - variant_id
+    - id: GET /v1/template/{template_id}/variants
+      title: List Template Variants
+      read-only: true
+      description: List all variants for a template. Refreshes signed URLs for all variants.
+      input-schema:
+        type: object
+        properties:
+          template_id:
+            type: string
+          skip:
+            type: integer
+            description: Number of variants to skip
+          limit:
+            type: integer
+            description: Maximum number of variants to return
+        required:
+          - template_id
+    - id: POST /v1/analyze/canva-design
+      title: Analyze Canva design
+      read-only: false
+      description: Extract colors, fonts, and images from a public Canva share URL.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+  x-operations-source: https://layerre.com/openapi.json
