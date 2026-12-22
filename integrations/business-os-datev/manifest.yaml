@@ -1,0 +1,1188 @@
+vendor:
+  name: business-os
+  description: 'Business OS. Category: accounting.'
+
+provider:
+  name: business-os-datev
+  auth-type: api-key
+  description: |
+    The Business OS API, authenticated with an API key. Alpha: written from the vendor's public docs, not yet checked
+    against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.business-os.de
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API key
+        description: API key for your Business OS account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: x-api-key
+      value: ${ref.api-key}
+  docs: https://docs.business-os.de/api-reference/introduction
+  x-categories:
+    - accounting
+  x-maturity: alpha
+  scopes:
+    - id: banking-ais.write
+      title: Change banking ais
+      description: Create, change and delete operations on banking ais.
+      operations:
+        - POST /v2/banking/connect
+        - DELETE /v2/banking/connections/{id}
+        - POST /v2/banking/connections/{id}/refresh
+        - POST /v2/banking/connections/{id}/reconnect
+        - PUT /v2/banking/connections/{id}/display-name
+    - id: banking-ais.read
+      title: Read banking ais
+      description: Read-only operations on banking ais.
+      operations:
+        - GET /v2/banking/connections
+        - GET /v2/banking/connections/{id}
+        - GET /v2/banking/accounts
+        - GET /v2/banking/accounts/{id}
+        - GET /v2/banking/providers
+        - GET /v2/banking/transactions
+        - GET /v2/banking/transactions/{id}
+        - GET /v2/banking/balances
+    - id: banking-pis.write
+      title: Change banking pis
+      description: Create, change and delete operations on banking pis.
+      operations:
+        - POST /v2/banking/payments
+        - POST /v2/banking/payments/{id}/refresh
+    - id: banking-pis.read
+      title: Read banking pis
+      description: Read-only operations on banking pis.
+      operations:
+        - GET /v2/banking/payment-templates
+        - GET /v2/banking/payments
+        - GET /v2/banking/payments/{id}
+    - id: banking-webhooks.write
+      title: Change banking webhooks
+      description: Create, change and delete operations on banking webhooks.
+      operations:
+        - PUT /v2/banking/webhook-url
+    - id: banking-webhooks.read
+      title: Read banking webhooks
+      description: Read-only operations on banking webhooks.
+      operations:
+        - GET /v2/banking/webhook-url
+    - id: datev-allgemein.read
+      title: Read datev allgemein
+      description: Read-only operations on datev allgemein.
+      operations:
+        - GET /v2/datev/companies
+    - id: datev-duo.write
+      title: Change datev duo
+      description: Create, change and delete operations on datev duo.
+      operations:
+        - POST /v2/datev-duo/beleg-bereitstellen
+        - POST /v2/datev-duo/kassenbuch-einfach
+        - POST /v2/datev-duo/kassenbuch-advanced
+        - POST /v2/datev-duo/buchungsvorschlag
+    - id: datev-duo.read
+      title: Read datev duo
+      description: Read-only operations on datev duo.
+      operations:
+        - GET /v2/datev-duo/belegtypen
+        - GET /v2/datev-duo/kassenbuecher
+        - GET /v2/datev-duo/rechnungsordner
+        - GET /v2/datev-duo/connections
+    - id: datev-re-we-read.read
+      title: Read datev re we read
+      description: Read-only operations on datev re we read.
+      operations:
+        - GET /v2/datev-rewe-read/geschaeftsjahre
+        - GET /v2/datev-rewe-read/geschaeftsjahre/{geschaeftsjahrId}
+        - GET /v2/datev-rewe-read/zahlungsbedingungen
+        - GET /v2/datev-rewe-read/kontenplan
+        - GET /v2/datev-rewe-read/bwa
+        - GET /v2/datev-rewe-read/susa
+        - GET /v2/datev-rewe-read/buchungsdaten
+        - GET /v2/datev-rewe-read/opos
+        - GET /v2/datev-rewe-read/connections
+    - id: datev-re-we-write.write
+      title: Change datev re we write
+      description: Create, change and delete operations on datev re we write.
+      operations:
+        - POST /v2/datev-rewe/beleg-bereitstellen
+        - POST /v2/datev-rewe/personenkonto
+        - POST /v2/datev-rewe/buchung
+    - id: datev-re-we-write.read
+      title: Read datev re we write
+      description: Read-only operations on datev re we write.
+      operations:
+        - GET /v2/datev-rewe/belegtypen
+        - GET /v2/datev-rewe/steuersaetze
+        - GET /v2/datev-rewe/connections
+    - id: access-control.read
+      title: Read access control
+      description: IAM policies, ACLs, permissions and role bindings. Grant with care.
+      operations:
+        - GET /v2/datev-rewe-read/permissions
+  operations:
+    - id: GET /v2/datev/companies
+      title: Mandanten und aktive DATEV-Services
+      read-only: true
+      description: |
+        Listet alle Mandanten (Companies), die unter der angegebenen DATEV-Verbindung verfügbar sind, samt der je
+        Mandant aktiven Service-Subscriptions (z. B. *Belegbilderservice*, *Rechnungsdatenservice 1.0*, *DATEV
+        Rechnungswesen-Exportservice*).
+
+        Kosten:** 1 Credit pro Aufruf
+      input-schema:
+        type: object
+        properties:
+          connectionId:
+            type: string
+            description: |
+              UUID der DATEV-Verbindung. Abrufbar über den /connections-Endpunkt des jeweiligen Moduls (z. B. GET /v2/datev-
+              duo/connections).
+          quelle:
+            type: string
+            description: |
+              Kennzeichnung der Aufrufquelle für die Nutzungsanalyse. Standard bei Weglassen: API (direkter API-Aufruf). Für
+              Automationen aus Make z. B. Make angeben.
+        required:
+          - connectionId
+    - id: GET /v2/datev-duo/belegtypen
+      title: Belegtypen
+      read-only: true
+      description: |
+        Listet alle verfügbaren Belegtypen in DATEV Unternehmen Online.
+
+        Kosten:** 1 Credit pro Aufruf (entfällt bei Nutzung als Make-Dropdown/RPC)
+      input-schema:
+        type: object
+        properties:
+          connectionId:
+            type: string
+            description: |
+              UUID der DATEV-Verbindung. Abrufbar über den /connections-Endpunkt des jeweiligen Moduls (z. B. GET /v2/datev-
+              duo/connections).
+          quelle:
+            type: string
+            description: |
+              Kennzeichnung der Aufrufquelle für die Nutzungsanalyse. Standard bei Weglassen: API (direkter API-Aufruf). Für
+              Automationen aus Make z. B. Make angeben.
+        required:
+          - connectionId
+    - id: GET /v2/datev-duo/kassenbuecher
+      title: Kassenbücher
+      read-only: true
+      description: |
+        Listet alle Kassenbücher des Accounts in DATEV Unternehmen Online.
+
+        Kosten:** 1 Credit pro Aufruf (entfällt bei Nutzung als Make-Dropdown/RPC)
+      input-schema:
+        type: object
+        properties:
+          connectionId:
+            type: string
+            description: |
+              UUID der DATEV-Verbindung. Abrufbar über den /connections-Endpunkt des jeweiligen Moduls (z. B. GET /v2/datev-
+              duo/connections).
+          quelle:
+            type: string
+            description: |
+              Kennzeichnung der Aufrufquelle für die Nutzungsanalyse. Standard bei Weglassen: API (direkter API-Aufruf). Für
+              Automationen aus Make z. B. Make angeben.
+        required:
+          - connectionId
+    - id: GET /v2/datev-duo/rechnungsordner
+      title: Rechnungsordner
+      read-only: true
+      description: |
+        Listet alle Rechnungsordner des Accounts in DATEV Unternehmen Online.
+
+        Kosten:** 1 Credit pro Aufruf (entfällt bei Nutzung als Make-Dropdown/RPC)
+      input-schema:
+        type: object
+        properties:
+          connectionId:
+            type: string
+            description: |
+              UUID der DATEV-Verbindung. Abrufbar über den /connections-Endpunkt des jeweiligen Moduls (z. B. GET /v2/datev-
+              duo/connections).
+          typ:
+            type: string
+            description: Filtert nach Kreditorenordnern (EINGANGSRECHNUNG) oder Debitorenordnern (AUSGANGSRECHNUNG)
+          quelle:
+            type: string
+            description: |
+              Kennzeichnung der Aufrufquelle für die Nutzungsanalyse. Standard bei Weglassen: API (direkter API-Aufruf). Für
+              Automationen aus Make z. B. Make angeben.
+        required:
+          - connectionId
+    - id: POST /v2/datev-duo/beleg-bereitstellen
+      title: Beleg bereitstellen
+      read-only: false
+      description: |
+        Stellt eine Belegdatei für DATEV Unternehmen Online bereit (Posteingang).
+
+        Kosten:** 1 Credit
+      input-schema:
+        type: object
+        properties:
+          connectionId:
+            type: string
+            description: |
+              UUID der DATEV-Verbindung. Abrufbar über den /connections-Endpunkt des jeweiligen Moduls (z. B. GET /v2/datev-
+              duo/connections).
+          quelle:
+            type: string
+            description: |
+              Kennzeichnung der Aufrufquelle für die Nutzungsanalyse. Standard bei Weglassen: API (direkter API-Aufruf). Für
+              Automationen aus Make z. B. Make angeben.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - connectionId
+    - id: POST /v2/datev-duo/kassenbuch-einfach
+      title: Kassenbucheintrag (einfach)
+      read-only: false
+      description: |
+        Erstellt einen einfachen Kassenbucheintrag in DATEV Unternehmen Online.
+
+        Kosten:** 1 Credit
+      input-schema:
+        type: object
+        properties:
+          connectionId:
+            type: string
+            description: |
+              UUID der DATEV-Verbindung. Abrufbar über den /connections-Endpunkt des jeweiligen Moduls (z. B. GET /v2/datev-
+              duo/connections).
+          quelle:
+            type: string
+            description: |
+              Kennzeichnung der Aufrufquelle für die Nutzungsanalyse. Standard bei Weglassen: API (direkter API-Aufruf). Für
+              Automationen aus Make z. B. Make angeben.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - connectionId
+    - id: POST /v2/datev-duo/kassenbuch-advanced
+      title: Kassenbucheintrag (advanced)
+      read-only: false
+      description: |
+        Erstellt einen erweiterten Kassenbucheintrag mit strukturierten buchhalterischen Daten in DATEV Unternehmen
+        Online.
+
+        Kosten:** 1 Credit
+      input-schema:
+        type: object
+        properties:
+          connectionId:
+            type: string
+            description: |
+              UUID der DATEV-Verbindung. Abrufbar über den /connections-Endpunkt des jeweiligen Moduls (z. B. GET /v2/datev-
+              duo/connections).
+          quelle:
+            type: string
+            description: |
+              Kennzeichnung der Aufrufquelle für die Nutzungsanalyse. Standard bei Weglassen: API (direkter API-Aufruf). Für
+              Automationen aus Make z. B. Make angeben.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - connectionId
+    - id: POST /v2/datev-duo/buchungsvorschlag
+      title: Buchungsvorschlag
+      read-only: false
+      description: |
+        Erstellt einen Buchungsvorschlag über DATEV Unternehmen Online.
+
+        Die strukturierten Daten werden direkt als Buchungsvorschlag angezeigt und können mit einem Klick verbucht
+        werden.
+
+        Kosten:** 1 Credit
+      input-schema:
+        type: object
+        properties:
+          connectionId:
+            type: string
+            description: |
+              UUID der DATEV-Verbindung. Abrufbar über den /connections-Endpunkt des jeweiligen Moduls (z. B. GET /v2/datev-
+              duo/connections).
+          quelle:
+            type: string
+            description: |
+              Kennzeichnung der Aufrufquelle für die Nutzungsanalyse. Standard bei Weglassen: API (direkter API-Aufruf). Für
+              Automationen aus Make z. B. Make angeben.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - connectionId
+    - id: GET /v2/datev-duo/connections
+      title: Verbindungen
+      read-only: true
+      description: |
+        Gibt alle Verbindungen der Organisation für **DATEV Unternehmen Online** zurück.
+
+        Kosten:** 0 Credits
+    - id: GET /v2/datev-rewe/belegtypen
+      title: Belegtypen
+      read-only: true
+      description: |
+        Listet alle verfügbaren Belegtypen für Datei-Uploads in DATEV Rechnungswesen.
+
+        Kosten:** 1 Credit pro Aufruf (entfällt bei Nutzung als Make-Dropdown/RPC)
+      input-schema:
+        type: object
+        properties:
+          connectionId:
+            type: string
+            description: |
+              UUID der DATEV-Verbindung. Abrufbar über den /connections-Endpunkt des jeweiligen Moduls (z. B. GET /v2/datev-
+              duo/connections).
+          quelle:
+            type: string
+            description: |
+              Kennzeichnung der Aufrufquelle für die Nutzungsanalyse. Standard bei Weglassen: API (direkter API-Aufruf). Für
+              Automationen aus Make z. B. Make angeben.
+        required:
+          - connectionId
+    - id: GET /v2/datev-rewe/steuersaetze
+      title: Steuersätze
+      read-only: true
+      description: |
+        Gibt alle verfügbaren Steuersätze für den verbundenen Mandanten zurück. Erfordert die **Write**-Verbindung zu
+        DATEV Rechnungswesen.
+
+        Kosten:** 1 Credit (entfällt bei Nutzung als Make-Dropdown/RPC)
+      input-schema:
+        type: object
+        properties:
+          connectionId:
+            type: string
+            description: |
+              UUID der DATEV-Verbindung. Abrufbar über den /connections-Endpunkt des jeweiligen Moduls (z. B. GET /v2/datev-
+              duo/connections).
+          quelle:
+            type: string
+            description: |
+              Kennzeichnung der Aufrufquelle für die Nutzungsanalyse. Standard bei Weglassen: API (direkter API-Aufruf). Für
+              Automationen aus Make z. B. Make angeben.
+        required:
+          - connectionId
+    - id: POST /v2/datev-rewe/beleg-bereitstellen
+      title: Beleg bereitstellen
+      read-only: false
+      description: |
+        Stellt eine Belegdatei (z. B. PDF-Rechnung) in DATEV Rechnungswesen bereit.
+
+        Kosten:** 1 Credit pro Aufruf
+      input-schema:
+        type: object
+        properties:
+          connectionId:
+            type: string
+            description: |
+              UUID der DATEV-Verbindung. Abrufbar über den /connections-Endpunkt des jeweiligen Moduls (z. B. GET /v2/datev-
+              duo/connections).
+          quelle:
+            type: string
+            description: |
+              Kennzeichnung der Aufrufquelle für die Nutzungsanalyse. Standard bei Weglassen: API (direkter API-Aufruf). Für
+              Automationen aus Make z. B. Make angeben.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - connectionId
+    - id: GET /v2/datev-rewe-read/geschaeftsjahre
+      title: Geschäftsjahre
+      read-only: true
+      description: |
+        Listet alle Geschäftsjahre in dem ausgewählten DATEV Rechnungswesen Account.
+
+        Kosten:** 1 Credit (entfällt bei Nutzung als Make-Dropdown/RPC)
+      input-schema:
+        type: object
+        properties:
+          connectionId:
+            type: string
+            description: |
+              UUID der DATEV-Verbindung. Abrufbar über den /connections-Endpunkt des jeweiligen Moduls (z. B. GET /v2/datev-
+              duo/connections).
+          companyId:
+            type: string
+            description: |
+              Mandanten-ID im Format - . Nur nötig wenn die Connection mehrere Mandanten umfasst (Steuerberater-Account) und
+              nicht der Default-Mandant gemeint ist. Ohne diesen Parameter nutzt DATEV den beim OAuth gewählten Default-
+              Mandanten — der hat aber je nach Setup keine Export-Subscription, dann kommt 403…
+          quelle:
+            type: string
+            description: |
+              Kennzeichnung der Aufrufquelle für die Nutzungsanalyse. Standard bei Weglassen: API (direkter API-Aufruf). Für
+              Automationen aus Make z. B. Make angeben.
+        required:
+          - connectionId
+    - id: GET /v2/datev-rewe-read/geschaeftsjahre/{geschaeftsjahrId}
+      title: Geschäftsjahr (Detail)
+      read-only: true
+      description: |
+        Ruft detaillierte Informationen eines einzelnen Geschäftsjahrs anhand der ID ab.
+
+        Kosten:** 1 Credit (entfällt bei Nutzung als Make-Dropdown/RPC)
+      input-schema:
+        type: object
+        properties:
+          connectionId:
+            type: string
+            description: |
+              UUID der DATEV-Verbindung. Abrufbar über den /connections-Endpunkt des jeweiligen Moduls (z. B. GET /v2/datev-
+              duo/connections).
+          companyId:
+            type: string
+            description: |
+              Mandanten-ID im Format - . Nur nötig wenn die Connection mehrere Mandanten umfasst (Steuerberater-Account) und
+              nicht der Default-Mandant gemeint ist. Ohne diesen Parameter nutzt DATEV den beim OAuth gewählten Default-
+              Mandanten — der hat aber je nach Setup keine Export-Subscription, dann kommt 403…
+          quelle:
+            type: string
+            description: |
+              Kennzeichnung der Aufrufquelle für die Nutzungsanalyse. Standard bei Weglassen: API (direkter API-Aufruf). Für
+              Automationen aus Make z. B. Make angeben.
+          geschaeftsjahrId:
+            type: string
+            description: |
+              Identifikator des Geschäftsjahrs – entspricht dem Feld id eines Eintrags aus der Antwort von GET /v2/datev-
+              rewe-read/geschaeftsjahre.
+        required:
+          - connectionId
+          - geschaeftsjahrId
+    - id: GET /v2/datev-rewe-read/zahlungsbedingungen
+      title: Zahlungsbedingungen
+      read-only: true
+      description: |
+        Listet Zahlungsbedingungen für das angegebene Geschäftsjahr.
+
+        Kosten:** 1 Credit (entfällt bei Nutzung als Make-Dropdown/RPC)
+      input-schema:
+        type: object
+        properties:
+          connectionId:
+            type: string
+            description: |
+              UUID der DATEV-Verbindung. Abrufbar über den /connections-Endpunkt des jeweiligen Moduls (z. B. GET /v2/datev-
+              duo/connections).
+          companyId:
+            type: string
+            description: |
+              Mandanten-ID im Format - . Nur nötig wenn die Connection mehrere Mandanten umfasst (Steuerberater-Account) und
+              nicht der Default-Mandant gemeint ist. Ohne diesen Parameter nutzt DATEV den beim OAuth gewählten Default-
+              Mandanten — der hat aber je nach Setup keine Export-Subscription, dann kommt 403…
+          geschaeftsjahrStartDatum:
+            type: string
+            description: Startdatum des Geschäftsjahrs (YYYY-MM-DD).
+          quelle:
+            type: string
+            description: |
+              Kennzeichnung der Aufrufquelle für die Nutzungsanalyse. Standard bei Weglassen: API (direkter API-Aufruf). Für
+              Automationen aus Make z. B. Make angeben.
+        required:
+          - connectionId
+          - geschaeftsjahrStartDatum
+    - id: GET /v2/datev-rewe-read/kontenplan
+      title: Kontenplan
+      read-only: true
+      description: |
+        Listet Sach- und Personenkonten für das angegebene Geschäftsjahr.
+
+        Kosten:** 1 Credit (entfällt bei Nutzung als Make-Dropdown/RPC)
+      input-schema:
+        type: object
+        properties:
+          connectionId:
+            type: string
+            description: |
+              UUID der DATEV-Verbindung. Abrufbar über den /connections-Endpunkt des jeweiligen Moduls (z. B. GET /v2/datev-
+              duo/connections).
+          companyId:
+            type: string
+            description: |
+              Mandanten-ID im Format - . Nur nötig wenn die Connection mehrere Mandanten umfasst (Steuerberater-Account) und
+              nicht der Default-Mandant gemeint ist. Ohne diesen Parameter nutzt DATEV den beim OAuth gewählten Default-
+              Mandanten — der hat aber je nach Setup keine Export-Subscription, dann kommt 403…
+          geschaeftsjahrStartDatum:
+            type: string
+            description: Startdatum des Geschäftsjahrs (YYYY-MM-DD).
+          quelle:
+            type: string
+            description: |
+              Kennzeichnung der Aufrufquelle für die Nutzungsanalyse. Standard bei Weglassen: API (direkter API-Aufruf). Für
+              Automationen aus Make z. B. Make angeben.
+        required:
+          - connectionId
+          - geschaeftsjahrStartDatum
+    - id: GET /v2/datev-rewe-read/bwa
+      title: BWA (Betriebswirtschaftliche Auswertung)
+      read-only: true
+      description: |
+        Aggregiert die Summen- und Saldenliste (aktuelles Geschäftsjahr + Vorjahr) zur **DATEV-Standard-BWA Form 01
+        ("Kurzfristige Erfolgsrechnung")** mit standardisierter SKR03/SKR04-Zuordnung.
+
+        Perioden-orientierte Ausgabe je nach einheit (Monat/Quartal/Jahr) mit Veränderung zur Vorperiode (PoP) und zum
+        Vorjahr (YoY) je Position.
+
+        Wichtig:** Dies ist **nicht** die kanzleiindividuelle DATEV-BWA des Steuerberaters, sondern eine
+        standardisierte Auswertung auf Basis der Summen- und Saldenliste — sie kann von der offiziellen BWA abweichen.
+        Keine steuerliche Beratung.
+
+        Nur für Mandanten mit Kontenrahmen **SKR03 oder SKR04** (sonst verfuegbar: false). Der Kontenrahmen wird
+        automatisch aus dem Kontenplan erkannt.
+
+        Kosten:** 1 Credit
+      input-schema:
+        type: object
+        properties:
+          connectionId:
+            type: string
+            description: |
+              UUID der DATEV-Verbindung. Abrufbar über den /connections-Endpunkt des jeweiligen Moduls (z. B. GET /v2/datev-
+              duo/connections).
+          companyId:
+            type: string
+            description: |
+              Mandanten-ID im Format - . Nur nötig wenn die Connection mehrere Mandanten umfasst (Steuerberater-Account) und
+              nicht der Default-Mandant gemeint ist. Ohne diesen Parameter nutzt DATEV den beim OAuth gewählten Default-
+              Mandanten — der hat aber je nach Setup keine Export-Subscription, dann kommt 403…
+          geschaeftsjahrStartDatum:
+            type: string
+            description: Startdatum des Geschäftsjahrs (YYYY-MM-DD). Das Vorjahr (für YoY) wird automatisch abgeleitet.
+          einheit:
+            type: string
+            description: 'Perioden-Granularität der Ausgabe. Default: monat.'
+          kontenrahmen:
+            type: string
+            description: Optionaler Override. Ohne Angabe wird der Kontenrahmen aus dem Kontenplan erkannt.
+          quelle:
+            type: string
+            description: |
+              Kennzeichnung der Aufrufquelle für die Nutzungsanalyse. Standard bei Weglassen: API (direkter API-Aufruf). Für
+              Automationen aus Make z. B. Make angeben.
+        required:
+          - connectionId
+          - geschaeftsjahrStartDatum
+    - id: GET /v2/datev-rewe-read/susa
+      title: Summen und Salden
+      read-only: true
+      description: |
+        Summen- und Saldenliste für das angegebene Geschäftsjahr.
+
+        Kosten:** 1 Credit
+      input-schema:
+        type: object
+        properties:
+          connectionId:
+            type: string
+            description: |
+              UUID der DATEV-Verbindung. Abrufbar über den /connections-Endpunkt des jeweiligen Moduls (z. B. GET /v2/datev-
+              duo/connections).
+          companyId:
+            type: string
+            description: |
+              Mandanten-ID im Format - . Nur nötig wenn die Connection mehrere Mandanten umfasst (Steuerberater-Account) und
+              nicht der Default-Mandant gemeint ist. Ohne diesen Parameter nutzt DATEV den beim OAuth gewählten Default-
+              Mandanten — der hat aber je nach Setup keine Export-Subscription, dann kommt 403…
+          geschaeftsjahrStartDatum:
+            type: string
+            description: Startdatum des Geschäftsjahrs (YYYY-MM-DD).
+          kontonummer:
+            type: string
+            description: Filter auf eine Kontonummer.
+          quelle:
+            type: string
+            description: |
+              Kennzeichnung der Aufrufquelle für die Nutzungsanalyse. Standard bei Weglassen: API (direkter API-Aufruf). Für
+              Automationen aus Make z. B. Make angeben.
+        required:
+          - connectionId
+          - geschaeftsjahrStartDatum
+    - id: GET /v2/datev-rewe-read/buchungsdaten
+      title: Journalbuchungen
+      read-only: true
+      description: |
+        Liest Journalbuchungen für das angegebene Geschäftsjahr.
+
+        Kosten:** 1 Credit
+      input-schema:
+        type: object
+        properties:
+          connectionId:
+            type: string
+            description: |
+              UUID der DATEV-Verbindung. Abrufbar über den /connections-Endpunkt des jeweiligen Moduls (z. B. GET /v2/datev-
+              duo/connections).
+          companyId:
+            type: string
+            description: |
+              Mandanten-ID im Format - . Nur nötig wenn die Connection mehrere Mandanten umfasst (Steuerberater-Account) und
+              nicht der Default-Mandant gemeint ist. Ohne diesen Parameter nutzt DATEV den beim OAuth gewählten Default-
+              Mandanten — der hat aber je nach Setup keine Export-Subscription, dann kommt 403…
+          geschaeftsjahrStartDatum:
+            type: string
+            description: Startdatum des Geschäftsjahrs (YYYY-MM-DD).
+          quelle:
+            type: string
+            description: |
+              Kennzeichnung der Aufrufquelle für die Nutzungsanalyse. Standard bei Weglassen: API (direkter API-Aufruf). Für
+              Automationen aus Make z. B. Make angeben.
+        required:
+          - connectionId
+          - geschaeftsjahrStartDatum
+    - id: GET /v2/datev-rewe-read/opos
+      title: OPOS — Offene Posten
+      read-only: true
+      description: |
+        Aggregiert alle Buchungen aller Geschäftsjahre der Connection und gibt den **Stand der offenen Posten** pro
+        Personenkonto zurück — gruppiert nach (Personenkonto, Belegnummer), sortiert nach Saldo absteigend.
+
+        Intern werden Geschäftsjahre + Kontenplan + alle GJ-Buchungen parallel von DATEV gefetched (typisch 15-30s für
+        mittelgroße Mandanten). EBs werden nach DATEV-Konvention (saldo-neutrales SOLL/HABEN-Paar pro Personenkonto)
+        korrekt behandelt; bei Konten mit Vor-Sync-Aktivität erscheint ein EB-RESIDUAL-Posten.
+
+        Bekannte Limitation:** der Endpoint erfasst nur **klassische 9-stellige Personenkonten**. Mandanten mit
+        eigenen 8-stelligen Forderungs-/Verbindlichkeits-Sachkonten (z.B. 15970000 Forderungen gg. XYZ) sehen darüber
+        nicht alle ihre OPs — solche Konten sind über die SuSa direkt abrufbar.
+
+        Kosten:** 5 Credits
+      input-schema:
+        type: object
+        properties:
+          connectionId:
+            type: string
+            description: |
+              UUID der DATEV-Verbindung. Abrufbar über den /connections-Endpunkt des jeweiligen Moduls (z. B. GET /v2/datev-
+              duo/connections).
+          companyId:
+            type: string
+            description: |
+              Mandanten-ID im Format - . Nur nötig wenn die Connection mehrere Mandanten umfasst (Steuerberater-Account) und
+              nicht der Default-Mandant gemeint ist. Ohne diesen Parameter nutzt DATEV den beim OAuth gewählten Default-
+              Mandanten — der hat aber je nach Setup keine Export-Subscription, dann kommt 403…
+          stichtag:
+            type: string
+            description: 'OP-Stichtag (YYYY-MM-DD). Default: heute. Filter belegdatum = stichtag.'
+          filter:
+            type: string
+            description: 'Optionaler Server-Filter: debitors (nur erste Ziffer 1-6), creditors (7-9), all (default).'
+          eb:
+            type: string
+            description: |
+              Behandlung der Eröffnungsbilanz-Werte. reconcile (default): EBs werden mit Detail-Posten verrechnet; ein
+              Restbetrag erscheint als EB-RESIDUAL-Posten. raw: EBs werden als reguläre Posten unter beleg = '0' ausgegeben
+              (Debug/Wirtschaftsprüfung).
+          quelle:
+            type: string
+            description: |
+              Kennzeichnung der Aufrufquelle für die Nutzungsanalyse. Standard bei Weglassen: API (direkter API-Aufruf). Für
+              Automationen aus Make z. B. Make angeben.
+        required:
+          - connectionId
+    - id: GET /v2/datev-rewe-read/connections
+      title: Verbindungen
+      read-only: true
+      description: |
+        Gibt alle Verbindungen der Organisation für **DATEV Rechnungswesen - Read** zurück.
+
+        Kosten:** 0 Credits
+    - id: GET /v2/datev-rewe-read/permissions
+      title: RVO-Rechte-Probe
+      read-only: true
+      description: |
+        Diagnostiziert die 4 DATEV-RVO-Lese-Rechte einer Read-Verbindung (Stammdaten, Auswertungen, Kontobuchungen,
+        OPOS) durch jeweils einen leichten Read-Call gegen die zugehörigen DATEV-Endpoints. Klassifiziert die Antwort
+        als ok / permission / expired / error — damit Make-Apps, CLI, MCP und AI-Agents vor dem eigentlichen
+        Datenabruf deterministisch wissen, welche RVO-Teilrechte fehlen.
+
+        Nicht-destruktiv (nur GETs gegen DATEV). **Kosten:** 0 Credits.
+      input-schema:
+        type: object
+        properties:
+          connectionId:
+            type: string
+            description: |
+              UUID der DATEV-Verbindung. Abrufbar über den /connections-Endpunkt des jeweiligen Moduls (z. B. GET /v2/datev-
+              duo/connections).
+        required:
+          - connectionId
+    - id: POST /v2/datev-rewe/personenkonto
+      title: Geschäftspartner anlegen / aktualisieren
+      read-only: false
+      description: |
+        Erstellt oder aktualisiert einen Geschäftspartner in DATEV Rechnungswesen.
+
+        Kosten:** 1 Credit
+      input-schema:
+        type: object
+        properties:
+          connectionId:
+            type: string
+            description: |
+              UUID der DATEV-Verbindung. Abrufbar über den /connections-Endpunkt des jeweiligen Moduls (z. B. GET /v2/datev-
+              duo/connections).
+          quelle:
+            type: string
+            description: |
+              Kennzeichnung der Aufrufquelle für die Nutzungsanalyse. Standard bei Weglassen: API (direkter API-Aufruf). Für
+              Automationen aus Make z. B. Make angeben.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - connectionId
+    - id: POST /v2/datev-rewe/buchung
+      title: Buchung erstellen
+      read-only: false
+      description: |
+        Erstellt einen einzelnen Buchungssatz direkt in DATEV Rechnungswesen.
+
+        Kosten:** 1 Credit
+      input-schema:
+        type: object
+        properties:
+          connectionId:
+            type: string
+            description: |
+              UUID der DATEV-Verbindung. Abrufbar über den /connections-Endpunkt des jeweiligen Moduls (z. B. GET /v2/datev-
+              duo/connections).
+          quelle:
+            type: string
+            description: |
+              Kennzeichnung der Aufrufquelle für die Nutzungsanalyse. Standard bei Weglassen: API (direkter API-Aufruf). Für
+              Automationen aus Make z. B. Make angeben.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - connectionId
+    - id: GET /v2/datev-rewe/connections
+      title: Verbindungen
+      read-only: true
+      description: |
+        Gibt alle Verbindungen der Organisation für **DATEV Rechnungswesen - Write** zurück.
+
+        Kosten:** 0 Credits
+    - id: POST /v2/banking/connect
+      title: Create Connection
+      read-only: false
+      description: |
+        Erstellt eine Bank-Connect-Session und gibt die Widget-URL zurück. Der User wird zum Widget weitergeleitet,
+        wählt seine Bank und autorisiert den Zugriff via OAuth.
+
+        Cost:** 0 Credits
+      input-schema:
+        type: object
+        properties:
+          api:
+            type: string
+            description: 'Banking-API: partner (regulierte Banken) oder openbanking (unregulierte wie AMEX, Revolut)'
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v2/banking/connections
+      title: List Connections
+      read-only: true
+      description: |
+        Listet alle Bank-Verbindungen der Organisation auf.
+
+        Ohne api-Parameter werden alle Verbindungen (Partner + Open Banking) zurückgegeben.
+
+        Cost:** 0 Credits
+    - id: GET /v2/banking/connections/{id}
+      title: Get Connection
+      read-only: true
+      description: |
+        Ruft die Details einer bestimmten Bank-Verbindung ab.
+
+        Cost:** 0 Credits
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Connection-ID
+        required:
+          - id
+    - id: DELETE /v2/banking/connections/{id}
+      title: Delete Connection
+      read-only: false
+      description: |
+        Löscht eine Bank-Verbindung und alle zugehörigen Konten und Transaktionen unwiderruflich.
+
+        Cost:** 0 Credits
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Connection-ID
+        required:
+          - id
+    - id: POST /v2/banking/connections/{id}/refresh
+      title: Refresh Connection
+      read-only: false
+      description: |
+        Aktualisiert die Kontodaten einer Verbindung. Kann eine erneute Autorisierung über das Connect Widget
+        erfordern (z.B. bei abgelaufenem Consent).
+
+        Cost:** 0 Credits
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Connection-ID
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: POST /v2/banking/connections/{id}/reconnect
+      title: Reconnect Connection
+      read-only: false
+      description: |
+        Erstellt eine Reconnect-Session für eine inaktive oder fehlgeschlagene Verbindung. Gibt eine Connect Widget
+        URL zurück.
+
+        Cost:** 0 Credits
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Connection-ID
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: PUT /v2/banking/connections/{id}/display-name
+      title: Set Display Name
+      read-only: false
+      description: |
+        Setzt einen benutzerdefinierten Anzeigenamen für eine Bank-Verbindung.
+
+        Cost:** 0 Credits
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Connection-ID
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: GET /v2/banking/accounts
+      title: List Accounts
+      read-only: true
+      description: |
+        Listet Bankkonten auf. Ohne connection_id werden alle Konten der Organisation zurückgegeben.
+
+        Cost:** 0 Credits
+      input-schema:
+        type: object
+        properties:
+          api:
+            type: string
+            description: 'Banking-API: partner (regulierte Banken) oder openbanking (unregulierte wie AMEX, Revolut)'
+          connection_id:
+            type: string
+            description: ID der Bank-Verbindung (optional — ohne Filter werden alle Konten zurückgegeben)
+          pis:
+            type: boolean
+            description: |
+              Wenn true: nur Konten zurückgeben, deren Provider Payment Initiation Services (PIS) unterstützt. Nützlich um
+              Konten zu finden, von denen aus Überweisungen via POST /v2/banking/payments möglich sind.
+    - id: GET /v2/banking/accounts/{id}
+      title: Get Account
+      read-only: true
+      description: |
+        Ruft die Details eines bestimmten Bankkontos ab.
+
+        Cost:** 0 Credits
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Account-ID
+        required:
+          - id
+    - id: GET /v2/banking/providers
+      title: Search Providers
+      read-only: true
+      description: |
+        Sucht Bank-Provider nach Name über Partner- und Open-Banking-API. Liefert die provider_code-Werte, die für
+        POST /v2/banking/connect und POST /v2/banking/payments benötigt werden.
+
+        Cost:** 0 Credits
+      input-schema:
+        type: object
+        properties:
+          search:
+            type: string
+            description: Suchbegriff (Bankname)
+          api:
+            type: string
+            description: 'API-Typ (default: partner)'
+        required:
+          - search
+    - id: GET /v2/banking/payment-templates
+      title: List Payment Templates
+      read-only: true
+      description: |
+        Listet die für das Konto verfügbaren Payment-Templates (z.B. SEPA, SEPA_INSTANT) auf — abgeleitet aus der Bank
+        des Kontos. Jedes Template kann nested-Felder mitliefern: bankabhängige Zusatzfelder über die Standardfelder
+        hinaus (heute nur date für eine geplante Zahlung / Terminüberweisung). Vorbereitung für POST
+        /v2/banking/payments.
+
+        Cost:** 0 Credits
+      input-schema:
+        type: object
+        properties:
+          account_id:
+            type: string
+            description: ID des eigenen Bankkontos. Daraus werden Bank/Provider und die unterstützten Templates aufgelöst.
+        required:
+          - account_id
+    - id: GET /v2/banking/transactions
+      title: List Transactions
+      read-only: true
+      description: |
+        Listet Transaktionen auf. **Mindestens einer von connection_id oder account_id ist erforderlich** — ohne
+        Filter wird 400 zurückgegeben.
+
+        Nur connection_id: alle Konten dieser Connection - Nur account_id: Connection wird automatisch aufgelöst -
+        Beide: spezifisches Konto
+
+        Der api-Parameter wird automatisch aus der connection_id abgeleitet und muss nicht angegeben werden.
+        Sortierung: made_on aufsteigend.
+
+        Cost:** 1 Credit per call
+      input-schema:
+        type: object
+        properties:
+          connection_id:
+            type: string
+            description: ID der Bank-Verbindung. Mindestens dieser oder account_id muss gesetzt sein.
+          account_id:
+            type: string
+            description: ID des Bankkontos. Mindestens dieser oder connection_id muss gesetzt sein.
+          from_date:
+            type: string
+            description: Startdatum (YYYY-MM-DD)
+          to_date:
+            type: string
+            description: Enddatum (YYYY-MM-DD)
+          from_id:
+            type: string
+            description: |
+              Paginierung/Sync-Cursor: gibt nur Transaktionen mit id **strikt größer** als dieser zurück (exklusiv,
+              numerisch verglichen). Für laufenden Sync zusammen mit sort=id nutzen — die id ist ingestion-monoton (jede neu
+              eingelesene Transaktion bekommt eine höhere id) und fängt damit auch **rückdatierte…
+          sort:
+            type: string
+            description: |
+              Sortierung der Rückgabe. made_on (Default): chronologisch nach Wertstellungsdatum (id als Tiebreaker). id:
+              aufsteigend nach Transaktions-ID — empfohlen für inkrementellen Sync mit from_id, weil dann die letzte
+              zurückgegebene id direkt der nächste Cursor ist.
+    - id: GET /v2/banking/transactions/{id}
+      title: Get Transaction
+      read-only: true
+      description: |
+        Ruft eine einzelne Transaktion per ID ab — inklusive description_parsed (geparste SEPA-Felder aus dem
+        Verwendungszweck) und payment_id.
+
+        Nur account_id ist erforderlich; organization_id, Connection und api werden automatisch aus der (eindeutigen)
+        Account-ID aufgelöst — das gilt auch für Agency-Keys (Scope wird geprüft). Die Transaktion wird über das Konto
+        ermittelt.
+
+        Cost:** 1 Credit per call
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Eindeutige Transaktions-ID
+          account_id:
+            type: string
+            description: ID des Bankkontos, zu dem die Transaktion gehört. Organisation, Connection und api werden daraus abgeleitet.
+        required:
+          - id
+          - account_id
+    - id: GET /v2/banking/payments
+      title: List Payments
+      read-only: true
+      description: |
+        Listet Zahlungen der Organisation aus den Business-OS-Datensätzen (banking_payments) — filterbar nach
+        Verbindung, Konto und Datum. Status wird per Webhook aktuell gehalten; den garantiert live-aktuellen Status
+        liefert GET /v2/banking/payments/id.
+
+        Cost:** 0 Credits
+      input-schema:
+        type: object
+        properties:
+          connection_id:
+            type: string
+            description: Nach Verbindung filtern (Salt-Edge-Connection-ID). __all__ oder weglassen = alle.
+          account_id:
+            type: string
+            description: Nach Konto filtern. __all__ oder weglassen = alle.
+          from_date:
+            type: string
+            description: Nur Zahlungen ab diesem Datum (YYYY-MM-DD, auf created_at).
+          to_date:
+            type: string
+            description: Nur Zahlungen bis zu diesem Datum (YYYY-MM-DD, inklusive).
+          sort:
+            type: string
+            description: |
+              date = neueste zuerst (created_at absteigend); id = aufsteigend nach Payment-ID (inkrementeller Sync mit
+              from_id).
+          from_id:
+            type: string
+            description: 'Inkrementeller Cursor: nur Zahlungen mit ID diesem Wert (wirkt mit sort=id).'
+          limit:
+            type: integer
+            description: Maximale Anzahl. Leer = alle.
+    - id: POST /v2/banking/payments
+      title: Create Payment
+      read-only: false
+      description: |
+        Initiiert eine SEPA oder SEPA Instant Zahlung. Gibt eine Payment-URL zurück, über die der User die Zahlung per
+        TAN bestätigt.
+
+        Nur account_id und amount sind pflichtig — alle anderen Werte (Provider, Debitor-IBAN, Banking-API) werden
+        automatisch aus der Account-ID aufgelöst. Der end_to_end_id wird vom Server generiert (BOS-ts-hex) und in der
+        Response zurückgegeben, damit später die zugehörige Transaction matchbar ist.
+
+        Cost:** 3 Credits (only charged when payment settles successfully)
+      input-schema:
+        type: object
+        properties:
+          api:
+            type: string
+            description: 'Banking-API: partner (regulierte Banken) oder openbanking (unregulierte wie AMEX, Revolut)'
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v2/banking/payments/{id}
+      title: Get Payment
+      read-only: true
+      description: |
+        Ruft den aktuellen Status und die Details einer initiierten Zahlung ab.
+
+        Cost:** 1 Credit
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Payment-ID
+          api:
+            type: string
+            description: 'Banking-API: partner (regulierte Banken) oder openbanking (unregulierte wie AMEX, Revolut)'
+        required:
+          - id
+    - id: POST /v2/banking/payments/{id}/refresh
+      title: Refresh Payment Status
+      read-only: false
+      description: |
+        Erzwingt ein Live-Re-Poll des Zahlungsstatus direkt bei der Bank (statt des stündlich gecachten Status).
+        Nützlich, um Statusänderungen außerhalb des Webhook-Flows zu erkennen — z.B. eine geplante Zahlung, die der
+        Kunde in seiner Banking-App storniert. Gibt die frisch abgerufene Zahlung zurück.
+
+        Cost:** 1 Credit
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Payment-ID
+          api:
+            type: string
+            description: 'Banking-API: partner (regulierte Banken) oder openbanking (unregulierte wie AMEX, Revolut)'
+        required:
+          - id
+    - id: GET /v2/banking/webhook-url
+      title: Get Webhook URL
+      read-only: true
+      description: |
+        Gibt die aktuell konfigurierte Webhook-URL der Organisation zurück.
+
+        Cost:** 0 Credits
+    - id: PUT /v2/banking/webhook-url
+      title: Set Webhook URL
+      read-only: false
+      description: |
+        Konfiguriert eine Webhook-URL für automatische Benachrichtigungen bei neuen Transaktionen oder Zahlungsstatus-
+        Änderungen.
+
+        Cost:** 0 Credits
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v2/banking/balances
+      title: List Daily Balances
+      read-only: true
+      description: |
+        Gibt tägliche SOD/EOD-Salden für ein Bankkonto zurück, inkl. Cash-In, Cash-Out und Delta. Transaktionen pro
+        Tag werden nur zurückgegeben, wenn include_transactions=true gesetzt ist (ohne Flag bleibt das Feld
+        transactions weg — schnelle Abfrage rein aus dem Cache, ohne Banking-Call).
+
+        Die Salden werden aus einem Cache gelesen und automatisch bei jedem Refresh aktualisiert.
+
+        Cost:** 0 Credits
+      input-schema:
+        type: object
+        properties:
+          account_id:
+            type: string
+            description: ID des Bankkontos
+          from_date:
+            type: string
+            description: Startdatum (YYYY-MM-DD)
+          to_date:
+            type: string
+            description: Enddatum (YYYY-MM-DD)
+          include_transactions:
+            type: boolean
+            description: |
+              Wenn true: Transaktionen pro Tag werden im Feld transactions mitgeliefert. Default false — nur Salden,
+              deutlich schneller.
+        required:
+          - account_id
+  x-operations-source: https://docs.business-os.de/api-reference/openapi.json
