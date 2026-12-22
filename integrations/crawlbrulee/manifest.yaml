@@ -1,0 +1,160 @@
+vendor:
+  name: crawlbrulee
+  description: Crawlbrulee. Web scraping API that returns page content as markdown and links.
+
+provider:
+  name: crawlbrulee
+  auth-type: api-key
+  description: |
+    The Crawlbrulee API, authenticated with an API key sent as a bearer token. Alpha: written from the vendor's
+    public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.crawlbrulee.com
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API Key
+        description: API key for your Crawlbrulee account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: Authorization
+      value: Bearer ${ref.api-key}
+  docs: https://crawlbrulee.com/docs/scrape
+  x-categories:
+    - dev-tools
+    - search
+  x-maturity: alpha
+  scopes:
+    - id: account.read
+      title: Read account
+      description: Read-only operations on account.
+      operations:
+        - GET /api/usage
+        - GET /api/whoami
+    - id: scraping.write
+      title: Change scraping
+      description: Create, change and delete operations on scraping.
+      operations:
+        - POST /api/scrape
+        - POST /api/map
+        - POST /api/scrape/async
+    - id: scraping.read
+      title: Read scraping
+      description: Read-only operations on scraping.
+      operations:
+        - GET /api/scrape/status/{job_id}
+        - GET /api/scrape/result/{job_id}
+  operations:
+    - id: POST /api/scrape
+      title: POST /api/scrape
+      read-only: false
+      description: |
+        Scrape a URL synchronously and return the extracted content. The returned url comes back in normalized form.
+        Known tracking parameters are removed. /map applies the same normalization to every link it returns.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /api/map
+      title: POST /api/map
+      read-only: false
+      description: |
+        Build or return a cached link map of a site from its sitemaps, plus the links on its home page. Every link is
+        url, type, lastmod : type is page, sitemap or sitemap_index (a sitemap file that lists other sitemap files).
+        By default the map reads the site's top sitemap files and 2 levels of nested ones (depth 3), returns pages
+        (entries), finds up to 5000 of them (max_results, maximum 100000) and returns up to 5000 per page (limit,
+        maximum 10000). Discovery stops as soon as max_results entries of the asked kind have been found, so raising
+        it is a bigger map and lowering it is a faster one. Use sitemap_url to read one sitemap file, so a very large
+        site can be mapped in several calls: depth 1 with entries "sitemaps" lists the site's top sitemap files and
+        every file they list, in one call; a listed file shows as sitemap until a map reads it. To go deeper, read a
+        listed file with sitemap_url, or ask with a higher depth. When the site answers 429 on the sitemap_url file,
+        on its robots.txt or on one of its top sitemap files, the map ends with 429 too_many_requests (limited_by
+        target_site, with a Retry-After header when the site sent one) and is not billed; a 429 on a nested sitemap
+        file only lists that file in unread_sitemaps. When discovery stops early,
+        response_meta.truncation.discovery_cap_reason names the limit that stopped it. Returned URLs come back in
+        normalized form, the same normalization /scrape applies to its returned url. Known tracking parameters are
+        removed. Links are ordered so the most useful ones land on page 1.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /api/scrape/async
+      title: POST /api/scrape/async
+      read-only: false
+      description: |
+        Submit an asynchronous scrape job. Answers 429 queue_full when your account already has as many jobs waiting
+        to start as it can hold; details.max_waiting_jobs says how many that is. The limit grows with the number of
+        jobs your plan can run at once. Nothing was created and nothing was billed: wait for some of your jobs to
+        start, then submit again.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /api/scrape/status/{job_id}
+      title: GET /api/scrape/status/job_id
+      read-only: true
+      description: |
+        Check the status of an async scrape job. Available for 24 hours after the job was submitted; after that it
+        returns 404 not_found
+      input-schema:
+        type: object
+        properties:
+          job_id:
+            type: string
+            description: The job ID returned when the async scrape was submitted
+        required:
+          - job_id
+    - id: GET /api/scrape/result/{job_id}
+      title: GET /api/scrape/result/job_id
+      read-only: true
+      description: |
+        Retrieve the result of a completed async scrape job. Available for 24 hours after the job was submitted; after
+        that it returns 404 not_found. Screenshot links in the result expire at the same moment, however late you
+        fetch it. A failed job answers 400 job_failed, with why it failed in details.error (the same value as the
+        status error). A job that asked only for a screenshot or a PDF that the page's content type cannot give (such
+        as JSON or plain text) answers 422 unsupported_screenshot_output or unsupported_pdf_output, as /api/scrape
+        does; such a job ends failed and is not billed
+      input-schema:
+        type: object
+        properties:
+          job_id:
+            type: string
+            description: The job ID returned when the async scrape was submitted
+        required:
+          - job_id
+    - id: GET /api/usage
+      title: GET /api/usage
+      read-only: true
+      description: |
+        Return the current billing cycle usage: total/used/available credits, used quota percentage, max allowed
+        concurrency, and when the cycle resets.
+    - id: GET /api/whoami
+      title: GET /api/whoami
+      read-only: true
+      description: Return the organization name and identifying details of the API token used to authenticate this request.
+  x-operations-source: https://crawlbrulee.com/docs/openapi.json
