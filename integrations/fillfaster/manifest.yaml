@@ -1,0 +1,456 @@
+vendor:
+  name: fillfaster
+  description: 'FillFaster. Category: productivity.'
+
+provider:
+  name: fillfaster
+  auth-type: api-key
+  description: |
+    The FillFaster API for form templates, submissions and PDFs, using an API token. Alpha: written from the vendor's
+    public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.fillfaster.com
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API token
+        description: API token created in your FillFaster account. Sealed and sent only by the edge as a Bearer token.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: Authorization
+      value: Bearer ${ref.api-key}
+  docs: https://help.fillfaster.com/developers/
+  x-categories:
+    - productivity
+  x-maturity: alpha
+  scopes:
+    - id: form-templates.write
+      title: Change form templates
+      description: Create, change and delete operations on form templates.
+      operations:
+        - POST /v1/getFormFields
+        - POST /v1/form/update-settings
+    - id: form-templates.read
+      title: Read form templates
+      description: Read-only operations on form templates.
+      operations:
+        - GET /v1/getFormsList
+        - GET /v1/getSubmissionsList
+        - GET /v1/form/{form_id}/settings
+        - GET /v1/form/{form_id}/custom-code-context
+    - id: pdf-generation.write
+      title: Change pdf generation
+      description: Create, change and delete operations on pdf generation.
+      operations:
+        - POST /v1/generatePDF
+    - id: submissions.write
+      title: Change submissions
+      description: Create, change and delete operations on submissions.
+      operations:
+        - POST /v1/createSubmission
+        - POST /v1/submission/update
+        - POST /v1/submission/createBulkSubmissions
+    - id: submissions.read
+      title: Read submissions
+      description: Read-only operations on submissions.
+      operations:
+        - GET /v1/getSubmissionStatus/{sid}
+        - GET /v1/submission/activity/{sid}
+        - GET /v1/getSubmissionPDF/{sid}
+    - id: webhooks.write
+      title: Change webhooks
+      description: Create, change and delete operations on webhooks.
+      operations:
+        - POST /v1/form/{form_id}/webhook/subscribe
+        - POST /v1/form/{form_id}/webhook/unsubscribe
+  operations:
+    - id: GET /v1/getFormsList
+      title: List your form templates
+      read-only: true
+      description: |
+        Returns your account's active form templates.
+
+        Defaults:** sort by created, order descending, page 1. Up to **25** items per page.
+
+        Query:** sort, order, page, optional wid (workspace id), archived, oneTimeForms.
+
+        The fid value in each item is your **form template id** — use it in all other API calls.
+      input-schema:
+        type: object
+        properties:
+          sort:
+            type: string
+          order:
+            type: string
+          page:
+            type: string
+          archived:
+            type: boolean
+          wid:
+            type: string
+            description: Workspace id
+    - id: POST /v1/getFormFields
+      title: Get form field schema
+      read-only: false
+      description: |
+        Returns all fields for a form template so you can map them when creating submissions.
+
+        Method:** POST with JSON body "formUID": " " — no Bearer token required. formUID is the same value as fid from
+        **List your form templates**.
+
+        Field metadata (examples):** input_type may include text, email, number, url, table. validation_type may
+        include signature, company_stamp, name, email, tel, text, date, select, yesno, checkbox, file, image,
+        textarea, time, table, and others per template.
+
+        Call this before creating submissions to know which field names to pass in prefill_data. Example ids in
+        samples are placeholders; use a real fid from your account.
+
+        Templates with 2+ signers** also return signing_order and roles: role_id, name, order, fixed_signer?, fields
+        (fixed_signer: true: the template already sets this signer, so recipients may leave the role out). Then fields
+        lists only the fields filled when sending (top-level prefill_data), and each signer's own fields are in
+        roles.fields (send them in recipients.prefill_data of that role). Single-signer templates return fields
+        exactly as before.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v1/getSubmissionsList
+      title: List submissions for a form
+      read-only: true
+      description: |
+        Lists submissions for a form template with pagination.
+
+        Query**
+
+        form (**required**) — form template id (fid)
+
+        sort — created or submitted (default created)
+
+        order — ASC / DESC (default descending)
+
+        page — default 1; up to **25** rows per page
+
+        optional filters: searchTerms, opened, notes — when set to 1, extra columns may appear on each item (e.g.
+        search-related fields, open tracking, note)
+      input-schema:
+        type: object
+        properties:
+          form:
+            type: string
+            description: Form id
+          sort:
+            type: string
+          order:
+            type: string
+          page:
+            type: string
+          searchTerms:
+            type: number
+          opened:
+            type: number
+          notes:
+            type: number
+        required:
+          - form
+    - id: GET /v1/form/{form_id}/settings
+      title: Get form settings
+      read-only: true
+      description: |
+        Returns the current form settings object (emails, webhooks, audit_trail, access_code, redirect_url, language,
+        etc.) for the given form template id (form_id path param = fid).
+      input-schema:
+        type: object
+        properties:
+          form_id:
+            type: string
+            description: Form template id
+        required:
+          - form_id
+    - id: POST /v1/form/update-settings
+      title: Update form settings
+      read-only: false
+      description: |
+        Updates the form template's settings. All settings are optional — only sent fields are applied.
+
+        Body:** form_id (form template id, same as fid) and settings object.
+
+        Settings (partial list):**
+
+        emails — comma-separated notification addresses
+
+        webhooks — array of url, events? ; events include submitted, submission_first_opened, submission_opened,
+        submission_saved, recipient_completed (Multiple Signers: one signer finished their part)
+
+        language — e.g. en, es, he, de, pt-BR, fr, da, ko, ru, ar, th, zh
+
+        audit_trail — boolean; append submission timeline to signed PDF
+
+        access_code — optional access gate
+
+        redirect_url — https URL after successful submit
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v1/form/{form_id}/custom-code-context
+      title: Get custom code context
+      read-only: true
+      description: |
+        For AI agents writing form custom code. Returns the form fields (schemas: one array per page; each field's
+        name is the key for window.ffFormAPI) and the current custom code (htmlCode), without the base PDF.
+
+        No Bearer token required.** Returns the same form data the form link serves publicly. Forms with an access
+        code or 2+ signers return 403 form_not_public.
+
+        Follow the rules at before writing code, and use only field names from this response.
+      input-schema:
+        type: object
+        properties:
+          form_id:
+            type: string
+            description: Form template id
+        required:
+          - form_id
+    - id: POST /v1/createSubmission
+      title: Create a submission link
+      read-only: false
+      description: |
+        Creates a unique signing URL. Send it to the signer, then use **Get submission status** or **Webhooks** to
+        track completion.
+
+        Core body fields**
+
+        fid (**required**) — form template id (from **List your form templates**)
+
+        prefill_data (optional) — field map prefilled for the signer (field names from **Get form field schema**)
+
+        user_data (optional) — opaque metadata echoed back on webhooks (CRM ids, Monday itemId, etc.)
+
+        expiration_date (optional) — YYYY-MM-DD or full ISO-8601
+
+        access_code, formData (e.g. basePdf), settings.redirect_url, attachments — optional advanced blocks -
+        recipients (optional; **required** for templates with 2+ signers) — one role_id, name, email, phone?,
+        prefill_data? per signer role. Each signer gets a personal link by email, in the template's signing order. The
+        response adds recipients with each personal link.
+
+        Templates with 2+ signers (step by step):** 1. Call **Get form field schema**. It returns fields (filled when
+        sending) and roles: each signer's role_id, name, order and own fields. 2. Send one recipients entry per role
+        with its role_id. A role with fixed_signer: true already has its signer set in the template: leave it out, or
+        send it to replace that signer. When you send fewer entries than roles, every entry needs role_id, except a
+        single entry when exactly one role has no fixed signer: it goes to that role. If that role is also first in
+        the signing order, its email is optional: without one, no invitation is sent and you deliver its link
+        yourself. If exactly one role has no fixed signer, user_data.recipient_name / recipient_email without
+        recipients also fill that role. 3. Values for a signer's fields go in that recipient's prefill_data, keyed by
+        the field name from that role's fields. The same name (e.g. "Full name") can belong to several signers and
+        gets a separate value for each one. 4. Top-level prefill_data is for fields only (filled when sending). A
+        field name that belongs to more than one signer is rejected there. 5. Any…
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v1/getSubmissionStatus/{sid}
+      title: Get submission status
+      read-only: true
+      description: |
+        Returns workflow status for a submission id (sid path segment).
+
+        Status values:** Not Submitted Yet, Opened, Submitted.
+
+        When Submitted, submission_file_link may be present (public URL to the signed file). It is omitted for earlier
+        states.
+
+        For submissions with several signers, recipients lists each signer in signing order with status (pending,
+        sent, opened, completed), timestamps and personal link. The overall status becomes Submitted only after the
+        last signer.
+
+        Webhooks deliver real-time notifications; this endpoint is for polling.
+      input-schema:
+        type: object
+        properties:
+          sid:
+            type: string
+            description: Submission id
+        required:
+          - sid
+    - id: GET /v1/submission/activity/{sid}
+      title: Get submission activity
+      read-only: true
+      description: |
+        Returns the full picture of one submission: details, signers and an activity timeline (events, oldest first).
+
+        status:** not_opened, opened, submitted (snake_case, unlike **Get submission status**).
+
+        events.type:** submission.created, submission.opened, submission.completed. With multiple signers, also per-
+        signer events (for example recipient.sent, recipient.opened, recipient.completed) with role_name and name.
+
+        For submissions with several signers, multi_signer has count, completed and signing_order, and recipients
+        lists each signer with status, timestamps and personal link.
+
+        For simple polling, **Get submission status** is lighter.
+      input-schema:
+        type: object
+        properties:
+          sid:
+            type: string
+            description: Submission id
+        required:
+          - sid
+    - id: GET /v1/getSubmissionPDF/{sid}
+      title: Download submitted PDF
+      read-only: true
+      description: |
+        After the signer completes the flow, downloads the generated PDF for the given submission id (sid). Returns
+        application/pdf binary with Content-Disposition: attachment when status is Submitted. Returns 404 if the
+        submission PDF has not been generated yet.
+      input-schema:
+        type: object
+        properties:
+          sid:
+            type: string
+            description: Submission id
+        required:
+          - sid
+    - id: POST /v1/submission/update
+      title: Update a submission
+      read-only: false
+      description: |
+        Updates allowed submission fields. Only owner or admin.
+
+        Body:** sid + data object. Supported keys in data: expiration_date, note, access_code (all optional; only sent
+        keys apply).
+
+        Errors:** 400 invalid input, 403 no permission, 404 not found.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /v1/submission/createBulkSubmissions
+      title: Bulk-create submission links
+      read-only: false
+      description: |
+        Accepts an **array** of create-submission payloads (same shape as single create). Max **20** items per
+        request.
+
+        Each element may succeed (submission_id, submission_link) or return an error object at the same index in the
+        response array.
+
+        Advanced use case — for the typical flow, use **Create a submission link** once, then **Get submission
+        status** and **Download submitted PDF**.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /v1/form/{form_id}/webhook/subscribe
+      title: Subscribe to form events
+      read-only: false
+      description: |
+        Registers an **https** webhook URL on a form template (Make.com, Zapier, etc.).
+
+        Path:** form_id — form template id (fid).
+
+        Body:** "url": " "events": "submitted" — events optional; defaults to submitted if omitted.
+
+        Events:** submitted, submission_first_opened, submission_opened, submission_saved, recipient_completed
+        (Multiple Signers: one signer finished their part).
+
+        Limits:** up to **4** webhooks per form; duplicate URLs are rejected.
+
+        On success the API returns message, url, and form_id. Automation platforms often store url and form_id from
+        the response (e.g. Make.com externalHookId).
+      input-schema:
+        type: object
+        properties:
+          form_id:
+            type: string
+            description: Form template id
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - form_id
+    - id: POST /v1/form/{form_id}/webhook/unsubscribe
+      title: Unsubscribe from form events
+      read-only: false
+      description: |
+        Removes a previously subscribed webhook URL from the form template. Path form_id = fid. Body: "url": "
+        matching the subscribed URL.
+      input-schema:
+        type: object
+        properties:
+          form_id:
+            type: string
+            description: Form template id
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - form_id
+    - id: POST /v1/generatePDF
+      title: Generate a filled PDF
+      read-only: false
+      description: |
+        Unlike **Create a submission link**, this call merges prefill_data onto the form template on the server and
+        returns the **PDF binary immediately**. No signer URL is produced. Use when you need a pre-filled PDF without
+        a signing step.
+
+        Body (required)**
+
+        fid — form template id
+
+        prefill_data — field map (same idea as create submission; **Get form field schema** for names). The server
+        returns **400** if this is missing.
+
+        Body (optional)**
+
+        basePdf — string with data URI prefix (data:application/pdf;base64,...) to **replace** the template PDF for
+        this generation only.
+
+        basePdfBuffer — binary buffer shape used by some automation tools (e.g. Make.com); converted server-side to
+        basePdf. On parse failure returns **400**.
+
+        attachments — file/image data for File/Image fields: either an **object** keyed by field name (values: arrays
+        of name, type, base64 , same pattern as **Create a submission link**), or an **array** of internal objects
+        fieldKey, files, attachmentPosition? (advanced).
+
+        attachmentsBuffer — alternative structure: array of key: " ", files: fileBuffer: ... (e.g. raw buffers);
+        prefer attachments with base64 when possible.
+
+        digitallySign — when true, attempts to digitally sign the generated PDF before returning it.
+
+        Quota and ownership rules apply — **429** when the account exceeds its plan limits.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+  x-operations-source: https://help.fillfaster.com/fillfaster-openapi.json
