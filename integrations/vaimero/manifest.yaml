@@ -1,0 +1,822 @@
+vendor:
+  name: vaimero
+  description: 'Vaimero. Category: marketing.'
+
+provider:
+  name: vaimero
+  auth-type: api-key
+  description: |
+    The Vaimero API for the AI meeting booker, authenticated with a customer token sent as a bearer token. Alpha:
+    written from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.vaimero.com
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: Customer token
+        description: Customer API token issued by Vaimero for your account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: Authorization
+      value: Bearer ${ref.api-key}
+  docs: https://api.vaimero.com/api-docs
+  x-categories:
+    - marketing
+    - crm
+  x-maturity: alpha
+  scopes:
+    - id: customers.read
+      title: Read customers
+      description: Read-only operations on customers.
+      operations:
+        - GET /v2/customers
+        - GET /v2/customers/me
+    - id: help-center.write
+      title: Change help center
+      description: Create, change and delete operations on help center.
+      operations:
+        - POST /v2/help/answers
+        - PUT /v2/help/answers/{id}/vote
+        - POST /v2/help/votes
+        - POST /v2/help/search-misses
+    - id: leads.write
+      title: Change leads
+      description: Create, change and delete operations on leads.
+      operations:
+        - POST /v2/leads
+        - DELETE /v2/leads/{id}
+        - POST /v2/leads/bulk-import
+    - id: leads.read
+      title: Read leads
+      description: Read-only operations on leads.
+      operations:
+        - GET /v2/leads
+        - GET /v2/leads/{id}
+    - id: operation-messages.read
+      title: Read operation messages
+      description: Read-only operations on operation messages.
+      operations:
+        - GET /v2/operation-flows/{id}/messages
+        - GET /v2/operation-flows/{id}/messages/{messageId}
+    - id: operations.write
+      title: Change operations
+      description: Create, change and delete operations on operations.
+      operations:
+        - PUT /v2/operation-flows/{id}/conversation-id
+        - POST /v2/operation-flows/user-message
+        - POST /v2/operation-flows/{id}/team-member-message
+    - id: operations.read
+      title: Read operations
+      description: Read-only operations on operations.
+      operations:
+        - GET /v2/operation-flows/sources
+        - GET /v2/operation-flows
+        - GET /v2/operation-flows/{id}
+        - GET /v2/operation-flows/{id}/events
+        - GET /v2/operation-flows/{id}/deliveries
+        - GET /v2/operation-flows/{id}/deliveries/{deliveryId}
+        - GET /v2/operation-flows/{id}/booking
+        - GET /v2/operation-flows/{id}/call-transfers
+        - GET /v2/operation-flows/{id}/notifications
+        - GET /v2/operation-flows/{id}/notifications/{notificationId}
+        - GET /v2/operation-flows/{id}/activation
+    - id: webhooks.write
+      title: Change webhooks
+      description: Create, change and delete operations on webhooks.
+      operations:
+        - POST /v2/webhooks/filters/preview
+        - POST /v2/webhooks/transformations/preview
+        - POST /v2/webhooks/deliveries/{deliveryId}/replay
+        - POST /v2/webhooks/{id}/test
+        - PATCH /v2/webhooks/{id}
+        - POST /v2/webhooks/subscribe/start
+        - POST /v2/webhooks/subscribe/complete
+        - DELETE /v2/webhooks/{webhookId}
+        - DELETE /v2/webhooks/unsubscribe/{webhookId}
+    - id: well-known.read
+      title: Read well known
+      description: Read-only operations on well known.
+      operations:
+        - GET /v2/.well-known/jwks.json
+        - GET /v2/.well-known/webhook-jwks.json
+    - id: webhooks-credentials.read
+      title: Read webhooks credentials
+      description: Read keys, tokens or secrets of webhooks. Grant with care.
+      operations:
+        - GET /v2/webhooks/deliveries
+        - GET /v2/webhooks/health
+        - GET /v2/webhooks/deliveries/{deliveryId}
+        - GET /v2/webhooks/{id}
+        - GET /v2/webhooks
+  operations:
+    - id: GET /v2/customers
+      title: Retrieve the current customer
+      read-only: true
+      description: |
+        Retrieve the customer the token belongs to, with its teams, their event types and its features.
+
+        Authorization options: - CustomerToken (scopes: customer: read)
+    - id: GET /v2/customers/me
+      title: Retrieve the current customer
+      read-only: true
+      description: |
+        Retrieve the customer the token belongs to, with its teams, their event types and its features.
+
+        Authorization options: - CustomerToken (scopes: customer: read)
+    - id: POST /v2/help/answers
+      title: Answer a question from the help articles
+      read-only: false
+      description: |
+        Answers the question from the given help sections only. The sections are resolved in the server’s own copy of
+        the help articles: unknown ids, and sections of articles the caller’s profile type or the customer’s features
+        do not show, are dropped. The model reads each section in the words of the customer app’s layout in effect for
+        the caller (for the person signed in as, under impersonation): the new layout’s, where a section reads
+        otherwise there, when the caller chose the new layout and the customer has the newLayout feature on, and the
+        classic layout’s otherwise. The question and answer are stored for the help center’s coverage report, except
+        for an impersonated session, which is answered with id: null. If the Redis that counts the limits is
+        unreachable the request is refused with 503 rather than let through. A question that fails on the server’s
+        side (5xx) does not count towards the limits.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: PUT /v2/help/answers/{id}/vote
+      title: Say whether a generated answer helped
+      read-only: false
+      description: |
+        The 👍 or 👎 of the user who asked, on the answer they were given. Voting again replaces the vote. An
+        impersonated session is answered 204 and nothing is stored.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: number
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: POST /v2/help/votes
+      title: Say whether a help article helped
+      read-only: false
+      description: |
+        One vote per user and article: voting again on the same article replaces the earlier vote, comment and locale
+        included. An impersonated session is answered 204 and nothing is stored.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /v2/help/search-misses
+      title: Report a help search that found nothing
+      read-only: false
+      description: |
+        The query is stored lowercased with its whitespace collapsed. The same query from the same user within 10
+        minutes is not stored again, and neither is anything past 100 stored for the user in the last 24 hours; both
+        still answer 204. Nothing is stored for an impersonated session.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v2/leads
+      title: Retrieve a list of leads
+      read-only: true
+      description: |
+        Retrieve a paginated list of leads for the current customer.
+
+        Authorization options: - CustomerToken (scopes: lead: read)
+      input-schema:
+        type: object
+        properties:
+          tz:
+            type: string
+            description: |
+              IANA time zone name, for example Europe/Madrid. When given, a date filter value written as a bare YYYY-MM-DD
+              is read as the whole of that day in that zone — $btw:2026-08-31,2026-08-31&tz=Europe/Madrid covers 30 Aug
+              22:00Z to 31 Aug 21:59:59.999Z. Values that already carry a time are never…
+          limit:
+            type: string
+            description: The number of leads to retrieve per page
+          page:
+            type: string
+            description: The page number to retrieve
+    - id: POST /v2/leads
+      title: Create a new lead
+      read-only: false
+      description: |
+        Creates a new lead in the system. Once the lead is created, the bot will proceed to reach out to the client
+        and try to book a meeting. For integration-sourced leads (payloads carrying externalSource/externalId, e.g.
+        Monday.com or HubSpot), creation is idempotent within a short window: if a still-live (pending/active)
+        operation with the same identification hash already exists on the matched lead and was created within the
+        configured dedup window (OPERATION_DEDUP_WINDOW_MINUTES, default 5 minutes), that existing operation is
+        returned instead of starting a new one, so a repeated event does not contact the client twice. The response
+        shape is unchanged. A second submission for a lead whose earlier operation has not been answered yet takes it
+        over when it activates: the earlier operation ends with status superseded (pointing at the new one through
+        supersededByOperationId), and the new operation continues the conversation the earlier one opened, or opens
+        its own if none was. An earlier operation the lead has already replied to is waited for instead.
+
+        Authorization options: - CustomerToken (scopes: lead: create)
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v2/leads/{id}
+      title: Retrieve a lead by ID
+      read-only: true
+      description: |
+        Retrieve a specific lead with detailed information.
+
+        Authorization options: - CustomerToken (scopes: lead: read)
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The ID of the lead to retrieve
+        required:
+          - id
+    - id: DELETE /v2/leads/{id}
+      title: Delete a lead
+      read-only: false
+      description: |
+        Soft-deletes a lead. Optionally triggers immediate anonymization of the lead and its related data.
+
+        No authorization required.
+
+        Authorization options:
+      input-schema:
+        type: object
+        properties:
+          anonymize:
+            type: string
+            description: |
+              When set to "true", immediately anonymizes the lead data instead of waiting for the retention period to
+              expire.
+          id:
+            type: string
+            description: The ID of the lead to delete
+        required:
+          - id
+    - id: POST /v2/leads/bulk-import
+      title: Bulk import leads
+      read-only: false
+      description: |
+        Imports multiple leads in a single batch. Each lead is validated and processed individually — failures in one
+        lead do not block the rest. All leads are created with initiationType "handled". Maximum 50 leads per batch. A
+        lead whose phone number the customer has blocked fails on its own row with errorCode phone_number_blocked, and
+        a row whose payload already started 10 operations within the last hour fails with repeated_operations.
+
+        Authorization options:
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v2/operation-flows/{id}/messages
+      title: Retrieve an operation flow messages
+      read-only: true
+      description: |
+        Retrieve an operation flow messages. Each message carries a delivery summary saying whether it reached the
+        recipient, folded from the delivery state of the SMS parts it was sent as; it is null for anything whose
+        delivery is not tracked — inbound messages, the email channel, and messages sent before parts were tracked.
+        The parts themselves are on the single-message endpoint.
+
+        Authorization options: - CustomerToken (scopes: message: list)
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The ID of the operation flow
+        required:
+          - id
+    - id: GET /v2/operation-flows/{id}/messages/{messageId}
+      title: Retrieve one message with its delivery detail
+      read-only: true
+      description: |
+        Returns a single message together with the individual SMS parts it was sent as, each carrying its own delivery
+        status and timestamps. A body longer than one segment is sent as several independent messages and the carrier
+        reports delivery per part, so this is where a partially delivered message becomes visible. parts is empty for
+        anything not sent as SMS by this system: inbound messages, the email channel, and messages sent before parts
+        were tracked.
+
+        Authorization options: - CustomerToken (scopes: message: list)
+      input-schema:
+        type: object
+        properties:
+          messageId:
+            type: number
+            description: The ID of the message
+          id:
+            type: string
+            description: The ID of the operation flow
+        required:
+          - messageId
+          - id
+    - id: PUT /v2/operation-flows/{id}/conversation-id
+      title: Update conversation ID of an operation
+      read-only: false
+      description: |
+        Updates the conversation identifier associated with the specified operation. The operation must be in status
+        Pending or Active, and delivered through a webhook (deliveryChannel: webhook). Otherwise, a Bad Request error
+        is returned.
+
+        Authorization options: - CustomerToken (scopes: operation: update)
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: ID of the operation to update
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: GET /v2/operation-flows/sources
+      title: OperationController_v2_getSources_v2
+      read-only: true
+      description: |
+        No authorization required.
+
+        Authorization options:
+    - id: GET /v2/operation-flows
+      title: Retrieve a list of operations
+      read-only: true
+      description: |
+        Retrieve a paginated list of operations for the current customer.
+
+        Authorization options: - CustomerToken (scopes: operation: list)
+      input-schema:
+        type: object
+        properties:
+          tz:
+            type: string
+            description: |
+              IANA time zone name, for example Europe/Madrid. When given, a date filter value written as a bare YYYY-MM-DD
+              is read as the whole of that day in that zone — $btw:2026-08-31,2026-08-31&tz=Europe/Madrid covers 30 Aug
+              22:00Z to 31 Aug 21:59:59.999Z. Values that already carry a time are never…
+          limit:
+            type: string
+            description: The number of operations to retrieve per page
+          page:
+            type: string
+            description: The page number to retrieve
+    - id: GET /v2/operation-flows/{id}
+      title: Retrieve an operation by ID
+      read-only: true
+      description: |
+        Retrieve a specific operation with detailed information.
+
+        Authorization options: - CustomerToken (scopes: operation: read)
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The ID of the operation to retrieve
+        required:
+          - id
+    - id: GET /v2/operation-flows/{id}/events
+      title: Retrieve an operation events
+      read-only: true
+      description: |
+        Retrieve an operation events.
+
+        Authorization options: - CustomerToken (scopes: operation-event: list)
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The ID of the operation
+        required:
+          - id
+    - id: GET /v2/operation-flows/{id}/deliveries
+      title: Retrieve an operation’s webhook deliveries
+      read-only: true
+      description: |
+        Retrieve every webhook delivery of an operation, newest first: the webhook notifications Vaimero sent itself
+        (source: bot-api), the deliveries the integrations service made (source: integrations), and the events a
+        webhook’s filters held back (status: filtered), which were never sent.
+
+        Authorization options: - CustomerToken (scopes: webhook-notification: list)
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The ID of the operation
+        required:
+          - id
+    - id: GET /v2/operation-flows/{id}/deliveries/{deliveryId}
+      title: Retrieve one of an operation’s webhook deliveries made by the integrations…
+      read-only: true
+      description: |
+        Retrieve one of the operation’s integrations deliveries with the payload sent and every attempt.
+
+        Authorization options: - CustomerToken (scopes: webhook-notification: list)
+      input-schema:
+        type: object
+        properties:
+          deliveryId:
+            type: string
+            description: The delivery id
+          id:
+            type: string
+            description: The ID of the operation
+        required:
+          - deliveryId
+          - id
+    - id: GET /v2/operation-flows/{id}/booking
+      title: Retrieve an operation booking
+      read-only: true
+      description: |
+        Retrieve an operation booking.
+
+        Authorization options: - CustomerToken (scopes: booking: read)
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The ID of the operation
+        required:
+          - id
+    - id: GET /v2/operation-flows/{id}/call-transfers
+      title: Retrieve an operation warm hand-offs
+      read-only: true
+      description: |
+        Retrieve every warm call hand-off attempted on an operation, with the colleagues rung and what came of each.
+
+        Authorization options: - CustomerToken (scopes: operation: read)
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The ID of the operation
+        required:
+          - id
+    - id: GET /v2/operation-flows/{id}/notifications
+      title: Retrieve an operation email notifications
+      read-only: true
+      description: |
+        Retrieve every email sent for an operation — the booking confirmation to the lead, the booking notification to
+        each team member and the booking-failed notice — with who received it, when, and whether it was sent. subject
+        comes from the copy kept at send time; the message itself is returned by GET
+        /operations/:id/notifications/:notificationId.
+
+        Authorization options: - CustomerToken (scopes: system-notification: list)
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The ID of the operation
+        required:
+          - id
+    - id: GET /v2/operation-flows/{id}/notifications/{notificationId}
+      title: Retrieve one email notification with the message that was sent
+      read-only: true
+      description: |
+        Returns a single email notification of an operation together with renderedEmail: the subject, HTML and plain
+        text handed to the mailer on its last send, the sender it went out as, and the template version that produced
+        it. renderedEmail is null for notifications sent before copies were kept.
+
+        Authorization options: - CustomerToken (scopes: system-notification: list)
+      input-schema:
+        type: object
+        properties:
+          notificationId:
+            type: number
+            description: The ID of the notification
+          id:
+            type: string
+            description: The ID of the operation
+        required:
+          - notificationId
+          - id
+    - id: GET /v2/operation-flows/{id}/activation
+      title: Retrieve an operation scheduled activation
+      read-only: true
+      description: |
+        Retrieve when an operation was scheduled to make first contact, when it actually did, and the attempts it
+        took.
+
+        Authorization options: - CustomerToken (scopes: operation: read)
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The ID of the operation
+        required:
+          - id
+    - id: POST /v2/operation-flows/user-message
+      title: Send a user message to a conversation
+      read-only: false
+      description: |
+        Accepts a user-authored message and enqueues it to the conversation associated with the most recent operations
+        for the given conversation ID.
+
+        Authorization options: - CustomerToken (scopes: message: create)
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /v2/operation-flows/{id}/team-member-message
+      title: Send a custom message to an operation
+      read-only: false
+      description: |
+        Sends a message authored by a team member into the conversation associated with the specified operation.
+
+        Authorization options: - CustomerToken (scopes: message: create)
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: ID of the operation that will receive the message
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: GET /v2/webhooks/deliveries
+      title: Retrieve webhook deliveries for the customer
+      read-only: true
+      description: |
+        Retrieve a paginated list of every webhook delivery across all webhooks for the current customer, newest
+        first: the webhook notifications Vaimero sent itself (source: bot-api) and the deliveries the integrations
+        service made (source: integrations). Filter with delivery~id, webhook~id, delivery~entityId, delivery~event,
+        delivery~status (pending, retrying, succeeded, failed, skipped) and delivery~createdAt, as in
+        /v3/webhooks/notifications. Sort only by delivery~createdAt. A page holds at most 100 deliveries.
+
+        Authorization options: - CustomerToken (scopes: webhook-notification: list)
+      input-schema:
+        type: object
+        properties:
+          tz:
+            type: string
+            description: |
+              IANA time zone name, for example Europe/Madrid. When given, a date filter value written as a bare YYYY-MM-DD
+              is read as the whole of that day in that zone — $btw:2026-08-31,2026-08-31&tz=Europe/Madrid covers 30 Aug
+              22:00Z to 31 Aug 21:59:59.999Z. Values that already carry a time are never…
+          limit:
+            type: string
+            description: The number of deliveries per page, at most 100
+          page:
+            type: string
+            description: The page number to retrieve
+    - id: GET /v2/webhooks/health
+      title: How each of the customer’s webhooks has been doing
+      read-only: true
+      description: |
+        Each webhook’s deliveries of the last 7 days by status, whichever service made them, and the newest of them.
+        Counts use the vocabulary of /v3/webhooks/deliveries: pending, retrying, succeeded, failed and skipped. Every
+        webhook of the customer is listed, by id, including those with no delivery in the window.
+
+        Authorization options: - CustomerToken (scopes: webhook-notification: list)
+    - id: POST /v2/webhooks/filters/preview
+      title: Preview what webhook filters would send
+      read-only: false
+      description: |
+        Judges the customer’s recent events of the given names with the given filters, as a webhook with them would,
+        and answers how many would be sent and held back, per event, with examples. Vaimero keeps about two weeks of
+        events; the newest are judged. Saves nothing. An API key needs webhook: read and webhook-notification: list,
+        the scope that reads event data.
+
+        Authorization options: - CustomerToken (scopes: webhook: read; webhook-notification: list)
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /v2/webhooks/transformations/preview
+      title: Preview what a webhook transformation would send
+      read-only: false
+      description: |
+        Reshapes one event with the given transformation, as a webhook with it would, and answers the payload the
+        event sends without it and the body the webhook would be sent. The event is the customer’s newest of that name
+        Vaimero still keeps (about two weeks), or the documented example when asked for it or when there is none. Also
+        answers why the transformation could not be saved, as PATCH /v3/webhooks/:id would refuse it. Saves and sends
+        nothing. An API key needs webhook: read and webhook-notification: list, the scope that reads event data.
+
+        Authorization options: - CustomerToken (scopes: webhook: read; webhook-notification: list)
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v2/webhooks/deliveries/{deliveryId}
+      title: Retrieve a webhook delivery made by the integrations service
+      read-only: true
+      description: |
+        Retrieve one of the customer’s integrations deliveries with the payload sent and every attempt.
+
+        Authorization options: - CustomerToken (scopes: webhook-notification: list)
+      input-schema:
+        type: object
+        properties:
+          deliveryId:
+            type: string
+            description: The delivery id
+        required:
+          - deliveryId
+    - id: POST /v2/webhooks/deliveries/{deliveryId}/replay
+      title: Send a webhook delivery made by the integrations service again
+      read-only: false
+      description: |
+        Send one of the customer’s finished integrations deliveries again, with the same payload to the same webhook,
+        as a new delivery. A delivery still being retried cannot be sent again.
+
+        Authorization options: - CustomerToken (scopes: webhook-notification: send)
+      input-schema:
+        type: object
+        properties:
+          deliveryId:
+            type: string
+            description: The delivery id
+        required:
+          - deliveryId
+    - id: POST /v2/webhooks/{id}/test
+      title: Send a test event to a webhook
+      read-only: false
+      description: |
+        Sends a sample of one of the events an active webhook takes to its URL, while you wait, and answers what the
+        receiver did with it. It is signed exactly like a real event, with the key the customer's real events are
+        signed with, carries the webhook's own headers and X-Vaimero-Test: true. The sample is reshaped by the
+        webhook's transformation for the event, as real events are. It is not stored and never counts towards the
+        webhook's failures. One test event every 10 seconds per webhook.
+
+        Authorization options: - CustomerToken (scopes: webhook: update)
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The ID of the webhook
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: GET /v2/webhooks/{id}
+      title: Retrieve a webhook by ID
+      read-only: true
+      description: |
+        Retrieve a specific webhook with detailed information.
+
+        Authorization options: - CustomerToken (scopes: webhook: read)
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The ID of the webhook to retrieve
+        required:
+          - id
+    - id: PATCH /v2/webhooks/{id}
+      title: Update a webhook
+      read-only: false
+      description: |
+        Update an existing webhook subscription.
+
+        Authorization options: - CustomerToken (scopes: webhook: update)
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The ID of the webhook to update
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: GET /v2/webhooks
+      title: Retrieve a list of webhooks
+      read-only: true
+      description: |
+        Retrieve a paginated list of webhooks for the current customer.
+
+        Authorization options: - CustomerToken (scopes: webhook: list)
+      input-schema:
+        type: object
+        properties:
+          tz:
+            type: string
+            description: |
+              IANA time zone name, for example Europe/Madrid. When given, a date filter value written as a bare YYYY-MM-DD
+              is read as the whole of that day in that zone — $btw:2026-08-31,2026-08-31&tz=Europe/Madrid covers 30 Aug
+              22:00Z to 31 Aug 21:59:59.999Z. Values that already carry a time are never…
+          limit:
+            type: string
+            description: The number of webhooks to retrieve per page
+          page:
+            type: string
+            description: The page number to retrieve
+    - id: POST /v2/webhooks/subscribe/start
+      title: Start a webhook subscription
+      read-only: false
+      description: |
+        Initiates a new webhook subscription process for the current customer.
+
+        Authorization options: - CustomerToken (scopes: webhook: create)
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /v2/webhooks/subscribe/complete
+      title: Complete a webhook subscription
+      read-only: false
+      description: |
+        Completes the webhook subscription process using the activation key.
+
+        After completion, your webhook URL will start receiving event notifications from Vaimero. Below you can find
+        the payload schemas for all supported webhook events.
+
+        Authorization options: - CustomerToken (scopes: webhook: activate)
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: DELETE /v2/webhooks/{webhookId}
+      title: Delete a webhook
+      read-only: false
+      description: |
+        Unsubscribe and delete a webhook by ID.
+
+        Authorization options: - CustomerToken (scopes: webhook: delete)
+      input-schema:
+        type: object
+        properties:
+          webhookId:
+            type: string
+            description: The ID of the webhook to delete
+        required:
+          - webhookId
+    - id: DELETE /v2/webhooks/unsubscribe/{webhookId}
+      title: Delete a webhook
+      read-only: false
+      description: |
+        Unsubscribe and delete a webhook by ID.
+
+        Authorization options: - CustomerToken (scopes: webhook: delete)
+      input-schema:
+        type: object
+        properties:
+          webhookId:
+            type: string
+            description: The ID of the webhook to delete
+        required:
+          - webhookId
+    - id: GET /v2/.well-known/jwks.json
+      title: JwksController_v2_jwks_v2
+      read-only: true
+      description: JwksController_v2_jwks_v2
+    - id: GET /v2/.well-known/webhook-jwks.json
+      title: Keys that verify webhook signatures
+      read-only: true
+      description: |
+        JSON Web Key Set of the RSA keys Vaimero signs webhook deliveries with. Pick the key whose kid equals the
+        delivery's X-Signature-Key-Id header and verify X-Signature with it. The webhook signing key is published only
+        here, never in /.well-known/jwks.json. While Vaimero still signs deliveries with its session key, that key is
+        listed too.
+  x-operations-source: https://api.vaimero.com/api-docs/v2-json

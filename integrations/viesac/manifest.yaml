@@ -1,0 +1,383 @@
+vendor:
+  name: viesac
+  description: 'VIESAC. Category: accounting.'
+
+provider:
+  name: viesac
+  auth-type: api-key
+  description: |
+    The VIESAC VAT and customs ID validation API, authenticated with an API key. Alpha: written from the
+    vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://viesac.eu
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API Key
+        description: API key for your VIESAC account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: authorization
+      value: Bearer ${ref.api-key}
+  docs: https://viesac.eu/api-docs
+  x-categories:
+    - accounting
+  x-maturity: alpha
+  scopes:
+    - id: account.read
+      title: Read account
+      description: Read-only operations on account.
+      operations:
+        - GET /api/v1/account
+    - id: audits.write
+      title: Change audits
+      description: Create, change and delete operations on audits.
+      operations:
+        - POST /api/v1/audits
+        - PUT /api/v1/audits/{reference_number}
+    - id: audits.read
+      title: Read audits
+      description: Read-only operations on audits.
+      operations:
+        - GET /api/v1/audits
+        - GET /api/v1/audits/{reference_number}
+        - GET /api/v1/audits/{reference_number}/certificate
+        - GET /api/v1/audits/{reference_number}/certificate/eori
+        - GET /api/v1/audits/{reference_number}/certificate/xml
+        - GET /api/v1/audits/{reference_number}/certificate/eori/xml
+    - id: customs-eu-registries.read
+      title: Read customs eu registries
+      description: Read-only operations on customs eu registries.
+      operations:
+        - GET /api/v1/rex/validate
+        - GET /api/v1/aeo/validate
+        - GET /api/v1/seed/validate
+        - GET /api/v1/sme/validate
+    - id: eori-validate.read
+      title: Read eori validate
+      description: Read-only operations on eori validate.
+      operations:
+        - GET /api/v1/eori/validate
+    - id: partners.read
+      title: Read partners
+      description: Read-only operations on partners.
+      operations:
+        - GET /api/v1/partners/check
+    - id: rates.read
+      title: Read rates
+      description: Read-only operations on rates.
+      operations:
+        - GET /api/v1/rates
+        - GET /api/v1/rates/{country}
+    - id: validate.read
+      title: Read validate
+      description: Read-only operations on validate.
+      operations:
+        - GET /api/v1/validate
+  operations:
+    - id: GET /api/v1/rates
+      title: List official VAT rates
+      read-only: true
+      description: |
+        Returns official VAT rates (standard, reduced, special) across supported countries. Free and unlimited across
+        all plans.
+      input-schema:
+        type: object
+        properties:
+          country:
+            type: string
+            description: Filter by one or more ISO 3166-1 alpha-2 country codes (e.g. DE or DE,FR,ES)
+          eu_only:
+            type: boolean
+            description: Filter to EU Member States only.
+    - id: GET /api/v1/rates/{country}
+      title: Get official VAT rates for a country
+      read-only: true
+      description: |
+        Returns VAT rate breakdown, reduced rates, special territories, and currency for a country. Free and unlimited
+        across all plans.
+      input-schema:
+        type: object
+        properties:
+          country:
+            type: string
+            description: ISO 3166-1 alpha-2 country code (e.g. DE, FR, ES, GB)
+        required:
+          - country
+    - id: GET /api/v1/validate
+      title: Validate VAT (no audit)
+      read-only: true
+      description: |
+        Quickly validates VAT via VIES or supported official national registries without persisting an audit record.
+        Returns valid, invalid, or audit_required.
+      input-schema:
+        type: object
+        properties:
+          vat:
+            type: string
+            description: Full VAT number including country prefix (e.g. DE123456789).
+        required:
+          - vat
+    - id: GET /api/v1/eori/validate
+      title: Validate EORI (no audit)
+      read-only: true
+      description: |
+        Returns valid, invalid, or error. Validates against official European Commission EOS or UK HMRC services
+        without persisting an audit record.
+      input-schema:
+        type: object
+        properties:
+          eori:
+            type: string
+            description: EORI identifier (e.g. NL8139614262 or GB123456789000)
+          country_code:
+            type: string
+            description: Optional 2-letter country code if not prefixed in eori
+        required:
+          - eori
+    - id: GET /api/v1/rex/validate
+      title: Validate REX number (no audit)
+      read-only: true
+      description: |
+        Quick check against the official European Commission REX (Registered Exporter) system without creating an
+        audit or exposing holder identity.
+      input-schema:
+        type: object
+        properties:
+          rex:
+            type: string
+            description: REX number (e.g. INREX000123)
+        required:
+          - rex
+    - id: GET /api/v1/aeo/validate
+      title: Check a public AEO register
+      read-only: true
+      description: |
+        Supply query for automatic lookup or jurisdiction, lookup_kind and lookup_value for exact lookup. Query
+        accepts a name, VAT, company registration number or a supported national authorisation number. Name queries
+        search the EU, Northern Ireland and the national publications by default. If an identifier is ambiguous, add
+        jurisdiction. To choose a returned company, send query with its selection token. EU members and Northern
+        Ireland (XI) use EC_AEO, GB uses HMRC_AEO. NO, CH, TR and RS use NO_TOLLETATEN_AEO, CH_BAZG_AEO,
+        TR_TICARET_AEO and RS_CARINA_AEO respectively. All support holder_name. NO, TR and RS also support
+        authorisation_number. CH supports uid, TR supports vkn and RS supports pib. Quick validation returns the
+        listing status, issuing jurisdiction, official register name, check timestamp, and a selection token (or
+        candidate holder list when ambiguous), omitting full company and authorisation dossier details. Send POST
+        /api/v1/audits with type="aeo" (and selection when applicable) to record full holder and authorisation
+        evidence with RFC 3161 timestamping.
+      input-schema:
+        type: object
+        properties:
+          query:
+            type: string
+          selection:
+            type: string
+            description: Selection returned for the same query. Expires after 30 minutes.
+          jurisdiction:
+            type: string
+          lookup_kind:
+            type: string
+          lookup_value:
+            type: string
+    - id: GET /api/v1/seed/validate
+      title: Validate SEED excise number (no audit)
+      read-only: true
+      description: |
+        Quick check against the official European Commission SEED excise registry without creating an audit or
+        exposing operator identity.
+      input-schema:
+        type: object
+        properties:
+          seed:
+            type: string
+            description: character SEED excise ID (e.g. DE00000123456)
+        required:
+          - seed
+    - id: GET /api/v1/sme/validate
+      title: Validate EU SME EX number (no audit)
+      read-only: true
+      description: |
+        Quick check against the official European Commission EU SME VAT exemption registry (-EX) without creating an
+        audit.
+      input-schema:
+        type: object
+        properties:
+          sme:
+            type: string
+            description: SME EX number (e.g. DE123456789-EX)
+        required:
+          - sme
+    - id: GET /api/v1/account
+      title: Account and usage
+      read-only: true
+      description: Account and usage
+    - id: GET /api/v1/audits
+      title: List audits
+      read-only: true
+      description: List audits
+      input-schema:
+        type: object
+        properties:
+          limit:
+            type: integer
+          type:
+            type: string
+            description: 'Audit type filter: ''vat'' (default), ''eori'', ''vat_eori'' (hybrid), ''rex'', ''aeo'', ''seed'', ''sme'', or ''all''.'
+          date_from:
+            type: string
+          date_to:
+            type: string
+          vat_number:
+            type: string
+          eori_number:
+            type: string
+          rex_number:
+            type: string
+          status:
+            type: string
+            description: Filter audits by status across supported types.
+          aeo_number:
+            type: string
+          seed_number:
+            type: string
+          sme_number:
+            type: string
+          order_number:
+            type: string
+          invoice_number:
+            type: string
+          customs_declaration_number:
+            type: string
+          country_code:
+            type: string
+    - id: POST /api/v1/audits
+      title: Create audit (VAT, EORI, REX, AEO, SEED, SME, or Hybrid)
+      read-only: false
+      description: |
+        Creates an official compliance audit with RFC 3161-timestamped audit trail and PDF/XML certificate. Supports
+        vat, eori, rex, aeo, seed, sme (1 credit each), or vat_eori hybrid (2 credits). AEO returns listed,
+        unconfirmed, pending, or error. It can issue PDF/XML evidence for listed results.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /api/v1/audits/{reference_number}
+      title: Get audit by reference
+      read-only: true
+      description: Get audit by reference
+      input-schema:
+        type: object
+        properties:
+          reference_number:
+            type: string
+            description: Unique audit reference number (e.g. VAC-20260919-9ALNTR)
+        required:
+          - reference_number
+    - id: PUT /api/v1/audits/{reference_number}
+      title: Update audit metadata
+      read-only: false
+      description: Update audit metadata
+      input-schema:
+        type: object
+        properties:
+          reference_number:
+            type: string
+            description: Unique audit reference number (e.g. VAC-20260919-9ALNTR)
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - reference_number
+    - id: GET /api/v1/audits/{reference_number}/certificate
+      title: Download PDF certificate
+      read-only: true
+      description: Available when audit status is valid (or listed for AEO audits) and certificate exists.
+      input-schema:
+        type: object
+        properties:
+          reference_number:
+            type: string
+            description: Unique audit reference number (e.g. VAC-20260919-9ALNTR)
+          type:
+            type: string
+            description: Certificate type to download for hybrid audits ('vat' or 'eori').
+          locale:
+            type: string
+            description: PDF locale (must match app-supported locales)
+        required:
+          - reference_number
+    - id: GET /api/v1/audits/{reference_number}/certificate/eori
+      title: Download EORI PDF certificate
+      read-only: true
+      description: Download EORI PDF certificate
+      input-schema:
+        type: object
+        properties:
+          reference_number:
+            type: string
+            description: Unique audit reference number (e.g. VAC-20260919-9ALNTR)
+          locale:
+            type: string
+            description: PDF locale
+        required:
+          - reference_number
+    - id: GET /api/v1/audits/{reference_number}/certificate/xml
+      title: Download XML evidence
+      read-only: true
+      description: Available when audit status is valid (or listed for AEO audits).
+      input-schema:
+        type: object
+        properties:
+          reference_number:
+            type: string
+            description: Unique audit reference number (e.g. VAC-20260919-9ALNTR)
+          type:
+            type: string
+            description: Evidence type to download ('vat' or 'eori').
+        required:
+          - reference_number
+    - id: GET /api/v1/audits/{reference_number}/certificate/eori/xml
+      title: Download EORI XML evidence
+      read-only: true
+      description: Download EORI XML evidence
+      input-schema:
+        type: object
+        properties:
+          reference_number:
+            type: string
+            description: Unique audit reference number (e.g. VAC-20260919-9ALNTR)
+        required:
+          - reference_number
+    - id: GET /api/v1/partners/check
+      title: Search partners in your audits
+      read-only: true
+      description: Search partners in your audits
+      input-schema:
+        type: object
+        properties:
+          q:
+            type: string
+            description: Full VAT or company name fragment
+        required:
+          - q
+  x-operations-source: https://viesac.eu/openapi.yaml
