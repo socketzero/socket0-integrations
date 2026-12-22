@@ -1,0 +1,408 @@
+vendor:
+  name: genmagic
+  description: 'GenMagic. Category: dev-tools.'
+
+provider:
+  name: genmagic
+  auth-type: api-key
+  description: |
+    The GenMagic API for text, image, audio and video generation, authenticated with an API key sent as a bearer
+    token. Alpha: written from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://genmagic.co
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API Key
+        description: Your GenMagic API key. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: Authorization
+      value: Bearer ${ref.api-key}
+  docs: https://genmagic.co/openapi.json
+  x-categories:
+    - dev-tools
+  x-maturity: alpha
+  scopes:
+    - id: api.write
+      title: Change api
+      description: Create, change and delete operations on api.
+      operations:
+        - POST /api/v1/chat/completions
+        - POST /api/v1/text
+        - POST /api/v1/images/generations
+        - POST /api/v1/images/edits
+        - POST /api/v1/audio/speech
+        - POST /api/v1/audio/music
+        - POST /api/v1/videos
+        - POST /api/v1/agent/turn
+        - POST /api/v1/agent-pay/image
+        - POST /api/v1/agent-pay/remove-background
+        - POST /api/v1/agent-pay/speech
+    - id: api.read
+      title: Read api
+      description: Read-only operations on api.
+      operations:
+        - GET /api/v1/videos
+        - GET /api/v1/videos/{id}
+        - GET /api/v1/videos/{id}/content
+        - GET /api/v1/models
+        - GET /api/v1/model-classes
+        - GET /api/v1/models/{id}
+        - GET /api/v1/models/changes
+        - GET /api/v1/benchmarks
+        - GET /api/v1/benchmarks/{id}
+        - GET /api/v1/usage
+        - GET /api/v1/billing/offer
+  operations:
+    - id: POST /api/v1/chat/completions
+      title: OpenAI-compatible chat/text completion
+      read-only: false
+      description: |
+        Point any OpenAI SDK at this base URL. Routes the messages to the selected model through GenMagic, billed
+        against the key's real USD balance at the model's price in /api/v1/models (cached input and long-context
+        prompts bill at the cache and tier prices listed there). The request body is forwarded to the model unchanged,
+        so every parameter in the model's supported_parameters works as sent (temperature, tools, response_format,
+        seed, ...). Streams with server-sent events when stream=true. When the key owner has Brand personalization on,
+        a brand system message is prepended automatically.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /api/v1/text
+      title: Typed, brand-steered text artifact
+      read-only: false
+      description: |
+        GenMagic-native. Returns a finished artifact rather than raw model output: pass type to unlock the artifact's
+        system prompt and, for svg/website, the brand's exact palette and typeface. Omit type for plain, voice-branded
+        text.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /api/v1/images/generations
+      title: OpenAI-compatible image generation and edit
+      read-only: false
+      description: |
+        Generate an image from a prompt, or transform a reference image (image-to-image) by passing image, or follow
+        several references together (up to 16, for example a layout and two characters) by passing a list. Set
+        type=logo to steer as a brand mark. On-brand automatically when personalization is on. Returns created, model,
+        data: url (or b64_json, with the hosted url beside it while the answer stays under about 3.5 MB of base64),
+        where model is the model that made the image, also when you left model out.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /api/v1/images/edits
+      title: OpenAI-compatible image edit (upload a picture)
+      read-only: false
+      description: |
+        OpenAI's image edit call, so client.images.edit in the OpenAI SDKs and apps built on them work unchanged:
+        upload the picture as the image file and describe the change in prompt. The same engine, price and response as
+        /images/generations with a reference image. A JSON body with image as an https or data:image URL also works.
+        Masks are refused (describe the change in the prompt instead).
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /api/v1/audio/speech
+      title: OpenAI-compatible text-to-speech
+      read-only: false
+      description: |
+        Turn text into spoken audio. Returns raw audio bytes; a durable hosted URL rides the X-Media-Url header.
+        Voiced verbatim (never brand-altered).
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /api/v1/audio/music
+      title: Original AI song or 30s music clip via Google Lyria 4 or Lyria 3 (pay per song)
+      read-only: false
+      description: |
+        GenMagic-native pay-per-song music endpoint with no monthly subscription (OpenAI has no music endpoint). Runs
+        Google Lyria 4 (google/lyria-4, full songs of 45 seconds to 5 minutes, released 2026-12-15), Google Lyria 3
+        Pro (google/lyria-3-pro-preview, full songs with vocals and lyrics) and Google Lyria 3 Clip
+        (google/lyria-3-clip-preview, 30-second tracks). Returns raw audio bytes; a hosted MP3 URL rides X-Media-Url,
+        and exact cost rides X-Cost-Cents.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /api/v1/videos
+      title: List your video jobs
+      read-only: true
+      description: |
+        Your own video jobs, newest first, as object: "list", data, first_id, last_id, has_more . Each item is id,
+        object, model, status, created, status_url with status processing, completed or failed; a completed one adds
+        url and cost_cents, a failed one error. Page with after= . Jobs that finished before 10 November 2026 show
+        status settled: GET /api/v1/videos/id answers with their clip. This is a lookup and spends no credits.
+      input-schema:
+        type: object
+        properties:
+          limit:
+            type: integer
+            description: How many jobs, 1 to 100 (default 20).
+          after:
+            type: string
+            description: 'A job id from an earlier page: lists the jobs started before it.'
+    - id: POST /api/v1/videos
+      title: Start an asynchronous video job
+      read-only: false
+      description: |
+        Returns 202 immediately with id, object: "video.generation", model, status: "queued", created (Unix seconds),
+        status_url , plus estimate typical_seconds, slow_seconds when GenMagic has measured the model (the median and
+        90th percentile of customers' clips in the last 30 days); nothing is charged until the clip completes. Poll
+        GET /api/v1/videos/id until status is completed or failed. Also OpenAI's Videos API: a multipart request (what
+        the OpenAI SDKs' client.videos.create sends) or one with seconds, size or input_reference is answered with
+        OpenAI's Video object, an id starting video_, at HTTP 200, so code written for Sora 2's Videos API runs
+        unchanged with a GenMagic model id; a request that still names sora-2 runs on google/veo-3.1-fast and
+        sora-2-pro on google/veo-3.1 (the answer's model says which ran).
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /api/v1/videos/{id}
+      title: Poll a video job
+      read-only: true
+      description: |
+        Returns id, object, model, status with status queued or processing while the clip renders (plus estimate
+        typical_seconds, slow_seconds when GenMagic has measured the model, to pace polling); when completed it adds
+        the durable hosted url and cost_cents. A render failure is a terminal failed status at HTTP 200 with error, a
+        plain-text message. Charged once, on completion. An id starting video_ (from an OpenAI-style create) is
+        answered with OpenAI's Video object instead: status queued, in_progress, completed or failed, progress,
+        created_at, and error as code, message . This is a lookup and spends no credits.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The job id from POST /api/v1/videos.
+        required:
+          - id
+    - id: GET /api/v1/videos/{id}/content
+      title: Download a finished clip
+      read-only: true
+      description: |
+        OpenAI's Videos API download (client.videos.download_content): redirects (302) to the finished clip's durable
+        file. 409 video_not_ready while it renders, 409 video_failed for a failed job. Only the clip exists:
+        variant=thumbnail or spritesheet answers 404. Works with either id form. This is a lookup and spends no
+        credits.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The job id from POST /api/v1/videos (with or without the video_ prefix).
+        required:
+          - id
+    - id: GET /api/v1/models
+      title: List models with full detail
+      read-only: true
+      description: |
+        OpenAI-compatible model list enriched with capabilities, pricing, and benchmarks from the same live catalog
+        the studio uses, newest first (by created, a Unix timestamp in seconds). Text models also carry class
+        (frontier, advanced, standard or efficient, see /api/v1/model-classes; class_provisional while only its price
+        has placed it), supported_parameters, capabilities.reasoning_efforts and reasoning_mandatory, and cache,
+        reasoning and long-context (tiers) prices where the model publishes them; audio models carry audio_kind
+        (speech or music), the endpoint that runs them. A pure lookup: spends no credits, and works without a key.
+        This is a lookup and spends no credits.
+      input-schema:
+        type: object
+        properties:
+          category:
+            type: string
+            description: Filter by output category.
+          capability:
+            type: string
+            description: Filter by capability.
+          audio_kind:
+            type: string
+            description: Only speech or only music models (audio models carry audio_kind).
+          class:
+            type: string
+            description: Only text models of one class.
+          search:
+            type: string
+            description: Substring of a model id or name.
+    - id: GET /api/v1/model-classes
+      title: Language models by what they are for
+      read-only: true
+      description: |
+        Every language model in one of four classes, dearest first: frontier (the last bit of strength, when price is
+        no object); advanced (the hardest work, with clearly more strength for a higher price); standard (real,
+        demanding work, close to the strongest at a clearly lower price); efficient (simple work and high volume, at a
+        small fraction of the price). An AI places each model by its measured strength and its price, relative to all
+        the others, so a new release is in its class the day it is listed (provisional while only its price has placed
+        it). Each class lists its models best first with price_in and price_out in USD per million tokens and why it
+        is there, and runs names the model you get when you send the class id as model. updated_at is when the classes
+        were last compared with the models on sale. A pure lookup: spends no credits, and works without a key. This is
+        a lookup and spends no credits.
+    - id: GET /api/v1/models/{id}
+      title: Retrieve one model's full detail
+      read-only: true
+      description: |
+        OpenAI-compatible client.models.retrieve. A pure lookup: spends no credits, and works without a key. Model ids
+        contain a slash, e.g. /api/v1/models/openai/gpt-image-2. This is a lookup and spends no credits.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The model id (may contain slashes).
+        required:
+          - id
+    - id: GET /api/v1/models/changes
+      title: What changed in the model catalog, day by day
+      read-only: true
+      description: |
+        New models (by the catalog's listing date), price changes with the price before and after, retirements,
+        returns, changed details, and benchmark scores that appeared or changed, per UTC day, with how many model
+        pages each day touched: the data behind genmagic.co/models/changes. A pure lookup: spends no credits, and
+        works without a key. This is a lookup and spends no credits.
+      input-schema:
+        type: object
+        properties:
+          days:
+            type: integer
+            description: How many days back, 1 to 90 (default 7).
+    - id: GET /api/v1/benchmarks
+      title: List benchmarks with definitions
+      read-only: true
+      description: |
+        Every benchmark in the matrix, described identically (what it tests, metric, status, maintainer, source). A
+        pure lookup: spends no credits. Each links to /api/v1/benchmarks/id for its model leaderboard. This is a
+        lookup and spends no credits.
+      input-schema:
+        type: object
+        properties:
+          category:
+            type: string
+            description: Filter by benchmark category.
+    - id: GET /api/v1/benchmarks/{id}
+      title: Benchmark detail and model leaderboard
+      read-only: true
+      description: |
+        One benchmark's full definition plus its model leaderboard ranked best-first, each score carrying its source
+        and a link to the original. Answers 'which model is best at benchmark X'. A pure lookup: spends no credits.
+        This is a lookup and spends no credits.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The benchmark id, e.g. gpqa-diamond (see /api/v1/benchmarks).
+          limit:
+            type: integer
+            description: Max models to return (default 100, max 500).
+        required:
+          - id
+    - id: GET /api/v1/usage
+      title: Read the key's credit balance and spend
+      read-only: true
+      description: |
+        Returns the authenticated key owner's live balance and lifetime spend so a program can check budget before a
+        run. Spends no credits. This is a lookup and spends no credits.
+    - id: GET /api/v1/billing/offer
+      title: The plan that keeps a workflow running, with its pay link
+      read-only: true
+      description: |
+        For an integration to show before the balance runs out: the monthly plan sized to what one run costs (about
+        how many runs like it the plan covers), the balance and runs left, and the link that pays for it (for an
+        account that never paid, a secure checkout for this account that needs no sign-in). The same offer a 402
+        refusal carries in its message and in error.pay_url. available is false when the account already holds a plan.
+        Spends no credits. This is a lookup and spends no credits.
+      input-schema:
+        type: object
+        properties:
+          per_run_usd:
+            type: string
+            description: What one run of the workflow costs, in US dollars, as a decimal such as 0.30 (the cost of the last call).
+          per_run_cents:
+            type: string
+            description: The same in cents, as a decimal such as 30 or 0.216 (the X-Cost-Cents of the last call).
+    - id: POST /api/v1/agent/turn
+      title: Agent reply plus a cross-modal asset plan
+      read-only: false
+      description: |
+        The API face of the studio Agent. Send a conversation; it replies in character and returns a plan of on-brand
+        assets to make. Planning is orchestration and is not billed (you then generate each asset via the matching
+        endpoint). This is a lookup and spends no credits.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /api/v1/agent-pay/image
+      title: Pay-per-call AI image generation (MPP / x402, no API key)
+      read-only: false
+      description: |
+        Generate a high-resolution image or SVG vector with Nano Banana 3, FLUX 3, Seedream 5.5, Qwen Image 3, Recraft
+        V4.1, or GPT Image 1 Mini, optionally editing a public reference image URL. No account or API key required:
+        pay $0.08 USD per call via Stripe MPP (Tempo USDC.e) or x402 (Base USDC).
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /api/v1/agent-pay/remove-background
+      title: Pay-per-call AI background removal (MPP / x402, no API key)
+      read-only: false
+      description: |
+        Remove the background from any public https image URL using Recraft Remove Background and receive a durable
+        transparent WebP/PNG cutout URL. No account or API key required: pay $0.03 USD per call via Stripe MPP (Tempo
+        USDC.e) or x402 (Base USDC).
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /api/v1/agent-pay/speech
+      title: Pay-per-call AI text-to-speech voiceover (MPP / x402, no API key)
+      read-only: false
+      description: |
+        Convert up to 2,000 characters of text into natural spoken audio (WAV/MP3) with 11 GPT Audio voices and
+        receive a durable hosted audio URL. No account or API key required: pay $0.02 USD per call via Stripe MPP
+        (Tempo USDC.e) or x402 (Base USDC).
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+  x-operations-source: https://genmagic.co/openapi.json
