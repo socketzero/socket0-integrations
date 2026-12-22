@@ -1,0 +1,309 @@
+vendor:
+  name: lionwheel
+  description: 'LionWheel. Category: e-commerce.'
+
+provider:
+  name: lionwheel-delivery
+  auth-type: api-key
+  description: |
+    The LionWheel delivery management API, authenticated with an API key sent as the key query parameter. Alpha:
+    written from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://members.lionwheel.com/api/v1
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API key
+        description: LionWheel API key, either the shipping company token or a customer token. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: query
+      name: key
+      value: ${ref.api-key}
+  docs: https://github.com/lionwheel/api
+  x-categories:
+    - e-commerce
+  x-maturity: alpha
+  scopes:
+    - id: tasks.read
+      title: Read tasks
+      description: Read-only operations on delivery tasks.
+      operations:
+        - GET /tasks/show/{task_id}
+        - GET /tasks/by_order_id/{order_id}
+        - GET /tasks/by_phone/{phone}
+    - id: tasks.write
+      title: Change tasks
+      description: Create and update delivery tasks and attach documents.
+      operations:
+        - POST /tasks/create
+        - PUT /tasks/{task_id}/update
+        - POST /tasks/{task_id}/add_document
+    - id: routes.read
+      title: Read routes and visits
+      description: Read-only operations on routes, driver daily routes and visits.
+      operations:
+        - GET /drivers/{driver_id}/daily_route
+        - GET /visits/{visit_id}
+        - GET /routes
+    - id: routes.write
+      title: Change routes and visits
+      description: Optimize driver routes and update visits.
+      operations:
+        - POST /drivers/{driver_id}/optimize_daily_route
+        - PUT /visits/{visit_id}
+    - id: companies.read
+      title: Read companies
+      description: Read-only operations on customer companies.
+      operations:
+        - GET /companies/{company_id}
+    - id: companies.write
+      title: Change companies
+      description: Create and update customer companies.
+      operations:
+        - POST /companies
+        - PATCH /companies/{company_id}
+  operations:
+    - id: GET /tasks/show/{task_id}
+      title: Get a task
+      read-only: true
+      description: Return one delivery task by its identifier.
+      input-schema:
+        type: object
+        properties:
+          task_id:
+            type: string
+        required:
+          - task_id
+    - id: GET /tasks/by_order_id/{order_id}
+      title: Get a task by order id
+      read-only: true
+      description: Find the delivery task that matches the order identifier from the sending system.
+      input-schema:
+        type: object
+        properties:
+          order_id:
+            type: string
+        required:
+          - order_id
+    - id: GET /tasks/by_phone/{phone}
+      title: Get tasks by recipient phone
+      read-only: true
+      description: Find delivery tasks by the phone number of the recipient.
+      input-schema:
+        type: object
+        properties:
+          phone:
+            type: string
+        required:
+          - phone
+    - id: POST /tasks/create
+      title: Create a task
+      read-only: false
+      description: Create a delivery task with a pickup time and a destination address and recipient.
+      input-schema:
+        type: object
+        properties:
+          pickup_at:
+            type: string
+          original_order_id:
+            type: string
+          destination_city:
+            type: string
+          destination_street:
+            type: string
+          destination_number:
+            type: string
+          destination_recipient_name:
+            type: string
+          destination_phone:
+            type: string
+          company_id:
+            type: string
+        required:
+          - pickup_at
+          - original_order_id
+          - destination_city
+          - destination_street
+          - destination_number
+          - destination_recipient_name
+          - destination_phone
+    - id: PUT /tasks/{task_id}/update
+      title: Update a task
+      read-only: false
+      description: Change the driver, pickup time or status of a delivery task.
+      input-schema:
+        type: object
+        properties:
+          task_id:
+            type: string
+          driver_id:
+            type: string
+          pickup_at:
+            type: string
+          status:
+            type: string
+        required:
+          - task_id
+    - id: POST /tasks/{task_id}/add_document
+      title: Add a document to a task
+      read-only: false
+      description: Attach a file, sent as base64 text, to a delivery task.
+      input-schema:
+        type: object
+        properties:
+          task_id:
+            type: string
+          file:
+            type: string
+        required:
+          - task_id
+          - file
+    - id: GET /drivers/{driver_id}/daily_route
+      title: Get a driver daily route
+      read-only: true
+      description: Return the route of one driver for a date. The date defaults to today.
+      input-schema:
+        type: object
+        properties:
+          driver_id:
+            type: string
+          date:
+            type: string
+        required:
+          - driver_id
+    - id: POST /drivers/{driver_id}/optimize_daily_route
+      title: Optimize a driver daily route
+      read-only: false
+      description: Reorder the stops of a driver route for a date. The date defaults to today.
+      input-schema:
+        type: object
+        properties:
+          driver_id:
+            type: string
+          date:
+            type: string
+        required:
+          - driver_id
+    - id: GET /visits/{visit_id}
+      title: Get a visit
+      read-only: true
+      description: Return one visit by its identifier.
+      input-schema:
+        type: object
+        properties:
+          visit_id:
+            type: string
+        required:
+          - visit_id
+    - id: PUT /visits/{visit_id}
+      title: Update a visit
+      read-only: false
+      description: Change the driver or the visit time of a visit.
+      input-schema:
+        type: object
+        properties:
+          visit_id:
+            type: string
+          driver_id:
+            type: string
+          visit_at:
+            type: string
+        required:
+          - visit_id
+    - id: GET /routes
+      title: List routes
+      read-only: true
+      description: List the routes for a date. The date defaults to today.
+      input-schema:
+        type: object
+        properties:
+          date:
+            type: string
+          format:
+            type: string
+            enum:
+              - json
+              - xml
+    - id: GET /companies/{company_id}
+      title: Get a company
+      read-only: true
+      description: Return one customer company by its identifier.
+      input-schema:
+        type: object
+        properties:
+          company_id:
+            type: string
+        required:
+          - company_id
+    - id: POST /companies
+      title: Create a company
+      read-only: false
+      description: Create a customer company with its contact details and default pickup window.
+      input-schema:
+        type: object
+        properties:
+          name:
+            type: string
+          legal_id:
+            type: string
+          primary_email:
+            type: string
+          office_phone:
+            type: string
+          cell_phone:
+            type: string
+          default_earliest_at:
+            type: string
+          default_latest_at:
+            type: string
+          is_active:
+            type: boolean
+        required:
+          - name
+    - id: PATCH /companies/{company_id}
+      title: Update a company
+      read-only: false
+      description: Change the details of a customer company.
+      input-schema:
+        type: object
+        properties:
+          company_id:
+            type: string
+          name:
+            type: string
+          legal_id:
+            type: string
+          primary_email:
+            type: string
+          office_phone:
+            type: string
+          cell_phone:
+            type: string
+          default_earliest_at:
+            type: string
+          default_latest_at:
+            type: string
+          is_active:
+            type: boolean
+        required:
+          - company_id
+  x-operations-source: https://github.com/lionwheel/api
