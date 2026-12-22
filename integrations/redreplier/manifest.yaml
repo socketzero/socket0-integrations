@@ -1,0 +1,433 @@
+vendor:
+  name: redreplier
+  description: 'RedReplier. Category: marketing.'
+
+provider:
+  name: redreplier
+  auth-type: api-key
+  description: |
+    The RedReplier API, authenticated with an API token sent as a bearer token. Alpha: written from the vendor's
+    public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://ai.redreplier.com/ai-app/api/v1
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API token
+        description: API token from your RedReplier dashboard. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: Authorization
+      value: Bearer ${ref.api-key}
+  docs: https://redreplier.com/docs/api-introduction
+  x-categories:
+    - marketing
+    - social
+  x-maturity: alpha
+  scopes:
+    - id: alerts.write
+      title: Change alerts
+      description: Create, change and delete operations on alerts.
+      operations:
+        - PUT /alert-settings
+    - id: alerts.read
+      title: Read alerts
+      description: Read-only operations on alerts.
+      operations:
+        - GET /alert-settings
+    - id: keywords.write
+      title: Change keywords
+      description: Create, change and delete operations on keywords.
+      operations:
+        - POST /websites/{id}/keywords
+        - PATCH /keywords/{id}
+        - DELETE /keywords/{id}
+        - POST /keywords/{id}/disable
+        - POST /keywords/{id}/enable
+        - POST /keywords/activate-pending
+        - GET /keywords/activate-pending/preview
+    - id: keywords.read
+      title: Read keywords
+      description: Read-only operations on keywords.
+      operations:
+        - GET /keywords/billing-preview
+        - GET /keywords/change-usage
+    - id: mentions.write
+      title: Change mentions
+      description: Create, change and delete operations on mentions.
+      operations:
+        - PATCH /mentions/{id}/status
+        - POST /mentions/{id}/explain
+    - id: mentions.read
+      title: Read mentions
+      description: Read-only operations on mentions.
+      operations:
+        - GET /mentions
+        - GET /mentions/count
+    - id: websites.write
+      title: Change websites
+      description: Create, change and delete operations on websites.
+      operations:
+        - POST /websites
+        - PATCH /websites/{id}
+        - DELETE /websites/{id}
+        - POST /websites/analyze-description
+    - id: websites.read
+      title: Read websites
+      description: Read-only operations on websites.
+      operations:
+        - GET /websites
+        - GET /websites/{id}
+    - id: workspaces.read
+      title: Read workspaces
+      description: Read-only operations on workspaces.
+      operations:
+        - GET /workspaces
+  operations:
+    - id: GET /workspaces
+      title: List the workspaces the caller can act in
+      read-only: true
+      description: |
+        An OAuth sign-in reaches every workspace its member belongs to, across organizations; an API key reaches only
+        its own. Send a returned id in the X-Workspace-Id header to act in that workspace. current marks the workspace
+        this call landed in
+    - id: GET /websites
+      title: List monitored websites
+      read-only: true
+      description: Every website in the account, each with its keyword set.
+    - id: POST /websites
+      title: Start monitoring a website
+      read-only: false
+      description: |
+        Adds a website and, when description is left out, scrapes the URL to write one so mention scoring knows what
+        the product does. That scrape uses one AI generation from the plan quota; if it fails or the quota is
+        exhausted the website is still created with description: null, so set one with PATCH or /websites/analyze-
+        description. Send description: "" to create the website with no description and skip the scrape. Keywords
+        supplied here are stored as PENDING and are not monitored until POST /keywords/activate-pending moves them
+        into free slots on the plan.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /websites/{id}
+      title: Get one monitored website
+      read-only: true
+      description: Get one monitored website
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Website id
+        required:
+          - id
+    - id: PATCH /websites/{id}
+      title: Rename a website, rewrite its description or set its ignore list
+      read-only: false
+      description: |
+        The description feeds mention scoring, so sharpening it changes which conversations rank as relevant.
+        ignoredKeywords replaces the whole ignore list: mentions whose title or text contains any of them leave every
+        mention list and count, and new ones are hidden as they arrive. Removing a word brings its mentions back.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Website id
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: DELETE /websites/{id}
+      title: Stop monitoring a website
+      read-only: false
+      description: Removes the website and its keywords. Mentions already collected are dropped.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Website id
+        required:
+          - id
+    - id: POST /websites/analyze-description
+      title: Draft a product description from a URL
+      read-only: false
+      description: |
+        Scrapes the URL and returns a description suitable for POST /websites, without creating anything. Use it to
+        review the wording before committing.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /websites/{id}/keywords
+      title: Add keywords to a website
+      read-only: false
+      description: |
+        Keywords that fit the plan allowance become ACTIVE at once; the rest are stored as PENDING until you activate
+        them, which may require an upgrade.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Website id
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: PATCH /keywords/{id}
+      title: Change a keyword’s text
+      read-only: false
+      description: |
+        Edits are unlimited and keep any paid slot the keyword already holds, so fixing a typo never drops it into
+        pending payment.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Keyword id
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: DELETE /keywords/{id}
+      title: Delete a keyword
+      read-only: false
+      description: |
+        Permanent: the keyword and every mention it produced are deleted. Use disable to stop monitoring while keeping
+        the mentions.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Keyword id
+        required:
+          - id
+    - id: POST /keywords/{id}/disable
+      title: Stop monitoring a keyword
+      read-only: false
+      description: Frees the paid slot without deleting the keyword.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Keyword id
+        required:
+          - id
+    - id: POST /keywords/{id}/enable
+      title: Resume monitoring a keyword
+      read-only: false
+      description: |
+        Takes a paid slot; lands as PENDING when the plan has none free. Never charges: upgrade the plan in the
+        RedReplier app to activate it.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Keyword id
+        required:
+          - id
+    - id: POST /keywords/activate-pending
+      title: Activate pending keywords that fit the plan
+      read-only: false
+      description: |
+        Moves PENDING keywords to ACTIVE up to the free slots on the current plan. Never charges: keywords beyond the
+        plan stay PENDING until the plan is upgraded in the RedReplier app.
+    - id: GET /keywords/activate-pending/preview
+      title: Price activating every pending keyword
+      read-only: false
+      description: What upgrading the plan to cover every pending keyword would cost, without charging anything.
+    - id: GET /keywords/billing-preview
+      title: Price an arbitrary keyword count
+      read-only: true
+      description: Which plan a given number of active keywords lands on, and what changing to it costs now.
+      input-schema:
+        type: object
+        properties:
+          desiredKeywordCount:
+            type: integer
+            description: Active keyword count to price.
+        required:
+          - desiredKeywordCount
+    - id: GET /keywords/change-usage
+      title: Get the keyword-change allowance for this cycle
+      read-only: true
+      description: Get the keyword-change allowance for this cycle
+    - id: GET /mentions
+      title: List matched conversations
+      read-only: true
+      description: |
+        Scored mentions across Reddit, X, Bluesky, Hacker News and Facebook, each with the matched keyword, a
+        relevance score with its reasoning, and an AI-drafted reply.
+      input-schema:
+        type: object
+        properties:
+          websiteId:
+            type: string
+            description: Restrict to mentions for one monitored website.
+          statuses:
+            type: array
+            items:
+              type: string
+            description: Review states to include. Repeat the key for several, e.g. ?statuses=NEW&statuses=APPROVED.
+          scoreBuckets:
+            type: array
+            items:
+              type: string
+            description: Relevance bands to include.
+          includeLowRelevance:
+            type: boolean
+            description: Include mentions the scorer judged unlikely to be worth a reply. Excluded by default.
+          minScore:
+            type: integer
+            description: |
+              Only return mentions scoring at least this much. Unscored mentions are left out. The website's minimum score
+              still applies unless includeLowRelevance is true.
+          keywords:
+            type: array
+            items:
+              type: string
+            description: Only mentions matched by these keywords.
+          sources:
+            type: array
+            items:
+              type: string
+            description: Platforms to include.
+          sort:
+            type: string
+            description: Order results by relevance score or publish time.
+          from:
+            type: string
+            description: Only mentions RedReplier found at or after this time (ISO 8601). Filters on ingestedAt, not publishedAt.
+          to:
+            type: string
+            description: Only mentions RedReplier found at or before this time (ISO 8601). Filters on ingestedAt, not publishedAt.
+          limit:
+            type: integer
+            description: Maximum mentions to return.
+          offset:
+            type: integer
+            description: Mentions to skip before returning results.
+    - id: GET /mentions/count
+      title: Count matched conversations
+      read-only: true
+      description: Row count for the same filters as /mentions, without fetching the rows.
+      input-schema:
+        type: object
+        properties:
+          websiteId:
+            type: string
+            description: Restrict to mentions for one monitored website.
+          statuses:
+            type: array
+            items:
+              type: string
+            description: Review states to include. Repeat the key for several, e.g. ?statuses=NEW&statuses=APPROVED.
+          scoreBuckets:
+            type: array
+            items:
+              type: string
+            description: Relevance bands to include.
+          includeLowRelevance:
+            type: boolean
+            description: Include mentions the scorer judged unlikely to be worth a reply. Excluded by default.
+          minScore:
+            type: integer
+            description: |
+              Only return mentions scoring at least this much. Unscored mentions are left out. The website's minimum score
+              still applies unless includeLowRelevance is true.
+          keywords:
+            type: array
+            items:
+              type: string
+            description: Only mentions matched by these keywords.
+          sources:
+            type: array
+            items:
+              type: string
+            description: Platforms to include.
+          sort:
+            type: string
+            description: Order results by relevance score or publish time.
+          from:
+            type: string
+            description: Only mentions RedReplier found at or after this time (ISO 8601). Filters on ingestedAt, not publishedAt.
+          to:
+            type: string
+            description: Only mentions RedReplier found at or before this time (ISO 8601). Filters on ingestedAt, not publishedAt.
+    - id: PATCH /mentions/{id}/status
+      title: Approve or reject a mention
+      read-only: false
+      description: Approve or reject a mention
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Mention id
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: POST /mentions/{id}/explain
+      title: Explain why a mention scored the way it did
+      read-only: false
+      description: |
+        Fills in relevanceReason, tags and aiReplySuggestion when they are missing, which runs AI scoring. A mention
+        that already has a reason and a reply comes back as it is, with no new AI call, and so does one whose website
+        has no description or whose scoring fails.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Mention id
+        required:
+          - id
+    - id: GET /alert-settings
+      title: Get email alert settings
+      read-only: true
+      description: Current cadence plus the cadences the plan allows. cadenceMinutes is never reported below the plan floor.
+    - id: PUT /alert-settings
+      title: Turn email alerts on or off and set the cadence
+      read-only: false
+      description: A cadence faster than the plan allows is clamped to the plan floor.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+  x-operations-source: https://redreplier.com/openapi.json
