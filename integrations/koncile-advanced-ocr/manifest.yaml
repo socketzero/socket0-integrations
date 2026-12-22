@@ -1,0 +1,636 @@
+vendor:
+  name: koncile
+  description: 'Koncile. Category: productivity.'
+
+provider:
+  name: koncile-advanced-ocr
+  auth-type: api-key
+  description: |
+    The Koncile document extraction API, authenticated with an API key sent as a Bearer token. Alpha: written from
+    the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.koncile.ai/v1
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API key
+        description: Koncile API key, created in the web app under Settings, API. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: Authorization
+      value: Bearer ${ref.api-key}
+  docs: https://docs.koncile.ai/api-setup/getting-started
+  x-categories:
+    - productivity
+  x-maturity: alpha
+  scopes:
+    - id: public.write
+      title: Change public
+      description: Create, change and delete operations on public.
+      operations:
+        - POST /check_api_key/
+        - POST /upload_file/
+        - POST /presign_upload/
+        - POST /register_upload/
+        - POST /datatable_match_agents/{agent_id}/upload_csv/
+        - POST /fetch_files_batch/
+        - POST /create_folder/
+        - POST /create_template/
+        - POST /create_field/
+        - POST /create_instruction/
+        - POST /create_agent/
+        - POST /activate_agent/
+        - PUT /update_agent/
+        - DELETE /delete_agent/
+        - PUT /update_folder/
+        - PUT /update_template/
+        - PUT /update_field/
+        - PUT /update_instruction/
+        - DELETE /delete_folder/
+        - DELETE /delete_template/
+        - DELETE /delete_field/
+        - DELETE /delete_instruction/
+        - DELETE /delete_doc/
+        - POST /rerun_documents/
+    - id: public.read
+      title: Read public
+      description: Read-only operations on public.
+      operations:
+        - GET /datatable_match_agents/{agent_id}/download_csv/
+        - GET /fetch_tasks_results/
+        - GET /fetch_all_folders/
+        - GET /fetch_folder/
+        - GET /fetch_template/
+        - GET /fetch_template_agents/
+        - GET /fetch_template_fields/
+        - GET /fetch_template_instructions/
+        - GET /fetch_agent/
+        - GET /fetch_field/
+        - GET /fetch_instruction/
+        - GET /fetch_documents/
+        - GET /fetch_document_data/
+        - GET /fetch_file/
+        - GET /fetch_raw_text/
+  operations:
+    - id: POST /check_api_key/
+      title: Check Api Key
+      read-only: false
+      description: Check Api Key
+    - id: POST /upload_file/
+      title: Upload File
+      read-only: false
+      description: Upload File
+      input-schema:
+        type: object
+        properties:
+          folder_id:
+            type: string
+          template_id:
+            type: string
+          doc_id:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /presign_upload/
+      title: Presign Upload
+      read-only: false
+      description: |
+        Mint short-lived, write-only upload URLs (step 1 of 2).
+
+        PUT each file's bytes to its upload_url, then call /v1/register_upload/ with the upload_ids to start
+        extraction.
+
+        Nothing here is billable — the charge happens when the file is registered and actually processed.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /register_upload/
+      title: Register Upload
+      read-only: false
+      description: |
+        Start extraction for files already uploaded to their presigned URLs (step 2 of 2).
+
+        Safe to retry: a handle that is already running or already finished comes back under skipped, never started or
+        charged twice.
+
+        Per handle: one file that cannot be started (not uploaded yet, too large) comes back under rejected and the
+        others are started anyway. The call only fails as a whole when every handle is refused, or when storage cannot
+        be reached (503 — nothing has been started, retry the same request).
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /datatable_match_agents/{agent_id}/upload_csv/
+      title: Upload Datatable Csv
+      read-only: false
+      description: |
+        Upload a CSV datatable for a given Datatable Match Agent.
+
+        The agent must be of type datatable_match and linked to exactly one template (class). The agent's active
+        status is preserved and previously extracted documents on the linked template are not flagged for rerun.
+      input-schema:
+        type: object
+        properties:
+          agent_id:
+            type: integer
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - agent_id
+    - id: GET /datatable_match_agents/{agent_id}/download_csv/
+      title: Download Datatable Csv
+      read-only: true
+      description: |
+        Download the reference CSV of a Datatable Match Agent.
+
+        Read counterpart of upload_csv, so a template's reference data can be backed up and restored. The file is
+        returned **exactly as uploaded** — same delimiter, same header, same columns — so download then re-upload is a
+        lossless round trip.
+
+        Returns 404 if no CSV has been uploaded yet, or if the upload is still being processed (the link to the stored
+        file is written by the worker, a few seconds after the upload returns).
+      input-schema:
+        type: object
+        properties:
+          agent_id:
+            type: integer
+        required:
+          - agent_id
+    - id: GET /fetch_tasks_results/
+      title: Fetch Tasks Result
+      read-only: true
+      description: Fetch Tasks Result
+      input-schema:
+        type: object
+        properties:
+          task_id:
+            type: string
+        required:
+          - task_id
+    - id: GET /fetch_all_folders/
+      title: Fetch All Folders
+      read-only: true
+      description: Fetch All Folders
+    - id: GET /fetch_folder/
+      title: Fetch Folder
+      read-only: true
+      description: Fetch Folder
+      input-schema:
+        type: object
+        properties:
+          folder_id:
+            type: integer
+        required:
+          - folder_id
+    - id: GET /fetch_template/
+      title: Fetch Template
+      read-only: true
+      description: Fetch Template
+      input-schema:
+        type: object
+        properties:
+          template_id:
+            type: integer
+        required:
+          - template_id
+    - id: GET /fetch_template_agents/
+      title: Fetch Template Agents
+      read-only: true
+      description: |
+        All agents attached to a template, in full.
+
+        The batch counterpart of agent_ids on fetch_template — one call instead of one per agent. Agent configuration
+        is what makes a template behave the way it does, so backing a template up means backing these up too.
+      input-schema:
+        type: object
+        properties:
+          template_id:
+            type: integer
+        required:
+          - template_id
+    - id: GET /fetch_template_fields/
+      title: Fetch Template Fields
+      read-only: true
+      description: |
+        All fields of a template, in full: the batch counterpart of field_ids on fetch_template, one call instead of
+        one fetch_field per field.
+      input-schema:
+        type: object
+        properties:
+          template_id:
+            type: integer
+        required:
+          - template_id
+    - id: GET /fetch_template_instructions/
+      title: Fetch Template Instructions
+      read-only: true
+      description: 'All instructions of a template, in full: the batch counterpart of instruction_ids on fetch_template.'
+      input-schema:
+        type: object
+        properties:
+          template_id:
+            type: integer
+        required:
+          - template_id
+    - id: GET /fetch_agent/
+      title: Fetch Agent
+      read-only: true
+      description: |
+        A single agent, in full.
+
+        Note for fraud agents: Koncile-internal configuration (the base-test rules and the prompts behind them) is not
+        exposed, so a fraud agent's settings here are a partial view and cannot be used to recreate it. Fraud agents
+        are configured in the app.
+      input-schema:
+        type: object
+        properties:
+          agent_id:
+            type: integer
+        required:
+          - agent_id
+    - id: GET /fetch_field/
+      title: Fetch Field
+      read-only: true
+      description: Fetch Field
+      input-schema:
+        type: object
+        properties:
+          field_id:
+            type: integer
+        required:
+          - field_id
+    - id: GET /fetch_instruction/
+      title: Fetch Instruction
+      read-only: true
+      description: Fetch Instruction
+      input-schema:
+        type: object
+        properties:
+          instruction_id:
+            type: integer
+        required:
+          - instruction_id
+    - id: GET /fetch_documents/
+      title: Fetch Documents
+      read-only: true
+      description: Fetch Documents
+      input-schema:
+        type: object
+        properties:
+          start_date:
+            type: string
+            description: Filter documents created on or after this day (inclusive)
+          end_date:
+            type: string
+            description: 'Filter documents created on or before this day (inclusive: the whole day)'
+          folder_id:
+            type: string
+            description: Filter documents whose template belongs to this folder (config)
+          template_id:
+            type: string
+            description: Filter documents extracted with this template (class)
+          updated_since:
+            type: string
+            description: |
+              Filter documents created or modified at or after this timestamp. Accepts an ISO 8601 date (YYYY-MM-DD) or full
+              datetime (YYYY-MM-DDTHH:MM:SS). Interpreted as UTC: a timezone-naive value is treated as UTC, and a timezone-
+              aware value (e.g. ...Z or +02:00) is honored. Use the timestamp of your last…
+    - id: GET /fetch_document_data/
+      title: Fetch Document Data
+      read-only: true
+      description: Fetch Document Data
+      input-schema:
+        type: object
+        properties:
+          document_id:
+            type: integer
+        required:
+          - document_id
+    - id: GET /fetch_file/
+      title: Fetch File
+      read-only: true
+      description: Fetch File
+      input-schema:
+        type: object
+        properties:
+          document_id:
+            type: string
+          task_id:
+            type: string
+    - id: GET /fetch_raw_text/
+      title: Fetch Raw Text
+      read-only: true
+      description: Fetch Raw Text
+      input-schema:
+        type: object
+        properties:
+          document_id:
+            type: string
+          task_id:
+            type: string
+    - id: POST /fetch_files_batch/
+      title: Fetch Files Batch
+      read-only: false
+      description: |
+        Fetch multiple files and return them as a ZIP archive.
+
+        Provide either document IDs, task IDs, or both to download files in a single ZIP archive. Files are fetched
+        concurrently and packaged efficiently.
+
+        Parameters:** - document_ids (optional): List of document IDs to include - task_ids (optional): List of task
+        IDs to resolve to documents
+
+        Behavior:** - At least one of document_ids or task_ids must be provided - If multiple documents reference the
+        same file, it's included only once - Fails on first error encountered (all-or-nothing operation)
+
+        Error Codes:** - 400 BATCH_INVALID_INPUT: No IDs provided - 404 TASK_NOT_FOUND: Task does not exist - 422
+        TASK_NOT_DONE: Task is not completed yet - 422 TASK_NO_DOCUMENT: Could not fetch file - 404
+        DOCUMENT_NOT_FOUND: Document does not exist - 404 DOCUMENT_NO_FILE: File not found - 403
+        BATCH_PERMISSION_DENIED: Insufficient permissions - 500 BATCH_FILE_FETCH_FAILED: File retrieval failed
+
+        Returns:** - 200: ZIP file (application/zip) containing all requested files
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /create_folder/
+      title: Create Folder
+      read-only: false
+      description: Create Folder
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /create_template/
+      title: Create Template
+      read-only: false
+      description: |
+        Create a template, or copy an existing one.
+
+        template_id — copy that template instead of creating an empty one. - with_agents — copy its agents too. A
+        copied agent keeps its source's status when the copy can run: an active agent arrives active if it passes the
+        same check as activating it by hand, and disabled otherwise. - with_agent_files — also copy the reference CSV
+        of any datatable-match or pricelist-compliance agent. Optional, off by default, and only meaningful together
+        with with_agents. Without it the copied agent starts with empty storage of its own — it never shares the
+        original's files — and so arrives disabled, having no table to match against.
+      input-schema:
+        type: object
+        properties:
+          template_id:
+            type: string
+          with_agents:
+            type: boolean
+          with_agent_files:
+            type: boolean
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /create_field/
+      title: Create Field
+      read-only: false
+      description: Create Field
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /create_instruction/
+      title: Create Instruction Public
+      read-only: false
+      description: Create Instruction Public
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /create_agent/
+      title: Create Agent
+      read-only: false
+      description: |
+        Create an agent on one or more templates.
+
+        Recreates an agent from a saved configuration, so a template backed up outside Koncile can be rebuilt without
+        duplicating an existing one.
+
+        Reference data is a second step.** A datatable_match agent needs its CSV before it can run, and cannot be
+        activated without one. The full flow is: create_agent (inactive) - upload_csv - activate_agent. Types with no
+        reference data (splitting, document_rename, signature, cross_split) can be created active in one call.
+
+        fraud agents cannot be created here.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /activate_agent/
+      title: Activate Agent
+      read-only: false
+      description: |
+        Activate an agent.
+
+        The step that follows create_agent + upload_csv for a datatable_match agent. Refuses with a reason if the
+        agent is not ready — most often because its reference data has not been uploaded, or is still being processed.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: PUT /update_agent/
+      title: Update Agent
+      read-only: false
+      description: |
+        Modify an agent: its name, its settings, or switch it off.
+
+        settings, when sent, replaces the agent's settings as a whole. Editing an active datatable_match, compliance
+        or signature agent switches it off, as in the app; call activate_agent to switch it back on.
+
+        fraud agents cannot be modified here.
+      input-schema:
+        type: object
+        properties:
+          agent_id:
+            type: integer
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - agent_id
+    - id: DELETE /delete_agent/
+      title: Delete Agent
+      read-only: false
+      description: |
+        Delete an agent.
+
+        Fields the agent created itself (document_rename, signature) are deleted with it; your own fields it read are
+        kept, and unlocked.
+
+        fraud agents cannot be deleted here.
+      input-schema:
+        type: object
+        properties:
+          agent_id:
+            type: integer
+        required:
+          - agent_id
+    - id: PUT /update_folder/
+      title: Update Folder
+      read-only: false
+      description: Update Folder
+      input-schema:
+        type: object
+        properties:
+          folder_id:
+            type: integer
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - folder_id
+    - id: PUT /update_template/
+      title: Update Template
+      read-only: false
+      description: Update Template
+      input-schema:
+        type: object
+        properties:
+          template_id:
+            type: integer
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - template_id
+    - id: PUT /update_field/
+      title: Update Field
+      read-only: false
+      description: Update Field
+      input-schema:
+        type: object
+        properties:
+          field_id:
+            type: integer
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - field_id
+    - id: PUT /update_instruction/
+      title: Update Instruction Public
+      read-only: false
+      description: Update Instruction Public
+      input-schema:
+        type: object
+        properties:
+          instruction_id:
+            type: integer
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - instruction_id
+    - id: DELETE /delete_folder/
+      title: Delete Folder
+      read-only: false
+      description: Delete Folder
+      input-schema:
+        type: object
+        properties:
+          folder_id:
+            type: integer
+          override:
+            type: boolean
+        required:
+          - folder_id
+    - id: DELETE /delete_template/
+      title: Delete Template
+      read-only: false
+      description: Delete Template
+      input-schema:
+        type: object
+        properties:
+          template_id:
+            type: integer
+          override:
+            type: boolean
+        required:
+          - template_id
+    - id: DELETE /delete_field/
+      title: Delete Field
+      read-only: false
+      description: Delete Field
+      input-schema:
+        type: object
+        properties:
+          field_id:
+            type: integer
+        required:
+          - field_id
+    - id: DELETE /delete_instruction/
+      title: Delete Instruction Public
+      read-only: false
+      description: Delete Instruction Public
+      input-schema:
+        type: object
+        properties:
+          instruction_id:
+            type: integer
+        required:
+          - instruction_id
+    - id: DELETE /delete_doc/
+      title: Delete Document
+      read-only: false
+      description: Delete Document
+      input-schema:
+        type: object
+        properties:
+          doc_id:
+            type: integer
+          delete_file:
+            type: boolean
+        required:
+          - doc_id
+    - id: POST /rerun_documents/
+      title: Rerun Documents
+      read-only: false
+      description: Rerun Documents
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+  x-operations-source: https://api.koncile.ai/documentation/openapi.json
