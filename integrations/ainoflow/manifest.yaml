@@ -1,0 +1,635 @@
+vendor:
+  name: ainoflow
+  description: 'Ainoflow. Category: dev-tools.'
+
+provider:
+  name: ainoflow
+  auth-type: api-key
+  description: |
+    The Ainoflow API, authenticated with an API key sent as a Bearer token.
+    Alpha: written from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.ainoflow.io
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API Key
+        description: API key for your Ainoflow account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: Authorization
+      value: Bearer ${ref.api-key}
+  docs: https://docs.ainoflow.io/docs/api
+  x-categories:
+    - dev-tools
+    - storage
+  x-maturity: alpha
+  scopes:
+    - id: storage.read
+      title: Read data store
+      description: Read-only operations on data store documents.
+      operations:
+        - GET /api/v1/storage/json
+        - GET /api/v1/storage/json/{category}
+        - GET /api/v1/storage/json/{category}/{key}
+        - GET /api/v1/storage/json/{category}/{key}/meta
+    - id: storage.write
+      title: Change data store
+      description: Create, change and delete operations on data store documents.
+      operations:
+        - POST /api/v1/storage/json/{category}
+        - POST /api/v1/storage/json/{category}/{key}
+        - PUT /api/v1/storage/json/{category}/{key}
+        - PATCH /api/v1/storage/json/{category}/{key}
+        - DELETE /api/v1/storage/json/{category}/{key}
+    - id: files.read
+      title: Read files
+      description: Read-only operations on stored files and their metadata.
+      operations:
+        - GET /api/v1/files
+        - GET /api/v1/files/{category}
+        - GET /api/v1/files/{category}/{key}
+        - GET /api/v1/files/{category}/{key}/meta
+    - id: files.write
+      title: Change files
+      description: Delete operations on stored files.
+      operations:
+        - DELETE /api/v1/files/{category}/{key}
+    - id: files-credentials.read
+      title: Read file access links
+      description: Reads that return signed or public file links, which grant access without an API key.
+      operations:
+        - GET /api/v1/files/{category}/{key}/url
+        - GET /api/v1/files/{category}/{key}/public-url
+    - id: memory.read
+      title: Read memory documents
+      description: Read-only operations on memory documents.
+      operations:
+        - GET /api/v1/memory/{category}
+        - GET /api/v1/memory/{category}/manifest
+        - GET /api/v1/memory/{category}/{key}
+        - GET /api/v1/memory/{category}/{key}/meta
+        - GET /api/v1/memory/{category}/{key}/links
+        - GET /api/v1/memory/{category}/{key}/backlinks
+        - GET /api/v1/memory/{category}/{key}/context
+        - GET /api/v1/memory/{category}/{key}/revisions
+        - GET /api/v1/memory/{category}/{key}/revisions/{version}
+        - POST /api/v1/memory/{category}/search
+    - id: memory.write
+      title: Change memory documents
+      description: Create, change and delete operations on memory documents.
+      operations:
+        - PUT /api/v1/memory/{category}/{key}
+        - POST /api/v1/memory/{category}/{key}/edit
+        - POST /api/v1/memory/{category}/{key}/move
+        - DELETE /api/v1/memory/{category}/{key}
+  operations:
+    - id: GET /api/v1/storage/json
+      title: List data store categories
+      read-only: true
+      description: List data store categories with item counts.
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+          offset:
+            type: integer
+          limit:
+            type: integer
+          aggregate:
+            type: boolean
+    - id: GET /api/v1/storage/json/{category}
+      title: List data store items
+      read-only: true
+      description: List documents in a data store category, with prefix, filter and sort options.
+      input-schema:
+        type: object
+        properties:
+          category:
+            type: string
+          page:
+            type: integer
+          offset:
+            type: integer
+          limit:
+            type: integer
+          aggregate:
+            type: boolean
+          prefix:
+            type: string
+          where:
+            type: string
+          sortBy:
+            type: string
+          sortOrder:
+            type: string
+        required:
+          - category
+    - id: GET /api/v1/storage/json/{category}/{key}
+      title: Get a data store document
+      read-only: true
+      description: Return the JSON stored under a category and key.
+      input-schema:
+        type: object
+        properties:
+          category:
+            type: string
+          key:
+            type: string
+          allowEmpty:
+            type: boolean
+        required:
+          - category
+          - key
+    - id: GET /api/v1/storage/json/{category}/{key}/meta
+      title: Get data store document metadata
+      read-only: true
+      description: Return metadata of a stored document without its content.
+      input-schema:
+        type: object
+        properties:
+          category:
+            type: string
+          key:
+            type: string
+          allowEmpty:
+            type: boolean
+        required:
+          - category
+          - key
+    - id: POST /api/v1/storage/json/{category}
+      title: Create a data store document
+      read-only: false
+      description: Store a JSON document under an automatically generated key.
+      input-schema:
+        type: object
+        properties:
+          category:
+            type: string
+          expiresAt:
+            type: string
+          expiresMs:
+            type: integer
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - category
+    - id: POST /api/v1/storage/json/{category}/{key}
+      title: Create a data store document with a key
+      read-only: false
+      description: Store a JSON document under a chosen key; fails when the key exists.
+      input-schema:
+        type: object
+        properties:
+          category:
+            type: string
+          key:
+            type: string
+          expiresAt:
+            type: string
+          expiresMs:
+            type: integer
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - category
+          - key
+    - id: PUT /api/v1/storage/json/{category}/{key}
+      title: Create or replace a data store document
+      read-only: false
+      description: Create a JSON document or fully replace the one at this key.
+      input-schema:
+        type: object
+        properties:
+          category:
+            type: string
+          key:
+            type: string
+          expiresAt:
+            type: string
+          expiresMs:
+            type: integer
+          expectedVersion:
+            type: integer
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - category
+          - key
+    - id: PATCH /api/v1/storage/json/{category}/{key}
+      title: Patch a data store document
+      read-only: false
+      description: Partially update a stored document using JSON Merge Patch.
+      input-schema:
+        type: object
+        properties:
+          category:
+            type: string
+          key:
+            type: string
+          expectedVersion:
+            type: integer
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - category
+          - key
+    - id: DELETE /api/v1/storage/json/{category}/{key}
+      title: Delete a data store document
+      read-only: false
+      description: Delete the document stored at this category and key.
+      input-schema:
+        type: object
+        properties:
+          category:
+            type: string
+          key:
+            type: string
+        required:
+          - category
+          - key
+    - id: GET /api/v1/files
+      title: List file categories
+      read-only: true
+      description: List file categories with their file counts.
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+          offset:
+            type: integer
+          limit:
+            type: integer
+          aggregate:
+            type: boolean
+    - id: GET /api/v1/files/{category}
+      title: List files
+      read-only: true
+      description: List files in a category, with prefix and sort options.
+      input-schema:
+        type: object
+        properties:
+          category:
+            type: string
+          page:
+            type: integer
+          offset:
+            type: integer
+          limit:
+            type: integer
+          aggregate:
+            type: boolean
+          prefix:
+            type: string
+          sortBy:
+            type: string
+          sortOrder:
+            type: string
+        required:
+          - category
+    - id: GET /api/v1/files/{category}/{key}
+      title: Download a file
+      read-only: true
+      description: Download the binary content of a stored file.
+      input-schema:
+        type: object
+        properties:
+          category:
+            type: string
+          key:
+            type: string
+          isInline:
+            type: boolean
+        required:
+          - category
+          - key
+    - id: GET /api/v1/files/{category}/{key}/meta
+      title: Get file metadata
+      read-only: true
+      description: Return metadata of a stored file without its content.
+      input-schema:
+        type: object
+        properties:
+          category:
+            type: string
+          key:
+            type: string
+          allowEmpty:
+            type: boolean
+        required:
+          - category
+          - key
+    - id: DELETE /api/v1/files/{category}/{key}
+      title: Delete a file
+      read-only: false
+      description: Permanently delete a stored file.
+      input-schema:
+        type: object
+        properties:
+          category:
+            type: string
+          key:
+            type: string
+        required:
+          - category
+          - key
+    - id: GET /api/v1/files/{category}/{key}/url
+      title: Get a signed download link
+      read-only: true
+      description: Return a pre-signed download link that works without an API key.
+      input-schema:
+        type: object
+        properties:
+          category:
+            type: string
+          key:
+            type: string
+          expirySeconds:
+            type: integer
+        required:
+          - category
+          - key
+    - id: GET /api/v1/files/{category}/{key}/public-url
+      title: Get a public file link
+      read-only: true
+      description: Return a stable public link to a file that works without an API key.
+      input-schema:
+        type: object
+        properties:
+          category:
+            type: string
+          key:
+            type: string
+          expirySeconds:
+            type: integer
+        required:
+          - category
+          - key
+    - id: GET /api/v1/memory/{category}
+      title: List memory documents
+      read-only: true
+      description: List document metadata in a memory category, without bodies.
+      input-schema:
+        type: object
+        properties:
+          category:
+            type: string
+          page:
+            type: integer
+          offset:
+            type: integer
+          limit:
+            type: integer
+          aggregate:
+            type: boolean
+          prefix:
+            type: string
+          updatedAfter:
+            type: string
+          sortBy:
+            type: string
+          sortOrder:
+            type: string
+        required:
+          - category
+    - id: GET /api/v1/memory/{category}/manifest
+      title: Get memory manifest
+      read-only: true
+      description: List key, etag, version, size and update time of every live document in a category.
+      input-schema:
+        type: object
+        properties:
+          category:
+            type: string
+        required:
+          - category
+    - id: GET /api/v1/memory/{category}/{key}
+      title: Read a memory document
+      read-only: true
+      description: Read the raw markdown body of a document.
+      input-schema:
+        type: object
+        properties:
+          category:
+            type: string
+          key:
+            type: string
+        required:
+          - category
+          - key
+    - id: GET /api/v1/memory/{category}/{key}/meta
+      title: Get memory document metadata
+      read-only: true
+      description: Read metadata, concurrency values and the heading outline of a document.
+      input-schema:
+        type: object
+        properties:
+          category:
+            type: string
+          key:
+            type: string
+        required:
+          - category
+          - key
+    - id: GET /api/v1/memory/{category}/{key}/links
+      title: List document links
+      read-only: true
+      description: List the wiki-links written in a document and their status.
+      input-schema:
+        type: object
+        properties:
+          category:
+            type: string
+          key:
+            type: string
+        required:
+          - category
+          - key
+    - id: GET /api/v1/memory/{category}/{key}/backlinks
+      title: List document backlinks
+      read-only: true
+      description: List links from other documents that point at this document.
+      input-schema:
+        type: object
+        properties:
+          category:
+            type: string
+          key:
+            type: string
+        required:
+          - category
+          - key
+    - id: GET /api/v1/memory/{category}/{key}/context
+      title: Get document link context
+      read-only: true
+      description: Walk the link neighborhood of a document and return metadata only.
+      input-schema:
+        type: object
+        properties:
+          category:
+            type: string
+          key:
+            type: string
+          depth:
+            type: integer
+          maxRelated:
+            type: integer
+        required:
+          - category
+          - key
+    - id: GET /api/v1/memory/{category}/{key}/revisions
+      title: List document revisions
+      read-only: true
+      description: List revisions of a document, newest first.
+      input-schema:
+        type: object
+        properties:
+          category:
+            type: string
+          key:
+            type: string
+          page:
+            type: integer
+          offset:
+            type: integer
+          limit:
+            type: integer
+          aggregate:
+            type: boolean
+        required:
+          - category
+          - key
+    - id: GET /api/v1/memory/{category}/{key}/revisions/{version}
+      title: Get a document revision
+      read-only: true
+      description: Read one revision of a document, including its markdown snapshot.
+      input-schema:
+        type: object
+        properties:
+          category:
+            type: string
+          key:
+            type: string
+          version:
+            type: integer
+        required:
+          - category
+          - key
+          - version
+    - id: POST /api/v1/memory/{category}/search
+      title: Search memory documents
+      read-only: true
+      description: Run weighted full-text search within a category.
+      input-schema:
+        type: object
+        properties:
+          category:
+            type: string
+          aggregate:
+            type: boolean
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - category
+    - id: PUT /api/v1/memory/{category}/{key}
+      title: Create or replace a memory document
+      read-only: false
+      description: Create a markdown document or replace its body.
+      input-schema:
+        type: object
+        properties:
+          category:
+            type: string
+          key:
+            type: string
+          expiresAt:
+            type: string
+          expiresMs:
+            type: integer
+          expectedVersion:
+            type: integer
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - category
+          - key
+    - id: POST /api/v1/memory/{category}/{key}/edit
+      title: Edit a memory document
+      read-only: false
+      description: 'Apply a partial edit: text replace, line insert or append.'
+      input-schema:
+        type: object
+        properties:
+          category:
+            type: string
+          key:
+            type: string
+          expectedVersion:
+            type: integer
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - category
+          - key
+    - id: POST /api/v1/memory/{category}/{key}/move
+      title: Move a memory document
+      read-only: false
+      description: Move or rename a document to another category and key.
+      input-schema:
+        type: object
+        properties:
+          category:
+            type: string
+          key:
+            type: string
+          expectedVersion:
+            type: integer
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - category
+          - key
+    - id: DELETE /api/v1/memory/{category}/{key}
+      title: Delete a memory document
+      read-only: false
+      description: Soft-delete a memory document.
+      input-schema:
+        type: object
+        properties:
+          category:
+            type: string
+          key:
+            type: string
+        required:
+          - category
+          - key
+  x-operations-source: https://docs.ainoflow.io/docs/api
