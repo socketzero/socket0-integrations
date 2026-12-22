@@ -1,0 +1,328 @@
+vendor:
+  name: email-validation-org
+  description: 'Email Validation Org. Category: marketing.'
+
+provider:
+  name: email-validation-org
+  auth-type: api-key
+  description: |
+    Email Validation Org API with an API key. Alpha: from public docs, not checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.email-validation.org
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API Key
+        description: API key for your Email Validation Org account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: Authorization
+      value: Bearer ${ref.api-key}
+  docs: https://email-validation.org/docs/
+  x-categories:
+    - marketing
+  x-maturity: alpha
+  scopes:
+    - id: account.read
+      title: Read account
+      description: Read-only operations on account.
+      operations:
+        - GET /v1/credits
+        - GET /v1/usage
+    - id: bulk-jobs.write
+      title: Change bulk jobs
+      description: Create, change and delete operations on bulk jobs.
+      operations:
+        - POST /v1/bulk
+        - DELETE /v1/bulk/{id}
+        - POST /v1/bulk/{id}/start
+    - id: bulk-jobs.read
+      title: Read bulk jobs
+      description: Read-only operations on bulk jobs.
+      operations:
+        - GET /v1/bulk/lookup
+        - GET /v1/bulk/{id}
+        - GET /v1/bulk/{id}/results
+    - id: service.read
+      title: Read service
+      description: Read-only operations on service.
+      operations:
+        - GET /v1/status
+        - GET /v1/latency
+    - id: validation.write
+      title: Change validation
+      description: Create, change and delete operations on validation.
+      operations:
+        - POST /v1/validate
+    - id: validation.read
+      title: Read validation
+      description: Read-only operations on validation.
+      operations:
+        - GET /v1/validate
+  operations:
+    - id: GET /v1/validate
+      title: Validate an email address (query string)
+      read-only: true
+      description: |
+        Checks one address and returns its status, reason and recommended action.
+
+        Costs 1 credit, except results with status unknown (free) and answers to malformed or sandbox addresses and to
+        addresses on reserved domains such as example.com (free): - Waits up to timeout seconds (default 10). Set your
+        HTTP client timeout a few seconds higher. - The result can come from a check of the same address made in the
+        last 12 months (processed_at is when this answer was produced). Results with status unknown are never reused
+        (for up to 10 minutes after a domain's mail servers failed to answer several times in a row, checks at that
+        domain answer unknown without asking them). Send fresh=true to check again instead of getting a stored result;
+        it does not lift that 10-minute hold. - Paid accounts may send up to 500 validation requests per second (short
+        bursts up to 500); accounts without a purchase up to 20 (bursts up to 40, at most 100 in flight at once). Test
+        and malformed addresses do not count toward the per-second limit (a separate, much higher safety limit per key
+        applies). Every IP address may send up to 500 API requests per second. Cloudflare Workers all share one
+        address, so a Worker's requests count toward that limit only when they carry no key or access token. - Test
+        for free with @sandbox.email-validation.org addresses:
+
+        This form puts the address in the URL. Prefer POST. The EU endpoint ( does not accept it: it answers 400
+        invalid_request ("On the EU endpoint, send the address in a POST body, never in the URL.").
+      input-schema:
+        type: object
+        properties:
+          email:
+            type: string
+            description: The address to check. Prefer POST so addresses stay out of URLs.
+          ip_address:
+            type: string
+            description: Optional IP address the person used when they gave you the address.
+          timeout:
+            type: integer
+            description: Seconds you are willing to wait (5–15).
+          fresh:
+            type: boolean
+            description: |
+              Set true to check the address again even when it was checked in the last 12 months. By default a definite
+              result from such a check can be returned instead; it costs 1 credit like a new check. The new result, if
+              definite, is stored only when the address has no stored result yet; it never replaces…
+        required:
+          - email
+    - id: POST /v1/validate
+      title: Validate an email address
+      read-only: false
+      description: |
+        Checks one address and returns its status, reason and recommended action.
+
+        Costs 1 credit, except results with status unknown (free) and answers to malformed or sandbox addresses and to
+        addresses on reserved domains such as example.com (free): - Waits up to timeout seconds (default 10). Set your
+        HTTP client timeout a few seconds higher. - The result can come from a check of the same address made in the
+        last 12 months (processed_at is when this answer was produced). Results with status unknown are never reused
+        (for up to 10 minutes after a domain's mail servers failed to answer several times in a row, checks at that
+        domain answer unknown without asking them). Send fresh=true to check again instead of getting a stored result;
+        it does not lift that 10-minute hold. - Paid accounts may send up to 500 validation requests per second (short
+        bursts up to 500); accounts without a purchase up to 20 (bursts up to 40, at most 100 in flight at once). Test
+        and malformed addresses do not count toward the per-second limit (a separate, much higher safety limit per key
+        applies). Every IP address may send up to 500 API requests per second. Cloudflare Workers all share one
+        address, so a Worker's requests count toward that limit only when they carry no key or access token. - Test
+        for free with @sandbox.email-validation.org addresses:
+
+        The body (JSON or form data) is at most 4 KB (413 above) and must arrive within 2 seconds (400 otherwise).
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v1/credits
+      title: Get your credit balance
+      read-only: true
+      description: |
+        Returns the spendable balance, any debt, credits still being applied, and the credit lots with their expiry
+        dates. Needs the account:read scope.
+    - id: GET /v1/usage
+      title: Get credit usage by day or by key
+      read-only: true
+      description: |
+        Credit usage for any window within the last 90 days. Daily credit totals come from the credit ledger and are
+        exact; the split by status (API, MCP, dashboard and bulk results) is compiled from request records and is
+        approximate (it can lag by up to an hour). totals are always the whole account; with group_by=key the items
+        cover only credits spent through an API key. Needs the account:read scope.
+      input-schema:
+        type: object
+        properties:
+          from:
+            type: string
+            description: |
+              First day (UTC, YYYY-MM-DD), no earlier than 89 days before today: usage covers the last 90 days. Defaults to
+              89 days before today, the earliest day allowed.
+          to:
+            type: string
+            description: |
+              Last day (UTC). Defaults to today. The whole window must lie within the last 90 days (today included); an
+              earlier day is a 400.
+          group_by:
+            type: string
+            description: Group the usage by day or by API key.
+    - id: POST /v1/bulk
+      title: Create a bulk job
+      read-only: false
+      description: |
+        Uploads a list and creates a job. Send either a CSV or plain-text file (one address per line) as the raw body
+        with Content-Type: text/csv or text/plain (up to 100 MB and 1,000,000 rows), or a JSON body "emails": ... with
+        up to 100,000 addresses. Content-Length is required. The job starts in analyzing: we read the file, remove
+        duplicates and answer malformed addresses for free. Then it either starts on its own (start=true, the default)
+        or waits in ready until you start it. Credits are held for every unique address that needs a check when the
+        job starts, and anything not used is returned when it ends. Files and results are deleted 30 days after upload
+        (results of a list that finishes in its last day are kept for 7 days after it finishes). Needs a key with the
+        bulk scope. Quotas: an account without a purchase may have at most 2 lists that are analyzing or ready (jobs
+        that start on their own count while they are analyzed); another upload is a 409 conflict until one starts or
+        is canceled. Stored lists may take up to 2 GB without a purchase and 20 GB with one; an upload over the quota
+        is a 413 payload_too_large. **Sending an upload again (Idempotency-Key):** send the header with a new key for
+        each new list. Within 24 hours, another upload with the same key from the same account creates no second list:
+        on the same API (US or EU) it is answered with the first one (202, the same job, Idempotent-Replayed: true),
+        even if that list was canceled or failed since, and nothing is stored or charged again. The body itself is not
+        compared: an upload with the same key, Content-Length, Content-Type and options gets the first list. The same
+        key with another size, type or option is a 409 conflict. While the first upload with the key is still
+        arriving, or was cut off less than 30 minutes ago, the answer is a 409 conflict with Retry-After: send the
+        same request again after that many seconds, or find the list with GET /v1/bulk/lookup. Without the header
+        every upload is a new list.
+      input-schema:
+        type: object
+        properties:
+          column:
+            type: string
+            description: |
+              The column that holds the addresses: a 1-based index (up to 512) or the header name. When omitted we detect
+              it.
+          has_header:
+            type: boolean
+            description: Whether the first row is a header. When omitted we detect it.
+          start:
+            type: boolean
+            description: |
+              Start checking as soon as the file has been analyzed. Set false to review the cost first and call the start
+              endpoint later.
+          webhook_endpoint_id:
+            type: string
+            description: |
+              Id of a webhook endpoint registered in the dashboard. We notify it when the job finishes, even if it did not
+              subscribe to bulk.completed / bulk.failed, and only it: the endpoints subscribed to those events get nothing
+              for this job, and a disabled endpoint gets nothing. A job created through the…
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v1/bulk/lookup
+      title: Find the job an Idempotency-Key created
+      read-only: true
+      description: |
+        Returns the job that POST /v1/bulk created with this Idempotency-Key in the last 24 hours, for a client whose
+        upload ended without an answer (a timeout or a dropped connection). The key goes in the header, never in the
+        URL. 404: the key created no list, so send the upload again with the same key. 409 with Retry-After: that
+        upload is still being stored; ask again after that many seconds. Needs a key with the bulk scope.
+    - id: GET /v1/bulk/{id}
+      title: Get a bulk job
+      read-only: true
+      description: Returns the job with its progress and counts. Poll every few seconds, or use a webhook.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The job id the create call returned.
+        required:
+          - id
+    - id: DELETE /v1/bulk/{id}
+      title: Cancel a bulk job
+      read-only: false
+      description: |
+        Cancels the job. Work in flight finishes (cancelling), then the job becomes cancelled, unused credits are
+        returned and its files are deleted. Canceling a finished job is a conflict.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The job id the create call returned.
+        required:
+          - id
+    - id: POST /v1/bulk/{id}/start
+      title: Start a bulk job
+      read-only: false
+      description: |
+        Starts a job that is ready. Credits for every unique address that needs a check are held now and count toward
+        the daily credit cap of the API key that starts it. Answers insufficient_credits when the balance is too low
+        and key_daily_cap (429) when the job would pass the key's daily cap (the job stays ready either way).
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The job id the create call returned.
+        required:
+          - id
+    - id: GET /v1/bulk/{id}/results
+      title: Download bulk results (CSV)
+      read-only: true
+      description: |
+        Streams the results of a completed job as CSV (UTF-8). Our columns are appended to yours in this order:
+        ev_status, ev_reason, ev_action, ev_free_email, ev_role_account, ev_disposable, ev_catch_all_domain,
+        ev_did_you_mean, ev_mx_found, ev_mx_record, ev_smtp_provider, ev_domain_age_days. Rows that repeat an address
+        get the same result. To resume a download with Range, request columns=original with filter=all (the default,
+        with or without escape_formulas) or with a single status of valid, invalid or unknown and
+        escape_formulas=false, and check for 206.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The job id the create call returned.
+          filter:
+            type: string
+            description: |
+              all, one status, or a comma-separated list of statuses (for example valid,catch_all). The old name risky is
+              still accepted and stands for catch_all,disposable, and so are deliverable (valid) and undeliverable
+              (invalid); any other value is refused.
+          columns:
+            type: string
+            description: original keeps every column of your file; email_only returns the address and our columns.
+          escape_formulas:
+            type: boolean
+            description: |
+              Prefix cells from your file that start with =, +, - or @ (also after a comma, semicolon, tab or line break
+              inside a cell, for spreadsheets set to another list separator) so spreadsheets do not run them as formulas.
+              Our own columns and the address column are always escaped.
+        required:
+          - id
+    - id: GET /v1/status
+      title: Get service status
+      read-only: true
+      description: |
+        Public status of each component. No key needed. Updated every minute; answers may be up to 30 seconds old.
+        When no status information is available the answer is 503 with Retry-After: 60.
+    - id: GET /v1/latency
+      title: Latency test (for our website)
+      read-only: true
+      description: |
+        Measures how fast our API answers from the result cache, for the latency page on our website: it looks one
+        fixed test address (on a reserved domain) up in the result cache, exactly as a check of a stored address does,
+        and returns its status with the time spent in our API.
+
+        No key, no credits, no parameters: any query string is refused (400). It never checks an address and never
+        returns anything about any other address. - It answers our website (email-validation.org) only: a browser
+        request from another website (by Origin or Sec-Fetch-Site) gets 403, and CORS allows our website only. -
+        Limited to 20 requests per 10 seconds per IP address (429 with Retry-After). - 503 with Retry-After: 60 while
+        the test answer is not in the cache. - The measurements of our once-a-minute monitor: GET
+  x-operations-source: https://api.email-validation.org/openapi.json

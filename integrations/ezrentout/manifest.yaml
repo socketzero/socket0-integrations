@@ -1,0 +1,560 @@
+vendor:
+  name: ezrentout
+  description: 'EZRentOut, rental and asset tracking software. Category: erp.'
+
+provider:
+  name: ezrentout
+  auth-type: api-key
+  description: |
+    The EZRentOut API, authenticated with the company access token sent in the token header. Each
+    account has its own host. Alpha: written from the vendor's public docs, not yet checked against the
+    live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - token
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: |
+          The address of your own EZRentOut account, for example `https://your-account.ezrentout.com`. Only
+          that domain is accepted.
+        pattern: ^https://[a-z0-9-]+\.ezrentout\.com$
+        x-scope: edge
+        x-sealed: false
+        x-source: user
+        x-order: 0
+      token:
+        type: string
+        title: Access token
+        description: Company access token from the settings page of your EZRentOut account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: token
+      value: ${ref.token}
+  docs: https://ezo.io/ezrentout/developers/
+  x-categories:
+    - erp
+  x-maturity: alpha
+  scopes:
+    - id: orders.read
+      title: Read orders
+      description: Read-only operations on orders.
+      operations:
+        - GET /baskets.api
+        - GET /baskets/{order_id}.api
+        - GET /baskets/{order_id}/history.api
+        - GET /payment_options.api
+        - GET /pricing_coupons.api
+        - GET /custom_taxes.api
+        - GET /group_taxes.api
+    - id: orders.write
+      title: Change orders
+      description: Create, change and delete operations on orders.
+      operations:
+        - POST /baskets.api
+        - PATCH /baskets/{order_id}/checkout.api
+        - PATCH /baskets/{order_id}/checkin.api
+        - PATCH /baskets/{order_id}/cancel_reservation.api
+    - id: customers.read
+      title: Read customers
+      description: Read-only operations on customers.
+      operations:
+        - GET /customers.api
+        - GET /customers/{customer_id}.api
+        - GET /businesses.api
+        - GET /businesses/{business_id}.api
+        - GET /contacts.api
+        - GET /contacts/{contact_id}.api
+        - GET /individuals.api
+        - GET /customers/{customer_id}/shipping_addresses.api
+    - id: customers.write
+      title: Change customers
+      description: Create, change and delete operations on customers.
+      operations:
+        - POST /customers.api
+        - PATCH /customers/{customer_id}.api
+    - id: assets.read
+      title: Read assets
+      description: Read-only operations on assets.
+      operations:
+        - GET /assets.api
+        - GET /assets/{asset_id}.api
+        - GET /assets/filter.api
+        - GET /assets/{asset_id}/history_paginate.api
+        - GET /assets/{asset_id}/booked_dates.api
+        - GET /inventory.api
+        - GET /inventory/{asset_id}.api
+        - GET /stock_assets.api
+        - GET /stock_assets/{asset_id}.api
+        - GET /search.api
+    - id: assets.write
+      title: Change assets
+      description: Create, change and delete operations on assets.
+      operations:
+        - POST /assets.api
+        - PUT /assets/{asset_id}.api
+    - id: users.read
+      title: Read users
+      description: Read-only operations on users.
+      operations:
+        - GET /members.api
+        - GET /members/{user_id}.api
+  operations:
+    - id: GET /baskets.api
+      title: List orders
+      read-only: true
+      description: Lists rental orders, optionally narrowed by a filter, one page at a time.
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+            description: Page number of results.
+          filters[all]:
+            type: string
+            description: Filter name to apply, such as all.
+    - id: GET /baskets/{order_id}.api
+      title: Get an order
+      read-only: true
+      description: Returns the details of one order.
+      input-schema:
+        type: object
+        properties:
+          order_id:
+            type: string
+            description: Order number.
+        required:
+          - order_id
+    - id: GET /baskets/{order_id}/history.api
+      title: Get order history
+      read-only: true
+      description: Returns the history of changes on one order.
+      input-schema:
+        type: object
+        properties:
+          order_id:
+            type: string
+            description: Order number.
+        required:
+          - order_id
+    - id: GET /payment_options.api
+      title: List payment options
+      read-only: true
+      description: Lists the payment methods set up in the account.
+    - id: GET /pricing_coupons.api
+      title: List coupons
+      read-only: true
+      description: Lists the pricing coupons that can be applied to orders.
+    - id: GET /custom_taxes.api
+      title: List custom taxes
+      read-only: true
+      description: Lists the custom taxes and their identifiers.
+    - id: GET /group_taxes.api
+      title: List group taxes
+      read-only: true
+      description: Lists the group taxes and their identifiers.
+    - id: POST /baskets.api
+      title: Create an order
+      read-only: false
+      description: Creates a draft order for a customer.
+      input-schema:
+        type: object
+        properties:
+          basket[customer_id]:
+            type: string
+            description: Identifier of the customer.
+          basket[description]:
+            type: string
+            description: Description of the order.
+          expected_checkout_date:
+            type: string
+            description: Expected rent-out date.
+          due_date:
+            type: string
+            description: Due date for return.
+          asset_ids:
+            type: string
+            description: Comma separated asset identifiers to add.
+    - id: PATCH /baskets/{order_id}/checkout.api
+      title: Rent out an order
+      read-only: false
+      description: Marks an order as rented out.
+      input-schema:
+        type: object
+        properties:
+          order_id:
+            type: string
+            description: Order number.
+          rentout_date:
+            type: string
+            description: Rent-out date.
+          return_date:
+            type: string
+            description: Expected return date.
+        required:
+          - order_id
+    - id: PATCH /baskets/{order_id}/checkin.api
+      title: Return an order
+      read-only: false
+      description: Marks an order as returned.
+      input-schema:
+        type: object
+        properties:
+          order_id:
+            type: string
+            description: Order number.
+          return_date:
+            type: string
+            description: Return date.
+          return_time:
+            type: string
+            description: Return time.
+        required:
+          - order_id
+    - id: PATCH /baskets/{order_id}/cancel_reservation.api
+      title: Cancel a booking
+      read-only: false
+      description: Cancels the booking of an order.
+      input-schema:
+        type: object
+        properties:
+          order_id:
+            type: string
+            description: Order number.
+        required:
+          - order_id
+    - id: GET /customers.api
+      title: List customers
+      read-only: true
+      description: Lists customers, with optional filter and paging.
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+            description: Page number of results.
+          filter:
+            type: string
+            description: Field to filter by.
+          filter_val:
+            type: string
+            description: Value to match.
+    - id: GET /customers/{customer_id}.api
+      title: Get a customer
+      read-only: true
+      description: Returns the details of one customer.
+      input-schema:
+        type: object
+        properties:
+          customer_id:
+            type: string
+            description: Customer identifier.
+        required:
+          - customer_id
+    - id: POST /customers.api
+      title: Create a customer
+      read-only: false
+      description: Creates a customer. First and last name are required.
+      input-schema:
+        type: object
+        properties:
+          customer[first_name]:
+            type: string
+            description: First name.
+          customer[last_name]:
+            type: string
+            description: Last name.
+          customer[email]:
+            type: string
+            description: Email of the customer.
+        required:
+          - customer[first_name]
+          - customer[last_name]
+    - id: PATCH /customers/{customer_id}.api
+      title: Update a customer
+      read-only: false
+      description: Changes the details of a customer.
+      input-schema:
+        type: object
+        properties:
+          customer_id:
+            type: string
+            description: Customer identifier.
+        required:
+          - customer_id
+    - id: GET /businesses.api
+      title: List businesses
+      read-only: true
+      description: Lists business customers, with optional filter and paging.
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+            description: Page number of results.
+          filter:
+            type: string
+            description: Field to filter by.
+          filter_val:
+            type: string
+            description: Value to match.
+    - id: GET /businesses/{business_id}.api
+      title: Get a business
+      read-only: true
+      description: Returns the details of one business.
+      input-schema:
+        type: object
+        properties:
+          business_id:
+            type: string
+            description: Business identifier.
+        required:
+          - business_id
+    - id: GET /contacts.api
+      title: List business contacts
+      read-only: true
+      description: Lists business contacts, with optional filter and paging.
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+            description: Page number of results.
+          filter:
+            type: string
+            description: Field to filter by.
+          filter_val:
+            type: string
+            description: Value to match.
+    - id: GET /contacts/{contact_id}.api
+      title: Get a business contact
+      read-only: true
+      description: Returns the details of one business contact.
+      input-schema:
+        type: object
+        properties:
+          contact_id:
+            type: string
+            description: Contact identifier.
+        required:
+          - contact_id
+    - id: GET /individuals.api
+      title: List persons
+      read-only: true
+      description: Lists persons, with optional filter and paging.
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+            description: Page number of results.
+          filter:
+            type: string
+            description: Field to filter by.
+          filter_val:
+            type: string
+            description: Value to match.
+    - id: GET /customers/{customer_id}/shipping_addresses.api
+      title: List customer addresses
+      read-only: true
+      description: Lists the addresses of a customer.
+      input-schema:
+        type: object
+        properties:
+          customer_id:
+            type: string
+            description: Customer identifier.
+          page:
+            type: integer
+            description: Page number of results.
+        required:
+          - customer_id
+    - id: GET /assets.api
+      title: List fixed assets
+      read-only: true
+      description: Lists fixed assets, one page at a time.
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+            description: Page number of results.
+          include_custom_fields:
+            type: boolean
+            description: Include custom field values.
+    - id: GET /assets/{asset_id}.api
+      title: Get a fixed asset
+      read-only: true
+      description: Returns the details of one fixed asset.
+      input-schema:
+        type: object
+        properties:
+          asset_id:
+            type: string
+            description: Asset identifier.
+        required:
+          - asset_id
+    - id: GET /assets/filter.api
+      title: Filter fixed assets
+      read-only: true
+      description: Lists fixed assets matching a status or other filter.
+      input-schema:
+        type: object
+        properties:
+          status:
+            type: string
+            description: Status to filter by, such as available or checked_out.
+          filter_param_val:
+            type: string
+            description: Value for the filter.
+          page:
+            type: integer
+            description: Page number of results.
+    - id: GET /assets/{asset_id}/history_paginate.api
+      title: Get asset history
+      read-only: true
+      description: Returns the history of one fixed asset, one page at a time.
+      input-schema:
+        type: object
+        properties:
+          asset_id:
+            type: string
+            description: Asset identifier.
+          page:
+            type: integer
+            description: Page number of results.
+        required:
+          - asset_id
+    - id: GET /assets/{asset_id}/booked_dates.api
+      title: Get booked dates
+      read-only: true
+      description: Returns the dates on which an asset is booked.
+      input-schema:
+        type: object
+        properties:
+          asset_id:
+            type: string
+            description: Asset identifier.
+        required:
+          - asset_id
+    - id: POST /assets.api
+      title: Create a fixed asset
+      read-only: false
+      description: Creates a fixed asset. Name, group, purchase date and a rental price are needed.
+      input-schema:
+        type: object
+        properties:
+          asset[name]:
+            type: string
+            description: Name of the asset.
+          asset[group_id]:
+            type: string
+            description: Identifier of the group.
+          asset[purchase_date]:
+            type: string
+            description: Purchase date.
+    - id: PUT /assets/{asset_id}.api
+      title: Update a fixed asset
+      read-only: false
+      description: Changes the details of a fixed asset.
+      input-schema:
+        type: object
+        properties:
+          asset_id:
+            type: string
+            description: Asset identifier.
+        required:
+          - asset_id
+    - id: GET /inventory.api
+      title: List inventory items
+      read-only: true
+      description: Lists inventory items, one page at a time.
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+            description: Page number of results.
+    - id: GET /inventory/{asset_id}.api
+      title: Get an inventory item
+      read-only: true
+      description: Returns the details of one inventory item.
+      input-schema:
+        type: object
+        properties:
+          asset_id:
+            type: string
+            description: Inventory item identifier.
+        required:
+          - asset_id
+    - id: GET /stock_assets.api
+      title: List asset stock
+      read-only: true
+      description: Lists asset stock items, one page at a time.
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+            description: Page number of results.
+    - id: GET /stock_assets/{asset_id}.api
+      title: Get an asset stock item
+      read-only: true
+      description: Returns the details of one asset stock item.
+      input-schema:
+        type: object
+        properties:
+          asset_id:
+            type: string
+            description: Asset stock identifier.
+        required:
+          - asset_id
+    - id: GET /search.api
+      title: Search assets
+      read-only: true
+      description: Searches assets of one type.
+      input-schema:
+        type: object
+        properties:
+          search:
+            type: string
+            description: Text to search for.
+          facet:
+            type: string
+            description: 'Asset type: FixedAsset, VolatileAsset or StockAsset.'
+        required:
+          - search
+    - id: GET /members.api
+      title: List users
+      read-only: true
+      description: Lists users of the account, 25 per page.
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+            description: Page number of results.
+    - id: GET /members/{user_id}.api
+      title: Get a user
+      read-only: true
+      description: Returns the details of one user.
+      input-schema:
+        type: object
+        properties:
+          user_id:
+            type: string
+            description: User identifier.
+        required:
+          - user_id
+  x-operations-source: https://ezo.io/ezrentout/developers/
