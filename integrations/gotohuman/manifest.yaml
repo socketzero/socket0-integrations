@@ -1,0 +1,166 @@
+vendor:
+  name: gotohuman
+  description: 'gotoHuman. Human approval step for AI agents. Category: productivity.'
+
+provider:
+  name: gotohuman
+  auth-type: api-key
+  description: |
+    The gotoHuman API, authenticated with an API key. Alpha: written from the vendor's public docs, not yet checked
+    against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.gotohuman.com
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API Key
+        description: API key for your gotoHuman account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: x-api-key
+      value: ${ref.api-key}
+  docs: https://docs.gotohuman.com
+  x-categories:
+    - productivity
+  x-maturity: alpha
+  scopes:
+    - id: reviews.read
+      title: Read reviews
+      description: Read-only operations on reviews, responses and webhook deliveries.
+      operations:
+        - GET /reviews/{reviewId}
+        - GET /responses
+    - id: reviews.write
+      title: Change reviews
+      description: Create and delete review requests.
+      operations:
+        - POST /reviews
+        - DELETE /reviews/{reviewId}
+    - id: webhooks-credentials.read
+      title: Read webhook deliveries
+      description: Read webhook deliveries, which can carry signed review data.
+      operations:
+        - GET /webhooks/deliveries/{deliveryId}
+  operations:
+    - id: GET /reviews/{reviewId}
+      title: Get a review
+      read-only: true
+      description: Returns one review request, whether it is still pending or already completed.
+      input-schema:
+        type: object
+        properties:
+          reviewId:
+            type: string
+        required:
+          - reviewId
+    - id: GET /responses
+      title: Query review responses
+      read-only: true
+      description: Returns past human responses for one review type, for use as feedback or agent memory.
+      input-schema:
+        type: object
+        properties:
+          formId:
+            type: string
+            description: ID of the review type.
+          fieldIds:
+            type: string
+            description: Comma-separated IDs of the fields to return.
+          filterResponse:
+            type: string
+            description: Keep only approved or rejected reviews.
+            enum:
+              - approved
+              - rejected
+          filterResponseValues:
+            type: string
+            description: URL-encoded JSON array of field value filters.
+          groupByField:
+            type: boolean
+          approvedValuesOnly:
+            type: boolean
+          rejectedValuesOnly:
+            type: boolean
+          limit:
+            type: integer
+            description: Maximum number of results, up to 500.
+        required:
+          - formId
+          - fieldIds
+    - id: GET /webhooks/deliveries/{deliveryId}
+      title: Get a webhook delivery
+      read-only: true
+      description: Returns one webhook delivery that gotoHuman made, by its ID.
+      input-schema:
+        type: object
+        properties:
+          deliveryId:
+            type: string
+        required:
+          - deliveryId
+    - id: POST /reviews
+      title: Create a review request
+      read-only: false
+      description: Sends a new item to a human for review, using one of the review types set up in gotoHuman.
+      input-schema:
+        type: object
+        properties:
+          agentId:
+            type: string
+          formId:
+            type: string
+            description: ID of the review type.
+          data:
+            type: object
+            description: Values for the fields of the review type.
+          config:
+            type: object
+          title:
+            type: string
+          sessionId:
+            type: string
+          meta:
+            type: object
+          assignTo:
+            type: array
+            items:
+              type: string
+          webhookUrl:
+            type: string
+          autoApprove:
+            type: boolean
+        required:
+          - agentId
+          - formId
+          - data
+    - id: DELETE /reviews/{reviewId}
+      title: Delete a review
+      read-only: false
+      description: Deletes one review request.
+      input-schema:
+        type: object
+        properties:
+          reviewId:
+            type: string
+        required:
+          - reviewId
+  x-operations-source: https://docs.gotohuman.com/llms-full.txt

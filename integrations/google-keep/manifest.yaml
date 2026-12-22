@@ -1,0 +1,163 @@
+vendor:
+  name: google
+  description: 'Google. Category: productivity, knowledge-base.'
+
+provider:
+  name: google-keep
+  auth-type: oauth2
+  description: |
+    The Google Keep API, authenticated with an OAuth 2.0 access token from the authorization-code flow.
+    Alpha: written from the vendor public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://keep.googleapis.com
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      access-token:
+        type: string
+        title: Access token
+        description: Written by the authorization flow, never typed. The relay presents it on every call.
+        x-sealed: true
+        x-scope: edge
+        x-source: oauth
+      refresh-token:
+        type: string
+        title: Refresh token
+        description: 'Broker scope: never compiled into a bundle. Used only to renew the access token.'
+        x-sealed: true
+        x-scope: broker
+        x-source: oauth
+      expires-at:
+        type: integer
+        title: Access token expiry
+        description: 'UNIX seconds. Not secret: the relay reads it to decide when to renew.'
+        x-sealed: false
+        x-scope: edge
+        x-source: oauth
+  filters:
+    - type: set
+      in: header
+      name: authorization
+      value: Bearer ${ref.access-token}
+  authorization-url: https://accounts.google.com/o/oauth2/v2/auth
+  token-url: https://oauth2.googleapis.com/token
+  token-auth-method: client_secret_post
+  default-scopes:
+    - https://www.googleapis.com/auth/keep
+  authorize-params:
+    access_type: offline
+    prompt: consent
+  docs: https://developers.google.com/workspace/keep/api/reference/rest
+  x-categories:
+    - productivity
+    - knowledge-base
+  x-maturity: alpha
+  scopes:
+    - id: notes.read
+      title: Read notes
+      description: Read-only operations on notes.
+      operations:
+        - GET /v1/notes
+        - GET /v1/notes/{note}
+    - id: notes.write
+      title: Change notes
+      description: Create, change and delete operations on notes.
+      operations:
+        - POST /v1/notes
+        - DELETE /v1/notes/{note}
+    - id: access-control.write
+      title: Change access control
+      description: Create, change and delete operations on access control.
+      operations:
+        - POST /v1/notes/{note}/permissions:batchCreate
+        - POST /v1/notes/{note}/permissions:batchDelete
+    - id: attachments.read
+      title: Read attachments
+      description: Read-only operations on attachments.
+      operations:
+        - GET /v1/notes/{note}/attachments/{attachment}
+  operations:
+    - id: GET /v1/notes
+      title: List notes
+      read-only: true
+      description: Lists notes visible to the signed-in user, with optional filtering and paging.
+    - id: GET /v1/notes/{note}
+      title: Get a note
+      read-only: true
+      description: Returns one note by its identifier.
+      input-schema:
+        type: object
+        properties:
+          note:
+            type: string
+            description: The note identifier from the resource name.
+        required:
+          - note
+    - id: POST /v1/notes
+      title: Create a note
+      read-only: false
+      description: Creates a new note, either a text note or a checklist.
+    - id: DELETE /v1/notes/{note}
+      title: Delete a note
+      read-only: false
+      description: Deletes a note. Only the owner can do this.
+      input-schema:
+        type: object
+        properties:
+          note:
+            type: string
+            description: The note identifier from the resource name.
+        required:
+          - note
+    - id: POST /v1/notes/{note}/permissions:batchCreate
+      title: Share a note
+      read-only: false
+      description: Adds several collaborators to a note in one call.
+      input-schema:
+        type: object
+        properties:
+          note:
+            type: string
+            description: The note identifier from the resource name.
+        required:
+          - note
+    - id: POST /v1/notes/{note}/permissions:batchDelete
+      title: Unshare a note
+      read-only: false
+      description: Removes several collaborators from a note in one call.
+      input-schema:
+        type: object
+        properties:
+          note:
+            type: string
+            description: The note identifier from the resource name.
+        required:
+          - note
+    - id: GET /v1/notes/{note}/attachments/{attachment}
+      title: Download an attachment
+      read-only: true
+      description: Downloads the media of one note attachment.
+      input-schema:
+        type: object
+        properties:
+          note:
+            type: string
+            description: The note identifier from the resource name.
+          attachment:
+            type: string
+            description: The attachment identifier from the resource name.
+        required:
+          - note
+          - attachment
+  x-operations-source: https://developers.google.com/workspace/keep/api/reference/rest

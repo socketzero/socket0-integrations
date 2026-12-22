@@ -1,0 +1,172 @@
+vendor:
+  name: hexowatch
+  description: Hexowatch, a website change monitoring service.
+
+provider:
+  name: hexowatch
+  auth-type: api-key
+  description: |
+    The Hexowatch API, authenticated with an API key sent as a query parameter. Alpha: written from the vendor's
+    public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.hexowatch.com/v2/app/services
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API Key
+        description: API key from the webhook section of your Hexowatch settings. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: query
+      name: key
+      value: ${ref.api-key}
+  docs: https://hexowatch.com/api-documentation/
+  x-categories:
+    - analytics
+    - marketing
+  x-maturity: alpha
+  scopes:
+    - id: monitors.read
+      title: Read monitors
+      description: Read-only operations on monitors, notification integrations and scan results.
+      operations:
+        - GET /v1/monitored_urls
+        - GET /v1/monitoring_logs/{monitoring_id}
+        - GET /v1/scan_result/{scan_result_id}
+    - id: monitors.write
+      title: Change monitors
+      description: Create monitors and pause, resume or run checks on them.
+      operations:
+        - POST /v2/monitor
+        - PATCH /v1/action
+    - id: integrations-credentials.read
+      title: Read notification integrations
+      description: Read the notification integrations, which can hold webhook addresses and tokens.
+      operations:
+        - GET /v1/integrations
+  operations:
+    - id: GET /v1/integrations
+      title: List notification integrations
+      read-only: true
+      description: |
+        List the notification integrations of the account (Slack, Telegram, Discord, email). Their ids are used when
+        creating a monitor.
+    - id: GET /v1/monitored_urls
+      title: List monitored URLs
+      read-only: true
+      description: List the URLs the account monitors, with their id, address, name and whether they are active.
+    - id: GET /v1/monitoring_logs/{monitoring_id}
+      title: Get monitoring logs
+      read-only: true
+      description: Get the scan history of one monitor, with the scan result id, date and whether a change was found.
+      input-schema:
+        type: object
+        properties:
+          monitoring_id:
+            type: string
+          limit:
+            type: integer
+            description: Number of entries per page.
+          page:
+            type: integer
+            description: Page number.
+          only_detected_changes:
+            type: boolean
+            description: Return only scans that found a change.
+        required:
+          - monitoring_id
+    - id: GET /v1/scan_result/{scan_result_id}
+      title: Get a scan result
+      read-only: true
+      description: Get the new and old data of one scan, so the two can be compared. The shape depends on the tool.
+      input-schema:
+        type: object
+        properties:
+          scan_result_id:
+            type: string
+          tool:
+            type: string
+            description: The tool that made the scan, for example `visualMonitoringTool` or `keywordTool`.
+        required:
+          - scan_result_id
+          - tool
+    - id: POST /v2/monitor
+      title: Create monitors
+      read-only: false
+      description: |
+        Create one monitor per URL for a chosen tool (for example technology stack, keyword, visual, availability,
+        source code, content, domain whois or backlink monitoring).
+      input-schema:
+        type: object
+        properties:
+          tool:
+            type: string
+            description: Tool name, for example `keywordTool`.
+          address_list:
+            type: array
+            items:
+              type: string
+            description: URLs to monitor.
+          notification_integrations:
+            type: array
+            items:
+              type: string
+            description: Ids of notification integrations.
+          change_notification_level:
+            type: string
+          monitoring_interval:
+            type: string
+            description: Check interval, for example `1_DAY`.
+          pause_after_first_change_event:
+            type: boolean
+          tags:
+            type: array
+            items:
+              type: string
+          webhook:
+            type: string
+            description: Webhook URL. If it fails, the monitor is not created.
+          tool_settings:
+            type: object
+            description: Settings specific to the tool.
+        required:
+          - tool
+          - address_list
+    - id: PATCH /v1/action
+      title: Pause, resume or check monitors
+      read-only: false
+      description: Pause or resume monitors, or run a check right now. Leave the ids out to apply the action to all monitors.
+      input-schema:
+        type: object
+        properties:
+          action:
+            type: string
+            enum:
+              - pause
+              - resume
+              - check_now
+          monitoring_ids:
+            type: array
+            items:
+              type: string
+        required:
+          - action
+  x-operations-source: https://hexowatch.com/api-documentation/
