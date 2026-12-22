@@ -1,0 +1,144 @@
+vendor:
+  name: avatartalk-ai
+  description: 'AvatarTalk AI. Category: video.'
+
+provider:
+  name: avatartalk-ai
+  auth-type: api-key
+  description: |
+    The AvatarTalk REST API for talking-avatar videos and live avatar sessions, authenticated with an API key sent
+    as a Bearer token. Alpha: written from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.avatartalk.ai
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API Key
+        description: API key for your AvatarTalk account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: Authorization
+      value: Bearer ${ref.api-key}
+  docs: https://github.com/avatartalk-ai/avatartalk-examples/blob/main/API.md
+  x-categories:
+    - video
+  x-maturity: alpha
+  scopes:
+    - id: inference.write
+      title: Generate avatar videos
+      description: Operations that render avatar videos and use credits.
+      operations:
+        - POST /inference
+        - GET /inference/{id}/video.html
+    - id: livekit.write
+      title: Manage live avatar sessions
+      description: Start and stop avatar sessions inside a LiveKit room.
+      operations:
+        - POST /livekit/create-session
+        - DELETE /livekit/delete-session/{task_id}
+  operations:
+    - id: POST /inference
+      title: Generate an avatar video
+      read-only: false
+      description: |
+        Render a video of an avatar speaking the given text. Set delayed to defer rendering until a video URL is
+        opened. Uses credits.
+      input-schema:
+        type: object
+        properties:
+          text:
+            type: string
+            description: Text the avatar speaks.
+          avatar:
+            type: string
+            description: Avatar name, for example `european_woman`.
+          emotion:
+            type: string
+            description: One of happy, neutral or serious.
+          language:
+            type: string
+            description: Language code, default en.
+          delayed:
+            type: boolean
+            description: Render only when a video URL is first opened.
+        required:
+          - text
+          - avatar
+          - emotion
+    - id: GET /inference/{id}/video.html
+      title: Open a generated video in a viewer page
+      read-only: false
+      description: |
+        Return a viewer page for a video. For a delayed request, opening it starts the render and uses credits.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Inference id returned when the video was requested.
+        required:
+          - id
+    - id: POST /livekit/create-session
+      title: Create a LiveKit avatar session
+      read-only: false
+      description: Start an avatar agent in an existing LiveKit room. Returns a task id for later deletion.
+      input-schema:
+        type: object
+        properties:
+          room_name:
+            type: string
+            description: LiveKit room name.
+          room_token:
+            type: string
+            description: LiveKit participant token for the avatar.
+          listener_token:
+            type: string
+            description: LiveKit listener token used for monitoring.
+          livekit_url:
+            type: string
+            description: WebSocket address of the LiveKit server.
+          avatar:
+            type: string
+            description: Avatar name.
+          emotion:
+            type: string
+            description: One of happy, neutral, serious or expressive.
+        required:
+          - room_name
+          - room_token
+          - listener_token
+          - livekit_url
+          - avatar
+          - emotion
+    - id: DELETE /livekit/delete-session/{task_id}
+      title: Delete a LiveKit avatar session
+      read-only: false
+      description: End an active avatar session by its task id.
+      input-schema:
+        type: object
+        properties:
+          task_id:
+            type: string
+            description: Task id returned when the session was created.
+        required:
+          - task_id
+  x-operations-source: https://github.com/avatartalk-ai/avatartalk-examples/blob/main/API.md
