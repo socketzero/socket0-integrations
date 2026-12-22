@@ -1,0 +1,839 @@
+vendor:
+  name: shipmonk
+  description: 'ShipMonk. E-commerce order fulfillment and warehousing. Category: e-commerce.'
+
+provider:
+  name: shipmonk
+  auth-type: api-key
+  description: |
+    The ShipMonk integrations API, authenticated with an API key created for an authorized store. Alpha: written
+    from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.shipmonk.com
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API key
+        description: Integration API key of your ShipMonk store. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: Api-Key
+      value: ${ref.api-key}
+  docs: https://apidocs.shipmonk.com
+  x-categories:
+    - e-commerce
+  x-maturity: alpha
+  scopes:
+    - id: claims.write
+      title: Change claims
+      description: Create, change and delete operations on claims.
+      operations:
+        - POST /v1/integrations/claims/fulfillment
+        - POST /v1/integrations/claims/shipping
+    - id: inventory-holds.write
+      title: Change inventory holds
+      description: Create, change and delete operations on inventory holds.
+      operations:
+        - POST /v1/integrations/inventory-hold
+        - POST /v1/integrations/inventory-hold/release
+        - POST /v1/integrations/inventory-hold/update
+    - id: orders.write
+      title: Change orders
+      description: Create, change and delete operations on orders.
+      operations:
+        - POST /v1/integrations/order
+        - POST /v1/integrations/sandbox/complete-order
+        - POST /v1/integrations/submit-order
+    - id: products.write
+      title: Change products
+      description: Create, change and delete operations on products.
+      operations:
+        - POST /v1/integrations/product
+        - POST /v1/integrations/products/search
+    - id: products.read
+      title: Read products
+      description: Read-only operations on products.
+      operations:
+        - GET /v1/products
+    - id: receivings.write
+      title: Change receivings
+      description: Create, change and delete operations on receivings.
+      operations:
+        - POST /v1/integrations/receiving
+        - POST /v1/integrations/sandbox/complete-receiving
+    - id: returns.write
+      title: Change returns
+      description: Create, change and delete operations on returns.
+      operations:
+        - POST /v1/integrations/returns
+        - POST /v1/integrations/sandbox/complete-return
+    - id: embroidery-credentials.read
+      title: Read embroidery credentials
+      description: Read keys, tokens or secrets of embroidery. Grant with care.
+      operations:
+        - GET /v1/integrations/embroidery-hits-list
+    - id: inventory-holds-credentials.read
+      title: Read inventory holds credentials
+      description: Read keys, tokens or secrets of inventory holds. Grant with care.
+      operations:
+        - GET /v1/integrations/inventory-holds-list
+    - id: orders-credentials.read
+      title: Read orders credentials
+      description: Read keys, tokens or secrets of orders. Grant with care.
+      operations:
+        - GET /v1/integrations/orders
+        - GET /v1/integrations/orders-list
+    - id: products-credentials.read
+      title: Read products credentials
+      description: Read keys, tokens or secrets of products. Grant with care.
+      operations:
+        - GET /v1/integrations/products/search/paginate
+    - id: receivings-credentials.read
+      title: Read receivings credentials
+      description: Read keys, tokens or secrets of receivings. Grant with care.
+      operations:
+        - GET /v1/integrations/receiving
+        - GET /v1/integrations/receipts-list
+        - GET /v1/integrations/receivings-list
+    - id: returns-credentials.read
+      title: Read returns credentials
+      description: Read keys, tokens or secrets of returns. Grant with care.
+      operations:
+        - GET /v1/integrations/returns-list
+    - id: warehouses-credentials.read
+      title: Read warehouses credentials
+      description: Read keys, tokens or secrets of warehouses. Grant with care.
+      operations:
+        - GET /v1/integrations/warehouses
+  operations:
+    - id: GET /v1/integrations/receiving
+      title: Get Receiving
+      read-only: true
+      description: |
+        ASN & Receiving Key When retrieving a Receiving, you must supply either the receivingKey or asn parameter.
+
+        If both are supplied, they must both match a single Receiving. - Supplying only one of the parameters is
+        strongly advised.
+
+        LineKey When item objects are supplied with a line_key string field, those items are uniquely identified and
+        can be referenced by it later — for example, to change expected quantity. Line Key must be unique per
+        receiving.
+
+        line_key is optional. Null or missing values are expected and supported. - Lines without a line_key can still
+        be updated: they are matched by product and lot. If a product and lot combination are specified multiple times
+        in a single POST request, they are grouped and their quantities summed. - On update, if exactly one existing
+        line matches a given product and lot, that line is updated. - If multiple keyless lines share the same product
+        and lot, they cannot be told apart and are replaced as a group, with the request treated as the source of
+        truth. - Supply a line_key whenever you need to reliably target a specific line — especially when a receiving
+        has more than one line for the same product and lot.
+      input-schema:
+        type: object
+        properties:
+          receivingKey:
+            type: string
+            description: |
+              Optional filter to retrieve a receiving by its external reference key (e.g. purchase order number) assigned by
+              the client when the receiving was created. Returns the matching receiving or null if not found.
+          asn:
+            type: string
+            description: |
+              Optional filter to retrieve a receiving by its Advance Shipping Notice (ASN) number, a supplier-provided
+              identifier for the incoming shipment.
+    - id: POST /v1/integrations/receiving
+      title: Create or Update Receiving
+      read-only: false
+      description: |
+        General description - ERP push to ShipMonk - items..lot or any of its property can be null
+
+        ASN & Receiving Key - When updating a Receiving, the identifying properties are receiving_key and asn in this
+        order. - In case both are supplied - First, Receiving is retrieved by receiving_key. If found, it is updated
+        with new ASN if current ASN is different than asn in the request body. - If not found, Receiving is retrieved
+        by asn. If found, it is updated with new receiving_key in the request body. - If not found, new Receiving is
+        created with receiving_key and asn being its unique identifiers. - In case only asn is supplied - First,
+        Receiving is retrieved by asn. If found, receiving_key of the Receiving is left as-is as it cannot be deleted
+        upon setting up. - If not found, new Receiving is created with asn being its unique identifier. - In case only
+        receiving_key is supplied - The request is rejected, as asn is required field.
+
+        LineKey - When item objects are supplied with line_key string field, these items are then uniquely identified
+        and can be referenced by it, if needed to change expected quantity. - Line Key must be unique per receiving. -
+        Null/missing values are also expected. Such lines are then grouped by product and lot if supplied multiple
+        times in the POST request.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /v1/integrations/returns
+      title: Create or Update Return
+      read-only: false
+      description: Create or Update Return
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /v1/integrations/claims/fulfillment
+      title: File Fulfillment Claim
+      read-only: false
+      description: |
+        Files a fulfillment claim.
+
+        Claims for wholesale orders shipped without a shipping label (e.g. LTL) cannot be filed via this endpoint;
+        file them in the ShipMonk app instead.
+
+        Several fields are conditionally required depending on initialResolution; see the field descriptions on
+        FileFulfillmentClaimInput for the exact conditions. A structurally valid request can still be rejected if
+        those conditions are not met.
+
+        To help us process the claim quickly, include any relevant supporting documents in the documents field. If
+        they are omitted, we may need to request them later, which can delay processing of the claim.
+
+        Initial Resolution and Reship Fields initialResolution governs which reship-related fields are permitted.
+        Value reshippedOrder newReshipOrderPreferences Notes ------------------------ already_reshipped Required
+        Forbidden Order was already reshipped elsewhere. reship_requested Forbidden Required Customer asked for a
+        reship; the reship order is created immediately, or at submitAt if provided. reship_when_approved Forbidden
+        Required Reship pending approval; the reship order is not created until approved, so submitAt must be null.
+        reship_not_requested Forbidden Forbidden No reship involved. reship_or_refund Forbidden Forbidden Reserved,
+        only valid when MonkProtect is enabled.
+
+        Not Followed Instructions Types Values Describes which special instruction given for the order was not
+        followed. Value Description ------------------- custom_packaging Custom packaging was specified for the order
+        and was not used or was used incorrectly. special_packing_instructions Special packing instructions were
+        provided for the order and were not followed. fragile The order contained fragile items requiring special
+        handling that was not followed. gift_message A gift message was requested to be printed and was printed
+        incorrectly or not included in the package. packing_note A packing note was specified for the order and was
+        not followed. additional_documents Additional documents were…
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /v1/integrations/claims/shipping
+      title: File Shipping Claim
+      read-only: false
+      description: |
+        Files a shipping claim.
+
+        Claims for wholesale orders shipped without a shipping label (e.g. LTL) cannot be filed via this endpoint;
+        file them in the ShipMonk app instead.
+
+        Several fields are conditionally required depending on initialResolution and category; see the field
+        descriptions on FileShippingClaimInput for the exact conditions. A structurally valid request can still be
+        rejected if those conditions are not met.
+
+        To help us process the claim quickly, include any relevant supporting documents in the documents field. If
+        they are omitted, we may need to request them later, which can delay processing of the claim.
+
+        Initial Resolution and Reship Fields initialResolution governs which reship-related fields are permitted.
+        Value reshippedOrder newReshipOrderPreferences Notes ------------------------ already_reshipped Required
+        Forbidden Order was already reshipped elsewhere. reship_requested Forbidden Required Customer asked for a
+        reship; the reship order is created immediately, or at submitAt if provided. reship_when_approved Forbidden
+        Required Reship pending approval; the reship order is not created until approved, so submitAt must be null.
+        reship_not_requested Forbidden Forbidden No reship involved. reship_or_refund Forbidden Forbidden Reserved,
+        only valid when MonkProtect is enabled.
+
+        Category Values Describes the type of shipping issue being claimed. Value Description ------------------- null
+        Default lost_in_transit The shipment was lost while in transit and never delivered. damaged_in_transit The
+        shipment's packaging or contents were damaged while in transit. Requires at least one document with
+        documentType = damage_photo_packaging.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v1/integrations/embroidery-hits-list
+      title: Retrieve List of Embroidery Hits
+      read-only: true
+      description: |
+        Returns the embroidery hits stitched on the account's orders, oldest first.
+
+        General description - One embroidery hit is one design stitched once at one position on one unit. An order
+        line with a quantity of 2 and two embroidery positions has 4 hits. - Hits of cancelled orders are not listed.
+        - stitch_count and color_count come from the digitized design file, not from the embroidery machine. Hits
+        without a design file (for example text with an image file, or hits stitched before design files were tracked)
+        have them null. - To sum the stitches per product, filter by completedFrom / completedTo and add up
+        stitch_count grouped by sku.
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+            description: based page number to return. Defaults to 1.
+          pageSize:
+            type: integer
+            description: Number of embroidery hits per page. Defaults to 100.
+          completedFrom:
+            type: string
+            description: Return only hits completed at or after this ISO 8601 timestamp. Hits not completed yet are excluded.
+          completedTo:
+            type: string
+            description: Return only hits completed before this ISO 8601 timestamp. Hits not completed yet are excluded.
+          orderNumber:
+            type: string
+            description: Return only hits of the order with this order number.
+          sku:
+            type: string
+            description: Return only hits stitched on the product with this SKU.
+    - id: POST /v1/integrations/inventory-hold
+      title: Create Inventory Hold
+      read-only: false
+      description: |
+        Creates an inventory hold, which keeps the held units from being shipped.
+
+        General description - Currently every hold is placed on an Advance Shipping Notice (ASN): it covers products
+        expected on the receiving. The hold must be created while the receiving's status is awaiting or arrived; a
+        request for an in_progress or received receiving is rejected. Other kinds of holds may become available later.
+        - Each item holds one product, optionally narrowed down to a single lot number and/or expiration date. - An
+        item whose scope is already held, the same product with the same lot number and expiration date, is rejected,
+        whether it is this hold or another hold on the same ASN that holds it. A wider and a narrower scope can
+        coexist, so a hold on every lot of a product and a hold on one of its lots both apply to the same units. A
+        scope that was already released can be held again. - A single ASN can carry several holds, each identified by
+        the returned inventory_hold_uuid.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /v1/integrations/inventory-hold/release
+      title: Release Inventory Hold
+      read-only: false
+      description: |
+        Releases the whole inventory hold, so the held units can be shipped again.
+
+        General description - Unlike creating and updating a hold, releasing works in any receiving status, also once
+        receiving has started. - A hold that is still awaiting_review (created in the ShipMonk app and not yet
+        approved by ShipMonk) ends cancelled instead of released; the response message tells which of the two
+        happened. - The call is idempotent, so releasing an already released hold succeeds and changes nothing.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /v1/integrations/inventory-hold/update
+      title: Update Inventory Hold
+      read-only: false
+      description: |
+        Replaces the products covered by an inventory hold placed on an ASN, addressed by its inventory_hold_uuid. The
+        hold may have been created through this API or set up for you in the ShipMonk app.
+
+        General description - The items list is the desired state: products missing from it are released, new ones are
+        added and the rest is left untouched. - The same scope must not appear twice in one items list, and an item
+        whose scope another hold on the same ASN already holds is rejected as well. - Just like creating a hold, this
+        works only while the receiving's status is awaiting or arrived. - A hold that already ended, so its status is
+        released or cancelled, cannot be changed any more. - A hold that covers every product of the receiving, shown
+        in the list with sku: null, can only be released; its products can be changed only in the ShipMonk app.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v1/integrations/inventory-holds-list
+      title: Retrieve List of Inventory Holds
+      read-only: true
+      description: |
+        Returns the inventory holds placed on the account's ASNs, newest first, including the released and cancelled
+        ones.
+
+        General description - Holds set up for you in the ShipMonk app are listed as well, as long as they are placed
+        on an ASN. - Products inside each hold are sorted by SKU, then lot number, then expiration date. - Inventory
+        held for other reasons, for example a quarantine on stock already in the warehouse, is not part of this list.
+      input-schema:
+        type: object
+        properties:
+          asn:
+            type: string
+            description: Return only holds placed on the receiving with this Advance Shipping Notice (ASN) number.
+          status:
+            type: string
+            description: Return only holds in this state.
+          page:
+            type: integer
+            description: based page number to return. Defaults to 1.
+          pageSize:
+            type: integer
+            description: |
+              Number of holds per page. Defaults to the maximum page size; check the response metadata for the effective
+              size.
+    - id: POST /v1/integrations/order
+      title: Create or Update Order
+      read-only: false
+      description: |
+        This endpoint can be used to create an order. The orders are typically pushed to ShipMonk from the 3rd party
+        software.
+
+        The Create Order endpoint does not create duplicate entries when both the store_id and order_key are the same.
+        Instead, it updates the existing order.
+
+        NOTE: Resending an Order with a different order_key will result in Order duplication.**
+
+        The order can be in following 4 statuses: - unfulfilled will create order for ShipMonk to process - cancelled
+        will create cancelled order or cancel existing order - fulfilled will create order in status "Fulfilled by 3rd
+        party" or change existing order status to that status or not perform any action if order was fulfilled by
+        ShipMonk - onHold will create order in status onHold or put an existing order on hold.
+
+        Can be useful: - if the field warehouse is not given, ShipMonk resolves it based on inventory & shipping costs
+        - the field custom_data can be used for any data that you need to store and then receive back in shipment
+        notification - the field attributes is only used for a custom development and in most of the cases it won't be
+        needed - if the field submit_at is not given, order is submit according to store settings.
+
+        Recipient Tax ID The **recipient_tax_id** field is an optional parameter when submitting an order through the
+        API. However, it is **mandatory** for international shipments to certain countries, such as Mexico, Brazil,
+        and South Korea. This field plays a role in customs clearance, ensuring accurate calculation of duties and
+        taxes at the destination.
+
+        How it's used For orders shipping to destinations where a recipient tax ID is mandatory, failure to include
+        this field on the shipping label will result in the order being placed in the **"Recipient Tax ID Required"
+        Action Required status**. Without a valid tax ID, carriers may reject the shipment, returning it to the
+        sender.
+
+        Best Practices To prevent delays, collect the recipient_tax_id from the recipient at checkout. This
+        information is unique…
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v1/integrations/orders
+      title: Get Order
+      read-only: true
+      description: |
+        This endpoint can be used to retrieve data from the order you are calling.The order can be in following 4
+        statuses (field order_status): - unfulfilled indicates an order is ready for ShipMonk to process - cancelled
+        indicates an order was cancelled - fulfilled indicates an order has been marked as "Fulfilled by 3rd party",
+        unless already fulfilled by ShipMonk - onHold indicates an order is placed on hold
+
+        You can retrieve orders from all of your stores. In case you have not unique orderKeys across stores you can
+        specify the storeId.
+      input-schema:
+        type: object
+        properties:
+          orderKey:
+            type: string
+            description: |
+              Filter by the external system's unique order identifier (order_key). Returns only orders matching this value;
+              omit to skip this filter.
+          orderNumber:
+            type: string
+            description: |
+              Filter by the customer-facing order identifier (order_number). Returns only orders matching this value; omit
+              to skip this filter.
+          storeId:
+            type: integer
+            description: |
+              Filter by the internal numeric identifier of the store that owns the order. Omit to return orders across all
+              stores.
+    - id: GET /v1/integrations/orders-list
+      title: Retrieve List of Orders
+      read-only: true
+      description: |
+        When no filters are specified, the endpoint will return up to the first 1,000,000 orders, based on selected
+        ordering. If filters are used, this endpoint will return a maximum of 10,000 orders.
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+            description: based page number to return. Defaults to 1.
+          pageSize:
+            type: integer
+            description: |
+              Number of results per page. Defaults to a server-configured value; check the response metadata for the
+              effective size.
+          sortOrder:
+            type: string
+            description: 'Sort direction by internal order id: DESC (newest first) or ASC (oldest first).'
+          orderKeys:
+            type: array
+            items:
+              type: string
+            description: Filter to orders whose order_key matches any value in this list.
+          orderNumbers:
+            type: array
+            items:
+              type: string
+            description: Filter to orders whose order_number matches any value in this list.
+          search:
+            type: string
+            description: |
+              Searches orders the same way as the search box in the ShipMonk app. Combined with the other filters by AND.
+
+              Matches orders by these searched fields:
+
+              Order number - Reference number - Customer order number - PO number - Other order references, such as release
+              number or job number
+
+              How matching…
+          storeIds:
+            type: array
+            items:
+              type: string
+            description: |
+              Filter to orders of these store IDs. You can find a store ID in the ShipMonk app under Account Settings Stores
+              Store ID, and every order in the response contains its store_id. IDs of stores outside your account are
+              ignored.
+          orderStatus:
+            type: string
+            description: Filter by current order status (see PublicApiOrderStatus enum); omit to return all statuses.
+          orderType:
+            type: string
+            description: Filter by order type (see OrderType enum); omit to return all types.
+          updatedAtStart:
+            type: string
+            description: Lower bound (inclusive) on updated_at as an ISO 8601 timestamp; returns orders updated at or after this time.
+          updatedAtEnd:
+            type: string
+            description: Upper bound (inclusive) on updated_at as an ISO 8601 timestamp; returns orders updated at or before this time.
+          shippedAtStart:
+            type: string
+            description: Lower bound (inclusive) on shipped_at as an ISO 8601 timestamp; returns orders shipped at or after this time.
+          shippedAtEnd:
+            type: string
+            description: Upper bound (inclusive) on shipped_at as an ISO 8601 timestamp; returns orders shipped at or before this time.
+    - id: POST /v1/integrations/product
+      title: Create Product
+      read-only: false
+      description: |
+        This endpoint allows merchants to create products within ShipMonk. Once created, product data is immutable via
+        API — updates must be made via the ShipMonk web app. SKUs must be unique within the account. ShipMonk will
+        reject non-unique SKUs with a 400 error.
+
+        The required_packaging field defines the minimum packaging suitable for a product. When fulfilling an order,
+        ShipMonk selects the smallest packaging type that satisfies every item in the shipment — for example, if an
+        order contains one product that can ship in a poly mailer and another that requires a box, the entire order
+        ships in a box. Field country_of_origin accepts a 2-letter ISO 3166-1 alpha-2 country code.
+
+        Fragile products Fragile products must have required_packaging set to box. Submitting any other value will
+        return a 400 error.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /v1/integrations/products/search
+      title: Products for Inventory Sync
+      read-only: false
+      description: |
+        Search for products based on a set of filters and sorting criteria. A cursor is returned that can be used by
+        /integrations/products/search/paginate endpoint to iterate through the results.
+
+        The search results are fixed at the time of the request. This guarantees that it's possible to iterate over
+        the whole data set reliably without missing any products. The returned cursor is valid for 1 hour.
+
+        A typical use-case might be inventory synchronization where products with updated inventory are fetched
+        periodically, (for example fetching changes from the previous day 8am up until now). With the search results
+        being fixed, the synchronization process can be implemented in a reliable way. One thing to note, the
+        inventory_on_hand_last_updated_at field only captures the latest update so when a product was first updated
+        the day before and then again on the current day, it will not be included in the results for yesterday only.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v1/integrations/products/search/paginate
+      title: Fetch results from Products for Inventory Sync
+      read-only: true
+      description: |
+        Iterate over results from /integrations/products/search endpoint using the returned cursor or using the cursor
+        provided by response of this request as nextCursor.
+
+        The response is the same as the legacy /products endpoint (Retrieve List of Products).
+      input-schema:
+        type: object
+        properties:
+          cursor:
+            type: string
+            description: |
+              Cursor returned from the initial /integrations/products/search call, or the next_cursor value returned from a
+              previous call to this endpoint.
+          pageSize:
+            type: integer
+        required:
+          - cursor
+    - id: GET /v1/integrations/receipts-list
+      title: Retrieve List of Receipts
+      read-only: true
+      description: Retrieve List of Receipts
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+            description: based page number to return. Defaults to 1.
+          pageSize:
+            type: integer
+            description: |
+              Number of results per page. Defaults to a server-configured value; check the response metadata for the
+              effective size.
+          sortOrder:
+            type: string
+            description: 'Sort direction for the results: ASC (ascending) or DESC (descending). Defaults to DESC.'
+          asn:
+            type: string
+            description: Return only receipts whose Advance Ship Notice (ASN) number matches this value.
+          warehouseId:
+            type: integer
+            description: Return only receipts processed in the warehouse with this numeric identifier.
+          completedAt:
+            type: string
+            description: Return only receipts completed at or after this ISO 8601 timestamp.
+    - id: GET /v1/integrations/receivings-list
+      title: Retrieve List of Receivings
+      read-only: true
+      description: Retrieve List of Receivings
+      input-schema:
+        type: object
+        properties:
+          asn:
+            type: string
+            description: Return only receivings whose Advance Ship Notice (ASN) number matches this value.
+          warehouseId:
+            type: string
+            description: 'Short warehouse code (e.g., CA1, PA2) to filter receivings by. Note: this is a string code, not a numeric ID.'
+          createdAt:
+            type: string
+            description: Return only receivings created at or after this ISO 8601 timestamp.
+          updatedAt:
+            type: string
+            description: Return only receivings updated at or after this ISO 8601 timestamp.
+          page:
+            type: integer
+            description: based page number to return. Defaults to 1.
+          pageSize:
+            type: integer
+            description: |
+              Number of results per page. Defaults to a server-configured value; check the response metadata for the
+              effective size.
+    - id: GET /v1/integrations/returns-list
+      title: Retrieve List of Returns
+      read-only: true
+      description: Retrieve List of Returns
+      input-schema:
+        type: object
+        properties:
+          rma:
+            type: string
+            description: Return only returns whose Return Merchandise Authorization (RMA) number matches this value.
+          return_status:
+            type: string
+            description: Return only returns currently in this status (e.g., in_progress, returned, arrived).
+          warehouse_id:
+            type: integer
+            description: Numeric identifier of the warehouse processing the return; use the value returned by the warehouses endpoint.
+          return_reason:
+            type: string
+            description: Return only returns flagged with this reason code (e.g., damaged, wrong_item, no_longer_needed).
+          created_at:
+            type: string
+            description: Return only returns created at or after this ISO 8601 timestamp.
+          updated_at:
+            type: string
+            description: Return only returns updated at or after this ISO 8601 timestamp.
+          received_at:
+            type: string
+            description: |
+              Return only returns received at the warehouse at or after this ISO 8601 timestamp; returns not received yet
+              are excluded.
+          desired_action:
+            type: string
+            description: |
+              Return only returns whose items have this intended processing action (e.g., damaged_not_resellable,
+              received_back_into_inventory).
+          page:
+            type: integer
+            description: based page number to return. Defaults to 1.
+          page_size:
+            type: integer
+            description: Number of results per page (default and maximum values are documented at the endpoint level).
+    - id: POST /v1/integrations/sandbox/complete-order
+      title: Complete Order
+      read-only: false
+      description: |
+        Simulates warehouse shipment of an order in your Sandbox environment. Cannot be used in production.
+
+        The order must be in a submitted status with available inventory, a valid address, and a valid shipping
+        method.
+
+        A shipment notification is sent after the delay configured for the store under Account Settings Stores,
+        defaulting to 20 minutes.
+
+        For D2C orders, there is approximately a 1-minute delay (up to 5 minutes) between the order transitioning from
+        awaiting pick up to en route. During this window, an awaiting shipment webhook is delivered to simulate the
+        real fulfillment process.
+
+        You can also simulate order completion directly in the ShipMonk UI. See our Sandbox guide for instructions.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /v1/integrations/sandbox/complete-receiving
+      title: Complete Receiving
+      read-only: false
+      description: |
+        Simulates the completion of a receiving in your Sandbox environment. This action is available for testing
+        purposes only and cannot be used in production.
+
+        The simulation is processed asynchronously. A 200 response means the receiving was accepted and moved to
+        in_progress; the result is visible via GET /v1/integrations/receiving (status received, received_at) or the
+        Receiving status change webhook once the simulation finishes.
+
+        Use the completion_mode field to control how the simulation behaves: fully_received accepts all expected
+        units, while short_received, excess_received, and partially_received simulate discrepancies that may leave the
+        receiving open or generate exceptions.
+
+        A receiving can be simulated only once. A partially_received run leaves the receiving in progress and it
+        cannot be simulated again.
+
+        ASN & Receiving Key To identify the target receiving, you must supply either receiving_key or asn.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /v1/integrations/sandbox/complete-return
+      title: Complete Return
+      read-only: false
+      description: |
+        This endpoint simulates the full return lifecycle on Sandbox environment. It can't be used in production!
+
+        The return goes through arrival, check-in, receiving, grading, and completion based on the specified
+        completion mode and disposition.
+
+        Completion Modes Completion mode changes how many units are received of the FIRST item in the return. Other
+        items are always fully received. Mode Description Constraint ------------------------------- fully_received
+        Receives the complete expected quantity None short_received Receives one less unit than expected Expected
+        quantity must be greater than 1 excess_received Receives one more unit than expected None partially_received
+        Receives only 1 unit regardless of expected quantity Expected quantity must be greater than 1
+
+        Dispositions
+
+        Disposition Constraint ------------------------- returned_to_inventory None reworked Account must have rework
+        feature enabled dispose None donate None return_to_merchant None
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /v1/integrations/submit-order
+      title: Submit Order
+      read-only: false
+      description: |
+        Submits an order for fulfillment or reschedules its submit date.
+
+        Submitting an order makes it eligible for the operations team to begin fulfillment. Once submitted, the order
+        enters the fulfillment pipeline and edit restrictions apply:
+
+        During picking, order items cannot be changed. - Once packed, no fields on the order can be changed.
+
+        This endpoint serves two purposes:
+
+        Submit immediately — pass a submit_at timestamp in the past (or now) to release the order into the fulfillment
+        queue right away. - Reschedule the submit date — even though submit_at can be set when creating an order, this
+        is the simplest way to change it after the fact.
+
+        When submit_at is in the future, inventory is reserved immediately and the order is released into the
+        fulfillment queue at the scheduled time.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v1/integrations/warehouses
+      title: Retrieve List of Warehouses
+      read-only: true
+      description: |
+        Returns all enabled warehouses for the account associated with your API key. Warehouse IDs and identifiers are
+        required across various endpoints and can be included in query parameters to filter results.
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+            description: based page number to return. Defaults to 1.
+          pageSize:
+            type: integer
+            description: |
+              Number of results per page. Defaults to a server-configured value; check the response metadata for the
+              effective size.
+          sortBy:
+            type: string
+            description: Field to sort warehouses by (e.g., id, name, identifier). See the schema for allowed values.
+          sortOrder:
+            type: string
+            description: 'Sort direction: ASC (ascending) or DESC (descending).'
+    - id: GET /v1/products
+      title: Retrieve List of Products
+      read-only: true
+      description: |
+        Results are not guaranteed to be consistent across paginated calls. As inventory is updated during
+        fulfillment, products shift position in the sort order and may reappear on later pages. For consistent
+        pagination, use the Products for Inventory Sync endpoint instead.
+      input-schema:
+        type: object
+        properties:
+          search:
+            type: string
+            description: Free-text filter matched against product SKU, name, or barcode.
+          page:
+            type: integer
+            description: based page number to return. Defaults to 1.
+          pageSize:
+            type: integer
+            description: Number of products returned per page (default and maximum values are documented at the endpoint level).
+          sortBy:
+            type: string
+            description: Field to sort the results by; one of 'id', 'created_at', or 'updated_at'.
+          sortOrder:
+            type: string
+            description: 'Sort direction for the results: ASC (ascending) or DESC (descending). Defaults to DESC.'
+          status:
+            type: string
+            description: |
+              Return only products in this status (e.g., active, blacklisted, disabled). See the enum schema for the full
+              list of allowed values.
+          dateUpdatedStart:
+            type: string
+            description: Return only products updated at or after this ISO 8601 timestamp.
+          dateUpdatedEnd:
+            type: string
+            description: Return only products updated at or before this ISO 8601 timestamp.
+          dateCreatedStart:
+            type: string
+            description: Return only products created at or after this ISO 8601 timestamp.
+          dateCreatedEnd:
+            type: string
+            description: Return only products created at or before this ISO 8601 timestamp.
+  x-operations-source: https://apidocs.shipmonk.com/openapi/public_api.json

@@ -1,0 +1,254 @@
+vendor:
+  name: sellbrite
+  description: 'Sellbrite. Category: e-commerce.'
+
+provider:
+  name: sellbrite
+  auth-type: basic
+  description: |
+    The Sellbrite API for multichannel selling, authenticated with an account token and secret key sent as HTTP basic
+    authentication. Alpha: written from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - username
+      - password
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.sellbrite.com/v1
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      username:
+        type: string
+        title: Account token
+        description: The account token from the API section of your Sellbrite settings. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+      password:
+        type: string
+        title: Secret key
+        description: The secret key from the API section of your Sellbrite settings. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 2
+  docs: https://developer.sellbrite.com/
+  x-categories:
+    - e-commerce
+  x-maturity: alpha
+  scopes:
+    - id: channels.read
+      title: Read channels
+      description: Read-only operations on sales channels.
+      operations:
+        - GET /channels
+    - id: warehouses.read
+      title: Read warehouses
+      description: Read-only operations on warehouses.
+      operations:
+        - GET /warehouses
+    - id: orders.read
+      title: Read orders
+      description: Read-only operations on orders and fulfillments.
+      operations:
+        - GET /orders
+        - GET /orders/{sb_order_seq}
+        - GET /warehouses/fulfillments/{uuid}
+    - id: orders.write
+      title: Change orders
+      description: Operations that record shipments on orders.
+      operations:
+        - POST /shipments
+    - id: products.read
+      title: Read products
+      description: Read-only operations on products and variation groups.
+      operations:
+        - GET /products
+        - GET /products/{sku}
+        - GET /variation_groups
+    - id: inventory.read
+      title: Read inventory
+      description: Read-only operations on inventory.
+      operations:
+        - GET /inventory
+  operations:
+    - id: GET /channels
+      title: List channels
+      read-only: true
+      description: List the sales channels connected to the account, with their connection state and region.
+    - id: GET /warehouses
+      title: List warehouses
+      read-only: true
+      description: List the warehouses of the account, including Amazon fulfillment warehouses and archived ones.
+    - id: GET /orders
+      title: List orders
+      read-only: true
+      description: List orders. A request returns at most 100 orders, so page through the results.
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+            description: The page number.
+          limit:
+            type: integer
+            description: The number of results per page, at most 100.
+          min_ordered_at:
+            type: string
+            description: Only orders placed after this ISO 8601 date and time.
+          max_ordered_at:
+            type: string
+            description: Only orders placed before this ISO 8601 date and time.
+          sb_status:
+            type: string
+            description: Order status filter, one of `completed`, `canceled` or `open`.
+          sb_payment_status:
+            type: string
+            description: Payment status filter, one of `all`, `partial` or `none`.
+          shipment_status:
+            type: string
+            description: Shipment status filter, one of `all`, `partial` or `none`.
+    - id: GET /orders/{sb_order_seq}
+      title: Get an order
+      read-only: true
+      description: Get one order by its Sellbrite sequence number.
+      input-schema:
+        type: object
+        properties:
+          sb_order_seq:
+            type: string
+        required:
+          - sb_order_seq
+    - id: GET /warehouses/fulfillments/{uuid}
+      title: List open orders to fulfill from a warehouse
+      read-only: true
+      description: |
+        List open orders that have items assigned to one warehouse for fulfillment. Each order carries the quantity
+        planned to ship from that warehouse.
+      input-schema:
+        type: object
+        properties:
+          uuid:
+            type: string
+            description: The identifier of the warehouse.
+          page:
+            type: integer
+            description: The page number.
+          limit:
+            type: integer
+            description: The number of results per page.
+          min_ordered_at:
+            type: string
+            description: Only orders placed after this ISO 8601 date and time.
+          max_ordered_at:
+            type: string
+            description: Only orders placed before this ISO 8601 date and time.
+        required:
+          - uuid
+    - id: POST /shipments
+      title: Record a shipment
+      read-only: false
+      description: |
+        Record a shipment for an order: the carrier, tracking number and the items and quantities that shipped.
+      input-schema:
+        type: object
+        properties:
+          shipment:
+            type: object
+            description: The shipment with sb_order_seq, carrier_name, tracking_number and items (sku and quantity).
+        required:
+          - shipment
+    - id: GET /products
+      title: List products
+      read-only: true
+      description: List products, optionally filtered by SKU or by the time they were last changed.
+      input-schema:
+        type: object
+        properties:
+          skus:
+            type: array
+            items:
+              type: string
+          page:
+            type: integer
+            description: The page number.
+          limit:
+            type: integer
+            description: The number of results per page.
+          min_modified_at:
+            type: string
+            description: Only products changed after this ISO 8601 date and time.
+          max_modified_at:
+            type: string
+            description: Only products changed before this ISO 8601 date and time.
+    - id: GET /products/{sku}
+      title: Get a product
+      read-only: true
+      description: |
+        Get one product by SKU. The SKU can be a stand-alone product, a variation child or a variation group parent.
+      input-schema:
+        type: object
+        properties:
+          sku:
+            type: string
+        required:
+          - sku
+    - id: GET /variation_groups
+      title: List variation groups
+      read-only: true
+      description: List variation groups, optionally filtered by SKU.
+      input-schema:
+        type: object
+        properties:
+          skus:
+            type: array
+            items:
+              type: string
+          page:
+            type: integer
+            description: The page number.
+          limit:
+            type: integer
+            description: The number of results per page.
+    - id: GET /inventory
+      title: List inventory
+      read-only: true
+      description: List inventory levels, optionally for one warehouse, one SKU or a time range.
+      input-schema:
+        type: object
+        properties:
+          limit:
+            type: integer
+            description: The number of results per page.
+          page:
+            type: integer
+            description: The page number.
+          warehouse_uuid:
+            type: string
+            description: Only inventory in this warehouse.
+          sku:
+            type: string
+            description: Only inventory for this SKU.
+          created_at_min:
+            type: string
+            description: Only inventory created on or after this date.
+          created_at_max:
+            type: string
+            description: Only inventory created on or before this date.
+          updated_at_min:
+            type: string
+            description: Only inventory updated on or after this date.
+          updated_at_max:
+            type: string
+            description: Only inventory updated on or before this date.
+  x-operations-source: https://developer.sellbrite.com/endpoints/channels.html
