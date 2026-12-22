@@ -1,0 +1,111 @@
+vendor:
+  name: oden-tax
+  description: 'Oden-Tax. Category: invoicing.'
+
+provider:
+  name: oden-tax
+  auth-type: api-key
+  description: |
+    The Oden Tax API for Mexican CFDI invoicing, authenticated with an API key sent as a Bearer token.
+    Alpha: written from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.oden.tax
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API Key
+        description: API key of your Oden Tax account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: Authorization
+      value: Bearer ${ref.api-key}
+  docs: https://docs.oden.tax
+  x-categories:
+    - invoicing
+    - accounting
+  x-maturity: alpha
+  scopes:
+    - id: invoices.read
+      title: Read invoices
+      description: Read-only operations on invoices.
+      operations:
+        - GET /v1/mx/invoices
+        - GET /v1/mx/invoices/{id}
+    - id: invoices.write
+      title: Change invoices
+      description: Create and cancel operations on invoices.
+      operations:
+        - POST /v1/mx/invoices
+        - POST /v1/mx/invoices/{id}/cancel
+  operations:
+    - id: GET /v1/mx/invoices
+      title: List invoices
+      read-only: true
+      description: Return invoices of the account, optionally for one issuer.
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+            description: Page number, starting at 1.
+          per_page:
+            type: integer
+            description: Results per page, at most 100.
+          issuer_id:
+            type: integer
+          sort:
+            type: string
+            description: Set to `created` to sort by creation order.
+    - id: GET /v1/mx/invoices/{id}
+      title: Get an invoice
+      read-only: true
+      description: Return one invoice by its identifier.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: Invoice identifier within oden.tax, not the SAT UUID.
+        required:
+          - id
+    - id: POST /v1/mx/invoices
+      title: Create an invoice
+      read-only: false
+      description: Create and stamp a Mexican CFDI 4.0 invoice in one synchronous call.
+    - id: POST /v1/mx/invoices/{id}/cancel
+      title: Cancel an invoice
+      read-only: false
+      description: Cancel an invoice with a SAT cancellation reason code.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+          reason:
+            type: string
+            description: SAT code 01, 02, 03 or 04.
+          substitute_uuid:
+            type: string
+            description: Required when the reason is 01.
+        required:
+          - id
+  x-operations-source: https://docs.oden.tax/reference/invoices/create
