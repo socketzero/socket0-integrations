@@ -1,0 +1,906 @@
+vendor:
+  name: carsxe
+  description: 'CarsXE. Category: dev-tools.'
+
+provider:
+  name: carsxe
+  auth-type: api-key
+  description: |
+    The CarsXE API, authenticated with an API key.
+    Alpha: written from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.carsxe.com
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API Key
+        description: API key for your CarsXE account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: query
+      name: key
+      value: ${ref.api-key}
+  docs: https://docs.carsxe.com
+  x-categories:
+    - dev-tools
+  x-maturity: alpha
+  scopes:
+    - id: collateral-score.write
+      title: Change collateral score
+      description: Create, change and delete operations on collateral score.
+      operations:
+        - POST /v1/vehicle/collateral-score
+        - POST /v1/vehicle/collateral-score/batch
+    - id: collateral-score.read
+      title: Read collateral score
+      description: Read-only operations on collateral score.
+      operations:
+        - GET /v1/vehicle/collateral-score/batch
+    - id: history.read
+      title: Read history
+      description: Read-only operations on history.
+      operations:
+        - GET /history
+    - id: images.read
+      title: Read images
+      description: Read-only operations on images.
+      operations:
+        - GET /images
+    - id: lien-theft.read
+      title: Read lien theft
+      description: Read-only operations on lien theft.
+      operations:
+        - GET /v1/lien-theft
+    - id: market-value.read
+      title: Read market value
+      description: Read-only operations on market value.
+      operations:
+        - GET /marketvalue
+        - GET /v2/marketvalue
+    - id: plate-decoder.read
+      title: Read plate decoder
+      description: Read-only operations on plate decoder.
+      operations:
+        - GET /platedecoder
+        - GET /v1/us-platedecoder
+        - GET /v2/platedecoder
+    - id: recalls.write
+      title: Change recalls
+      description: Create, change and delete operations on recalls.
+      operations:
+        - POST /v1/recalls-campaigns/bulk
+        - POST /v1/recalls-batch/submit
+    - id: recalls.read
+      title: Read recalls
+      description: Read-only operations on recalls.
+      operations:
+        - GET /v1/recalls
+        - GET /v1/recalls-ymm
+        - GET /v1/recalls-campaigns
+        - GET /v1/recalls-batch/status
+        - GET /v1/recalls-batch/results
+        - GET /v1/recalls-batch/download
+    - id: recognition.write
+      title: Change recognition
+      description: Create, change and delete operations on recognition.
+      operations:
+        - POST /platerecognition
+        - POST /v1/vinocr
+        - POST /v1/vehicle/classify
+    - id: specifications.read
+      title: Read specifications
+      description: Read-only operations on specifications.
+      operations:
+        - GET /specs
+        - GET /v1/international-vin-decoder
+        - GET /v1/vehicle/dimensions
+    - id: vehicle-tco.read
+      title: Read vehicle tco
+      description: Read-only operations on vehicle tco.
+      operations:
+        - GET /v1/vehicle/tco
+    - id: vin-watchlist.write
+      title: Change vin watchlist
+      description: Create, change and delete operations on vin watchlist.
+      operations:
+        - DELETE /v1/watchlist/unregister
+        - POST /v1/watchlist/test
+    - id: vin-watchlist.read
+      title: Read vin watchlist
+      description: Read-only operations on vin watchlist.
+      operations:
+        - GET /v1/watchlist
+        - GET /v1/watchlist/dashboard
+        - GET /v1/watchlist/events
+    - id: year-make-model.read
+      title: Read year make model
+      description: Read-only operations on year make model.
+      operations:
+        - GET /v1/ymm
+        - GET /v1/ymm-options
+        - GET /obdcodesdecoder
+  operations:
+    - id: POST /v1/recalls-campaigns/bulk
+      title: Bulk Campaign Lookup
+      read-only: false
+      description: |
+        Resolve 1–100 codes for one make. Matched and unmatched entries are separated, preserving duplicates and
+        original input positions. An all-unmatched lookup returns HTTP 200. Each distinct matched normalized code
+        consumes one Vehicle Recalls unit; misses and duplicates are not billed. Requires recallsCampaigns enablement
+        and a Vehicle Recalls entitlement. Bulk does not support x402.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /specs
+      title: Vehicle Specifications (VIN decoder)
+      read-only: true
+      description: |
+        Decode a 17-character VIN and return detailed vehicle specifications, including attributes, colors, equipment
+        and warranties.
+
+        Starting December 19, 2026, a standard decode that does not identify the vehicle does not call the
+        international VIN decoder unless the request sets intl=true or intl=1. Until that date, the international
+        decoder still runs on its own.
+
+        When the December 19, 2026 default is in effect and intl is omitted, the 404 includes hint set to intl=true.
+        If the international decoder returns a result, the request is billed as one International VIN Decoder call
+        instead of a Specifications call.
+
+        North American VINs (first character 1 through 5: US, Canada, Mexico) never use international data, even with
+        intl=true. When the standard decode does not identify one of these vehicles, Specifications may try a fallback
+        data source and otherwise returns 404 without hint.
+
+        Pass detail=basic for a shorter answer from our standard VIN decode for 1 credit instead of 2. It returns up
+        to 15 attributes (year, make, model, trim, style, type, doors, fuel_type, engine, engine_size,
+        engine_cylinders, transmission, drivetrain, made_in, made_in_city). Fields we cannot fill are left out.
+        deepdata, intl and normalize do not apply. Credit plans only: RapidAPI, x402 and enterprise requests get a
+        400, and per-call accounts get a 403. No Basic error is billed.
+
+        Credit plans: 2 credits per successful billable lookup. Failed lookups and no-data errors do not use credits.
+        See for billing units.
+      input-schema:
+        type: object
+        properties:
+          vin:
+            type: string
+            description: The 17 character long vehicle identification number.
+          format:
+            type: string
+            description: The format of the response. One of json or xml.
+          deepdata:
+            type: string
+            description: |
+              Request extra data. Set to 1 to use. Significantly slower than the regular request but retrieves additional
+              data.
+          intl:
+            type: string
+            description: |
+              Set to true or 1 to run the international VIN decoder when the standard decode does not identify the vehicle.
+              Starting December 19, 2026 this is required for that fallback. Before that date the parameter is accepted and
+              the fallback still runs by default. A successful international decode is…
+          detail:
+            type: string
+            description: |
+              Pass basic for a shorter answer from our standard VIN decode for 1 credit instead of 2. Credit plans only. Any
+              other non-empty value returns a 400.
+        required:
+          - vin
+    - id: GET /v1/international-vin-decoder
+      title: International VIN Decoder
+      read-only: true
+      description: |
+        Decode a non-US (international) VIN into vehicle attributes.
+
+        Credit plans: 5 credits per successful billable lookup. Failed lookups and no-data errors do not use credits.
+        See for billing units.
+      input-schema:
+        type: object
+        properties:
+          vin:
+            type: string
+            description: The 17 character long vehicle identification number.
+        required:
+          - vin
+    - id: GET /v1/recalls
+      title: Vehicle Recalls
+      read-only: true
+      description: |
+        Retrieve open safety recalls for a vehicle by VIN.
+
+        Credit plans: 5 credits per successful billable lookup. Failed lookups and no-data errors do not use credits.
+        See for billing units. A successful response with no recalls still uses credits.
+
+        country is us (default), ca, mx, or auto. Omit it, or send us, for a United States lookup. ca and mx request
+        Canada and Mexico and add data.market and data.country_check (confirmed, no_source, vin_not_in_country, or
+        unverified). auto can return Canada, Mexico, and United States recalls together and adds data.market,
+        data.country_check, and data.confidence. Each row includes market. A country that is not included is listed in
+        data.market_gaps, and the other countries are still returned. Those market fields are omitted for us or when
+        country is omitted. transport_canada_recall_number, when present, is 7 digits, YYYYNNN. If Canada or Mexico
+        recalls are temporarily unavailable, the request returns 502 with retryable: true and is not billed. Recalls
+        Batch accepts only us. When country is omitted, the response may include hint.
+      input-schema:
+        type: object
+        properties:
+          vin:
+            type: string
+            description: The 17 character long vehicle identification number.
+          country:
+            type: string
+            description: |
+              Market to search. us (default), ca, mx, or auto. Canada and Mexico responses add input.country, data.market,
+              and data.country_check. auto sets input.country to auto and adds data.market, data.country_check, and
+              data.confidence. Those market fields are omitted for us and when country is omitted.…
+        required:
+          - vin
+    - id: GET /v1/recalls-ymm
+      title: Recalls by Year, Make & Model
+      read-only: true
+      description: |
+        Retrieve open safety recalls for a vehicle by year, make, and model — no VIN required.
+
+        Credit plans: 1 credit per successful billable lookup. Failed lookups and no-data errors do not use credits.
+        See for billing units. A successful response with no recalls still uses credits.
+      input-schema:
+        type: object
+        properties:
+          year:
+            type: string
+            description: The 4-digit model year (e.g. 2019).
+          make:
+            type: string
+            description: The vehicle manufacturer name (e.g. Toyota). Case-insensitive.
+          model:
+            type: string
+            description: The vehicle model name (e.g. Camry). Case-insensitive.
+        required:
+          - year
+          - make
+          - model
+    - id: GET /v1/recalls-campaigns
+      title: Recall Campaign
+      read-only: true
+      description: |
+        Look up a manufacturer recall campaign code (for example Volkswagen 37M2) and get the recall campaign behind
+        it. Exact match on make and code; a code that is not in the dictionary returns 404 and is not billed. Uses 5
+        credits per successful Vehicle Recalls lookup.
+
+        Credit plans: 5 credits per successful billable lookup. Failed lookups and no-data errors do not use credits.
+        See for billing units.
+      input-schema:
+        type: object
+        properties:
+          make:
+            type: string
+            description: The vehicle manufacturer name (e.g. volkswagen). Case and extra whitespace are ignored.
+          code:
+            type: string
+            description: |
+              The manufacturer's campaign code (e.g. 37M2). Case-insensitive, the letter O is read as zero, and Volkswagen
+              warranty codes match in any spelling (VWP1403, VWP 14 03, VWP-14-03).
+        required:
+          - make
+          - code
+    - id: POST /v1/recalls-batch/submit
+      title: Submit a bulk recalls batch
+      read-only: false
+      description: |
+        Submit up to 10,000 VINs for asynchronous recall processing. Provide VINs as a JSON array (vins), inline CSV
+        text (csv), or an HTTPS link to a CSV file (csvUrl). Optionally provide a webhookUrl that CarsXE will POST to
+        when the batch finishes. Poll the status endpoint or wait for the webhook, then fetch results.
+
+        x402 submissions must use the JSON vins array. The csv and csvUrl forms require CarsXE API-key authentication.
+
+        Credit plans: Bulk Recalls uses 2 credits per unique valid VIN in an accepted batch, whether or not recalls
+        are found. Invalid VINs are not billed. Duplicate valid VINs count once. Failed lookups and no-data errors do
+        not use credits. See
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v1/recalls-batch/status
+      title: Get bulk recalls batch status
+      read-only: true
+      description: |
+        Check the processing status of a previously submitted batch. While status is uploading or processing, data is
+        the pending shape (batchId, status, totalVins, createdAt, updatedAt) and the batch is still in progress.
+        failed means the batch stopped; a failure during preparation is not billed.
+      input-schema:
+        type: object
+        properties:
+          batchId:
+            type: string
+            description: The batch ID returned from the submit endpoint.
+        required:
+          - batchId
+    - id: GET /v1/recalls-batch/results
+      title: Get bulk recalls batch results
+      read-only: true
+      description: Fetch the per-VIN recall results of a completed batch as JSON.
+      input-schema:
+        type: object
+        properties:
+          batchId:
+            type: string
+            description: The batch ID returned from the submit endpoint.
+        required:
+          - batchId
+    - id: GET /v1/recalls-batch/download
+      title: Download bulk recalls batch results
+      read-only: true
+      description: Download the results of a completed batch as CSV.
+      input-schema:
+        type: object
+        properties:
+          batchId:
+            type: string
+            description: The batch ID returned from the submit endpoint.
+        required:
+          - batchId
+    - id: GET /platedecoder
+      title: License Plate Decoder (v1)
+      read-only: true
+      description: |
+        Decode a license plate into vehicle data. Internally proxies to the v2 plate decoder. The state parameter
+        accepts a two-letter US state code, Australian state, or one of the legacy country codes BR, UK, IR, IT, ES,
+        IND, MX, NZ.
+
+        Credit plans: 5 credits per successful billable lookup. Failed lookups and no-data errors do not use credits.
+        See for billing units.
+      input-schema:
+        type: object
+        properties:
+          plate:
+            type: string
+            description: The vehicle registration number or license plate number.
+          state:
+            type: string
+            description: |
+              The two letter state code (US) such as CA or NY, Australian state, or Brazil BR, United Kingdom UK, Ireland
+              IR, Italy IT, Spain ES, India IND, Mexico MX, New Zealand NZ.
+          country:
+            type: string
+            description: Country code, e.g. Australia AU. Optional for US.
+          format:
+            type: string
+            description: The format of the response. One of json or xml.
+        required:
+          - plate
+          - state
+    - id: GET /v1/us-platedecoder
+      title: US Vehicle Plate Decoder
+      read-only: true
+      description: |
+        Look up a US vehicle by license plate number and state. Returns the VIN, year, make, model, trim, engine, body
+        style, transmission, drive type, fuel type and exterior color. Optionally decodes the VIN to include the full
+        vehicle specifications object. Accepts plates from all 50 US states, the District of Columbia (DC) and Puerto
+        Rico (PR).
+
+        Each successful lookup costs 5 credits; decodeVIN=true adds one Specifications charge when specifications are
+        returned.
+
+        Credit plans: 5 credits per successful billable lookup. Failed lookups and no-data errors do not use credits.
+        See for billing units.
+      input-schema:
+        type: object
+        properties:
+          plate:
+            type: string
+            description: The vehicle registration number or license plate number.
+          state:
+            type: string
+            description: Two-letter abbreviation for one of the 50 US states, the District of Columbia (DC), or Puerto Rico (PR).
+          decodeVIN:
+            type: string
+            description: |
+              Set to true or 1 to decode the resolved VIN and include a vehicle_specs object in the response (contains
+              attributes, colors, equipment, and warranties — without success and input).
+        required:
+          - plate
+          - state
+    - id: GET /v1/lien-theft
+      title: Lien & Theft records
+      read-only: true
+      description: |
+        Check a VIN for active lien and theft records (US).
+
+        Credit plans: 5 credits per successful billable lookup. Failed lookups and no-data errors do not use credits.
+        See for billing units.
+      input-schema:
+        type: object
+        properties:
+          vin:
+            type: string
+            description: The 17 character long vehicle identification number.
+        required:
+          - vin
+    - id: GET /images
+      title: Vehicle Images
+      read-only: true
+      description: |
+        Retrieve images of a vehicle by make, model and other filters.
+
+        Credit plans: 2 credits per successful billable lookup. Failed lookups and no-data errors do not use credits.
+        See for billing units.
+      input-schema:
+        type: object
+        properties:
+          make:
+            type: string
+            description: The vehicle make.
+          model:
+            type: string
+            description: The vehicle model.
+          year:
+            type: string
+            description: The vehicle year.
+          trim:
+            type: string
+            description: The vehicle trim.
+          color:
+            type: string
+            description: The vehicle color.
+          transparent:
+            type: boolean
+            description: Prioritize images with transparent background. Defaults to true.
+          angle:
+            type: string
+            description: The angle to show the car in.
+          photoType:
+            type: string
+            description: |
+              Request images of the interior, exterior or engine. Can only be used in conjunction with year, make, model and
+              trim query params.
+          size:
+            type: string
+            description: Request images of a given size. Defaults to all sizes.
+          license:
+            type: string
+            description: |
+              Filter images by usage-rights labels supplied by the hosting site. This does not grant a license; confirm each
+              image's contextLink before reuse. Presets: Public (public domain only); Share (free to use or share, including
+              NonCommercial and NoDerivatives); ShareCommercially (free to share…
+          format:
+            type: string
+            description: The format of the response. One of json or xml.
+        required:
+          - make
+          - model
+    - id: GET /marketvalue
+      title: Vehicle Market Value (v1)
+      read-only: true
+      description: |
+        Get the market value of a vehicle by VIN, including retail, trade-in and auction values.
+
+        Credit plans: 25 credits per successful billable lookup. Failed lookups and no-data errors do not use credits.
+        See for billing units.
+      input-schema:
+        type: object
+        properties:
+          vin:
+            type: string
+            description: The 17 character long vehicle identification number.
+          format:
+            type: string
+            description: The format of the response. One of json or xml.
+        required:
+          - vin
+    - id: GET /history
+      title: Vehicle History
+      read-only: true
+      description: |
+        Retrieve a vehicle history report by VIN, including title, brand, junk/salvage and insurance records.
+
+        Credit plans: 25 credits per successful billable lookup. Failed lookups and no-data errors do not use credits.
+        See for billing units.
+      input-schema:
+        type: object
+        properties:
+          vin:
+            type: string
+            description: The 17 character long vehicle identification number.
+          format:
+            type: string
+            description: The format of the response. One of json or xml.
+          lienTheft:
+            type: string
+            description: |
+              Set to true or 1 to include a Lien & Theft check for the same VIN under lienTheft. Billed as one extra Lien &
+              Theft call, only when lien & theft data is returned.
+        required:
+          - vin
+    - id: POST /platerecognition
+      title: Plate Image Recognition
+      read-only: false
+      description: |
+        Extract a license plate number from an image of a vehicle. Send a JSON body containing an upload_url field
+        with a URL to the image. A single-field JSON body with another key name (such as image_url) is also accepted
+        as a fallback alias.
+
+        Credit plans: 2 credits per successful billable lookup. Failed lookups and no-data errors do not use credits.
+        See for billing units.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /v1/vinocr
+      title: VIN OCR
+      read-only: false
+      description: |
+        Extract a VIN from a photo. Send a JSON body containing an image field with either a URL to an image or a
+        base64-encoded image string. A single-field JSON body with another key name (such as image_url) is also
+        accepted as a fallback alias.
+
+        Credit plans: 1 credit per successful billable lookup. Failed lookups and no-data errors do not use credits.
+        See for billing units.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v1/ymm
+      title: Year Make Model
+      read-only: true
+      description: |
+        Look up vehicle data by year, make and model (and optionally trim) without a VIN.
+
+        Credit plans: 2 credits per successful billable lookup. Failed lookups and no-data errors do not use credits.
+        See for billing units.
+      input-schema:
+        type: object
+        properties:
+          year:
+            type: string
+            description: The manufacturing year of the vehicle (numeric, between 1900 and the current model year plus one).
+          make:
+            type: string
+            description: The manufacturer of the vehicle (e.g., Toyota, Ford, BMW).
+          model:
+            type: string
+            description: The specific model of the vehicle (e.g., Camry, F-150, X5).
+          trim:
+            type: string
+            description: The vehicle trim (e.g., XLE, XSE).
+          allTrimOptions:
+            type: string
+            description: Return all trim options available for the year, make and model. Set to 1 to use.
+        required:
+          - year
+          - make
+          - model
+    - id: GET /v1/ymm-options
+      title: Year Make Model Options
+      read-only: true
+      description: |
+        Populate Year, Make, Model, and Variant dropdown menus. Each response returns exactly one layer. dimension is
+        optional — when omitted, the response shape is inferred from make/model/year. Billing: ordinary successful
+        lookups use 1 credit. dimension=variants with year + make (no model) uses 1 credit per distinct model
+        returned; the response includes modelCount. Required filters help you get better, more relevant results. year,
+        make, and model can be combined for reversed lookups (e.g. years for a given make+model). Successful responses
+        use a minimum of 1 credit even when no models match. Failed requests do not use credits.
+      input-schema:
+        type: object
+        properties:
+          dimension:
+            type: string
+            description: |
+              Return exactly this array when required filters are present. If omitted, the response is inferred
+              automatically from make/model/year.
+          year:
+            type: string
+            description: Filter to a specific manufacturing year. Required when filtering by model without make.
+          make:
+            type: string
+            description: Filter to a specific manufacturer (e.g., Toyota, Ford, Lexus). Required for dimension=models.
+          model:
+            type: string
+            description: |
+              Filter to a specific model (e.g., Camry, F-150, LX). Required for dimension=trims and for dimension=variants
+              unless both year and make are set.
+          trim:
+            type: string
+            description: Optional substring filter on trim names. Only applied when querying dimension=trims or dimension=variants.
+    - id: GET /obdcodesdecoder
+      title: OBD Codes Decoder
+      read-only: true
+      description: |
+        Decode an OBD-II diagnostic trouble code (e.g. P0115).
+
+        Credit plans: 1 credit per successful billable lookup. Failed lookups and no-data errors do not use credits.
+        See for billing units.
+      input-schema:
+        type: object
+        properties:
+          code:
+            type: string
+            description: The OBD code.
+        required:
+          - code
+    - id: GET /v2/platedecoder
+      title: License Plate Decoder (v2)
+      read-only: true
+      description: |
+        Decode a license plate into vehicle data across 60+ supported countries. country is an ISO 3166-1 alpha-2 code
+        (optional for US). state is required for AU and CA. For US, set country=US and omit state to search every
+        covered jurisdiction (including DC) and receive success, input, results, count, billed_credits (where
+        billed_credits is the number of billable lookups, one per matching jurisdiction — credit plans charge 5
+        credits per lookup by default; 404 and nothing billed if nothing matches). Passing state keeps the single-
+        object response. x402 payments still require state. For Pakistan (PK) a district is also required for the
+        Khyber-Pakhtunkhwa province.
+
+        For Spain (ES), set require_vin=true to always include a VIN. Additional charges apply: when require_vin=true,
+        the request is billed 2x and usage counts 2x.
+
+        Credit plans: 5 credits per successful billable lookup. Failed lookups and no-data errors do not use credits.
+        See for billing units.
+      input-schema:
+        type: object
+        properties:
+          plate:
+            type: string
+            description: The vehicle registration number or license plate number.
+          country:
+            type: string
+            description: ISO 3166-1 alpha-2 country code such as AU for Australia or ZA for South Africa. Optional for US.
+          state:
+            type: string
+            description: |
+              The two letter state code (US) such as CA or NY, an Australian state (e.g. NSW, VIC), or a Canadian province
+              (e.g. ON). Required for AU and CA. Optional for US: omit it, with country=US, to fan out across every covered
+              US jurisdiction. x402 payments still require state.
+          district:
+            type: string
+            description: |
+              The district of the vehicle registration number. Required for Pakistan (PK) plates registered in the Khyber-
+              Pakhtunkhwa province.
+          require_vin:
+            type: boolean
+            description: |
+              Only supported when country=ES. Set to true to always include a VIN. The request is billed 2x and usage counts
+              2x.
+        required:
+          - plate
+    - id: GET /v2/marketvalue
+      title: Vehicle Market Value (v2)
+      read-only: true
+      description: |
+        Get detailed market values for a VIN, including wholesale, retail, trade-in, and auction values across
+        condition tiers. The response includes mileage_list (odometer-band adjustments, with finadv and mileage_cat
+        when present) and add_deduct_list (option/equipment adds and deducts). Pass mileage to apply the matching
+        band's condition column to every mileage_* tier automatically; condition is optional and does not gate those
+        adjustments. Otherwise apply bands yourself. Optional state selects the regional adjustment.
+
+        Credit plans: 25 credits per successful billable lookup. Failed lookups and no-data errors do not use credits.
+        See for billing units.
+      input-schema:
+        type: object
+        properties:
+          vin:
+            type: string
+            description: The 17 character long vehicle identification number.
+          state:
+            type: string
+            description: The US state of the vehicle to get the market value for.
+          mileage:
+            type: number
+            description: |
+              The current odometer reading (miles in the US, kilometers in Canada). When provided, the matching mileage_list
+              band's condition column is written into every mileage_* tier, then adjusted_* is recalculated. condition is
+              not required. Omit mileage to apply bands yourself.
+          condition:
+            type: string
+            description: |
+              Optional. Overall condition: excellent, clean, average, or rough. excellent maps to the xclean response tier.
+              Echoed in input when provided. Does not gate mileage adjustments.
+        required:
+          - vin
+    - id: GET /v1/vehicle/dimensions
+      title: Look up vehicle dimensions
+      read-only: true
+      description: |
+        Supply exactly one of VIN, US plate and state, or year, make, model and trim. If a short trim matches several
+        catalog styles that agree on length, width, height, parking category and weight class, the shared values are
+        returned. Otherwise the request returns 409 with the full style names to retry with, and is not charged. When
+        combined MPG is unavailable it is estimated from city and highway MPG. Gasoline range uses tank capacity times
+        combined MPG.
+
+        Each step bills at its own endpoint price on your plan. See for current prices.
+
+        Request Steps charged --- --- Dimensions by VIN Specifications Dimensions by year, make, model and trim YMM
+        Dimensions by US plate and state US Plate Decoder + Specifications Classify (plate photo) Plate Recognition +
+        US Plate Decoder + Specifications
+
+        A request is charged only when it returns 200 with dimensions. A 404, 409, 422 or 503 charges no step. For
+        credit-billed accounts, a plate or photo request first checks that the wallet covers the sum of its steps and
+        returns 402 without charging if it does not. A retry with the same Idempotency-Key replays steps that were
+        already charged.
+      input-schema:
+        type: object
+        properties:
+          vin:
+            type: string
+          plate:
+            type: string
+          state:
+            type: string
+          year:
+            type: string
+          make:
+            type: string
+          model:
+            type: string
+          trim:
+            type: string
+    - id: POST /v1/vehicle/classify
+      title: Classify a vehicle from a plate image
+      read-only: false
+      description: |
+        Submit a publicly accessible HTTP or HTTPS image URL containing one US plate. The plate is read, decoded to a
+        VIN, and the VIN's specifications supply the measurements. A photo without exactly one readable US plate
+        returns 422 and is not charged.
+
+        Each step bills at its own endpoint price on your plan. See for current prices.
+
+        Request Steps charged --- --- Dimensions by VIN Specifications Dimensions by year, make, model and trim YMM
+        Dimensions by US plate and state US Plate Decoder + Specifications Classify (plate photo) Plate Recognition +
+        US Plate Decoder + Specifications
+
+        A request is charged only when it returns 200 with dimensions. A 404, 409, 422 or 503 charges no step. For
+        credit-billed accounts, a plate or photo request first checks that the wallet covers the sum of its steps and
+        returns 402 without charging if it does not. A retry with the same Idempotency-Key replays steps that were
+        already charged.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v1/vehicle/tco
+      title: Vehicle Total Cost of Ownership (TCO)
+      read-only: true
+      description: |
+        Projects depreciation, energy, insurance, maintenance and registration in constant dollars. Residential
+        electricity is priced by state and motor fuel by PADD. The percentile is computed over the disclosed reference
+        cohort and is null with fewer than two peers. An ICE vehicle with a same-segment EV reference includes a
+        comparison using the same mileage and horizon. Access requires the rollout flag and a configured credit price,
+        subscription quota or invoice rate. A successful report counts as one TCO lookup.
+      input-schema:
+        type: object
+        properties:
+          vin:
+            type: string
+          zip:
+            type: string
+          annual_miles:
+            type: integer
+          years:
+            type: integer
+        required:
+          - vin
+          - zip
+          - annual_miles
+    - id: POST /v1/vehicle/collateral-score
+      title: Collateral Score
+      read-only: false
+      description: |
+        Single-call collateral risk assessment for lenders. Returns market values adjusted for mileage and the ZIP's
+        region, a depreciation forecast at 12/24/36/48 months (and at loan maturity), the vehicle's depreciation
+        percentile within its vehicle class, title brand and odometer flags, open stop-sale/do-not-drive recalls, and
+        a risk tier (A–D) with a suggested maximum LTV. Every value traces to a source: anything the score could not
+        see is null and listed in data_gaps, and forecasts past the depreciation curve's data are null, never
+        extrapolated. Available on request; contact sales to enable it. The example VIN 3TMKB5FNXRM012539 is free and
+        never counted.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v1/vehicle/collateral-score/batch
+      title: Collateral Score Batch (status and results)
+      read-only: true
+      description: Batch progress, and every result in submission order once status is completed.
+      input-schema:
+        type: object
+        properties:
+          batch_id:
+            type: string
+        required:
+          - batch_id
+    - id: POST /v1/vehicle/collateral-score/batch
+      title: Collateral Score Batch (submit)
+      read-only: false
+      description: |
+        Existing customers on legacy plans: Score up to 500 vehicles asynchronously, e.g. to re-score a loan book.
+        Returns 202 with a batch_id; poll GET with it, or pass webhook_url to receive
+        collateral_score.batch.completed. The example VIN 3TMKB5FNXRM012539 is free and never counted. Usage is
+        checked up front for every other vehicle, so a 429 means the remaining quota is smaller than that count. Plans
+        that allow overage are billed one Collateral Score call per vehicle that scores, when the batch completes.
+        Hard-capped and prepaid plans are charged for every vehicle except the example VIN at submit, before the 202.
+        One batch runs per account at a time.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v1/watchlist
+      title: List Watchlist VINs
+      read-only: true
+      description: List monitored VINs, event preferences, and webhook health for the authenticated account.
+      input-schema:
+        type: object
+        properties:
+          limit:
+            type: integer
+            description: Maximum number of results to return.
+          cursor:
+            type: string
+            description: The next_cursor returned by the preceding request to this endpoint.
+    - id: DELETE /v1/watchlist/unregister
+      title: Unregister Watchlist VINs
+      read-only: false
+      description: |
+        Remove up to 25 VINs from the authenticated account and cancel future webhook attempts for those
+        registrations.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v1/watchlist/dashboard
+      title: Get Watchlist Dashboard
+      read-only: true
+      description: |
+        Summarize the account's monitored fleet, model-level recall exposure, recent value alerts, and delivery
+        health.
+    - id: POST /v1/watchlist/test
+      title: Send Watchlist Test Event
+      read-only: false
+      description: Queue a signed test event for the registered VIN's webhook so you can verify your integration.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v1/watchlist/events
+      title: List Watchlist Events
+      read-only: true
+      description: Inspect the authenticated account's event payloads, attempt counts, and recent webhook delivery outcomes.
+      input-schema:
+        type: object
+        properties:
+          limit:
+            type: integer
+            description: Maximum number of results to return.
+          cursor:
+            type: string
+            description: The next_cursor returned by the preceding request to this endpoint.
+  x-operations-source: https://carsxe.com/openapi.json
