@@ -1,0 +1,669 @@
+vendor:
+  name: lonescale
+  description: 'LoneScale. Category: marketing.'
+
+provider:
+  name: lonescale
+  auth-type: api-key
+  description: |
+    The LoneScale public API for contact enrichment and sales signals, authenticated with an API key.
+    Alpha: written from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://public-api.lonescale.com
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API key
+        description: LoneScale API key from Integrations > Public API. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: x-api-key
+      value: ${ref.api-key}
+  docs: https://docs.lonescale.com
+  x-categories:
+    - marketing
+    - crm
+  x-maturity: alpha
+  scopes:
+    - id: brief.write
+      title: Change brief
+      description: Create, change and delete operations on brief.
+      operations:
+        - POST /brief
+        - POST /brief/bulk
+    - id: brief.read
+      title: Read brief
+      description: Read-only operations on brief.
+      operations:
+        - GET /brief/runs/{id}
+    - id: companies.read
+      title: Read companies
+      description: Read-only operations on companies.
+      operations:
+        - GET /companies/search
+    - id: contacts.read
+      title: Read contacts
+      description: Read-only operations on contacts.
+      operations:
+        - GET /contacts/{identifier}/enrichment-history
+    - id: crm.write
+      title: Change crm
+      description: Create, change and delete operations on crm.
+      operations:
+        - POST /crm/search
+    - id: crm.read
+      title: Read crm
+      description: Read-only operations on crm.
+      operations:
+        - GET /crm/mapping
+    - id: lists.write
+      title: Change lists
+      description: Create, change and delete operations on lists.
+      operations:
+        - POST /lists
+        - DELETE /lists/{listId}
+        - POST /lists/{listId}/item
+        - DELETE /lists/{listId}/item/{itemId}
+    - id: lists.read
+      title: Read lists
+      description: Read-only operations on lists.
+      operations:
+        - GET /lists
+        - GET /lists/{listId}
+        - GET /lists/{listId}/items
+    - id: todays-accounts.write
+      title: Change todays accounts
+      description: Create, change and delete operations on todays accounts.
+      operations:
+        - POST /todays-accounts/refresh
+        - POST /todays-accounts/assign
+        - POST /todays-accounts/dismiss
+        - POST /todays-accounts/enrich
+        - POST /todays-accounts/find-people
+    - id: todays-accounts.read
+      title: Read todays accounts
+      description: Read-only operations on todays accounts.
+      operations:
+        - GET /todays-accounts
+        - GET /todays-accounts/owners
+    - id: trigger.write
+      title: Change trigger
+      description: Create, change and delete operations on trigger.
+      operations:
+        - POST /trigger/enrich
+        - POST /trigger/enrich/sync
+        - POST /trigger/contact-sourcing/sync
+        - POST /trigger/contact-sourcing
+        - POST /trigger/crm-sync
+        - GET /trigger/crm-sync/{id}
+        - GET /trigger/crm-sync/{id}/records
+    - id: users.read
+      title: Read users
+      description: Read-only operations on users.
+      operations:
+        - GET /users
+    - id: verify-phone.write
+      title: Change verify phone
+      description: Create, change and delete operations on verify phone.
+      operations:
+        - POST /verify-phone
+    - id: webhooks-credentials.read
+      title: Read webhooks credentials
+      description: Read keys, tokens or secrets of webhooks. Grant with care.
+      operations:
+        - GET /webhooks
+  operations:
+    - id: GET /contacts/{identifier}/enrichment-history
+      title: GET /contacts/identifier/enrichment-history
+      read-only: true
+      description: |
+        The last enrichment LoneScale holds for a contact, so you can keep your own long-lived cache and skip an
+        enrichment you have already paid for.
+
+        This is a per-contact record, not a log of your calls.** Three limits follow from that, worth reading before
+        you build on it:
+
+        At most **one entry per contact**: the latest state we know, not one entry per /trigger/enrich call. providers
+        and credits are therefore not returned, since they are not retained per contact. - An enrichment that **found
+        nothing leaves no entry**. A contact we searched and missed is indistinguishable from one we never searched:
+        both return an empty data. - A hit on the 24h enrichment cache does **not** refresh date. It is the date of
+        the last enrichment that actually ran, which is the date your cache should key on.
+
+        The history is scoped to your API key: you only ever read contacts your own account enriched.
+      input-schema:
+        type: object
+        properties:
+          identifier:
+            type: string
+            description: |
+              The contact, as an email, a phone number, a LinkedIn profile URL or a CRM record id. URL-encode the value (+
+              in a phone number especially). A LinkedIn URL can also be passed as its bare vanity slug (jane-doe), which
+              avoids encoding slashes altogether.
+
+              Emails and phone numbers match secondary…
+          include_data:
+            type: boolean
+            description: |
+              Return the enriched contact itself in data. Off by default: the entry otherwise carries only what happened,
+              not the data.
+          limit:
+            type: integer
+            description: Entries per page.
+          cursor:
+            type: string
+            description: The next_cursor of the previous page. Entries come back newest first.
+        required:
+          - identifier
+    - id: GET /users
+      title: GET /users
+      read-only: true
+      description: Get profile information
+    - id: POST /trigger/enrich
+      title: POST /trigger/enrich
+      read-only: false
+      description: |
+        Start waterfall enrichment for contacts.
+
+        LoneScale will call your webhook_url with this payload once the job is completed.
+
+        See the Enrichment payload documentation for the full webhook schema.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /trigger/enrich/sync
+      title: POST /trigger/enrich/sync
+      read-only: false
+      description: |
+        Enrich contacts synchronously and return results directly in the response — no webhook required.
+
+        The response contains all enriched contacts in a single call. **Maximum 10 contacts per request.** Rate
+        limited to **5 requests per minute, counted per API key** — contact us if your integration needs a higher
+        limit, it can be raised per account.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /trigger/contact-sourcing/sync
+      title: POST /trigger/contact-sourcing/sync
+      read-only: false
+      description: |
+        Search contacts synchronously and return results directly in the response — no webhook required.
+
+        The response contains all sourced contacts in a single call. **Maximum 10 contacts per request.** Rate limited
+        to **5 requests per minute**.
+
+        Time budget.** A sync call answers within about 45 seconds. Personas are searched in the order you send them
+        and share the limit, so put the most important ones first. When the budget runs out before the limit is
+        reached, the response has partial: true: retry with fewer personas, or use the asynchronous endpoint
+        /trigger/contact-sourcing with a webhook_url, which has no time budget. Only the contacts returned are
+        charged.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /trigger/contact-sourcing
+      title: POST /trigger/contact-sourcing
+      read-only: false
+      description: |
+        Search Contacts.
+
+        LoneScale will call your webhook_url with this payload once the job is completed.
+
+        See the Sourcing payload documentation for the full webhook schema.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /lists
+      title: GET /lists
+      read-only: true
+      description: Retrieve a paginated list of imported lists for the authenticated user, optionally filtered by entity type.
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+            description: Page number (10 items per page, starts at 0).
+          entity:
+            type: string
+            description: Filter lists by entity type.
+    - id: POST /lists
+      title: POST /lists
+      read-only: false
+      description: Create a new imported list.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /lists/{listId}
+      title: GET /lists/listId
+      read-only: true
+      description: Retrieve a specific list by ID.
+      input-schema:
+        type: object
+        properties:
+          listId:
+            type: string
+            description: The ID of the list.
+        required:
+          - listId
+    - id: DELETE /lists/{listId}
+      title: DELETE /lists/listId
+      read-only: false
+      description: Delete a list. The list must not be actively used by any workflows.
+      input-schema:
+        type: object
+        properties:
+          listId:
+            type: string
+            description: The ID of the list to delete.
+        required:
+          - listId
+    - id: GET /lists/{listId}/items
+      title: GET /lists/listId/items
+      read-only: true
+      description: Retrieve paginated items from a specific list.
+      input-schema:
+        type: object
+        properties:
+          listId:
+            type: string
+            description: The ID of the list.
+          page:
+            type: integer
+            description: Page number (50 items per page, starts at 0).
+        required:
+          - listId
+    - id: POST /lists/{listId}/item
+      title: POST /lists/listId/item
+      read-only: false
+      description: |
+        Add an item to a list.
+
+        Validation rules by entity type:**
+
+        COMPANY**: must include domain OR both name and location. - **PEOPLE**: must include at least 2 of:
+        linkedin_url, name, location, first_name, last_name, full_name, company_name, current_position.
+      input-schema:
+        type: object
+        properties:
+          listId:
+            type: string
+            description: The ID of the list.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - listId
+    - id: DELETE /lists/{listId}/item/{itemId}
+      title: DELETE /lists/listId/item/itemId
+      read-only: false
+      description: Remove an item from a list.
+      input-schema:
+        type: object
+        properties:
+          listId:
+            type: string
+            description: The ID of the list.
+          itemId:
+            type: string
+            description: The ID of the item to remove.
+        required:
+          - listId
+          - itemId
+    - id: POST /verify-phone
+      title: POST /verify-phone
+      read-only: false
+      description: Verify Phone Numbers Special Access Required
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /companies/search
+      title: GET /companies/search
+      read-only: true
+      description: |
+        Resolve a single company by domain, LinkedIn id, LinkedIn slug, or name and return a stable, fixed-shape
+        result.
+
+        At least one of domain, linkedin_id, slug, or name is required. The response always returns the same set of
+        fields — null (or for arrays) is used for any field we do not have data for, so client integrations can rely
+        on a stable schema.
+
+        When enrich=true and no cached match is found, the API will trigger an on-demand enrichment via data-sync;
+        when enrich=true and a result has both a LinkedIn id and a universal name, a function-by-function headcount
+        breakdown is also attached.
+
+        The optional custom map (e.g. customcrm_id=abc-123) is echoed back unchanged at the top level of the response
+        — useful for correlating results with records on your side.
+
+        Rate limited to **5 requests per minute**.
+      input-schema:
+        type: object
+        properties:
+          domain:
+            type: string
+            description: Company domain (e.g. stripe.com). Schemes, www., paths, and casing are normalized server-side.
+          linkedin_id:
+            type: string
+            description: Numeric LinkedIn company id (the digits in linkedin.com/company/id).
+          slug:
+            type: string
+            description: LinkedIn universal name / slug (the trailing segment in linkedin.com/company/slug).
+          name:
+            type: string
+            description: Company name. Best-effort match — prefer domain, linkedin_id, or slug for deterministic resolution.
+          enrich:
+            type: boolean
+            description: |
+              When true, fall back to on-demand enrichment if no cached match is found, and attach a headcount breakdown
+              when possible. Defaults to false.
+          custom:
+            type: string
+            description: |
+              Arbitrary key/value passthrough echoed unchanged in the response — useful for correlating results with records
+              on your side. Pass a **URL-encoded JSON object**, e.g.
+              custom=%7B%22crm_id%22%3A%22abc-123%22%2C%22priority%22%3A1%7D (decodes to "crm_id":"abc-123","priority":1).
+              Only flat string/number…
+    - id: POST /trigger/crm-sync
+      title: POST /trigger/crm-sync
+      read-only: false
+      description: |
+        Push contacts and/or companies directly into your connected CRM. LoneScale creates or updates the records
+        asynchronously, applying the team-level integration field mappings already configured in LoneScale
+        (create/update fields and unicity criteria). No workflow is involved.
+
+        Record keys must match the LoneScale field keys referenced by your configured mappings (for example
+        lonescale_first_name, lonescale_company_domain, or any custom key you mapped); see Available Fields for the
+        full list. For Salesforce the mapping also decides the object: map only the Lead section and the sync
+        searches, updates or creates Leads instead of Contacts. Set account_crm_id on a record to target an existing
+        CRM company by id instead of matching by unicity criteria.
+
+        Poll GET /trigger/crm-sync/id with the returned id, or pass a webhook_url to be called once with the run
+        summary when every record has been processed.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /trigger/crm-sync/{id}
+      title: GET /trigger/crm-sync/id
+      read-only: false
+      description: Get the status and progress counters of a CRM sync run.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The run id returned by POST /trigger/crm-sync
+        required:
+          - id
+    - id: GET /trigger/crm-sync/{id}/records
+      title: GET /trigger/crm-sync/id/records
+      read-only: false
+      description: |
+        Delivery log of a CRM sync run: one entry per record with its final status (synced / failed / pending), the
+        CRM ids created or updated, the error message when it failed and the number of attempts. Records not consumed
+        yet (run still processing) are reported as pending.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The run id returned by POST /trigger/crm-sync
+        required:
+          - id
+    - id: POST /crm/search
+      title: POST /crm/search
+      read-only: false
+      description: |
+        Look up contacts and companies in your connected CRM(s) and surface the record owner. Two forms. **Flat**: one
+        contact, with email, linkedin_url, or a name with a company; the answer is matches. **Records**: contacts
+        and/or companies, the same free-form records as POST /trigger/crm-sync (lonescale_* keys, bare company_* and
+        camelCase aliases, account_crm_id), at most 20 in all; each record is searched on its own and answered under
+        its index in contactsi / companiesi, so you can pre-check the exact payload you are about to sync. Companies
+        are matched, in order, by CRM id, by your company unicity criteria (of the settings_type record), by LinkedIn
+        page, by domain, by exact name (matchedOn says which). Only connected CRMs are queried. Pipedrive and Sellsy
+        search contacts by email and companies by name only. Each match carries owned_by_you, and caller_crm_links
+        tells which CRM user the caller is linked to, so a client can say "already yours" vs "owned by X" and warn
+        when a create would go to the default owner.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /crm/mapping
+      title: GET /crm/mapping
+      read-only: true
+      description: |
+        Preview which CRM fields a POST /trigger/crm-sync will write: the team's resolved contact/company create &
+        update field mappings, the unicity criteria used for matching, and whether creation is enabled. Read-only.
+      input-schema:
+        type: object
+        properties:
+          crm:
+            type: string
+            description: Target CRM. Optional when only one CRM has mapping settings.
+    - id: GET /webhooks
+      title: GET /webhooks
+      read-only: true
+      description: |
+        List the platform webhooks configured for your team, so you can pass a webhook_id destination to POST
+        /trigger/crm-sync (push records without a connected CRM). Deduped by URL.
+    - id: GET /todays-accounts
+      title: GET /todays-accounts
+      read-only: true
+      description: |
+        The accounts of a CRM book worth working today, best first (10 at most). An account gets in with a LoneScale
+        signal in the last 30 days on its domain (job change, new hire, contact sourced, hiring burst; job postings
+        over 14 days) and no CRM activity in the last 7 days. Each account comes with the signal, the person to reach
+        (with the email and phone already known), its owner, the last touch and a score with the lines it adds up from
+        (score_parts).
+
+        This returns the last list computed for the book. status: none means it was never ranked: call POST /todays-
+        accounts/refresh, then poll this endpoint while status is pending.
+
+        Requires Today's accounts to be enabled for the API key's holder. Rate limited to **30 requests per minute**.
+      input-schema:
+        type: object
+        properties:
+          scope:
+            type: string
+            description: |
+              Which CRM book to rank: omit it for the API key holder's own accounts (their linked CRM owner), all for every
+              account with a domain, unassigned for accounts nobody owns (HubSpot only), or a CRM owner id from GET /todays-
+              accounts/owners.
+    - id: POST /todays-accounts/refresh
+      title: POST /todays-accounts/refresh
+      read-only: false
+      description: |
+        Ranks the book again. The ranking runs in the background (a few seconds to a minute): the answer has status:
+        pending; poll GET /todays-accounts with the same scope until it is ended. A refresh while one is running
+        returns the running one.
+
+        Rate limited to **10 requests per minute**.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /todays-accounts/owners
+      title: GET /todays-accounts/owners
+      read-only: true
+      description: |
+        Searches the CRM owners (sales reps) of the connected CRM by name or email, 20 at most. Use an id as owner_id
+        to assign an account, or as scope to rank that rep's book. Salesforce needs at least 2 letters.
+      input-schema:
+        type: object
+        properties:
+          query:
+            type: string
+            description: A name or email fragment.
+    - id: POST /todays-accounts/assign
+      title: POST /todays-accounts/assign
+      read-only: false
+      description: |
+        Makes a sales rep the CRM owner of one of the listed accounts (the HubSpot company or the Salesforce Account),
+        and of its highlighted contact too with with_contact: true. Writes to your CRM. Returns the list with the
+        account's new owner.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /todays-accounts/dismiss
+      title: POST /todays-accounts/dismiss
+      read-only: false
+      description: |
+        Skips one of the listed accounts for the whole organization. The CRM is not touched. reason says what happens
+        next: BAD_TIMING (default) and OTHER hide it until a newer signal arrives on it; IN_PROGRESS hides it for 90
+        days whatever comes; NOT_ICP hides it and, once two accounts of the same industry were dismissed this way,
+        takes 2 points off that industry's accounts in the ranking; WRONG_CONTACT keeps the account, never proposes
+        that person on it again and swaps in the next contact.
+
+        Rate limited to **30 requests per minute**.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /todays-accounts/enrich
+      title: POST /todays-accounts/enrich
+      read-only: false
+      description: |
+        Finds the missing email and phone of one person of a listed account (person: the crm_id or linkedin_url of one
+        of people; the first when omitted), right away (it can take up to a minute). Runs the same waterfall as the
+        enrichment endpoints and consumes credits **only when something is found**. When the person is a contact of
+        your CRM, the email and phone are written to it; nothing is created otherwise. Returns the list with the
+        person's email and phone.
+
+        Rate limited to **10 requests per minute**.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /todays-accounts/find-people
+      title: POST /todays-accounts/find-people
+      read-only: false
+      description: |
+        Finds up to 3 people matching your organization's persona at one of the listed accounts, right away (it can
+        take up to a minute), and adds them to its people. Runs the same contact sourcing as POST /trigger/contact-
+        sourcing/sync and consumes **one contact credit per person found**. Found people are kept as LoneScale
+        contacts: later lists show them at no cost. Returns the list with the account's people updated.
+
+        Rate limited to **5 requests per minute**.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /brief
+      title: POST /brief
+      read-only: false
+      description: |
+        Writes the outreach brief of **one person**: why write to them now (the hook), an email draft and a LinkedIn
+        message, grounded in your CRM history (the person, their account, past exchanges, deals, tickets) and their
+        profile. The drafts follow the skills and the email templates your organisation set in LoneScale.
+
+        The CRM record id is the best input. Without it the person is looked up by email, then by LinkedIn URL; a
+        person your CRM does not know still gets a brief when you give their current job title or company, or
+        LoneScale holds their profile. Otherwise the brief comes back failed with what to add, and an unknown
+        crm_contact_id comes back failed too.
+
+        A brief takes 30 to 90 seconds. The request waits up to 45 seconds: it answers 200 with the brief when it is
+        written in time, else 202 with status: "running" and the run id to read on GET /brief/runs/id.
+
+        When an admin picked the fields for it (Chrome extension settings), the email draft is also written to the CRM
+        record: see crm_save.
+
+        Requires the AI assistant to be enabled for the API key's holder. No credits are charged. Rate limited to **10
+        requests per minute**.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /brief/bulk
+      title: POST /brief/bulk
+      read-only: false
+      description: |
+        Writes the outreach brief of **many people** in one run: up to 100 contacts, or the contacts of a HubSpot list
+        (segment) given as hubspot_list_id, 100 at a time (pass the returned next_after as after to run the next
+        page).
+
+        Answers at once with the run id. The briefs are written in the background, a few at a time, about a minute
+        each. Read the run on GET /brief/runs/id.
+
+        language, focus and custom_details apply to every contact that does not set its own.
+
+        When an admin picked the fields for it (Chrome extension settings), each email draft is written to its CRM
+        record, where a CRM workflow or a sequence can start from it.
+
+        Requires the AI assistant to be enabled for the API key's holder. No credits are charged. Rate limited to **5
+        requests per minute**.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /brief/runs/{id}
+      title: GET /brief/runs/id
+      read-only: true
+      description: |
+        Reads a run started with POST /brief or POST /brief/bulk: how many briefs are written, failed and pending, and
+        each finished contact's hook, drafts, red flags and CRM save. status is running while a contact is pending.
+
+        A run is read by the API key that started it, and kept **7 days**.
+
+        Rate limited to **60 requests per minute**.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The run id.
+        required:
+          - id
+  x-operations-source: https://docs.lonescale.com/api-reference/openapi.json

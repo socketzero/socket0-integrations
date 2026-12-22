@@ -1,0 +1,787 @@
+vendor:
+  name: mailfloss
+  description: 'mailfloss. Email verification and list cleaning. Category: marketing.'
+
+provider:
+  name: mailfloss
+  auth-type: api-key
+  description: |
+    The mailfloss v1 API, authenticated with an API key sent as a Bearer token. Alpha: written from the vendor's
+    public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.mailfloss.com
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API Key
+        description: API key from Developers, API keys in your mailfloss dashboard. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: authorization
+      value: Bearer ${ref.api-key}
+  docs: https://developers.mailfloss.com/
+  x-categories:
+    - marketing
+  x-maturity: alpha
+  scopes:
+    - id: account.write
+      title: Change account
+      description: Create, change and delete operations on account.
+      operations:
+        - PATCH /v1/account
+    - id: account.read
+      title: Read account
+      description: Read-only operations on account.
+      operations:
+        - GET /v1/account/timeline
+        - GET /v1/account
+        - GET /v1/organization
+    - id: batch.write
+      title: Change batch
+      description: Create, change and delete operations on batch.
+      operations:
+        - POST /v1/batch-verify
+        - POST /v1/batch-verify/{id}/cancel
+    - id: batch.read
+      title: Read batch
+      description: Read-only operations on batch.
+      operations:
+        - GET /v1/batch-verify/{id}/status
+        - GET /v1/batch-verify/{id}/results
+        - GET /v1/jobs
+        - GET /v1/jobs/{id}
+    - id: integrations.write
+      title: Change integrations
+      description: Create, change and delete operations on integrations.
+      operations:
+        - POST /v1/integrations/{type}/connections
+        - PATCH /v1/integrations/{type}/connections/{id}
+        - DELETE /v1/integrations/{type}/connections/{id}
+        - POST /v1/integrations/{type}/connections/{id}/sync
+        - POST /v1/integrations/{type}/connections/{id}/test
+        - POST /v1/integrations/{type}/connections/{id}/keywords/{list}
+        - DELETE /v1/integrations/{type}/connections/{id}/keywords/{list}/{ruleId}
+    - id: privacy.write
+      title: Change privacy
+      description: Create, change and delete operations on privacy.
+      operations:
+        - POST /v1/erasures
+    - id: reports.read
+      title: Read reports
+      description: Read-only operations on reports.
+      operations:
+        - GET /v1/reports/usage
+    - id: team.read
+      title: Read team
+      description: Read-only operations on team.
+      operations:
+        - GET /v1/users
+        - GET /v1/users/me
+        - GET /v1/users/{user_id}
+    - id: verification.read
+      title: Read verification
+      description: Read-only operations on verification.
+      operations:
+        - GET /v1/verify
+    - id: webhooks.write
+      title: Change webhooks
+      description: Create, change and delete operations on webhooks.
+      operations:
+        - POST /v1/webhooks
+        - PATCH /v1/webhooks/{id}
+        - DELETE /v1/webhooks/{id}
+    - id: account-credentials.read
+      title: Read account credentials
+      description: Read keys, tokens or secrets of account. Grant with care.
+      operations:
+        - GET /v1/check-key
+    - id: integrations-credentials.read
+      title: Read integrations credentials
+      description: Read keys, tokens or secrets of integrations. Grant with care.
+      operations:
+        - GET /v1/integrations
+        - GET /v1/integrations/{type}
+        - GET /v1/integrations/{type}/connections/{id}
+        - GET /v1/integrations/{type}/connections/{id}/keywords/{list}
+    - id: webhooks-credentials.read
+      title: Read webhooks credentials
+      description: Read keys, tokens or secrets of webhooks. Grant with care.
+      operations:
+        - GET /v1/webhooks
+        - GET /v1/webhooks/{id}
+  operations:
+    - id: GET /v1/verify
+      title: Verify a single email address
+      read-only: true
+      description: |
+        Performs email verification on a single email address and returns a deliverability verdict. Consumes one
+        credit from the org account on success. Returns the raw engine verdict: batch results for the same address may
+        differ, because batch verdicts have the org's floss-settings overrides applied — see the v1 contract ("Live vs
+        batch verdicts").
+      input-schema:
+        type: object
+        properties:
+          email:
+            type: string
+            description: The email address to verify.
+          timeout:
+            type: string
+            description: Optional per-request timeout, in seconds.
+    - id: POST /v1/batch-verify
+      title: Submit a batch of emails for async verification
+      read-only: false
+      description: |
+        Queues a verification job for the supplied email list. Returns immediately with a job ID; results retrievable
+        via /v1/batch-verify/id/results once the job completes.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v1/batch-verify/{id}/status
+      title: Get batch job status
+      read-only: true
+      description: |
+        Poll endpoint for batch job progress. Returns the job's verdict counters (numImported, emailsProcessed,
+        numPassed, numFailed, …) plus a status string. Counters are absent until processing begins; there is no single
+        percent-complete field — derive progress from emailsProcessed / numImported.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: GET /v1/batch-verify/{id}/results
+      title: Get batch job results (paginated)
+      read-only: true
+      description: |
+        Returns the verification results for a completed job, paginated via the per_page + next query parameters. Row
+        verdicts are post-org-override: statuses the org's floss settings are configured to ignore are rewritten to
+        passed/valid before storage, so they may differ from GET /v1/verify for the same address — see the v1 contract
+        ("Live vs batch verdicts").
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+          per_page:
+            type: string
+            description: Results per page, capped at 1000.
+          next:
+            type: string
+            description: Pagination cursor; omit on first call.
+        required:
+          - id
+    - id: POST /v1/batch-verify/{id}/cancel
+      title: Cancel a batch verification job
+      read-only: false
+      description: Cancels a pending or in-progress batch job. No-op if job has already completed.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: GET /v1/account/timeline
+      title: Account activity timeline
+      read-only: true
+      description: |
+        A compact, newest-first feed of what happened on the account inside a rolling window (days, default 30, max
+        90; limit events, default 60, max 200): verification jobs with their outcome AND why they started (trigger —
+        manual / autofloss / instafloss / decay_protection / api / cron / staff / system — recorded at job start for
+        jobs created after September 2026, inferred from the job's flags before that: see trigger_explicit), settings
+        and connection changes with exact before/after where recorded, and account-state events (support-chat
+        sessions, escalations, ESP connects/disconnects, plan / add-on / auto-refill changes, logins, holds). Built to
+        answer "was this job manual or scheduled?" and "why did my HubSpot run process this many emails?" without
+        guessing. Scoped to the key's account. Ids and internal admin paths only — never emails, IP addresses, user
+        agents, staff identities, tokens or payment data; settings values under credential-looking keys read
+        "redacted". Requires read:jobs. The one exception is detail=1 from a mailfloss dashboard owner/admin session,
+        which adds the team member, device, masked IP and approximate place of customer actions for the in-app
+        activity log.
+      input-schema:
+        type: object
+        properties:
+          days:
+            type: string
+            description: Window length in days, integer in 1, 90; default 30.
+          limit:
+            type: string
+            description: Maximum events returned, integer in 1, 200; default 60. summary.truncated reports overflow.
+          detail:
+            type: string
+            description: |
+              Dashboard owner/admin sessions only: 1 adds who_email, device, ip_masked and place to customer events. Ignored
+              for API keys.
+    - id: GET /v1/jobs
+      title: List verification jobs
+      read-only: true
+      description: |
+        Paginated history of the org's verification jobs, newest first. Includes jobs from every source — API
+        submissions, CSV uploads, in-app pasted (input) imports, and ESP auto-cleanses — each tagged with a source
+        (and source_integration for ESP jobs). Filter with ?source= and/or ?status=. Each job carries a results
+        verdict summary (passed/undeliverable/risky/unknown), but ONLY once status is completed — counts accrue during
+        processing and are null until the job finishes (cancelled jobs have partial counts, also null). Always
+        paginated with the universal cursor envelope (default per_page 25, max 100); the cursor is opaque — clients
+        MUST NOT parse it. Use GET /v1/jobs/id for the full per-reason breakdown.
+      input-schema:
+        type: object
+        properties:
+          per_page:
+            type: string
+            description: Integer in 1, 100; default 25. Out of range → 400.
+          cursor:
+            type: string
+            description: Opaque cursor from a previous response's pagination.next_cursor. Unparseable → 400.
+          source:
+            type: string
+            description: Filter by submission source.
+          status:
+            type: string
+            description: Filter by lifecycle state.
+    - id: GET /v1/jobs/{id}
+      title: Get a verification job
+      read-only: true
+      description: |
+        Returns one verification job by id, with the full results breakdown including per-reason counts (reasons: spam
+        / role_based / disposable / nonexistent / …). As with the list, results is null until the job's status is
+        completed. A job id that does not exist or belongs to another org → 404 not_found. (For paginated per-email
+        results use GET /v1/batch-verify/id/results; to cancel, POST /v1/batch-verify/id/cancel.)
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: GET /v1/users
+      title: List team members
+      read-only: true
+      description: |
+        Returns the org's team roster — the account owner plus any invited seats — each with a role
+        (administrator/contributor), an is_primary flag (the owner), and a status (active/invited/paused). created_at
+        is the member's account-creation time — null for invited seats (no account yet), and rarely for a member whose
+        login email no longer matches their seat. Most orgs have a single member (the owner). Always paginated with
+        the universal cursor envelope (default per_page 25, max 100); the cursor is opaque — clients MUST NOT parse
+        it. Members are sorted by email; the owner is identified by is_primary, not list position. role reflects the
+        seat assignment the dashboard's Team tab displays — display truth, not an enforced-capability guarantee (see
+        the v1 contract).
+      input-schema:
+        type: object
+        properties:
+          per_page:
+            type: string
+            description: Integer in 1, 100; default 25. Out of range → 400.
+          cursor:
+            type: string
+            description: Opaque cursor from a previous response's pagination.next_cursor. Unparseable → 400.
+    - id: GET /v1/users/me
+      title: Get the account owner as a team member
+      read-only: true
+      description: |
+        Returns the account this API key belongs to, AS A TEAM SEAT (the same member object as GET /v1/users/user_id).
+        Keys are org-scoped, so me is always the account OWNER (is_primary: true, role administrator) — regardless of
+        which team member created the key. For the holder's account identity and security posture (email verification,
+        two-factor, country, signup date), use GET /v1/account instead.
+    - id: GET /v1/users/{user_id}
+      title: Get a team member
+      read-only: true
+      description: |
+        Returns one team member by their opaque id (the usr_ handle from the list). A handle that does not resolve to
+        a member of the authenticated org → 404 not_found. The literal me is also accepted and returns the
+        authenticated account holder AS A TEAM SEAT (role + seat info). For the holder's account identity and security
+        posture (email verification, two-factor, country, signup date), use GET /v1/account instead.
+      input-schema:
+        type: object
+        properties:
+          user_id:
+            type: string
+            description: Opaque member handle (usr_ ) from GET /v1/users, or the literal me.
+        required:
+          - user_id
+    - id: GET /v1/reports/usage
+      title: Get verification usage analytics
+      read-only: true
+      description: |
+        Org-level verification usage for one UTC calendar period — a top-level total, a statuses breakdown
+        (passed/undeliverable/risky/unknown, per and an org-wide reasons breakdown (same vocabulary as GET
+        /v1/jobs/id). Select with ?period= (default this_month). period=lifetime returns the all-time total only —
+        statuses and reasons are null (only the grand total is stored). An org with no activity returns a zeroed
+        report (200), not 404. total is authoritative; the statuses counts may not sum exactly to it.
+      input-schema:
+        type: object
+        properties:
+          period:
+            type: string
+            description: Calendar period; default this_month. Unknown value → 400.
+          connection_id:
+            type: string
+            description: |
+              Scope the report to a single ESP connection (the public connection id = the flossSettings _id from GET
+              /v1/integrations/type). Omit for an org-wide report. Per-connection data exists only for this_week /
+              this_month / this_year — combining it with period=lifetime returns 400 (lifetime is org-only).
+    - id: GET /v1/webhooks
+      title: List webhook subscriptions
+      read-only: true
+      description: |
+        Paginated list of the org's webhook subscriptions — the same subscriptions managed on the dashboard's webhooks
+        page. The signing secret is never returned; has_secret indicates whether one is set. Always paginated with the
+        universal cursor envelope (default per_page 25, max 100); the cursor is opaque — clients MUST NOT parse it.
+      input-schema:
+        type: object
+        properties:
+          per_page:
+            type: string
+            description: Integer in 1, 100; default 25. Out of range → 400.
+          cursor:
+            type: string
+            description: Opaque cursor from a previous response's pagination.next_cursor. Unparseable → 400.
+    - id: POST /v1/webhooks
+      title: Create a webhook subscription
+      read-only: false
+      description: |
+        Creates a webhook subscription — the same result as adding one on the dashboard's webhooks page. Requires
+        name, a publicly-reachable http(s) url, and at least one event code from the closed events enum. data_source
+        scopes which connections feed the subscription: "all" (default) or a single connection id from GET
+        /v1/integrations/type. The optional secret enables delivery signing (HMAC-SHA1 of the JSON data payload in the
+        X-Request-Signature header) and is write-only — it can never be read back. Webhooks are a Business/Pro-plan
+        feature (or the Webhooks add-on): requests from non-entitled plans → 403 forbidden. The first subscription
+        automatically enables webhook delivery for your account. Delivery is best-effort (no ordering guarantee, may
+        burst); after 5 failed delivery attempts a subscription is automatically deactivated (active: false). Honors
+        Idempotency-Key (a retried POST with the same key replays the original 201).
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v1/webhooks/{id}
+      title: Get a webhook subscription
+      read-only: true
+      description: |
+        Returns one webhook subscription by id. The signing secret is never returned (has_secret indicates whether one
+        is set). An id that does not exist or belongs to another org → 404 not_found. created_at/updated_at are null
+        for subscriptions created in the dashboard before timestamps existed.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: PATCH /v1/webhooks/{id}
+      title: Update a webhook subscription
+      read-only: false
+      description: |
+        Partial update (JSON merge-patch — omitted fields are left unchanged) of a subscription: any of name, url,
+        events (replaces the whole set), data_source, active (pause/resume without deleting), and secret. Setting
+        secret to a non-empty string replaces it; an empty string "" clears it; omitting it leaves it unchanged. At
+        least one field is required. Returns 200 with the refreshed subscription. Non-entitled plans → 403 forbidden.
+        An id that does not exist or belongs to another org → 404. PATCH is idempotent; it does not consume the
+        Idempotency-Key header.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: DELETE /v1/webhooks/{id}
+      title: Delete a webhook subscription
+      read-only: false
+      description: |
+        Permanently removes a webhook subscription — deliveries stop immediately. Returns 200 with id, deleted: true .
+        An id that does not exist or belongs to another org → 404 not_found (so a repeated DELETE is a safe 404). To
+        pause without deleting, PATCH active: false instead.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: GET /v1/check-key
+      title: Verify an API key
+      read-only: true
+      description: |
+        Validates the supplied api_key or public_key and returns verified: true, status: "success", plus opt-in extras
+        per query toggle: check_plan adds remove_branding, check_credits adds credits_remaining (prepaid +
+        subscription credits summed), get_token adds the widget signed-proof triple (XSRF-TOKEN, MFCLIENTID, SIGNED-
+        PROOF, also set as cookies). Used by integrations and the widget to verify auth before issuing further calls.
+        For account name, plan, and named credit buckets, see GET /v1/organization.
+      input-schema:
+        type: object
+        properties:
+          api_key:
+            type: string
+            description: The API key to verify (prefixed mf_live_/mf_rk_ or legacy). Provide this or public_key.
+          public_key:
+            type: string
+            description: Alternative to api_key for widget/browser-side clients.
+          check_plan:
+            type: string
+            description: Any truthy value adds remove_branding to the response.
+          get_token:
+            type: string
+            description: Any truthy value adds the widget signed-proof token triple.
+          check_credits:
+            type: string
+            description: Any truthy value adds credits_remaining (freshly read, uncached).
+    - id: GET /v1/account
+      title: Read the authenticated account holder
+      read-only: true
+      description: |
+        Returns the account holder's identity and security posture — name, email, email_verified, two_factor_enabled,
+        country, and signup date — for the account the API key belongs to. Complements GET /v1/organization
+        (plan/credits/usage) and GET /v1/users/me (the holder as a team-roster seat). Scoped implicitly to the
+        authenticated account — no path parameter. Idempotent read; no credit consumption.
+    - id: PATCH /v1/account
+      title: Update the authenticated account holder
+      read-only: false
+      description: |
+        Partial update (JSON merge-patch — omitted fields are left unchanged) of the account holder's contact details,
+        organization, address, and email-notification preferences. Body may set any of: name, phone, organization,
+        vat_id, country (a null clears a scalar), address (a partial sub-object), and notifications (a partial map of
+        after_flossing / weekly_report / monthly_report / payment_receipts). At least one field is required. Returns
+        200 with the refreshed account (same shape as the GET). Requires the elevated write:account scope (owner/admin
+        keys). email (login identity), password, two-factor, and the org-level stop-at-credit-limit setting are NOT
+        updatable here. PATCH is idempotent; it does not consume the Idempotency-Key header. Plain document write:
+        dashboard follow-on side effects (e.g. the Canadian tax-rate recompute on a CA province change) do NOT run —
+        change CA provinces in the dashboard.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v1/organization
+      title: Read the authenticated organization
+      read-only: true
+      description: |
+        Returns plan, named credit buckets (prepaid + subscription), current-period usage, contact email, and status
+        for the org the API key belongs to. Scoped implicitly to the authenticated org — no :id path parameter.
+        Idempotent read; no credit consumption. Unlike credit-consuming endpoints, this read still succeeds for a
+        *restricted* account (suspended / paused / under_review / needs_identity_verification) and reports the state
+        in status — so an automated client can detect, for example, a billing suspension and act on it. A banned
+        account is the one exception: it returns 403 forbidden.
+    - id: GET /v1/integrations
+      title: List all integrations (connected + disconnected)
+      read-only: true
+      description: |
+        Returns every ESP integration in the closed type enum, with connected: true for those the org has actively
+        connected. Each entry carries connection_count and a deterministic primary summary because (org, type) is 1:N
+        — customers can connect multiple accounts of the same ESP. primary is the connection with the lowest createdAt
+        (or null when connection_count: 0); use it for chatbot shortcuts like "is X connected?" without a follow-up
+        DETAIL request. Always paginated with a cursor envelope, even though the underlying set is bounded — so SDKs
+        and chatbots use one pagination code path across every collection endpoint. Default per_page = 10, max 100.
+        Cursor is opaque (base64url JSON); clients MUST NOT parse it. Sort order: connected ESPs first (alphabetical
+        by type), then disconnected.
+      input-schema:
+        type: object
+        properties:
+          per_page:
+            type: string
+            description: Integer in 1, 100; default 10. Out of range → 400 invalid_request.
+          cursor:
+            type: string
+            description: |
+              Opaque pagination cursor from a previous response's pagination.next_cursor. Unparseable cursor → 400
+              invalid_request.
+    - id: GET /v1/integrations/{type}
+      title: Read one integration with all of its connections
+      read-only: true
+      description: |
+        Returns the per-type universal fields (type, connected, connection_count) plus the full connections array for
+        the integration type. (org, type) is 1:N: a customer can connect multiple accounts of the same ESP (e.g. two
+        Mailchimp accounts for different brands); each entry in connections is one connection with its own stable id,
+        customer-set name, status, and per-connection settings. Connections are ordered by createdAt asc (oldest
+        first); connections0 matches the primary returned by the LIST endpoint. When the org has no active connections
+        for this type, connected: false + connection_count: 0 + connections: — the response shape stays symmetric so
+        chatbots don't need try/catch on 404 to ask "is X connected?". Unknown type (not in the closed ESP enum,
+        including hidden internal types like csv/api/input/zapier) → 404 not_found.
+      input-schema:
+        type: object
+        properties:
+          type:
+            type: string
+            description: ESP slug from the closed enum.
+        required:
+          - type
+    - id: POST /v1/integrations/{type}/connections
+      title: Connect a new connection (with credentials)
+      read-only: false
+      description: |
+        Creates a brand-new connection for the ESP type with fresh credentials. The credentials shape depends on type
+        — each connectable ESP is one member of the credentials union below (single-key ESPs take "credentials":
+        "api_key": "..." , "name"?: "..." ). The credentials are validated against the ESP live before anything is
+        stored (rejected credentials → 400 invalid_credentials, nothing written), then encrypted at rest; they are
+        never returned. On success returns 201 with the new connection in the same shape as GET
+        /v1/integrations/type/connections/id. A valid ESP slug that cannot be connected via the API (ESPs that connect
+        by OAuth sign-in) → 422 unsupported_integration (connect it in the dashboard); an unknown slug → 404. (org,
+        type) is 1:N, so this always creates a new connection. Honors Idempotency-Key (a retried POST with the same
+        key replays the original 201 instead of creating a duplicate).
+      input-schema:
+        type: object
+        properties:
+          type:
+            type: string
+            description: |
+              ESP slug from the closed enum. ESPs whose credentials appear in the credentials union succeed; other valid
+              slugs → 422.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - type
+    - id: GET /v1/integrations/{type}/connections/{id}
+      title: Read one connection
+      read-only: true
+      description: |
+        Returns a single connection by id — the same per-connection shape as one entry of GET /v1/integrations/type's
+        connections (stable id, name, status, created_at, last_synced_at, the universal settings object, and the
+        optional per-type extension). A connection id that does not exist or belongs to another org → 404 not_found.
+      input-schema:
+        type: object
+        properties:
+          type:
+            type: string
+            description: ESP slug from the closed enum.
+          id:
+            type: string
+            description: Connection id (the id from a connection in GET /v1/integrations/type).
+        required:
+          - type
+          - id
+    - id: PATCH /v1/integrations/{type}/connections/{id}
+      title: Update a connection's settings
+      read-only: false
+      description: |
+        Partial update (JSON merge-patch — omitted fields are left unchanged) of a connection's cleansing settings.
+        Body may set any of: manual_mode (boolean; mode-independent), autofloss / decay_protection (paid-plan booleans
+        — 403 on the free tier), subject to connector capabilities. Attentive does not support Autofloss, Decay
+        Protection, delete or tag actions; unsupported settings return 422 after applicable plan checks.
+        aggressiveness (normal/aggressive cascade canonical values to all 12 check gates, custom detaches from a
+        preset without changing gates), and checks (a partial map of the 12 gates — editing ANY gate switches
+        aggressiveness to custom). aggressiveness and checks are mutually exclusive in one request (editing checks
+        already implies custom) → 400 if both are sent. At least one field is required. Returns 200 with the refreshed
+        connection (same shape as the GET). A connection id that does not exist or belongs to another org → 404. PATCH
+        is idempotent; it does not consume the Idempotency-Key header.
+      input-schema:
+        type: object
+        properties:
+          type:
+            type: string
+            description: ESP slug from the closed enum.
+          id:
+            type: string
+            description: Connection id (the id from a connection in GET /v1/integrations/type).
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - type
+          - id
+    - id: DELETE /v1/integrations/{type}/connections/{id}
+      title: Disconnect a connection
+      read-only: false
+      description: |
+        Disconnects (soft-disables) a connection. Its data and stored credentials are retained — this stops all
+        cleansing/processing for the connection and removes it from subsequent reads (it disappears from GET
+        /v1/integrations and GET .../connections/id). Returns 200 with a small confirmation id, type, status:
+        "disconnected", disconnected_at ; no credential fields are returned. A connection id that does not exist,
+        belongs to another org, or is already disconnected → 404 not_found (so a repeated DELETE is a safe 404). A
+        connection with Instafloss (Superfloss) enabled is refused with 409 conflict — its live real-time webhooks
+        must not be left pointed at a disabled connection, so disable Instafloss first, then disconnect (mirrors the
+        dashboard). Reconnecting a connection is a future additive endpoint.
+      input-schema:
+        type: object
+        properties:
+          type:
+            type: string
+            description: ESP slug from the closed enum.
+          id:
+            type: string
+            description: Connection id (the id from a connection in GET /v1/integrations/type).
+        required:
+          - type
+          - id
+    - id: POST /v1/integrations/{type}/connections/{id}/sync
+      title: Re-sync a connection's audiences
+      read-only: false
+      description: |
+        Re-runs the live list/audience fetch for a connection using its stored credentials and refreshes the
+        connection's audiences — use it when lists were renamed/added upstream, or when the connect-time fetch came
+        back empty. The stored credentials are validated against the ESP as part of the fetch: a rejected key → 400
+        invalid_credentials and nothing is changed; an unreachable ESP → 503. On success returns 200 with the
+        refreshed connection (same shape as GET .../connections/id). A connection id that does not exist or belongs to
+        another org → 404; a connection of a type that can't be managed via the API → 422 unsupported_integration.
+      input-schema:
+        type: object
+        properties:
+          type:
+            type: string
+            description: ESP slug from the closed enum.
+          id:
+            type: string
+            description: Connection id (the id from a connection in GET /v1/integrations/type).
+        required:
+          - type
+          - id
+    - id: POST /v1/integrations/{type}/connections/{id}/test
+      title: Test a connection's credentials
+      read-only: false
+      description: |
+        Checks whether a connection's stored credentials still work — a live, read-only probe against the ESP that
+        writes nothing. Returns 200 with credential_valid, tested_at : true if the ESP accepted the key just now, or
+        false (plus a reason) if it rejected them — a rejected key is still a successful test, not an error. Only an
+        ESP we couldn't reach surfaces as 503 (the result is genuinely unknown). A connection id that does not exist
+        or belongs to another org → 404; a type that can't be managed via the API → 422 unsupported_integration. Ideal
+        for an "is my integration healthy?" check before relying on it. Do NOT send an Idempotency-Key with this
+        endpoint — it is a live probe, and a replayed cached result would defeat the point (poll it fresh each time).
+      input-schema:
+        type: object
+        properties:
+          type:
+            type: string
+            description: ESP slug from the closed enum.
+          id:
+            type: string
+            description: Connection id (the id from a connection in GET /v1/integrations/type).
+        required:
+          - type
+          - id
+    - id: GET /v1/integrations/{type}/connections/{id}/keywords/{list}
+      title: List a connection's keyword rules
+      read-only: true
+      description: |
+        Returns the per-connection keyword rules for the chosen list (blacklist = always-remove, whitelist = never-
+        remove). The universal settings object on GET /v1/integrations/type only reports the COUNTS
+        (blacklist_count/whitelist_count); this endpoint returns the rules themselves. Each rule carries a stable id,
+        the keyword, its match strategy (exact/contains), and the applies_to segment toggles (localpart/domain/email).
+        Always paginated with the universal cursor envelope (default per_page = 50, max 100); the cursor is opaque —
+        clients MUST NOT parse it. Unknown type or list, or a connection id that does not exist or belongs to another
+        org, → 404 not_found.
+      input-schema:
+        type: object
+        properties:
+          type:
+            type: string
+            description: ESP slug from the closed enum.
+          id:
+            type: string
+            description: Connection id (the id from a connection in GET /v1/integrations/type).
+          list:
+            type: string
+            description: |
+              Which keyword list: blacklist (matching addresses are always removed) or whitelist (matching addresses are
+              never removed).
+          per_page:
+            type: string
+            description: Integer in 1, 100; default 50. Out of range → 400 invalid_request.
+          cursor:
+            type: string
+            description: |
+              Opaque pagination cursor from a previous response's pagination.next_cursor. Unparseable cursor → 400
+              invalid_request.
+        required:
+          - type
+          - id
+          - list
+    - id: POST /v1/integrations/{type}/connections/{id}/keywords/{list}
+      title: Add keyword rules
+      read-only: false
+      description: |
+        Adds one or more rules to the connection's list. Body is always an array: rules: keyword, match, applies_to ,
+        … (1–1000) — a single keyword is just an array of one. Each applies_to must enable at least one of
+        localpart/domain/email. **All-or-nothing**: if any item is invalid the whole request is rejected 400
+        invalid_request and nothing is written. Keywords are stored space-stripped and upserted on keyword (re-adding
+        the same keyword updates the existing rule in place — no duplicate). Returns 200 with data: rules (each with
+        its stable id, deduped, in first-seen order). Unknown type or list, or an unowned connection, → 404 not_found.
+        Honors Idempotency-Key.
+      input-schema:
+        type: object
+        properties:
+          type:
+            type: string
+            description: ESP slug from the closed enum.
+          id:
+            type: string
+            description: Connection id (the id from a connection in GET /v1/integrations/type).
+          list:
+            type: string
+            description: |
+              Which keyword list: blacklist (matching addresses are always removed) or whitelist (matching addresses are
+              never removed).
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - type
+          - id
+          - list
+    - id: DELETE /v1/integrations/{type}/connections/{id}/keywords/{list}/{ruleId}
+      title: Delete a keyword rule
+      read-only: false
+      description: |
+        Removes one rule from the connection's list by its ruleId. Scoped to the connection — a rule id that does not
+        exist on this connection (or belongs to another org) → 404 not_found. Returns 200 with deleted: true, id .
+      input-schema:
+        type: object
+        properties:
+          type:
+            type: string
+            description: ESP slug from the closed enum.
+          id:
+            type: string
+            description: Connection id (the id from a connection in GET /v1/integrations/type).
+          list:
+            type: string
+            description: |
+              Which keyword list: blacklist (matching addresses are always removed) or whitelist (matching addresses are
+              never removed).
+          ruleId:
+            type: string
+            description: Rule id (the id returned by the list/add endpoints).
+        required:
+          - type
+          - id
+          - list
+          - ruleId
+    - id: POST /v1/erasures
+      title: Erase stored verification records (data privacy)
+      read-only: false
+      description: |
+        Data-privacy erasure API — permanently removes stored verification records, bounce and complaint history and
+        the private scoring log for the supplied email addresses, and blocks later bounce or complaint imports for
+        them. (Renamed from /v1/delete for clarity.) See for the public docs.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+  x-operations-source: https://api.mailfloss.com/v1/openapi.json

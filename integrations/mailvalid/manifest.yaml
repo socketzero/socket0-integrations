@@ -1,0 +1,177 @@
+vendor:
+  name: mailvalid
+  description: 'Mailvalid. Category: marketing.'
+
+provider:
+  name: mailvalid
+  auth-type: api-key
+  description: |
+    The Mailvalid email verification REST API, authenticated with an API key in the X-API-Key header.
+    Alpha: written from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://mailvalid.io/api/v1
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API key
+        description: API key from your Mailvalid account. Keys start with `mv_live_`.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: X-API-Key
+      value: ${ref.api-key}
+  docs: https://www.mailvalid.io/docs
+  x-categories:
+    - marketing
+  x-maturity: alpha
+  scopes:
+    - id: account.read
+      title: Read account
+      description: Read-only operations on the account.
+      operations:
+        - GET /credits
+    - id: verification.write
+      title: Run verifications
+      description: Verify addresses and manage bulk jobs.
+      operations:
+        - POST /verify/single
+        - POST /verify/bulk
+        - DELETE /verify/bulk/{job_id}
+        - POST /webhooks/bounce
+    - id: verification.read
+      title: Read verification jobs
+      description: Read-only operations on bulk jobs.
+      operations:
+        - GET /verify/bulk
+        - GET /verify/bulk/{job_id}
+        - GET /verify/bulk/{job_id}/download
+    - id: webhooks-credentials.read
+      title: Read webhook secret
+      description: Read the webhook signing secret.
+      operations:
+        - GET /webhooks/secret
+  operations:
+    - id: GET /credits
+      title: Get credit balance
+      read-only: true
+      description: Check the remaining verification credits on the account.
+    - id: POST /verify/single
+      title: Verify one email
+      read-only: false
+      description: Check a single email address and return its deliverability result.
+      input-schema:
+        type: object
+        properties:
+          email:
+            type: string
+        required:
+          - email
+    - id: POST /verify/bulk
+      title: Submit a bulk job
+      read-only: false
+      description: Start a bulk verification job for a list of email addresses.
+      input-schema:
+        type: object
+        properties:
+          emails:
+            type: array
+            items:
+              type: string
+          webhook_url:
+            type: string
+          filename:
+            type: string
+        required:
+          - emails
+    - id: GET /verify/bulk
+      title: List bulk jobs
+      read-only: true
+      description: List bulk verification jobs with paging.
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+          page_size:
+            type: integer
+          status:
+            type: string
+          sort:
+            type: string
+    - id: GET /verify/bulk/{job_id}
+      title: Get a bulk job
+      read-only: true
+      description: Get the status and results of one bulk job.
+      input-schema:
+        type: object
+        properties:
+          job_id:
+            type: string
+          limit:
+            type: integer
+          offset:
+            type: integer
+        required:
+          - job_id
+    - id: GET /verify/bulk/{job_id}/download
+      title: Download bulk results
+      read-only: true
+      description: Download the results of a bulk job as JSON or CSV.
+      input-schema:
+        type: object
+        properties:
+          job_id:
+            type: string
+          format:
+            type: string
+          filter:
+            type: string
+        required:
+          - job_id
+    - id: DELETE /verify/bulk/{job_id}
+      title: Cancel a bulk job
+      read-only: false
+      description: Cancel a bulk job that is pending or processing.
+      input-schema:
+        type: object
+        properties:
+          job_id:
+            type: string
+        required:
+          - job_id
+    - id: POST /webhooks/bounce
+      title: Report bounce events
+      read-only: false
+      description: Report bounce, complaint or unsubscribe events for addresses.
+      input-schema:
+        type: object
+        properties:
+          events:
+            type: array
+            items:
+              type: object
+        required:
+          - events
+    - id: GET /webhooks/secret
+      title: Get webhook signing secret
+      read-only: true
+      description: Read the secret used to sign webhook calls.
+  x-operations-source: https://www.mailvalid.io/docs
