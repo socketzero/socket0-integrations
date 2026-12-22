@@ -1,0 +1,236 @@
+vendor:
+  name: padlet
+  description: 'Padlet. Category: productivity.'
+
+provider:
+  name: padlet
+  auth-type: api-key
+  description: |
+    The Padlet API for boards and posts, authenticated with an API key in the x-api-key header.
+    Alpha: written from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.padlet.dev/v1
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API key
+        description: API key from the Padlet developer settings page (paid plans). Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: x-api-key
+      value: ${ref.api-key}
+  docs: https://docs.padlet.dev/
+  x-categories:
+    - productivity
+  x-maturity: alpha
+  scopes:
+    - id: boards.read
+      title: Read boards
+      description: Read-only operations on boards and posts.
+      operations:
+        - GET /boards/{board_id}
+        - GET /posts/{post_id}/attachmentData
+        - GET /ai-recipe-boards/status/{status_key}
+    - id: boards.write
+      title: Change boards
+      description: Create posts, comments, reactions and AI boards.
+      operations:
+        - POST /boards/{board_id}/posts
+        - POST /posts/{post_hashid}/comments
+        - POST /posts/{post_id}/reactions
+        - POST /ai-recipe-boards
+    - id: organizations.read
+      title: Read organizations
+      description: Read-only operations on organizations and their members.
+      operations:
+        - GET /organizations/{org_id}
+        - GET /organizations/{org_id}/users/{user_id}
+        - GET /organizations/{org_id}/analytics/users
+    - id: users.read
+      title: Read users
+      description: Read-only operations on the current user.
+      operations:
+        - GET /me
+  operations:
+    - id: GET /me
+      title: Get the current user
+      read-only: true
+      description: Returns the user that owns the API key. Can include boards and organizations.
+      input-schema:
+        type: object
+        properties:
+          include:
+            type: string
+            description: boards, organizations, or both separated by a comma.
+    - id: GET /boards/{board_id}
+      title: Get a board
+      read-only: true
+      description: Returns a board. Can also include its posts, sections and comments.
+      input-schema:
+        type: object
+        properties:
+          board_id:
+            type: string
+          include:
+            type: string
+            description: Any of posts, sections, comments, separated by commas.
+        required:
+          - board_id
+    - id: GET /posts/{post_id}/attachmentData
+      title: Get post attachment data
+      read-only: true
+      description: Returns the attachment information of a post.
+      input-schema:
+        type: object
+        properties:
+          post_id:
+            type: string
+        required:
+          - post_id
+    - id: GET /organizations/{org_id}
+      title: Get an organization
+      read-only: true
+      description: Returns an organization, optionally with its users. Needs admin access.
+      input-schema:
+        type: object
+        properties:
+          org_id:
+            type: string
+          include:
+            type: string
+            description: Set to users to include members.
+        required:
+          - org_id
+    - id: GET /organizations/{org_id}/users/{user_id}
+      title: Get a user in an organization
+      read-only: true
+      description: Returns a member of an organization, optionally with their boards.
+      input-schema:
+        type: object
+        properties:
+          org_id:
+            type: string
+          user_id:
+            type: string
+          include:
+            type: string
+            description: Set to boards to include the boards.
+        required:
+          - org_id
+          - user_id
+    - id: GET /organizations/{org_id}/analytics/users
+      title: Read organization member analytics
+      read-only: true
+      description: |
+        Returns one page of organization members with their activity in a date range.
+        Can answer 202 while the list is built.
+      input-schema:
+        type: object
+        properties:
+          org_id:
+            type: string
+          from:
+            type: string
+            description: Start day as YYYY-MM-DD.
+          to:
+            type: string
+            description: End day as YYYY-MM-DD.
+          q:
+            type: string
+            description: Search text for names.
+          sort:
+            type: string
+          order:
+            type: string
+            enum:
+              - asc
+              - desc
+          page:
+            type: integer
+          perPage:
+            type: integer
+        required:
+          - org_id
+    - id: GET /ai-recipe-boards/status/{status_key}
+      title: Get AI recipe board status
+      read-only: true
+      description: Returns the progress of an AI board creation request, and the board when it is done.
+      input-schema:
+        type: object
+        properties:
+          status_key:
+            type: string
+        required:
+          - status_key
+    - id: POST /boards/{board_id}/posts
+      title: Create a post
+      read-only: false
+      description: Creates a post on a board. Needs admin access to the board.
+      input-schema:
+        type: object
+        properties:
+          board_id:
+            type: string
+          body:
+            type: object
+            description: The JSON:API request body, with a data object.
+        required:
+          - board_id
+    - id: POST /posts/{post_hashid}/comments
+      title: Create a comment
+      read-only: false
+      description: Creates a comment on a post.
+      input-schema:
+        type: object
+        properties:
+          post_hashid:
+            type: string
+          body:
+            type: object
+            description: The JSON:API request body, with a data object.
+        required:
+          - post_hashid
+    - id: POST /posts/{post_id}/reactions
+      title: Create a reaction
+      read-only: false
+      description: Creates a reaction on a post, on boards that allow reactions.
+      input-schema:
+        type: object
+        properties:
+          post_id:
+            type: string
+          body:
+            type: object
+            description: The JSON:API request body, with a data object.
+        required:
+          - post_id
+    - id: POST /ai-recipe-boards
+      title: Create an AI recipe board
+      read-only: false
+      description: Starts the creation of a board from written instructions. Poll the status address for the result.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON:API request body, with a data object.
+  x-operations-source: https://docs.padlet.dev/llms.txt
