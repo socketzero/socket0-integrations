@@ -1,0 +1,155 @@
+vendor:
+  name: ezeep
+  description: 'ezeep Blue, cloud printing. Category: productivity.'
+
+provider:
+  name: ezeep-blue-printing
+  auth-type: oauth2
+  description: |
+    The ezeep Blue Print API, authenticated with an OAuth 2.0 access token from the authorization-code
+    flow. Alpha: written from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - access-token
+      - refresh-token
+      - expires-at
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://printapi.ezeep.com
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      access-token:
+        type: string
+        title: Access token
+        description: Written by the authorization flow, never typed. The relay presents it on every call.
+        x-sealed: true
+        x-scope: edge
+        x-source: oauth
+      refresh-token:
+        type: string
+        title: Refresh token
+        description: 'Broker scope: never compiled into a bundle. Used only to renew the access token.'
+        x-sealed: true
+        x-scope: broker
+        x-source: oauth
+      expires-at:
+        type: integer
+        title: Access token expiry
+        description: 'UNIX seconds. Not secret: the relay reads it to decide when to renew.'
+        x-sealed: false
+        x-scope: edge
+        x-source: oauth
+  filters:
+    - type: set
+      in: header
+      name: authorization
+      value: Bearer ${ref.access-token}
+  authorization-url: https://account.ezeep.com/oauth/authorize
+  token-url: https://account.ezeep.com/oauth/access_token/
+  token-auth-method: client_secret_basic
+  default-scopes:
+    - printing
+  docs: https://apidocs.ezeep.com/ezeepblue/api/printapi/README.html
+  x-categories:
+    - productivity
+  x-maturity: alpha
+  scopes:
+    - id: printing.read
+      title: Read printing
+      description: Read-only operations on printing.
+      operations:
+        - GET /sfapi/GetConfiguration/
+        - GET /sfapi/GetPrinter/
+        - GET /sfapi/GetPrinterProperties/
+        - GET /sfapi/Status/
+    - id: printing.write
+      title: Change printing
+      description: Create, change and delete operations on printing.
+      operations:
+        - POST /sfapi/Print/
+  operations:
+    - id: GET /sfapi/GetConfiguration/
+      title: Get configuration
+      read-only: true
+      description: Returns the signed-in user and system configuration, including supported file types.
+    - id: GET /sfapi/GetPrinter/
+      title: List printers
+      read-only: true
+      description: Lists printers available to the signed-in user.
+    - id: GET /sfapi/GetPrinterProperties/
+      title: Get printer properties
+      read-only: true
+      description: Returns the properties of one printer, or of all printers when no id or name is given.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Printer identifier.
+          printer:
+            type: string
+            description: Printer name. Use either id or printer, not both.
+    - id: GET /sfapi/Status/
+      title: Get print job status
+      read-only: true
+      description: Returns the status and page counts of a print job.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Print job identifier.
+        required:
+          - id
+    - id: POST /sfapi/Print/
+      title: Print a document
+      read-only: false
+      description: Sends a document, given by public address or by uploaded file id, to a printer.
+      input-schema:
+        type: object
+        properties:
+          fileurl:
+            type: string
+            description: Public address of the file to print.
+          printerid:
+            type: string
+            description: Identifier of the printer.
+          type:
+            type: string
+            description: File extension, or auto.
+          alias:
+            type: string
+            description: Original file name.
+          paperid:
+            type: integer
+            description: Paper size identifier.
+          color:
+            type: boolean
+            description: Print in color.
+          duplex:
+            type: boolean
+            description: Print on both sides.
+          orientation:
+            type: integer
+            description: 1 for portrait, 2 for landscape.
+          copies:
+            type: integer
+            description: Number of copies.
+          pageRanges:
+            type: string
+            description: Pages to print, such as 1-2,4-5.
+          fileid:
+            type: string
+            description: Identifier of a previously uploaded file. Use instead of fileurl.
+        required:
+          - printerid
+  x-operations-source: https://apidocs.ezeep.com/ezeepblue/api/printapi/AGENT.md
