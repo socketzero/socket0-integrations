@@ -1,0 +1,571 @@
+vendor:
+  name: tiliter
+  description: Tiliter. Computer vision product recognition for retail.
+
+provider:
+  name: tiliter
+  auth-type: api-key
+  description: |
+    The Tiliter Recognition API, authenticated with an API key. Alpha: written from the vendor's public docs,
+    not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://recognition.services.tiliter.com/v1/15
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API Key
+        description: API key for your Tiliter account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: tiliter-api-key
+      value: ${ref.api-key}
+  docs: https://developer.tiliter.com
+  x-categories:
+    - e-commerce
+    - analytics
+  x-maturity: alpha
+  scopes:
+    - id: devices.write
+      title: Change devices
+      description: Create, change and delete operations on devices.
+      operations:
+        - POST /devices/{device_id}
+        - PUT /devices/{device_id}
+        - DELETE /devices/{device_id}
+    - id: devices.read
+      title: Read devices
+      description: Read-only operations on devices.
+      operations:
+        - GET /devices/{device_id}
+        - GET /devices/
+    - id: health-check.read
+      title: Read health check
+      description: Read-only operations on health check.
+      operations:
+        - GET /
+    - id: product-mapping-and-archetypes.write
+      title: Change product mapping and archetypes
+      description: Create, change and delete operations on product mapping and archetypes.
+      operations:
+        - POST /product_mappings/
+        - PUT /product_mappings/
+        - DELETE /product_mappings/{product_id}
+    - id: product-mapping-and-archetypes.read
+      title: Read product mapping and archetypes
+      description: Read-only operations on product mapping and archetypes.
+      operations:
+        - GET /archetypes/
+        - GET /product_mappings/
+        - GET /product_mappings/{product_id}
+    - id: products.write
+      title: Change products
+      description: Create, change and delete operations on products.
+      operations:
+        - POST /products/batch
+        - POST /products/{product_id}
+        - PUT /products/{product_id}
+        - DELETE /products/{product_id}
+        - POST /products/{product_id}/samples
+        - DELETE /products/{product_id}/samples/{sample_id}
+    - id: products.read
+      title: Read products
+      description: Read-only operations on products.
+      operations:
+        - GET /products/{product_id}
+        - GET /products/
+        - GET /products/{product_id}/samples/{sample_id}
+    - id: recognise-and-select.write
+      title: Change recognise and select
+      description: Create, change and delete operations on recognise and select.
+      operations:
+        - POST /recognition/
+        - POST /recognition/{recognition_id}/selection_report
+        - POST /recognition/{recognition_id}/transaction_events
+        - POST /recognition/transaction_events/batch
+    - id: stores-and-stock.write
+      title: Change stores and stock
+      description: Create, change and delete operations on stores and stock.
+      operations:
+        - POST /stores/{store_id}
+        - PUT /stores/{store_id}
+        - DELETE /stores/{store_id}
+        - PUT /stores/{store_id}/stock
+    - id: stores-and-stock.read
+      title: Read stores and stock
+      description: Read-only operations on stores and stock.
+      operations:
+        - GET /stores/{store_id}
+        - GET /stores/
+        - GET /stores/{store_id}/stock
+  operations:
+    - id: GET /
+      title: Index V1 15
+      read-only: true
+      description: Standard test endpoint for v1.15
+    - id: POST /recognition/
+      title: Recognise Product V1 15
+      read-only: false
+      description: Recognise Product V1 15
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /recognition/{recognition_id}/selection_report
+      title: Create Selection Report
+      read-only: false
+      description: |
+        The Create Selection Report function sends the user's selected product to the Tiliter Recognition API. This
+        information helps determine if a product was potentially chosen incorrectly (such as a potato instead of an
+        avocado), which is returned as an indicator in the response to a Selection Report. Reports are necessary for
+        each recognition, including cases where no selection was made.
+      input-schema:
+        type: object
+        properties:
+          recognition_id:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - recognition_id
+    - id: POST /recognition/{recognition_id}/transaction_events
+      title: Create Transaction Event
+      read-only: false
+      description: |
+        The Create Transaction Event function allows the Device to report the product the user purchased to the
+        Tiliter Recognition API. This is used to close the loop on the transaction and record when the Device was used
+        to follow through and purchase a product. This also eliminates irrelevant data from reports that may result
+        from incomplete transactions. Every recognition requires a transaction report; if no transaction occurs, that
+        can also be reported.
+
+        Transaction events are reported per recognition, using the recognition_id returned by the recognition request.
+        There is no single report for the whole transaction. Each event must be reported within 30 minutes of its
+        recognition. After that the recognition can no longer be found and the request returns 404. Events can be
+        reported as they happen, or together once the transaction is completed and paid using the Create Transaction
+        Events In Batch function, as long as each event is within 30 minutes of its recognition.
+
+        When loss is reported, use the following event types: loss_actioned: store staff checked and it was loss, and
+        the product was removed from the cart. purchased: store staff checked and it was not loss, and the product was
+        purchased. This tells us the loss report was incorrect and is used to improve recognition. loss_acknowledged:
+        the shopper was asked to confirm (e.g. "are you sure?") and proceeded anyway.
+      input-schema:
+        type: object
+        properties:
+          recognition_id:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - recognition_id
+    - id: POST /recognition/transaction_events/batch
+      title: Create Transaction Events In Batch
+      read-only: false
+      description: |
+        The Transaction Events Batch endpoint allows a Device to report a batch of transaction events. Each
+        transaction event within the batch follows the same definition that is used in the
+        /recognition/recognition_id/transaction_events endpoint, including which event type to report.
+
+        Each event is processed separately and gets its own result in the response. An event for a recognition made
+        more than 30 minutes earlier returns failure with a reason that starts with "Related recognition not found for
+        id:", followed by the recognition_id.
+
+        The field request_data.transaction_events cannot be empty and can have a maximum of 50 events in total
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /stores/{store_id}
+      title: Get Store
+      read-only: true
+      description: The Get Store function retrieves the properties of a single store.
+      input-schema:
+        type: object
+        properties:
+          store_id:
+            type: string
+        required:
+          - store_id
+    - id: POST /stores/{store_id}
+      title: Create Store
+      read-only: false
+      description: |
+        The Create Store function allows the creation of a new store, with a unique Store ID. Stores contain devices,
+        and when a device is created using the Create Device function, it must be assigned to a specific store using
+        the store ID. When a recognition is requested, the Device ID provided allows the Tiliter Recognition API to
+        tailor the recognition response according to the store the device is in. This results in improved performance
+        and accuracy. Additionally, capturing the store ID facilitates reporting based on individual store data.
+      input-schema:
+        type: object
+        properties:
+          store_id:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - store_id
+    - id: PUT /stores/{store_id}
+      title: Update Store
+      read-only: false
+      description: |
+        The Update Store function allows the properties of a specific store to be updated. If more than one store
+        requires updating, this function must be called multiple times.
+      input-schema:
+        type: object
+        properties:
+          store_id:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - store_id
+    - id: DELETE /stores/{store_id}
+      title: Delete Store
+      read-only: false
+      description: |
+        The Delete Store function allows the deletion of stores. This would be used when a store is permanently
+        closed.
+      input-schema:
+        type: object
+        properties:
+          store_id:
+            type: string
+        required:
+          - store_id
+    - id: GET /stores/
+      title: List Stores
+      read-only: true
+      description: |
+        The List Stores function returns an array of all stores with their properties. The function is similar to Get
+        Store but returns all stores instead of just the Store with the specified ID.
+    - id: POST /products/batch
+      title: Create Or Update Products Batch
+      read-only: false
+      description: |
+        Create Or Update Products Batch
+
+        This function handles the creation and update of multiple products with the Tiliter Recognition API. Products
+        that already exist (matched by product_id) are updated; new products are created.
+
+        Args: request_data (CreateProductsBatchRequest): The request data containing the list of products to be
+        created or updated. request (Request): The request object containing metadata about the request.
+
+        Returns: CreateProductsBatchResponse: A response containing the results of each product creation or update.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /products/{product_id}
+      title: Get Product
+      read-only: true
+      description: |
+        The Get Product function retrieves information associated with a specific product ID. It requires the product
+        to be previously created using the Create Product function.
+      input-schema:
+        type: object
+        properties:
+          product_id:
+            type: string
+        required:
+          - product_id
+    - id: POST /products/{product_id}
+      title: Create Product
+      read-only: false
+      description: |
+        The Create Product function is how each product is initially created and registered with the Tiliter
+        Recognition API. Upon creation, it must be issued values of all of the fields that make up a product. The
+        other Product functions will do anything meaningful without first creating a product.
+      input-schema:
+        type: object
+        properties:
+          product_id:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - product_id
+    - id: PUT /products/{product_id}
+      title: Update Product
+      read-only: false
+      description: |
+        The Update Product function allows updating of one or more fields of a product. If more than one product needs
+        to be changed, this must be called multiple times.
+      input-schema:
+        type: object
+        properties:
+          product_id:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - product_id
+    - id: DELETE /products/{product_id}
+      title: Delete Product
+      read-only: false
+      description: |
+        The Delete Product function allows products to be deleted from the catalogue. Each deletion requires a call of
+        this function.
+      input-schema:
+        type: object
+        properties:
+          product_id:
+            type: string
+        required:
+          - product_id
+    - id: GET /products/
+      title: List Products
+      read-only: true
+      description: |
+        The List Products function responds with a complete list of all products registered with the Tiliter
+        Recognition API. It is an extension of the Get Product function, offering identical information for all
+        products. No product_id parameter is necessary since the response always includes all products.
+    - id: POST /products/{product_id}/samples
+      title: Create Product Sample
+      read-only: false
+      description: |
+        Create a product sample for a specific product. Products samples are in-situ images of customer products, used
+        to assist mapping to existing archetypes or train new products for recognition.
+      input-schema:
+        type: object
+        properties:
+          product_id:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - product_id
+    - id: GET /products/{product_id}/samples/{sample_id}
+      title: Get Product Sample
+      read-only: true
+      description: The Get Product Sample function retrieves properties of a single product sample.
+      input-schema:
+        type: object
+        properties:
+          product_id:
+            type: string
+          sample_id:
+            type: string
+        required:
+          - product_id
+          - sample_id
+    - id: DELETE /products/{product_id}/samples/{sample_id}
+      title: Delete Product Sample
+      read-only: false
+      description: The Delete Product Sample function deletes a single product sample.
+      input-schema:
+        type: object
+        properties:
+          product_id:
+            type: string
+          sample_id:
+            type: string
+        required:
+          - product_id
+          - sample_id
+    - id: GET /devices/{device_id}
+      title: Get Device
+      read-only: true
+      description: The Get Device function retrieves all properties of a device based on its Device ID.
+      input-schema:
+        type: object
+        properties:
+          device_id:
+            type: string
+        required:
+          - device_id
+    - id: POST /devices/{device_id}
+      title: Create Device
+      read-only: false
+      description: |
+        The Create Device function enables the creation of a new device by registering a virtual device in the Tiliter
+        Recognition API. This function is invoked during the commissioning of a new device. It can be performed in the
+        office before installation. Using the system serial number as the Device ID is advised. This ensures a unique
+        reference. Once the device exists, the Device ID is sent with all recognition requests and is used to improve
+        the results by filtering out unavailable products and taking advantage of the type of camera used.
+      input-schema:
+        type: object
+        properties:
+          device_id:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - device_id
+    - id: PUT /devices/{device_id}
+      title: Update Device
+      read-only: false
+      description: |
+        The Update Device function allows the properties of a specific device to be updated. If more than one device
+        requires updating, this function must be called multiple times.
+      input-schema:
+        type: object
+        properties:
+          device_id:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - device_id
+    - id: DELETE /devices/{device_id}
+      title: Delete Device
+      read-only: false
+      description: |
+        The Delete Device function allows the deletion of devices. This would be used when a device is removed from
+        deployment, such as when it is decommissioned.
+      input-schema:
+        type: object
+        properties:
+          device_id:
+            type: string
+        required:
+          - device_id
+    - id: GET /devices/
+      title: List Devices
+      read-only: true
+      description: |
+        The List Device function retrieves an array containing all devices and their properties. This function is
+        analogous to Get Device, but it provides information for all devices rather than solely for the Device
+        identified by the specified ID.
+      input-schema:
+        type: object
+        properties:
+          store_id:
+            type: string
+          department:
+            type: string
+    - id: GET /stores/{store_id}/stock
+      title: Get Store Stock
+      read-only: true
+      description: |
+        The Get Store Stock function retrieves the current stock state of all products in a given store. Products
+        without an explicit stock state default to available.
+      input-schema:
+        type: object
+        properties:
+          store_id:
+            type: string
+        required:
+          - store_id
+    - id: PUT /stores/{store_id}/stock
+      title: Update Store Stock
+      read-only: false
+      description: |
+        The Update Store Stock function enables the ability to change a product's availability status in a store. The
+        availability options include "available," "out of stock," and "discontinued." Only products marked as
+        "available" will be included in recognition results, while products marked as "out of stock" or "discontinued"
+        will be filtered out.
+
+        The response product_stock_states contains the complete stock state for the store, including products that
+        have not had a stock state set. Products without an explicit stock state are returned as "available".
+        updated_product_ids lists the products changed by this request and invalid_product_ids lists any requested
+        product ids that could not be found.
+      input-schema:
+        type: object
+        properties:
+          store_id:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - store_id
+    - id: GET /archetypes/
+      title: List Archetypes
+      read-only: true
+      description: |
+        The List Archetypes function retrieves the full set of Tiliter Archetypes that can be recognised. Certain
+        Tiliter Archetypes may be associated with Products in the product catalogue, which can be accessed through the
+        List Product Mappings function. To establish a mapping, the first step is to call this function and find the
+        most suitable Tiliter Archetype ID, then call the Create Product Mapping function.
+    - id: GET /product_mappings/
+      title: List Product Mappings
+      read-only: true
+      description: |
+        The List Product Mappings function returns an array of all Products and the Tiliter Archetypes they have
+        mapped to. This function is similar to Get Product Mapping but returns all Product Mappings instead of just
+        the one for the Product ID specified.
+    - id: POST /product_mappings/
+      title: Create Product Mapping
+      read-only: false
+      description: |
+        The Create Product Mapping function establishes a mapping between a Retailer Product and a Tiliter Archetype.
+        This mapping is necessary for every Retailer Product that requires recognition. Note: A Retailer Product
+        cannot be mapped to more than one Tiliter Archetype, however, multiple Products can be mapped to the same
+        Tiliter Archetype.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: PUT /product_mappings/
+      title: Update Product Mapping
+      read-only: false
+      description: |
+        The Update Product Mapping function enables Retailers to remap a Retailer Product from one Tiliter Archetype
+        to another Tiliter Archetype. This feature is designed for cases where an existing mapping needs to be
+        changed.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /product_mappings/{product_id}
+      title: Get Product Mapping
+      read-only: true
+      description: The Get Product Mapping function retrieves the Tiliter Archetype mapped to a Retailer Product if there is one.
+      input-schema:
+        type: object
+        properties:
+          product_id:
+            type: string
+        required:
+          - product_id
+    - id: DELETE /product_mappings/{product_id}
+      title: Delete Product Mapping
+      read-only: false
+      description: |
+        The Delete Product Mapping function allows the removal of a mapping between a Retailer Product and a Tiliter
+        Archetype. Deleting a mapping prevents the Tiliter Recognition API from providing responses for that specific
+        product.
+      input-schema:
+        type: object
+        properties:
+          product_id:
+            type: string
+        required:
+          - product_id
+  x-operations-source: https://specs.recognition.services.tiliter.com/v1.15/spec.json

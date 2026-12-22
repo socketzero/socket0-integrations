@@ -1,0 +1,246 @@
+vendor:
+  name: rev-ai
+  description: 'Rev AI. Category: productivity.'
+
+provider:
+  name: rev-ai
+  auth-type: api-key
+  description: |
+    The Rev AI asynchronous speech-to-text API, authenticated with an access token sent as a Bearer token.
+    Alpha: written from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - access-token
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.rev.ai/speechtotext/v1
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      access-token:
+        type: string
+        title: Access token
+        description: Access token from your Rev AI account settings. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: authorization
+      value: Bearer ${ref.access-token}
+  docs: https://docs.rev.ai/api/asynchronous/reference/
+  x-categories:
+    - productivity
+  x-maturity: alpha
+  scopes:
+    - id: accounts.read
+      title: Read accounts
+      description: Read-only operations on accounts.
+      operations:
+        - GET /account
+    - id: captions.read
+      title: Read captions
+      description: Read-only operations on captions.
+      operations:
+        - GET /jobs/{id}/captions
+        - GET /jobs/{id}/captions/translation/{language}
+    - id: jobs.write
+      title: Change jobs
+      description: Create, change and delete operations on jobs.
+      operations:
+        - DELETE /jobs/{id}
+        - POST /jobs
+    - id: jobs.read
+      title: Read jobs
+      description: Read-only operations on jobs.
+      operations:
+        - GET /jobs/{id}
+        - GET /jobs
+    - id: transcripts.read
+      title: Read transcripts
+      description: Read-only operations on transcripts.
+      operations:
+        - GET /jobs/{id}/transcript
+        - GET /jobs/{id}/transcript/translation/{language}
+        - GET /jobs/{id}/transcript/summary
+  operations:
+    - id: GET /jobs/{id}
+      title: Get Job By Id
+      read-only: true
+      description: Returns information about a transcription job
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Rev AI API Job Id
+        required:
+          - id
+    - id: DELETE /jobs/{id}
+      title: Delete Job by Id
+      read-only: false
+      description: |
+        Deletes a transcription job. All data related to the job, such as input media and transcript, will be
+        permanently deleted. A job can only be deleted once it's completed (either with success or failure).
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Rev AI API Job Id
+        required:
+          - id
+    - id: GET /jobs
+      title: Get List of Jobs
+      read-only: true
+      description: |
+        Gets a list of transcription jobs submitted within the last 30 days in reverse chronological order up to the
+        provided limit number of jobs per call. **Note:** Jobs older than 30 days will not be listed. Pagination is
+        supported via passing the last job id from a previous call into starting_after.
+      input-schema:
+        type: object
+        properties:
+          limit:
+            type: integer
+            description: Limits the number of jobs returned, default is 100, max is 1000
+          starting_after:
+            type: string
+            description: If specified, returns jobs submitted before the job with this id, exclusive (job with this id is not included)
+    - id: POST /jobs
+      title: Submit Transcription Job
+      read-only: false
+      description: |
+        Starts an asynchronous job to transcribe speech-to-text for a media file. Media files can be specified in two
+        ways, either by including a public url to the media in the transcription job options or by uploading a local
+        file as part of a multipart/form request.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /jobs/{id}/transcript
+      title: Get Transcript By Id
+      read-only: true
+      description: |
+        Returns the transcript for a completed transcription job. Transcript can be returned as either JSON or
+        plaintext format. Transcript output format can be specified in the Accept header. Returns JSON by default. ***
+        Note: For streaming jobs, transient failure of our storage during a live session may prevent the final
+        hypothesis elements from saving properly, resulting in an incomplete transcript. This is rare, but not
+        impossible. To guarantee 100% completeness, we recommend capturing all final hypothesis when you receive them
+        on the client.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Rev AI API Job Id
+          group_channels_by:
+            type: string
+            description: |
+              Specifies the grouping strategy for organizing tokens in the output transcript for multichannel inputs
+              (speaker_channels_count 1). The parameter determines the granularity of grouping based on speaker changes or
+              interruptions. Allowed values are: - speaker: Groups all tokens spoken by the same…
+          group_channels_threshold_ms:
+            type: integer
+            description: |
+              Defines the maximum time delay (in milliseconds) allowed between tokens of different speakers to prevent
+              splitting tokens of the current speaker. This parameter is used alongside group_channels_by to handle
+              interruptions. For example: - When set to a low value, interruptions from other speakers…
+        required:
+          - id
+    - id: GET /jobs/{id}/transcript/translation/{language}
+      title: Get Translated Transcript By Id
+      read-only: true
+      description: |
+        Returns translated transcript for a completed transcription job. Translation must be requested as part of the
+        submitted job. Transcript can be returned in either JSON or plaintext format. Transcript output format can be
+        specified in the Accept header. Returns JSON by default.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Rev AI API Job Id
+          language:
+            type: string
+            description: |
+              When requesting translated transcript, it is important to specify the language code that corresponds to your
+              desired translation language. This language code should be one of the target languages you previously defined
+              in your job submission.
+        required:
+          - id
+          - language
+    - id: GET /jobs/{id}/transcript/summary
+      title: Get Transcript Summary By Id
+      read-only: true
+      description: |
+        Returns the transcript summary for a completed transcription job. Summary can be returned as either JSON or
+        plaintext format. Summary output format can be specified in the Accept header. Returns plaintext by default.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Rev AI API Job Id
+        required:
+          - id
+    - id: GET /jobs/{id}/captions
+      title: Get Captions
+      read-only: true
+      description: |
+        Returns the caption output for a transcription job. We currently support SubRip (SRT) and Web Video Text
+        Tracks (VTT) output. Caption output format can be specified in the Accept header. Returns SRT by default. ***
+        Note: For streaming jobs, transient failure of our storage during a live session may prevent the final
+        hypothesis elements from saving properly, resulting in an incomplete caption file. This is rare, but not
+        impossible.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Rev AI API Job Id
+          speaker_channel:
+            type: integer
+            description: |
+              Identifies which channel of the job output to caption. Default is null which works only for jobs with no
+              speaker_channels_count provided during job submission.
+        required:
+          - id
+    - id: GET /jobs/{id}/captions/translation/{language}
+      title: Get Translated Captions
+      read-only: true
+      description: |
+        Returns translated caption output for a transcription job. Translation must be requested as part of the
+        submited job. We currently support SubRip (SRT) and Web Video Text Tracks (VTT) output. Caption output format
+        can be specified in the Accept header. Returns SRT by default.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Rev AI API Job Id
+          language:
+            type: string
+            description: |
+              When requesting translated captions, it is important to specify the language code that corresponds to your
+              desired translation language. This language code should be one of the target languages you previously defined
+              in your job submission.
+        required:
+          - id
+          - language
+    - id: GET /account
+      title: Get Account
+      read-only: true
+      description: Get the developer's account information
+  x-operations-source: https://docs.rev.ai/_bundle/api/asynchronous/reference.yaml
