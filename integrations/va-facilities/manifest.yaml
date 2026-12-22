@@ -1,0 +1,229 @@
+vendor:
+  name: va
+  description: 'U.S. Department of Veterans Affairs. Category: healthcare.'
+
+provider:
+  name: va-facilities
+  auth-type: api-key
+  description: |
+    The VA Facilities API, for VA locations and details, authenticated with an API key.
+    Alpha: written from the vendor's OpenAPI spec,
+    not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.va.gov
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API Key
+        description: API key issued through the VA developer portal. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: apikey
+      value: ${ref.api-key}
+  docs: https://developer.va.gov
+  x-categories:
+    - healthcare
+  x-maturity: alpha
+  scopes:
+    - id: facilities.read
+      title: Read facilities
+      description: Read-only operations on facilities.
+      operations:
+        - GET /services/va_facilities/v0/facilities
+        - GET /services/va_facilities/v0/facilities/all
+        - GET /services/va_facilities/v0/facilities/{id}
+        - GET /services/va_facilities/v0/ids
+        - GET /services/va_facilities/v0/nearby
+  operations:
+    - id: GET /services/va_facilities/v0/facilities
+      title: Query facilities by location or IDs, with optional filters
+      read-only: true
+      description: |
+        Query facilities by bounding box, latitude and longitude, state, visn, or zip code. Bounding box is specified
+        as four bbox parameters, long1, lat1, long2, lat2. (Relative order is unimportant.)
+
+        A query by latitude and longitude returns all facilities in the system, sorted by distance from that location.
+
+        All location queries support filtering by facility type, available services, and mobile status.
+
+        One can also retrieve facilities by ID using a comma-separated list like ?ids=id1,id2. When requesting
+        multiple facilities by ID, the API will return as many results as it can find matches for, omitting IDs where
+        there is no match. It will not return an HTTP error code if it is unable to match a requested ID. Clients may
+        supply IDs up to the limit their HTTP client enforces for URI path lengths. (Usually 2048 characters.)
+
+        Results are paginated. JSON responses include pagination information in the standard JSON API "links" and
+        "meta" elements.
+
+        Parameter combinations You may optionally specify page and per_page with any query. You must specify one of
+        the following parameter combinations:
+
+        bbox, with the option of any combination of type, services, or mobile
+
+        ids
+
+        lat and long, with the option of any combination of ids, type, services, or mobile
+
+        state, with the option of any combination of type, services, or mobile
+
+        visn
+
+        zip, with the option of any combination of type, services, or mobile
+
+        Invalid combinations will return 400 Bad Request.
+      input-schema:
+        type: object
+        properties:
+          ids:
+            type: array
+            items:
+              type: string
+            description: |
+              List of comma-separated facility IDs to retrieve in a single request. Can be combined with lat and long
+              parameters to retrieve facilities sorted by distance from a location.
+          zip:
+            type: string
+            description: |
+              Zip code to search for facilities. More detailed zip codes can be passed in, but only the first five digits
+              are used to determine facilities to return.
+          state:
+            type: string
+            description: State in which to search for facilities. Except in rare cases, this is two characters.
+          lat:
+            type: number
+            description: Latitude of point to search for facilities, in WGS84 coordinate reference system.
+          long:
+            type: number
+            description: Longitude of point to search for facilities, in WGS84 coordinate reference system.
+          bbox[]:
+            type: array
+            items:
+              type: string
+            description: |
+              Bounding box (longitude, latitude, longitude, latitude) within which facilities will be returned. (WGS84
+              coordinate reference system)
+          visn:
+            type: number
+            description: VISN search of matching facilities.
+          type:
+            type: string
+            description: Optional facility type search filter
+          services[]:
+            type: array
+            items:
+              type: string
+            description: Optional facility service search filter
+          mobile:
+            type: boolean
+            description: Optional facility mobile search filter
+          page:
+            type: integer
+            description: Page of results to return per paginated response.
+          per_page:
+            type: integer
+            description: Number of results to return per paginated response.
+    - id: GET /services/va_facilities/v0/facilities/all
+      title: Bulk download information for all facilities
+      read-only: true
+      description: |
+        Retrieve all available facilities in a single operation, formatted as either a GeoJSON FeatureCollection or as
+        a CSV. Due to the complexity of the facility resource type, the CSV response contains a subset of available
+        facility data - specifically it omits the available services, patient satisfaction, and patient wait time
+        data.
+    - id: GET /services/va_facilities/v0/facilities/{id}
+      title: Retrieve a specific facility by ID
+      read-only: true
+      description: Retrieve a specific facility by ID
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: |
+              Facility ID, in the form _ , where prefix is one of "vha", "vba", "nca", or "vc", for health facility,
+              benefits, cemetery, or vet center, respectively.
+        required:
+          - id
+    - id: GET /services/va_facilities/v0/ids
+      title: Bulk download of all facility IDs
+      read-only: true
+      description: Retrieves all available facility IDs only
+      input-schema:
+        type: object
+        properties:
+          type:
+            type: string
+            description: Optional facility type search filter
+    - id: GET /services/va_facilities/v0/nearby
+      title: Retrieve all VA health facilities reachable by driving within the specified…
+      read-only: true
+      description: |
+        Retrieve all VA health facilities that are located within a specified drive time from a specified location
+        based on address (street_address, city, state, and zip) or coordinates (lat and lng). Optional filter
+        parameters include drive_time and services.
+
+        Results of this operation are paginated. Responses include pagination information in the standard JSON API
+        "links" and "meta" elements.
+
+        The "attributes" element has information about the drive-time band that contains the requested location for
+        each facility in the response. The values of min_time and max_time are in minutes. For example, a facility
+        returned with a matched min_time of 10 and max_time of 20 is a 10 to 20 minute drive from the requested
+        location.
+
+        To retrieve full details for nearby facilities, see the documentation for /facilities?ids.
+      input-schema:
+        type: object
+        properties:
+          street_address:
+            type: string
+            description: Street address of the location from which drive time will be calculated.
+          city:
+            type: string
+            description: City of the location from which drive time will be calculated.
+          state:
+            type: string
+            description: Two character state code of the location from which drive time will be calculated.
+          zip:
+            type: string
+            description: Zip code of the location from which drive time will be calculated.
+          lat:
+            type: number
+            description: Latitude of the location from which drive time will be calculated.
+          lng:
+            type: number
+            description: Longitude of the location from which drive time will be calculated.
+          drive_time:
+            type: integer
+            description: |
+              Filter to only include facilities that are within the specified number of drive time minutes from the
+              requested location.
+          services[]:
+            type: array
+            items:
+              type: string
+            description: Optional facility service search filter
+          page:
+            type: integer
+            description: Page of results to return per paginated response.
+          per_page:
+            type: integer
+            description: Number of results to return per paginated response.
+  x-operations-source: https://api.apis.guru/v2/specs/va.gov/facilities/0.0.1/openapi.json
