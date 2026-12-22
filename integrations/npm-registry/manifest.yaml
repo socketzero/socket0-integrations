@@ -1,0 +1,683 @@
+vendor:
+  name: npm
+  description: npm, the JavaScript package registry.
+
+provider:
+  name: npm-registry
+  auth-type: api-key
+  description: |
+    The npm registry HTTP API, authenticated with an npm access token sent as a bearer token. Alpha: written from the
+    vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://registry.npmjs.org
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: Access token
+        description: An npm access token, for example a granular access token. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: Authorization
+      value: Bearer ${ref.api-key}
+  docs: https://api-docs.npmjs.com/
+  x-categories:
+    - dev-tools
+  x-maturity: alpha
+  scopes:
+    - id: access.write
+      title: Change access
+      description: Create, change and delete operations on access.
+      operations:
+        - PUT /-/team/{orgName}/{teamName}/package
+        - DELETE /-/team/{orgName}/{teamName}/package
+        - POST /-/package/{escapedPackageName}/access
+    - id: access.read
+      title: Read access
+      description: Read-only operations on access.
+      operations:
+        - GET /-/team/{orgName}/{teamName}/package
+        - GET /-/org/{orgName}/package
+        - GET /-/package/{escapedPackageName}/collaborators
+        - GET /-/package/{escapedPackageName}/visibility
+    - id: audit.write
+      title: Change audit
+      description: Create, change and delete operations on audit.
+      operations:
+        - POST /-/npm/v1/security/advisories/bulk
+    - id: org.write
+      title: Change org
+      description: Create, change and delete operations on org.
+      operations:
+        - PUT /-/org/{orgName}/user
+        - DELETE /-/org/{orgName}/user
+    - id: org.read
+      title: Read org
+      description: Read-only operations on org.
+      operations:
+        - GET /-/org/{orgName}/user
+        - GET /-/org/{orgName}/team
+    - id: packages.read
+      title: Read packages
+      description: Read-only operations on packages.
+      operations:
+        - GET /-/package/{package-name}/version/{version}/status
+    - id: publish.write
+      title: Change publish
+      description: Create, change and delete operations on publish.
+      operations:
+        - PUT /{escapedPackageName}
+    - id: search.read
+      title: Read search
+      description: Read-only operations on search.
+      operations:
+        - GET /-/v1/search
+    - id: stage.write
+      title: Change stage
+      description: Create, change and delete operations on stage.
+      operations:
+        - POST /-/stage/package/{package-name}
+        - DELETE /-/stage/{stage-id}
+        - POST /-/stage/{stage-id}/approve
+    - id: stage.read
+      title: Read stage
+      description: Read-only operations on stage.
+      operations:
+        - GET /-/stage
+        - GET /-/stage/{stage-id}
+        - GET /-/stage/{stage-id}/tarball
+    - id: team.write
+      title: Change team
+      description: Create, change and delete operations on team.
+      operations:
+        - PUT /-/org/{orgName}/team
+        - PUT /-/org/{orgName}/{teamName}/user
+        - DELETE /-/org/{orgName}/{teamName}/user
+    - id: team.read
+      title: Read team
+      description: Read-only operations on team.
+      operations:
+        - GET /-/org/{orgName}/{teamName}/user
+    - id: trust.write
+      title: Change trust
+      description: Create, change and delete operations on trust.
+      operations:
+        - POST /-/package/{package}/trust
+        - DELETE /-/package/{package}/trust/{config-uuid}
+    - id: trust.read
+      title: Read trust
+      description: Read-only operations on trust.
+      operations:
+        - GET /-/package/{package}/trust
+  operations:
+    - id: GET /-/team/{orgName}/{teamName}/package
+      title: Get all packages for a team
+      read-only: true
+      description: Get all of the packages a team has access to, as well as the access level that team has for each package.
+      input-schema:
+        type: object
+        properties:
+          orgName:
+            type: string
+            description: Name of an org
+          teamName:
+            type: string
+            description: Name of a team
+        required:
+          - orgName
+          - teamName
+    - id: PUT /-/team/{orgName}/{teamName}/package
+      title: Grant access to a package for a team
+      read-only: false
+      description: |
+        Grant a team access to a package.
+
+        Granular Access Tokens with bypass_2fa: true are not permitted to call this endpoint and receive 403
+        Forbidden. This operation must be performed via an interactive 2FA challenge.
+      input-schema:
+        type: object
+        properties:
+          orgName:
+            type: string
+            description: Name of an org
+          teamName:
+            type: string
+            description: Name of a team
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - orgName
+          - teamName
+    - id: DELETE /-/team/{orgName}/{teamName}/package
+      title: Remove access to a package for a team
+      read-only: false
+      description: |
+        Remove a team's access to a package.
+
+        Granular Access Tokens with bypass_2fa: true are not permitted to call this endpoint and receive 403
+        Forbidden. This operation must be performed via an interactive 2FA challenge.
+      input-schema:
+        type: object
+        properties:
+          orgName:
+            type: string
+            description: Name of an org
+          teamName:
+            type: string
+            description: Name of a team
+        required:
+          - orgName
+          - teamName
+    - id: GET /-/org/{orgName}/package
+      title: Get all packages for an org
+      read-only: true
+      description: Get all of the packages an org has access to, as well a the access level that org has for each pacakge.
+      input-schema:
+        type: object
+        properties:
+          orgName:
+            type: string
+            description: Name of an org
+        required:
+          - orgName
+    - id: GET /-/package/{escapedPackageName}/collaborators
+      title: Get all of the users that have access to a package, as well as the access…
+      read-only: true
+      description: |
+        Get all of the users that have access to a package, as well as the access level that user has for each
+        package.
+      input-schema:
+        type: object
+        properties:
+          escapedPackageName:
+            type: string
+            description: The name of a package. Scoped packages need "/" to be url encoded to "%2F"
+        required:
+          - escapedPackageName
+    - id: GET /-/package/{escapedPackageName}/visibility
+      title: Get the visibility of a package.
+      read-only: true
+      description: Get the visibility of a package.
+      input-schema:
+        type: object
+        properties:
+          escapedPackageName:
+            type: string
+            description: The name of a package. Scoped packages need "/" to be url encoded to "%2F"
+        required:
+          - escapedPackageName
+    - id: POST /-/package/{escapedPackageName}/access
+      title: Sets the various access levels for a package.
+      read-only: false
+      description: |
+        Set package visibility and 2FA/automation policy for a package.
+
+        Granular Access Tokens with bypass_2fa: true are not permitted to call this endpoint and receive 403
+        Forbidden. This operation must be performed via an interactive 2FA challenge.
+      input-schema:
+        type: object
+        properties:
+          escapedPackageName:
+            type: string
+            description: The name of a package. Scoped packages need "/" to be url encoded to "%2F"
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - escapedPackageName
+    - id: POST /-/npm/v1/security/advisories/bulk
+      title: Get advisories for packages
+      read-only: false
+      description: Get advisories for a list of packages and version ranges
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /-/org/{orgName}/user
+      title: Get users in an org
+      read-only: true
+      description: Get all of the users in an org, along with their access levels in that org
+      input-schema:
+        type: object
+        properties:
+          orgName:
+            type: string
+            description: Name of an org
+        required:
+          - orgName
+    - id: PUT /-/org/{orgName}/user
+      title: Set user membership in an org
+      read-only: false
+      description: |
+        Set a user's membership in an org. If the user is not already a member, an invite will be sent.
+
+        Granular Access Tokens with bypass_2fa: true are not permitted to call this endpoint and receive 403
+        Forbidden. This operation must be performed via an interactive 2FA challenge.
+      input-schema:
+        type: object
+        properties:
+          orgName:
+            type: string
+            description: Name of an org
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - orgName
+    - id: DELETE /-/org/{orgName}/user
+      title: Remove user membership in an org
+      read-only: false
+      description: |
+        Remove a user's membership in an org.
+
+        Granular Access Tokens with bypass_2fa: true are not permitted to call this endpoint and receive 403
+        Forbidden. This operation must be performed via an interactive 2FA challenge.
+      input-schema:
+        type: object
+        properties:
+          orgName:
+            type: string
+            description: Name of an org
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - orgName
+    - id: GET /-/package/{package-name}/version/{version}/status
+      title: Get the lifecycle status of an exact package version.
+      read-only: true
+      description: |
+        Returns the current lifecycle status of an exact package version. The response may represent validation
+        progress, manual approval, or publication without exposing validation-system details.
+
+        The authenticated user must have publish access to the package. A package authorization failure is returned as
+        not found.
+      input-schema:
+        type: object
+        properties:
+          package-name:
+            type: string
+            description: The exact package name. Scoped names must be URL-encoded with the slash escaped.
+          version:
+            type: string
+            description: The exact semantic version.
+        required:
+          - package-name
+          - version
+    - id: PUT /{escapedPackageName}
+      title: Publish a new version of a package
+      read-only: false
+      description: |
+        Publish a new package version directly to the registry.
+
+        Stage-only Granular Access Tokens cannot publish new versions through this endpoint, even with bypass_2fa:
+        true. Requests rejected by the publish-policy check return 403 Forbidden with E_STAGE_REQUIRED in the error
+        message. Earlier authentication or package authorization checks can return other errors, including 404 Not
+        Found. Rejected requests are not automatically redirected to staging. Use POST /-/stage/package/package-name
+        (npm stage publish), followed by maintainer approval with 2FA.
+
+        The stage-only policy restricts new-version publication. Existing authorization and 2FA requirements still
+        apply.
+      input-schema:
+        type: object
+        properties:
+          escapedPackageName:
+            type: string
+            description: The name of a package. Scoped packages need "/" to be url encoded to "%2F"
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - escapedPackageName
+    - id: GET /-/v1/search
+      title: Search for packages on the registry
+      read-only: true
+      description: Search for packages on the registry
+      input-schema:
+        type: object
+        properties:
+          text:
+            type: string
+            description: The search query text
+          size:
+            type: number
+            description: The number of search results to return
+          from:
+            type: number
+            description: The starting index of the search results
+        required:
+          - text
+    - id: GET /-/stage
+      title: Fetch a list of all staged package versions for the authenticated user.
+      read-only: true
+      description: |
+        Retrieve staged package versions that are undergoing automated validation or awaiting maintainer review.
+
+        This endpoint returns only items visible to the authenticated user. Results will be returned in the order of
+        most recently staged first in a descending order. Results are paginated and can be filtered by package name
+        using the package query parameter.
+
+        Requirements - User MUST be authenticated with a valid npm token
+      input-schema:
+        type: object
+        properties:
+          package:
+            type: string
+            description: Filter the entire list of staged package versions by package name, url-encoded.
+          page:
+            type: integer
+            description: Page number for pagination (0-indexed)
+          perPage:
+            type: integer
+            description: Number of items to return per page
+    - id: POST /-/stage/package/{package-name}
+      title: Publishes a package version to staging to be reviewed by maintainers.
+      read-only: false
+      description: |
+        Submit a package version to staging for maintainer review.
+
+        This endpoint supports both staging a new version of an existing package and creating a brand-new package.
+        When the package does not yet exist in the registry, staging its first version creates the package with a
+        standardized placeholder version. The authenticated publisher must be allowed to create the package name (for
+        example, hold the relevant scope or organization permissions).
+
+        The request body must contain a publish-style packument payload, including version metadata and package
+        attachments. The staged item can then be reviewed, inspected, approved, or deleted by authorized maintainers.
+
+        Requirements - User MUST be authenticated with a valid npm token - Request body MUST include required fields
+        in StagedPackumentRequest
+      input-schema:
+        type: object
+        properties:
+          package-name:
+            type: string
+            description: The name of the package to stage, including scope if applicable, url-encoded and slash-escaped.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - package-name
+    - id: GET /-/stage/{stage-id}
+      title: Get details about a specific staged package version.
+      read-only: true
+      description: |
+        Retrieve detailed metadata for a single staged package version.
+
+        Use this endpoint to inspect a staged item before taking action, including package identity, version, dist-
+        tag, creator, and tarball information.
+
+        Requirements - stage-id MUST reference an existing staged package version - User MUST be authenticated with a
+        valid npm token
+      input-schema:
+        type: object
+        properties:
+          stage-id:
+            type: string
+            description: Unique identifier for the staged package version.
+        required:
+          - stage-id
+    - id: DELETE /-/stage/{stage-id}
+      title: Delete a staged package version.
+      read-only: false
+      description: |
+        Remove a staged package version from review.
+
+        This endpoint permanently deletes the staging record identified by stage-id. Once deleted, the staged version
+        can no longer be approved unless it is staged again.
+
+        Requirements - stage-id MUST reference an existing staged package version - User MUST be authenticated with a
+        valid npm token - User MUST provide a valid npm-otp value for 2FA accounts
+      input-schema:
+        type: object
+        properties:
+          stage-id:
+            type: string
+            description: Unique identifier for the staged package version.
+        required:
+          - stage-id
+    - id: POST /-/stage/{stage-id}/approve
+      title: Approve a staged package version, publishing it to the npm registry.
+      read-only: false
+      description: |
+        Approve a staged package version and publish it to the npm registry.
+
+        This endpoint moves a version from staged review state to a published package version. On success, the staged
+        record will be processed and the package version will become installable.
+
+        Requirements - stage-id MUST reference an existing staged package version - User MUST have permissions to
+        approve and publish the package - User MUST be authenticated with a valid npm token - User MUST provide a
+        valid npm-otp value for 2FA accounts
+      input-schema:
+        type: object
+        properties:
+          stage-id:
+            type: string
+            description: Unique identifier for the staged package version.
+        required:
+          - stage-id
+    - id: GET /-/stage/{stage-id}/tarball
+      title: Get the tarball for a staged package version.
+      read-only: true
+      description: |
+        Download the package tarball for a staged package version.
+
+        This endpoint allows maintainers to inspect the contents of the staged package version by downloading the
+        tarball directly from staging storage before approving it.
+
+        Requirements - stage-id MUST reference an existing staged package version - User MUST be authenticated with a
+        valid npm token
+      input-schema:
+        type: object
+        properties:
+          stage-id:
+            type: string
+            description: Unique identifier for the staged package version.
+        required:
+          - stage-id
+    - id: GET /-/org/{orgName}/team
+      title: Get teams in an org
+      read-only: true
+      description: Get all of the teams in an org
+      input-schema:
+        type: object
+        properties:
+          orgName:
+            type: string
+            description: Name of an org
+        required:
+          - orgName
+    - id: PUT /-/org/{orgName}/team
+      title: Create a new team
+      read-only: false
+      description: |
+        Create a new team for an org.
+
+        Granular Access Tokens with bypass_2fa: true are not permitted to call this endpoint and receive 403
+        Forbidden. This operation must be performed via an interactive 2FA challenge.
+      input-schema:
+        type: object
+        properties:
+          orgName:
+            type: string
+            description: Name of an org
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - orgName
+    - id: GET /-/org/{orgName}/{teamName}/user
+      title: Get all users in a team
+      read-only: true
+      description: Get all users in a team
+      input-schema:
+        type: object
+        properties:
+          orgName:
+            type: string
+            description: Name of an org
+          teamName:
+            type: string
+            description: Name of a team
+        required:
+          - orgName
+          - teamName
+    - id: PUT /-/org/{orgName}/{teamName}/user
+      title: Add a user to a team
+      read-only: false
+      description: |
+        Add a user to a team in an org. The user must already be a member of the org.
+
+        Granular Access Tokens with bypass_2fa: true are not permitted to call this endpoint and receive 403
+        Forbidden. This operation must be performed via an interactive 2FA challenge.
+      input-schema:
+        type: object
+        properties:
+          orgName:
+            type: string
+            description: Name of an org
+          teamName:
+            type: string
+            description: Name of a team
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - orgName
+          - teamName
+    - id: DELETE /-/org/{orgName}/{teamName}/user
+      title: Remove a user from a team
+      read-only: false
+      description: |
+        Remove a user from a team.
+
+        Granular Access Tokens with bypass_2fa: true are not permitted to call this endpoint and receive 403
+        Forbidden. This operation must be performed via an interactive 2FA challenge.
+      input-schema:
+        type: object
+        properties:
+          orgName:
+            type: string
+            description: Name of an org
+          teamName:
+            type: string
+            description: Name of a team
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - orgName
+          - teamName
+    - id: GET /-/package/{package}/trust
+      title: Get all trusted publisher configurations for package
+      read-only: true
+      description: |
+        Retrieve all trusted publisher configurations for a package.
+
+        This endpoint allows users with write permission to the package to view all existing trusted publisher
+        configurations that have been set up for OIDC token exchange for their package.
+
+        Each configuration's permissions array lists its allowed actions. The manageDistTags permission is present
+        only when dist-tag access has been explicitly enabled for that configuration.
+
+        Configuration Structure
+
+        The structure of the payload follows a specific design. Each trusted provider has their own unique set of
+        claims. In order to keep things clear and consistent, the properties to create a provider match the claims
+        structure. The caveat is when a claim requires partial matching through parsing.
+
+        All configurations MUST include a type, claims object, and permissions array - Top-level "claims" MUST match
+        the cloud provider's exact claim properties - Claims MAY use exact string matching when supported - Claims MAY
+        use an object structure to define one or multiple partial matching rules - Partial matching properties MUST be
+        defined and documented by this API specification - This documentation SHALL only provide matches for
+        specifically defined claim items
+
+        Requirements - Package MUST exist - User MUST have write permission to the package - MUST have 2FA enabled on
+        their account - User MUST be authenticated
+      input-schema:
+        type: object
+        properties:
+          package:
+            type: string
+            description: Name of the npm package, url-encoded
+        required:
+          - package
+    - id: POST /-/package/{package}/trust
+      title: Add trusted publisher configuration for package
+      read-only: false
+      description: |
+        Configure trusted publisher settings for a package to enable OIDC token exchange.
+
+        This endpoint allows users with write permission to the package to establish trust with CI/CD providers
+        (GitHub Actions, GitLab CI, CircleCI, etc.) so that those services can publish to the package without
+        requiring long-lived npm tokens. The configuration also defines the specific permissions granted to the
+        trusted publisher, controlling what actions it is allowed to perform.
+
+        To allow dist-tag operations, include manageDistTags in permissions. This permission is opt-in, is not added
+        to existing configurations automatically, and is independent of createPackage. For example,
+        "createStagedPackage", "manageDistTags" allows staged publishing and dist-tag management without direct
+        publishing. It applies to all dist-tags for this package; it cannot be restricted to individual tag names.
+        Permissions are granted per configuration, so enabling or disabling this permission does not change other
+        configurations.
+
+        Requirements - Package MUST exist - User MUST have write permission to the package - MUST have 2FA enabled on
+        their account - User MUST be authenticated - Granular Access Tokens with bypass_2fa: true are **not**
+        permitted to call this endpoint and receive 403 Forbidden. Configuring trusted publishers requires an
+        interactive 2FA challenge.
+      input-schema:
+        type: object
+        properties:
+          package:
+            type: string
+            description: Name of the npm package, url-encoded
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - package
+    - id: DELETE /-/package/{package}/trust/{config-uuid}
+      title: Delete trusted publisher configuration
+      read-only: false
+      description: |
+        Delete a specific trusted publisher configuration for a package by its UUID.
+
+        This endpoint allows users with write permission to the package to remove an existing trusted publisher
+        configuration that was previously set up for OIDC token exchange.
+
+        Requirements - Package MUST exist - User MUST have write permission to the package - MUST have 2FA enabled on
+        their account - User MUST be authenticated - Granular Access Tokens with bypass_2fa: true are **not**
+        permitted to call this endpoint and receive 403 Forbidden. Deleting a trusted publisher configuration requires
+        an interactive 2FA challenge.
+      input-schema:
+        type: object
+        properties:
+          package:
+            type: string
+            description: Name of the npm package, url-encoded
+          config-uuid:
+            type: string
+            description: UUID of the trusted publisher configuration to delete
+        required:
+          - package
+          - config-uuid
+  x-operations-source: https://api-docs.npmjs.com/
