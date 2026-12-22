@@ -1,0 +1,1433 @@
+vendor:
+  name: formfeed
+  description: 'Formfeed. PDF and image generation from templates and JSON data. Category: productivity.'
+
+provider:
+  name: formfeed
+  auth-type: api-key
+  description: |
+    The Formfeed API, authenticated with a workspace API key sent as a Bearer token. Alpha: written from the
+    vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.formfeed.dev/v1
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API key
+        description: Workspace API key for Formfeed. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: Authorization
+      value: Bearer ${ref.api-key}
+  docs: https://docs.formfeed.dev
+  x-categories:
+    - productivity
+  x-maturity: alpha
+  scopes:
+    - id: account.write
+      title: Change account
+      description: Create, change and delete operations on account.
+      operations:
+        - DELETE /workspaces/{id}
+        - PUT /workspaces/{id}/storage
+        - DELETE /workspaces/{id}/storage
+        - POST /workspaces/{id}/storage/test
+        - POST /workspaces/{id}/storage/redeliver
+    - id: account.read
+      title: Read account
+      description: Read-only operations on account.
+      operations:
+        - GET /account
+        - GET /usage
+        - GET /workspaces/{id}/storage
+    - id: brand.read
+      title: Read brand
+      description: Read-only operations on brand.
+      operations:
+        - GET /brand
+    - id: compat.write
+      title: Change compat
+      description: Create, change and delete operations on compat.
+      operations:
+        - POST /compat/apitemplate/create-pdf
+        - POST /compat/apitemplate/create-image
+        - POST /compat/apitemplate/create-pdf-from-html
+        - POST /compat/apitemplate/create-pdf-from-url
+    - id: e-invoices.write
+      title: Change e invoices
+      description: Create, change and delete operations on e invoices.
+      operations:
+        - POST /einvoices/validate
+    - id: files.write
+      title: Change files
+      description: Create, change and delete operations on files.
+      operations:
+        - POST /files
+        - DELETE /files/{id}
+    - id: files.read
+      title: Read files
+      description: Read-only operations on files.
+      operations:
+        - GET /files
+        - GET /files/{id}
+    - id: partials.write
+      title: Change partials
+      description: Create, change and delete operations on partials.
+      operations:
+        - PUT /partials/{name}
+        - DELETE /partials/{name}
+    - id: partials.read
+      title: Read partials
+      description: Read-only operations on partials.
+      operations:
+        - GET /partials
+        - GET /partials/{name}
+    - id: pdf-tools.write
+      title: Change pdf tools
+      description: Create, change and delete operations on pdf tools.
+      operations:
+        - POST /pdf/merge
+        - POST /pdf/protect
+        - POST /pdf/convert
+        - POST /pdf/watermark
+        - POST /pdf/split
+        - POST /pdf/compress
+        - POST /pdf/to-image
+        - POST /pdf/redact
+        - POST /pdf/fill
+        - POST /pdf/info
+    - id: renders.write
+      title: Change renders
+      description: Create, change and delete operations on renders.
+      operations:
+        - POST /renders
+        - DELETE /renders/{id}/outputs
+        - POST /renders/batch
+    - id: renders.read
+      title: Read renders
+      description: Read-only operations on renders.
+      operations:
+        - GET /renders
+        - GET /renders/{id}
+        - GET /renders/{id}/result
+        - GET /renders/{id}/input
+        - GET /jobs/{id}
+    - id: templates.write
+      title: Change templates
+      description: Create, change and delete operations on templates.
+      operations:
+        - POST /templates
+        - PUT /templates/{id}
+        - DELETE /templates/{id}
+        - POST /templates/{id}/versions
+        - POST /templates/{id}/versions/{number}/publish
+        - PUT /templates/{id}/channels/{name}
+        - DELETE /templates/{id}/channels/{name}
+        - POST /templates/{id}/channels/{name}/promote
+        - POST /templates/{id}/channels/{name}/rollback
+        - POST /templates/{id}/validate
+    - id: templates.read
+      title: Read templates
+      description: Read-only operations on templates.
+      operations:
+        - GET /templates
+        - GET /templates/{id}
+        - GET /templates/{id}/versions
+        - GET /templates/{id}/versions/{which}
+        - GET /templates/{id}/versions/{which}/file
+        - GET /templates/{id}/channels
+        - GET /templates/{id}/schema
+    - id: webhooks.write
+      title: Change webhooks
+      description: Create, change and delete operations on webhooks.
+      operations:
+        - POST /webhooks
+        - PUT /webhooks/{id}
+        - DELETE /webhooks/{id}
+        - POST /webhooks/{id}/test
+        - POST /webhooks/listen
+        - DELETE /webhooks/listen/{id}
+        - POST /webhooks/events/{id}/resend
+    - id: webhooks-credentials.read
+      title: Read webhooks credentials
+      description: Read keys, tokens or secrets of webhooks. Grant with care.
+      operations:
+        - GET /webhooks
+  operations:
+    - id: GET /renders
+      title: List renders
+      read-only: true
+      description: |
+        The renders of the key's workspace, newest first, failed ones and PDF tool results included, a page at a time.
+        The render log keeps a render for 13 months, longer only while its file is stored; after that, it and its
+        batch answer 404. Needs render:read.
+      input-schema:
+        type: object
+        properties:
+          template:
+            type: string
+            description: 'Only renders of this template: its slug, its id (tpl_…) or its UUID.'
+          status:
+            type: string
+            description: Only renders in this state.
+          environment:
+            type: string
+            description: Only renders of live keys, or only those of test keys.
+          since:
+            type: string
+            description: Only renders created at or after this time (ISO 8601 with an offset, e.g. 2026-09-01T00:00:00Z).
+          until:
+            type: string
+            description: Only renders created at or before this time.
+          limit:
+            type: integer
+            description: Items per page, 1 to 100; anything else answers 400 invalid_request.
+          cursor:
+            type: string
+            description: |
+              The next_cursor of the previous page, as it came; leave it out for the first page. A value no page of this
+              list handed out answers 400 invalid_request.
+    - id: POST /renders
+      title: Create a render
+      read-only: false
+      description: |
+        Renders a PDF, an image, or a Word or PowerPoint file from a stored template, from ad-hoc HTML, from a public
+        URL or from a Markdown document: send exactly one of template, html, url and markdown. Needs the render:create
+        scope.
+
+        Synchronous by default: the answer is the finished render, or the file itself with output=binary. A
+        synchronous render that has no answer after 60 seconds, or finds no free render slot within 30 seconds,
+        continues in the background and answers 202 with X-Render-Async-Fallback: true. With mode: async the answer is
+        always 202. A 202 names the render's result in Location; ask that, poll GET /renders/id, or wait for the
+        webhook.
+
+        What can be refused is checked before anything is counted: the body (400 invalid_request), the plan (403
+        forbidden with the feature), the template (404 template_not_found), validate_data (422 data_validation_error),
+        an e-invoice's _invoice block (422 einvoice_data_invalid) and the quota (402 quota_exceeded). A render that
+        fails afterwards (a template error, a page that does not load, a page or size limit, a timeout) answers with
+        its problem, which names the failed render in render_id.
+      input-schema:
+        type: object
+        properties:
+          output:
+            type: string
+            description: |
+              Set to binary to receive the file instead of JSON. The file comes with Content-Disposition: attachment and the
+              render in X-Render-Id, X-Render-Pages and X-Render-Expires-At. A render that answers 202 answers with JSON
+              either way, and so does a render whose file is no longer stored.
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /renders/{id}
+      title: Get a render
+      read-only: true
+      description: |
+        One render of the key's workspace. While the output is stored the answer carries a fresh download_url, so read
+        the render again for a new signed link. The SDKs poll this until status is succeeded or failed. Needs
+        render:read.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Render id (rnd_…) as a render answer gives it; the UUID form is accepted too.
+        required:
+          - id
+    - id: GET /renders/{id}/result
+      title: Wait for the result of a render
+      read-only: true
+      description: |
+        The URL in the Location of a 202 from POST /renders. While the render is queued or rendering, the answer is
+        202 with the render, the same Location and a Retry-After. Once it has finished, the answer is what the
+        synchronous request would have returned: the render, the file with output=binary, or the render's error as a
+        problem with its render_id and the HTTP status of that error. Clients that follow a 202 on their own, such as
+        Power Automate and Logic Apps, therefore wait for the document. The SDKs wait by polling GET /renders/id
+        instead. Needs render:read.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Render id (rnd_…) as a render answer gives it; the UUID form is accepted too.
+          output:
+            type: string
+            description: Set to binary to receive the file instead of JSON.
+        required:
+          - id
+    - id: GET /renders/{id}/input
+      title: Get the request of a render
+      read-only: true
+      description: |
+        The stored request of a render, as what renders it again: the template and version (or the HTML and engine, or
+        the URL), the data, the locale and the options. Requests are kept only when the workspace turns on "Keep
+        render requests" (off by default; 24 hours from Starter, 7 days from Pro); otherwise, and after the period,
+        the answer is 410 render_input_expired. Passwords are never kept. Needs the render:input scope, which new keys
+        do not have by default; every read is written to the audit log.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Render id (rnd_…) as a render answer gives it; the UUID form is accepted too.
+        required:
+          - id
+    - id: DELETE /renders/{id}/outputs
+      title: Delete stored outputs of a render
+      read-only: false
+      description: |
+        Deletes every stored file of a render before it expires: the document, the XML an e-invoice stored beside it,
+        and the HTML kept for a failed render. The render stays in the log with download_url null, and links handed
+        out before stop working. A copy already delivered to the workspace's own bucket stays there. Answers 204 also
+        when nothing was stored any more. Needs file:delete, which new keys do not have by default.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Render id (rnd_…) as a render answer gives it; the UUID form is accepted too.
+        required:
+          - id
+    - id: POST /renders/batch
+      title: Create a batch of renders
+      read-only: false
+      description: |
+        Up to 1,000 renders in one job, always asynchronous: the answer is 202 with the job, and Location names the
+        job's absolute URL (GET /jobs/id). Each item is a render request as for POST /renders (its mode is ignored);
+        the batch's template, output and canary_key fill in what an item leaves out. Every item renders in the
+        workspace's region; an item that names another answers 400 invalid_request. Needs render:create.
+
+        Nothing is queued unless every item can be: an invalid item answers 400 invalid_request, and a refusal of one
+        item (an unknown template, the plan, an e-invoice block, validate_data) answers with that problem, which names
+        the item's position in index or at the start of its detail (Item 3: …). On a live key without overage, the
+        period must hold at least one unit per item (402 quota_exceeded). Items are never answered from the dedup
+        cache. Follow the job with GET /jobs/id or the webhook_url.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /jobs/{id}
+      title: Get a batch job
+      read-only: true
+      description: |
+        A batch with its counts, every item as a render, and the zip's link once a batch with zip has finished. Needs
+        render:read.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The job id (job_…) of the batch answer.
+        required:
+          - id
+    - id: GET /templates
+      title: List templates
+      read-only: true
+      description: |
+        The workspace's templates that are not archived, most recently changed first, a page at a time. Needs
+        template:read.
+      input-schema:
+        type: object
+        properties:
+          kind:
+            type: string
+            description: Only templates of this kind.
+          engine:
+            type: string
+            description: Only templates in this template language.
+          tag:
+            type: string
+            description: Only templates that carry this tag, matched exactly.
+          q:
+            type: string
+            description: Only templates whose name or slug contains this text, ignoring case.
+          limit:
+            type: integer
+            description: |
+              Templates per page, 1 to 200. Unlike the other lists, a value outside that range is taken as the nearest one
+              instead of being refused.
+          cursor:
+            type: string
+            description: |
+              The next_cursor of the previous page, as it came; leave it out for the first page. A value no page of this
+              list handed out answers 400 invalid_request.
+    - id: POST /templates
+      title: Create a template
+      read-only: false
+      description: |
+        Creates a template with its first version, a draft unless publish is true. Requires the template:write scope,
+        which new keys do not have by default. The slug must be new in the workspace (409 conflict otherwise). html is
+        required for pdf and image templates; it takes up to 2 MB, css 1 MB and head 256 kB.
+
+        A Word or PowerPoint template (kind docx or pptx) is created from its file: send multipart/form-data with the
+        file as file (up to 20 MB) and the other fields as form fields, objects (settings, sample_data, data_schema,
+        i18n, data_sets, tags) as JSON text. The file is checked by its content and stored privately; html, css, head
+        and partials do not apply. Fields the body does not name here are ignored.
+
+        Where the plan limits the number of templates (five on Free), a template beyond it is refused with 403
+        forbidden, feature: "templates" and the plan's limit. Archived templates do not count.
+
+        An AI agent signed in through the MCP server may create a template as a draft once the person who connected it
+        allowed drafts for it, and where their role may edit templates; its publish: true is refused with 403.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /templates/{id}
+      title: Get a template
+      read-only: true
+      description: |
+        One template that is not archived, with the numbers of its published and its latest version. Needs
+        template:read.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Template id (tpl_…), slug or UUID. A slug matches regardless of case.
+        required:
+          - id
+    - id: PUT /templates/{id}
+      title: Update template metadata
+      read-only: false
+      description: |
+        Changes the name, description and tags; fields left out stay as they are, and at least one is needed (400
+        invalid_request otherwise). The slug, kind and engine cannot change, and a body that names only them counts as
+        empty. Needs template:write.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Template id (tpl_…), slug or UUID. A slug matches regardless of case.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: DELETE /templates/{id}
+      title: Archive a template
+      read-only: false
+      description: |
+        Archives the template: it leaves GET /templates, the Templates API answers 404 for it, and renders of it
+        answer 404 template_not_found within a minute. Nothing is deleted, and the template can be restored in the
+        app. Archived templates do not count against the plan's template limit. Needs template:write.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Template id (tpl_…), slug or UUID. A slug matches regardless of case.
+        required:
+          - id
+    - id: GET /templates/{id}/versions
+      title: List versions
+      read-only: true
+      description: |
+        Every version of the template, newest first, all of them in one answer and without their content (html, css,
+        head, settings, data, partials); get one version for that. Needs template:read.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Template id (tpl_…), slug or UUID. A slug matches regardless of case.
+        required:
+          - id
+    - id: POST /templates/{id}/versions
+      title: Create a draft version
+      read-only: false
+      description: |
+        Saves a new version with the next number, as a draft. With publish: true it is published at once, after the
+        same schema check as POST …/publish (409 schema_breaking_change unless allow_breaking). base_checksum makes
+        the write conditional: when the latest version's checksum differs, the answer is 409 conflict and nothing is
+        saved, which is how formfeed templates push avoids overwriting changes made in the editor. html is required
+        for pdf and image templates (up to 2 MB; css 1 MB, head 256 kB, at most 100 partials and 50 data sets). Needs
+        template:write; an AI agent signed in through the MCP server may save a draft once the person who connected it
+        allowed drafts for it, never with publish.
+
+        For a Word or PowerPoint template, send multipart/form-data with a new file and the other fields as form
+        fields (objects as JSON text), or JSON without a file to keep the latest version's file and change data,
+        schema or settings only.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Template id (tpl_…), slug or UUID. A slug matches regardless of case.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: GET /templates/{id}/versions/{which}
+      title: Get a version with its files
+      read-only: true
+      description: |
+        which is published, latest (the newest version, whatever its status; usually the draft the editor works on,
+        and draft means the same), a version number or the name of a release channel (its main version). The CLI pulls
+        latest with --draft and published otherwise. A which that is none of these answers 400, a channel the template
+        does not have 404 channel_not_found. Needs template:read.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Template id (tpl_…), slug or UUID. A slug matches regardless of case.
+          which:
+            type: string
+            description: published, latest (or draft, the same), a version number of 1 to 6 digits, or a channel name.
+        required:
+          - id
+          - which
+    - id: GET /templates/{id}/versions/{which}/file
+      title: Download the file of a Word or PowerPoint template
+      read-only: true
+      description: |
+        The version is chosen by which, as for getting a version. Requires template:read. The file is served only
+        here, never from the CDN, as a download named -v .docx or .pptx. A template of another kind answers 404
+        not_found.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Template id (tpl_…), slug or UUID. A slug matches regardless of case.
+          which:
+            type: string
+            description: published, latest (or draft, the same), a version number of 1 to 6 digits, or a channel name.
+        required:
+          - id
+          - which
+    - id: POST /templates/{id}/versions/{number}/publish
+      title: Publish a version
+      read-only: false
+      description: |
+        Makes this version the one served by the API; the same as moving the published channel. The previously
+        published version is archived and becomes the channel's previous_version. When both versions store a data
+        schema and the new one breaks callers of the old one (a new required field, a narrower type, a removed enum
+        value), the request answers 409 schema_breaking_change unless it sends allow_breaking: true. Renders pick the
+        version up within a minute. Needs template:write.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Template id (tpl_…), slug or UUID. A slug matches regardless of case.
+          number:
+            type: integer
+            description: The number of the version to publish.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+          - number
+    - id: GET /templates/{id}/channels
+      title: List release channels
+      read-only: true
+      description: |
+        published first, then the named channels, with the renders of the last 24 hours per version and the plan's
+        allowance (channels per template besides published, null for unlimited, and whether canaries are allowed).
+        Needs template:read.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Template id (tpl_…), slug or UUID. A slug matches regardless of case.
+        required:
+          - id
+    - id: PUT /templates/{id}/channels/{name}
+      title: Create or move a channel
+      read-only: false
+      description: |
+        Points the channel at version, optionally with a canary that receives percent of its renders (Pro and above).
+        On published this publishes. The schema check of publishing applies to the main and the canary version.
+        Starter allows 2 channels per template besides published, Pro and Business 10; the Free plan renders the
+        published version only. A plan without channels or canaries, or one more channel than the plan holds, answers
+        403 forbidden with the feature. Renders pick up the move within a minute. Needs template:write.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Template id (tpl_…), slug or UUID. A slug matches regardless of case.
+          name:
+            type: string
+            description: |
+              published, or a channel name: 1 to 32 lowercase letters, digits and dashes, starting with a letter (latest and
+              draft are reserved; 422 channel_name_invalid).
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+          - name
+    - id: DELETE /templates/{id}/channels/{name}
+      title: Delete a channel
+      read-only: false
+      description: |
+        Not for published (400). Refused with 409 channel_in_use while renders of the last hour used the channel,
+        unless force=true. Renders that still name the channel answer 404 channel_not_found once it is gone. Needs
+        template:write.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Template id (tpl_…), slug or UUID. A slug matches regardless of case.
+          name:
+            type: string
+            description: |
+              published, or a channel name: 1 to 32 lowercase letters, digits and dashes, starting with a letter (latest and
+              draft are reserved; 422 channel_name_invalid).
+          force:
+            type: boolean
+            description: Delete the channel although renders of the last hour used it.
+        required:
+          - id
+          - name
+    - id: POST /templates/{id}/channels/{name}/promote
+      title: Promote the canary
+      read-only: false
+      description: |
+        The canary version becomes the channel's main version and the canary is cleared; the old main version becomes
+        previous_version. A channel without a canary answers 400 invalid_request. The schema check of publishing
+        applies (409 schema_breaking_change unless allow_breaking). Needs template:write.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Template id (tpl_…), slug or UUID. A slug matches regardless of case.
+          name:
+            type: string
+            description: The channel, published included.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+          - name
+    - id: POST /templates/{id}/channels/{name}/rollback
+      title: Roll a channel back
+      read-only: false
+      description: |
+        Returns the channel to previous_version and clears its canary. A second rollback returns to where the first
+        started; a channel without a previous version answers 400 invalid_request. The schema check of publishing
+        applies (409 schema_breaking_change unless allow_breaking). Needs template:write.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Template id (tpl_…), slug or UUID. A slug matches regardless of case.
+          name:
+            type: string
+            description: The channel, published included.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+          - name
+    - id: GET /templates/{id}/schema
+      title: Get the data schema
+      read-only: true
+      description: |
+        JSON Schema (draft 2020-12) describing the data object the template expects: the one stored with the published
+        (or latest) version, or with the version version names, else one inferred from its sample data the way the
+        editor does; 404 when the version has neither. With format=make the schema comes back as Make parameter
+        definitions (one data collection, plus a version select listing the release channels when the template has any
+        besides published), which the Make app loads as dynamic fields; a template with neither schema nor sample data
+        then gets a single JSON field instead of a 404. With format=swagger it comes back as "schema": … in the
+        OpenAPI 2.0 dialect (one type per property, no nullable or oneOf, a label in x-ms-summary), which the Power
+        Platform connector loads as dynamic fields; without schema or sample data that is an object without
+        properties. Needs template:read.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Template id (tpl_…), slug or UUID. A slug matches regardless of case.
+          version:
+            type: string
+            description: |
+              published, latest, a version number or the name of a release channel (its main version). Left out: the
+              published version, else the latest.
+          format:
+            type: string
+            description: json-schema (default), make or swagger.
+        required:
+          - id
+    - id: POST /templates/{id}/validate
+      title: Validate a template with data
+      read-only: false
+      description: |
+        Checks a template version and data without rendering: syntax and analysis of the body, header and footer,
+        includes without a stored partial, errors that only happen when the template runs with the data, and the data
+        against the stored data schema (when the version stores one). For Word and PowerPoint templates the tags of
+        the stored file are checked instead of HTML, and their diagnostics name the part and paragraph. A version made
+        in the visual editor is also held to its design (settings.design): the warning design-stale says that its HTML
+        or CSS were edited after the editor wrote them from the design, and design-invalid that the design is not one
+        the editor can open. Free; not metered and not rate limited. Problems with the template are diagnostics in a
+        200 response, not errors. Needs template:read.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Template id (tpl_…), slug or UUID. A slug matches regardless of case.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: GET /files
+      title: List workspace files
+      read-only: true
+      description: |
+        The workspace file library: the images and PDFs templates reference by name. Newest first, paged with cursor.
+        Needs file:read, which new keys do not have by default.
+      input-schema:
+        type: object
+        properties:
+          limit:
+            type: integer
+            description: Items per page, 1 to 100; anything else answers 400 invalid_request.
+          cursor:
+            type: string
+            description: |
+              The next_cursor of the previous page, as it came; leave it out for the first page. A value no page of this
+              list handed out answers 400 invalid_request.
+          prefix:
+            type: string
+            description: Only names that start with this, so a folder like brand/ can be listed on its own.
+    - id: POST /files
+      title: Upload a file
+      read-only: false
+      description: |
+        Adds an image or a PDF to the workspace library and returns its CDN URL. A template reaches it with
+        asset('logo.png'), and relative image paths resolve against the same library.
+
+        The name is the address: uploading the same name replaces that file in place and answers 200 instead of 201,
+        and templates that reference the name need no change. Renders may still use the old picture for up to seven
+        days, because each render machine caches images by their URL; to change a picture at once, upload it under a
+        new name and reference that. Names are up to 200 characters of letters, digits, dot, dash, underscore and /
+        for folders, each segment starting with a letter or digit. Accepted types are PNG, JPEG, WebP, GIF, SVG, AVIF
+        and PDF, up to 10 MB (413 file_too_large above); another type, or a file whose bytes do not match its type,
+        answers 400 invalid_request. A workspace holds at most 1,000 files. Organisation fonts are managed in the app,
+        not here.
+
+        The library is served without a signature, to anyone who knows the URL, with Cache-Control: public, max-
+        age=3600: a browser or proxy may show a replaced file's old version, or a deleted file, for up to an hour.
+        Library files do not expire. Do not put confidential documents in it. Needs file:write, which new keys do not
+        have by default.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /files/{id}
+      title: Read one file
+      read-only: true
+      description: Metadata and URL of one library file. Needs file:read.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The file id (fil_…).
+        required:
+          - id
+    - id: DELETE /files/{id}
+      title: Delete a file
+      read-only: false
+      description: |
+        Removes the file and its bytes. Templates that reference the name render a missing image afterwards, once the
+        render machines' image cache (up to seven days) no longer holds it, and a browser or proxy that cached the
+        file may show it for up to an hour more. Needs file:delete, which new keys do not have by default.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The file id (fil_…).
+        required:
+          - id
+    - id: GET /brand
+      title: Get the brand kit
+      read-only: true
+      description: |
+        The organisation's brand kit as templates see it in the brand variable (brand.colors.primary,
+        brand.logo.primary, brand.legal_footer), plus the page defaults new templates start from. Every API render
+        uses the current kit, and the assembled document carries its values as CSS variables (--brand-color-primary,
+        --brand-font-heading, --brand-font-size). Unset values are null. The kit is edited in the app; formfeed brand
+        pull stores it for local previews. Needs template:read.
+    - id: GET /partials
+      title: List shared partials
+      read-only: true
+      description: |
+        The organisation's shared partials, without their source. A template includes one by name with its engine's
+        syntax (% include "letterhead" % in Jinja2 and Liquid, letterhead in Handlebars); a partial of the template
+        version with the same name wins, and only partials of the template's own engine are found. Renders always use
+        the current source. Needs template:read.
+    - id: GET /partials/{name}
+      title: Get a shared partial
+      read-only: true
+      description: One shared partial with its source. A name that does not match the pattern answers 400. Needs template:read.
+      input-schema:
+        type: object
+        properties:
+          name:
+            type: string
+            description: The partial's name.
+        required:
+          - name
+    - id: PUT /partials/{name}
+      title: Create or update a shared partial
+      read-only: false
+      description: |
+        Creates the partial (201) or replaces its source, engine and description (200). Every template that includes
+        it renders with the new source from the next render on, without a new template version. Send the version you
+        last read as base_version to refuse the write with 409 conflict when someone changed the partial in between;
+        formfeed partials push does. The name is stored in lowercase; one that does not match the pattern is refused
+        with 400. Sources up to 256 KB; an organisation holds at most 200 shared partials, and creating one more is
+        refused with 400 invalid_request (feature: "partials"). Needs template:write.
+      input-schema:
+        type: object
+        properties:
+          name:
+            type: string
+            description: The partial's name.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - name
+    - id: DELETE /partials/{name}
+      title: Delete a shared partial
+      read-only: false
+      description: |
+        Removes the partial. Templates that still include it fail to render with a template error until the include is
+        removed or a partial of that name exists again. A name that does not match the pattern answers 400. Needs
+        template:write.
+      input-schema:
+        type: object
+        properties:
+          name:
+            type: string
+            description: The partial's name.
+        required:
+          - name
+    - id: GET /account
+      title: Get workspace and plan
+      read-only: true
+      description: |
+        The key's workspace and organisation, the organisation's plan with its limits, and the units of the current
+        billing period. Units belong to the organisation and are shared by all its workspaces. Needs account:read.
+    - id: GET /usage
+      title: Get usage for the current period
+      read-only: true
+      description: |
+        Units of the organisation's current or an earlier billing period, in total, per UTC day and per template. With
+        a paid subscription the periods run monthly from its billing day; without one they are calendar months. Needs
+        account:read.
+      input-schema:
+        type: object
+        properties:
+          period:
+            type: string
+            description: |
+              current, or YYYY-MM for the billing period that started in that month. A month without a period answers with
+              zeros; anything else answers 400.
+    - id: DELETE /workspaces/{id}
+      title: Delete a workspace
+      read-only: false
+      description: |
+        Deletes a workspace of the key's organisation, for example a per-branch preview workspace your CI created. The
+        workspace disappears from the app and the API at once and its API keys are revoked: the calling key stops
+        working immediately when it deleted its own workspace, other keys within a minute. Templates, renders, stored
+        outputs and files are removed for good after 30 days; there is no undo through the API. The slug can be used
+        for a new workspace right away. The last workspace of an organisation is refused with 409 last_workspace.
+        Needs workspace:delete, which no key has by default.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The workspace id (workspace.id of GET /account).
+        required:
+          - id
+    - id: GET /workspaces/{id}/storage
+      title: Read the storage connection
+      read-only: true
+      description: |
+        The bucket this workspace's outputs are copied to (bring your own storage, Pro plan and above), with the
+        counts of its deliveries of the last 24 hours. The secret is never returned, only the last four characters of
+        the access key id. Owners and admins of the organisation, signed in to the app: no API key and no connected
+        agent can manage a connection, and every storage route answers 403 to one. A workspace without a connection
+        answers 404 not_found.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The workspace id.
+        required:
+          - id
+    - id: PUT /workspaces/{id}/storage
+      title: Connect a bucket
+      read-only: false
+      description: |
+        Creates or replaces the workspace's connection. Formfeed writes the test object .formfeed/connection-test.txt
+        first, with the credentials in the request, and stores nothing unless that works: a wrong key or a missing
+        bucket answers 422 storage_test_failed with the provider's error. Formfeed only ever writes (PutObject); it
+        never reads, lists or deletes in the bucket. Leave out the credentials to keep the stored ones while the
+        endpoint stays the same. From then on every output of the workspace (renders, batch items and zips, PDF tools,
+        office renders) is copied to the bucket in the background; Formfeed keeps its own copy for as long as the
+        plan's and the workspace's retention say. Owners and admins in the app only, on the Pro plan and above.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The workspace id.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: DELETE /workspaces/{id}/storage
+      title: Disconnect the bucket
+      read-only: false
+      description: |
+        Removes the connection and its credentials. Deliveries still waiting end; objects already in the bucket stay
+        there.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The workspace id.
+        required:
+          - id
+    - id: POST /workspaces/{id}/storage/test
+      title: Test the storage connection again
+      read-only: false
+      description: |
+        Writes the test object with the stored credentials. A connection paused after five permanent failures in a row
+        resumes once this passes. Owners and admins in the app only, on the Pro plan and above.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The workspace id.
+        required:
+          - id
+    - id: POST /workspaces/{id}/storage/redeliver
+      title: Deliver failed copies again
+      read-only: false
+      description: |
+        Queues every failed delivery again whose output Formfeed still keeps, for one render, one batch, a time range,
+        or (with an empty body) all of them, to the connection's current bucket and key. Nothing is rendered again. At
+        most 10,000 per call; truncated says whether more are waiting. A paused connection answers 409 conflict: test
+        it again first. Owners and admins in the app only, on the Pro plan and above.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The workspace id.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: POST /pdf/merge
+      title: Merge PDFs
+      read-only: false
+      description: |
+        Joins PDFs, in the order given, into a new PDF. A source is a succeeded PDF render of the workspace whose
+        output still exists (rnd_…), or a PDF of the workspace's file library by name (terms.pdf) or file id (fil_…);
+        render sources must all be stored in one region. The result is a render of its own (it appears in the render
+        log and GET /renders/id), is held to the plan's page and size limits, and costs 0.5 units on live keys. Part
+        of the Starter plan and above (403 forbidden, feature: post_processing, below). A source that does not exist
+        answers 422 source_not_found, one that is no PDF or has not succeeded 422 source_invalid. Needs render:create.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /pdf/protect
+      title: Password-protect a PDF
+      read-only: false
+      description: |
+        Encrypts a PDF with AES-256 into a new render (0.5 units on live keys; Starter plan and above). user_password
+        is needed to open the document; without it anyone can open it, but the permissions still apply. permissions
+        lists what readers may do: an empty list forbids all four, and leaving it out allows all four. Send at least
+        one of user_password, owner_password and permissions (400 invalid_request otherwise). A source that is
+        encrypted already answers 422 source_encrypted, and a PDF/A (an e-invoice, or a render that set
+        settings.pdf.pdfa) answers 422 source_invalid, because PDF/A forbids encryption. Protect last: an encrypted
+        PDF cannot be merged or watermarked afterwards. Needs render:create.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /pdf/convert
+      title: Convert an office document to PDF
+      read-only: false
+      description: |
+        Converts a Word, Excel, PowerPoint, OpenDocument or RTF file into a PDF render (Starter plan and above).
+        Upload the file as multipart/form-data, or name the render of a Word or PowerPoint template (output docx or
+        pptx) as source in a JSON body. Accepted are DOCX, XLSX, PPTX, ODT, ODS, ODP, DOC, XLS, PPT, RTF and HTML, up
+        to 20 MB; the type is read from the file's content, not its name, so a "save as web page" export that carries
+        a .doc name converts as the HTML it is. Macro-enabled and password-protected documents are refused. The file
+        is converted and not kept; the PDF is stored like any render.
+
+        HTML is converted by LibreOffice, not by the render engine, and the converter loads nothing from the web:
+        images and stylesheets the document links to stay empty. For HTML you control, a render with an html source
+        gives a better result.
+
+        Costs follow the PDF rule: one unit per started five pages on live keys. Chain /pdf/protect, /pdf/watermark or
+        /pdf/merge on the returned render id. Below the Starter plan the answer is 403 forbidden with feature: office.
+        Needs render:create.
+
+        Fonts the document uses but neither embeds nor finds among the converter's fonts are replaced by metric-
+        compatible ones (Carlito for Calibri, Caladea for Cambria, Liberation for Arial and Times New Roman). Embed
+        fonts in Word for an exact result.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /pdf/watermark
+      title: Watermark a PDF
+      read-only: false
+      description: |
+        Draws a text or an image, centred, across every page of a PDF, into a new render (0.5 units on live keys;
+        Starter plan and above). A text runs diagonally by default, sized to span most of the page; it is set in Noto
+        Sans Bold, embedded in the file, which covers Latin, Greek and Cyrillic letters, and a text with other
+        characters answers 400 invalid_request. An image is a PNG or JPEG of the workspace file library, at most 60 %
+        of the page's width and height, upright by default. Pass text or image, not both. A PDF/A (an e-invoice, or a
+        render that set settings.pdf.pdfa) answers 422 source_invalid: a watermark drawn afterwards would change a
+        file that was checked as it is. Set it on the render instead (post.watermark), where it comes before the
+        conversion. Needs render:create.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /pdf/split
+      title: Split a PDF
+      read-only: false
+      description: |
+        Cuts a PDF into several: every pages each, or one PDF per entry of ranges, each a page selection such as
+        1-3,5, or 4- for page 4 to the last. The answer is a render whose output is a ZIP of the parts, named after
+        the source (contract-1.pdf, contract-2.pdf, …), or the PDF itself when the split yields one part. The source
+        is a stored PDF named as source in a JSON body, or an upload: multipart/form-data with the PDF as file, up to
+        the plan's output size and at most 100 MB, which is never stored. Costs 0.5 units on live keys; Starter plan
+        and above (403 forbidden, feature: post_processing, below). A PDF/A answers 422 source_invalid, because the
+        parts would keep a claim nobody checked; a password-protected PDF 422 source_encrypted. Needs render:create.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /pdf/compress
+      title: Compress a PDF
+      read-only: false
+      description: |
+        Rewrites a PDF to make it smaller without losing anything: objects packed into compressed streams, identical
+        streams stored once, images recompressed losslessly and fonts cut down to the glyphs the document shows. Image
+        quality is never lowered. When the rewrite is not smaller, the render keeps the source as it was, so its bytes
+        are the source's. The source is a stored PDF named as source in a JSON body, or an upload as multipart/form-
+        data with the PDF as file (never stored). Costs 0.5 units on live keys; Starter plan and above. A PDF/A
+        answers 422 source_invalid, a signed or password-protected PDF 422 source_invalid or source_encrypted. Needs
+        render:create.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /pdf/to-image
+      title: Turn PDF pages into images
+      read-only: false
+      description: |
+        Draws pages of a PDF as PNG or JPEG pictures: thumbnails, previews, pictures for a page or a chat. One page
+        answers a render whose output is the picture (contract-1.png), several a ZIP of them, named by page. Without
+        pages every page is drawn. One call draws at most 100 pages and 120 million pixels, about 55 A4 pages at 150
+        dpi or 13 at 300 dpi (422 page_limit_exceeded above). Fonts a PDF does not embed are drawn with the
+        converter's fonts. The source is a stored PDF named as source in a JSON body, or an upload as multipart/form-
+        data with the PDF as file (never stored). Costs one unit per picture on live keys, as an image render does;
+        Starter plan and above. A password-protected PDF answers 422 source_encrypted. Needs render:create.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /pdf/redact
+      title: Redact a PDF
+      read-only: false
+      description: |
+        Removes what lies under rectangles of the pages, and every place where a text you name stands, from the file
+        itself, not just from view: text is taken out (a line keeps its other words), the pixels of an image under a
+        rectangle turn black, drawn shapes are cut, and a link or a comment a rectangle or a found text touches goes
+        whole, with its address. A box in fill is drawn over each rectangle and each found text, black unless you name
+        another colour or null. Rectangles are given as a viewer shows the page: points from its top-left corner, y
+        running down, the page's rotation applied (72 points are an inch, about 2.83 a millimetre). A text in text is
+        found on every page, in form fields too, whatever its whitespace (DE36000000… finds an IBAN printed in groups
+        of four), ignoring case unless match_case is true, and only as a whole word with whole_words. Afterwards
+        Formfeed reads the result again and answers 422 redaction_incomplete, delivering no file, while text still
+        lies under a rectangle, a named text can still be found on a page or in the document's metadata, bookmarks,
+        attachments, form or annotations, or the file keeps an earlier revision; the problem names rectangles and
+        texts by their number, never a text. A text that does not occur is no error. The source is a stored PDF named
+        as source in a JSON body, or an upload as multipart/form-data with the PDF as file (never stored). Costs 0.5
+        units on live keys; Starter plan and above. A PDF/A answers 422 source_invalid, a signed or password-protected
+        PDF 422 source_invalid or source_encrypted, a rectangle that covers part of a form field 422 invalid_request.
+        Needs render:create.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /pdf/fill
+      title: Fill a PDF form
+      read-only: false
+      description: |
+        Fills the fields of a PDF form by their full names, as /pdf/info lists them, and keeps the form fillable, or
+        with flatten draws the values into the pages and removes the fields. A value is text for a text field, a
+        number too, true or false for a check box (also as the text true or false, as no-code tools send it), an
+        option for a dropdown, a radio group or a check box with several on-values (/pdf/info lists them as options),
+        and a list of options for a list box that takes several. In strict mode, the default, a name the form lacks
+        answers 422 form_field_unknown and a value its field does not take 422 form_value_invalid, both naming the
+        field and never the value; with strict: false both are left out and listed in the render's form.skipped. No
+        calculation or display format of the form runs: the render's form.warnings names the fields that have one. A
+        form that opens without a password but restricts editing is filled where its restrictions allow filling and
+        keeps them; one that needs a password answers source_encrypted, a signed one form_signed, an XFA form
+        form_xfa_unsupported, a hybrid one is filled through its AcroForm with its XFA part removed. Values in
+        Chinese, Japanese or Korean drawn by flatten add about 1.3 MB of font to the file. The source is a stored PDF
+        named as source in a JSON body, or an upload as multipart/form-data with the PDF as file (never stored). The
+        values are never stored; the render keeps the field names. Costs 0.5 units on live keys; Starter plan and
+        above. Needs render:create.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /pdf/info
+      title: Inspect a PDF
+      read-only: false
+      description: |
+        Page count, page sizes, encryption, metadata and form of a PDF: a stored one named as source in a JSON body,
+        or one uploaded as multipart/form-data with the PDF as file, which is read and not kept. The form lists every
+        field with its name, label, type, value and options, which is how a form's names are found before /pdf/fill.
+        Free on every plan; creates no render and costs nothing. Needs render:read.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /einvoices/validate
+      title: Validate an e-invoice
+      read-only: false
+      description: |
+        Says which rules an e-invoice passed, by which validator and release, and which bytes it judged. It does not
+        say whether the document is a proper invoice for VAT purposes, and it does not replace the recipient's own
+        check of an invoice it received.
+
+        A render of the workspace's own e-invoice**: a JSON body with render_id. The answer comes from the report the
+        render keeps: Formfeed validated the file before it was delivered, so this costs nothing and runs no
+        validator. Asking for another rule set with rules (en16931, CEN's own EN 16931 rules for the EN 16931 profile)
+        validates the render's file again and counts like an upload; rules that cannot apply to the file's
+        specification identifier answer not_checked without counting.
+
+        An XML Formfeed did not make**: multipart/form-data with a file part, up to 4 MB, from the Starter plan. Each
+        upload takes one of the organisation's validations of the UTC day (Starter 100, Pro 500, Business 2,000); a
+        day that is used up answers 403 forbidden with feature, limit, used and resets_at. A request the validator
+        never answered (503) gives its validation back. Uploads are never stored. PDF files are not taken: send the
+        XML.
+
+        The validator is chosen by the root element and an exact match of the specification identifier (BT-24):
+        Factur-X and ZUGFeRD 2.x identifiers by Mustang's rules for their profile, XRechnung 3.0 (CIUS, Extension and
+        CVD, in CII and UBL) by the KoSIT validator with KoSIT's configuration for XRechnung, and the plain
+        urn:cen.eu:en16931:2017 in UBL by CEN's rules from the same configuration. Peppol BIS Billing 3.0 is not
+        checked yet. Anything else is not_checked, naming the identifier it found: neither passed nor failed.
+
+        Needs einvoice:validate. A key that lists templates cannot be used here.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /webhooks
+      title: List webhook endpoints
+      read-only: true
+      description: |
+        The workspace's registered endpoints, without their secrets; running formfeed listen sessions are not listed.
+        Needs webhook:manage, which new keys do not have by default.
+    - id: POST /webhooks
+      title: Create a webhook endpoint
+      read-only: false
+      description: |
+        Registers an https endpoint on a public host for the workspace's events. Without events it receives
+        render.completed, render.failed, job.completed and job.failed; quota.* and storage.* events only when listed.
+        A new endpoint is enabled. Every delivery is signed in Webhook-Signature (t= ,v1= . ") with the secret the
+        answer carries once; a delivery that fails is retried after 1 minute, 5 minutes, 30 minutes, 2 hours and 12
+        hours. Needs webhook:manage, which new keys do not have by default. The plan sets how many endpoints the
+        organisation has (one on Free, five on Starter, any number from Pro; disabled ones count, formfeed listen
+        sessions do not), and one more answers 403 forbidden with feature: webhooks and limit.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: PUT /webhooks/{id}
+      title: Update a webhook endpoint
+      read-only: false
+      description: |
+        Changes the fields the body names and keeps the others; at least one is needed, and the secret stays. enabled:
+        true switches an endpoint on again that was turned off after five events in a row whose retries were
+        exhausted, and resets its failure count. The secret cannot be rotated: create a new endpoint and delete the
+        old one. An unknown id answers 404 not_found. Needs webhook:manage.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: |
+              The endpoint id (a UUID) from POST /webhooks or GET /webhooks. A listen session's id is not one; end a session
+              at /webhooks/listen/id.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: DELETE /webhooks/{id}
+      title: Delete a webhook endpoint
+      read-only: false
+      description: |
+        Removes the endpoint; it receives no further events. An unknown id answers 404 not_found. Needs
+        webhook:manage.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: |
+              The endpoint id (a UUID) from POST /webhooks or GET /webhooks. A listen session's id is not one; end a session
+              at /webhooks/listen/id.
+        required:
+          - id
+    - id: POST /webhooks/{id}/test
+      title: Send a test event
+      read-only: false
+      description: |
+        Queues a webhook.test event to this endpoint alone, signed like every delivery, whatever events it subscribes
+        to. A disabled endpoint receives nothing, so its test answers 409 conflict; switch it on first. An unknown id
+        answers 404 not_found. Needs webhook:manage.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The endpoint id (a UUID).
+        required:
+          - id
+    - id: POST /webhooks/listen
+      title: Start a listen session
+      read-only: false
+      description: |
+        What formfeed listen calls: a session that receives the workspace's webhook events like a registered endpoint
+        and relays them over a WebSocket to the CLI, which forwards them to a local server. Deliveries are signed with
+        the session's secret. Test-environment events only, unless live is set, which needs webhook:manage. The
+        websocket_url is valid for 60 seconds; the session lives while a CLI is connected. At most three sessions per
+        workspace (409 listen_session_limit); a new session of the same key or member ends its previous one. Needs
+        webhook:listen, which new keys do not have by default.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: DELETE /webhooks/listen/{id}
+      title: End a listen session
+      read-only: false
+      description: |
+        Ends a session of the workspace and closes its WebSocket; formfeed listen calls it when it stops. A session
+        that has already ended answers 204 too; an id that is no session of the workspace answers 404. Needs
+        webhook:listen.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The session id.
+        required:
+          - id
+    - id: POST /webhooks/events/{id}/resend
+      title: Send an event again
+      read-only: false
+      description: |
+        Sends a stored event (evt_…, delivered or not) again as a new delivery to a registered endpoint
+        (webhook:manage) or a running listen session (webhook:listen). An event the workspace does not have, or an
+        unknown or disabled endpoint, answers 404 not_found; a session that has ended 410 listen_session_ended. An
+        endpoint_id that is no UUID answers 400 invalid_request.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The event id, the id of a delivery's body.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: POST /compat/apitemplate/create-pdf
+      title: apitemplate.io compatible create-pdf
+      read-only: false
+      description: |
+        Accepts apitemplate.io's request and returns its response shape, so a client moves by changing the base URL
+        and the key (X-API-Key works as before). The body is the template's data, and the published version of the
+        template renders with its stored settings; the render is a normal PDF render, metered and listed like one. A
+        render that has no answer after 60 seconds, or finds no free render slot within 30 seconds, is waited for up
+        to two more minutes, so the call always ends with the document or an error. Needs render:create. Migration
+        only; no new features.
+
+        Errors of the render, the scope, the plan and the quota come back in apitemplate.io's shape, "status":
+        "error", "message": …, "code": … as application/json, with the HTTP status of the underlying problem. A
+        missing or invalid key, a browser origin the key does not allow, the rate limit, a missing template_id and an
+        unexpected error answer like the native API, as problem details. apitemplate.io's other parameters
+        (expiration, output_html, output_format, filename, direct_download, cloud_storage, meta, async, webhook_url,
+        …) are accepted and ignored: the call waits for the document and sends no webhook, and the link lives as long
+        as a render's.
+      input-schema:
+        type: object
+        properties:
+          template_id:
+            type: string
+            description: |
+              apitemplate.io's id of a template imported from there, or the slug, tpl_… id or UUID of a Formfeed template;
+              up to 200 characters. Missing, it answers 400 as problem details.
+          export_type:
+            type: string
+            description: |
+              json answers with the link; file answers 302 with the link in Location (apitemplate.io sends the bytes; follow
+              the redirect). Any other value counts as json, and errors are never redirected. On create-image the redirect
+              leads to the JPEG, and without a JPEG the answer is JSON.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - template_id
+    - id: POST /compat/apitemplate/create-image
+      title: apitemplate.io compatible create-image
+      read-only: false
+      description: |
+        Accepts apitemplate.io's request and returns its response shape. The body is the template's data. Each image
+        is a render of its own, made one after the other, so all makes two and costs two units, and a PNG that fails
+        after the JPEG succeeded answers with its error while the JPEG render stays in the log. total_pages is always
+        null. Waiting, errors and ignored parameters as for create-pdf. Needs render:create. Migration only.
+      input-schema:
+        type: object
+        properties:
+          template_id:
+            type: string
+            description: |
+              apitemplate.io's id of a template imported from there, or the slug, tpl_… id or UUID of a Formfeed template;
+              up to 200 characters. Missing, it answers 400 as problem details.
+          output_image_type:
+            type: string
+            description: |
+              or jpegOnly makes a JPEG in download_url, 2 or pngOnly a PNG in download_url_png (and download_url null), all
+              both. Anything else answers 400 invalid_request.
+          export_type:
+            type: string
+            description: |
+              json answers with the link; file answers 302 with the link in Location (apitemplate.io sends the bytes; follow
+              the redirect). Any other value counts as json, and errors are never redirected. On create-image the redirect
+              leads to the JPEG, and without a JPEG the answer is JSON.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - template_id
+    - id: POST /compat/apitemplate/create-pdf-from-html
+      title: apitemplate.io compatible create-pdf-from-html
+      read-only: false
+      description: |
+        Accepts apitemplate.io's body (HTML), css, data and settings fields and answers in its shape; other fields are
+        ignored. A body without HTML answers 400 as problem details. Waiting, errors and ignored parameters as for
+        create-pdf. Needs render:create. Migration only.
+      input-schema:
+        type: object
+        properties:
+          export_type:
+            type: string
+            description: |
+              json answers with the link; file answers 302 with the link in Location (apitemplate.io sends the bytes; follow
+              the redirect). Any other value counts as json, and errors are never redirected. On create-image the redirect
+              leads to the JPEG, and without a JPEG the answer is JSON.
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /compat/apitemplate/create-pdf-from-url
+      title: apitemplate.io compatible create-pdf-from-url
+      read-only: false
+      description: |
+        Accepts apitemplate.io's url and settings fields and answers in its shape; the page is printed like a render
+        with a url source, and other fields are ignored. A missing url answers 400 as problem details, a refused one
+        in apitemplate.io's shape. Waiting, errors and ignored parameters as for create-pdf. Needs render:create.
+        Migration only.
+      input-schema:
+        type: object
+        properties:
+          export_type:
+            type: string
+            description: |
+              json answers with the link; file answers 302 with the link in Location (apitemplate.io sends the bytes; follow
+              the redirect). Any other value counts as json, and errors are never redirected. On create-image the redirect
+              leads to the JPEG, and without a JPEG the answer is JSON.
+          body:
+            type: object
+            description: The JSON request body.
+  x-operations-source: https://api.formfeed.dev/v1/openapi.json
