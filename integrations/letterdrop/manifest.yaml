@@ -1,0 +1,1957 @@
+vendor:
+  name: letterdrop
+  description: 'Letterdrop Category: marketing, analytics.'
+
+provider:
+  name: letterdrop
+  auth-type: api-key
+  description: |
+    The Letterdrop API, authenticated with an API key.
+    Alpha: written from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.letterdrop.com/api/v2
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API Key
+        description: Workspace API key from Letterdrop settings. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: api-key
+      value: ${ref.api-key}
+  docs: https://docs.letterdrop.com
+  x-categories:
+    - marketing
+    - analytics
+  x-maturity: alpha
+  scopes:
+    - id: accounts.write
+      title: Change accounts
+      description: Create, change and delete operations on accounts.
+      operations:
+        - POST /accounts/{account_id}/actions
+    - id: accounts.read
+      title: Read accounts
+      description: Read-only operations on accounts.
+      operations:
+        - GET /accounts
+        - GET /accounts/lookup
+        - GET /accounts/export
+        - GET /accounts/{account_id}
+        - GET /accounts/{account_id}/outreach
+        - GET /accounts/{account_id}/opportunities
+        - GET /accounts/{account_id}/buying-committee
+        - GET /accounts/{account_id}/job-postings
+    - id: analytics.read
+      title: Read analytics
+      description: Read-only operations on analytics.
+      operations:
+        - GET /analytics/deals-and-meetings
+        - GET /analytics/pipeline-coverage
+        - GET /analytics/priority-breakdown
+        - GET /analytics/estimated-opportunities
+        - GET /analytics/deal-overlap
+        - GET /analytics/confirmed-evaluations
+        - GET /analytics/outreach
+        - GET /analytics/win-rate
+    - id: buyer-filters.write
+      title: Change buyer filters
+      description: Create, change and delete operations on buyer filters.
+      operations:
+        - PUT /buyer-filters
+    - id: buyer-filters.read
+      title: Read buyer filters
+      description: Read-only operations on buyer filters.
+      operations:
+        - GET /buyer-filters
+    - id: company-context.write
+      title: Change company context
+      description: Create, change and delete operations on company context.
+      operations:
+        - PUT /company-context
+    - id: company-context.read
+      title: Read company context
+      description: Read-only operations on company context.
+      operations:
+        - GET /company-context
+        - GET /outbound-messaging-insights
+    - id: contacts.read
+      title: Read contacts
+      description: Read-only operations on contacts.
+      operations:
+        - GET /contacts
+    - id: filters.read
+      title: Read filters
+      description: Read-only operations on filters.
+      operations:
+        - GET /fields
+    - id: public-profiles.read
+      title: Read public profiles
+      description: Read-only operations on public profiles.
+      operations:
+        - GET /public-profiles/lookup
+    - id: target-accounts.write
+      title: Change target accounts
+      description: Create, change and delete operations on target accounts.
+      operations:
+        - POST /target-accounts
+        - DELETE /target-accounts
+    - id: target-accounts.read
+      title: Read target accounts
+      description: Read-only operations on target accounts.
+      operations:
+        - GET /target-accounts
+        - GET /target-accounts/job-changes
+    - id: vendors.read
+      title: Read vendors
+      description: Read-only operations on vendors.
+      operations:
+        - GET /vendors
+    - id: workflows.read
+      title: Read workflows
+      description: Read-only operations on workflows.
+      operations:
+        - GET /workflows/{workflow_id}
+        - GET /workflows/{workflow_id}/runs/lookup
+    - id: workspaces.write
+      title: Change workspaces
+      description: Create, change and delete operations on workspaces.
+      operations:
+        - PUT /workspaces/active
+    - id: workspaces.read
+      title: Read workspaces
+      description: Read-only operations on workspaces.
+      operations:
+        - GET /workspaces
+  operations:
+    - id: GET /accounts
+      title: List accounts
+      read-only: true
+      description: |
+        The Competitor Signals table: one row per company with competitor signals, newest signal first. Filters AND
+        together. Returns up to page_size rows and pagination.next_cursor; later pages of the same query are served
+        from cache.
+      input-schema:
+        type: object
+        properties:
+          search:
+            type: string
+            description: Free-text match on company and contact names.
+          account_vendors:
+            type: array
+            items:
+              type: string
+            description: Accounts with signals for any of these vendors in your category (names from GET /fields?object=account).
+          account_vendor_cycle_stage:
+            type: array
+            items:
+              type: string
+            description: Inferred buying-cycle stage with a vendor in your category.
+          account_priority:
+            type: array
+            items:
+              type: string
+            description: Priority.
+          account_icp_fit:
+            type: string
+            description: true = only ICP-fit accounts, false = only the rest.
+          account_viewed_ads:
+            type: string
+            description: true = only accounts shown one of your Letterdrop ad sets. false does not filter.
+          latest_signal_within_days:
+            type: integer
+            description: Accounts whose latest signal was within the last N days.
+          latest_signal_after:
+            type: string
+            description: Latest signal on or after this date.
+          latest_signal_before:
+            type: string
+            description: Latest signal on or before this date.
+          company_size:
+            type: array
+            items:
+              type: string
+            description: Employee bands, e.g. "51-200".
+          company_hq_country:
+            type: array
+            items:
+              type: string
+            description: Headquarters country, ISO 3166-1 alpha-2 (e.g. "US"); a country name ("United States") is accepted too.
+          crm_has_account:
+            type: string
+            description: |
+              true = the account was already in your CRM when we found it, false = net new (it was not). An account added to
+              the CRM later can have crm_account_url set and still be net new.
+          crm_is_customer:
+            type: string
+            description: true = your customers only, false = exclude them.
+          crm_has_opp:
+            type: string
+            description: false = accounts with no CRM opportunity. true is the same as listing every crm_latest_opp_stage.
+          crm_latest_opp_stage:
+            type: array
+            items:
+              type: string
+            description: Latest opportunity's stage, as your CRM labels it (values from GET /fields?object=account).
+          crm_latest_opp_owner_email:
+            type: array
+            items:
+              type: string
+            description: Latest opportunity owner's email.
+          crm_account_owner_name:
+            type: array
+            items:
+              type: string
+            description: CRM account owner's name (values from GET /fields?object=account).
+          crm_account_owner_email:
+            type: array
+            items:
+              type: string
+            description: CRM account owner's email.
+          crm_latest_opp_date_within_days:
+            type: integer
+            description: Latest opportunity created or closed within the last N days.
+          crm_latest_opp_date_older_than_days:
+            type: integer
+            description: Latest opportunity created or closed more than N days ago.
+          crm_latest_opp_date_after:
+            type: string
+            description: Latest opportunity created or closed on or after this date.
+          crm_latest_opp_date_before:
+            type: string
+            description: Latest opportunity created or closed on or before this date.
+          outreach_status:
+            type: array
+            items:
+              type: string
+            description: Where outreach stands. *_after_signal values count only outreach after the first signal.
+          outreach_attribution:
+            type: array
+            items:
+              type: string
+            description: |
+              Attribution verdict. The old values direct_reply, driven, assisted, detected, competitive_deal are still
+              accepted as deprecated aliases.
+          preset:
+            type: string
+            description: |
+              A prebuilt view of the table, as in its preset menu: pilot_list (Pilot list), advertising_list (Advertising
+              list), capacity_outbound_list (Capacity outbound list), sell_now (Sell Now), marketing (Marketing),
+              customers_at_risk (Customers at Risk), competitive_deals (Competitive Deals). CRM presets…
+          crm_custom_fields:
+            type: object
+            description: |
+              Custom CRM fields, as crm_custom_fields : : = (e.g. crm_custom_fieldshubspot:company:Tier=A). Fields AND
+              together; values of one field OR.
+          sort:
+            type: string
+            description: Sort field. Default latest_signal_date.
+          order:
+            type: string
+            description: Sort order. Default desc.
+          include:
+            type: string
+            description: |
+              Comma-separated: contacts, buying_committee, job_postings, contact_info. Default contacts. buying_committee
+              adds each account's committee (one batched read; /accounts/account_id/buying-committee for one account);
+              job_postings adds the per-account job-postings rollup; contact_info adds…
+          max_contacts_per_account:
+            type: integer
+            description: Contacts per account when include has contacts. Default 10; 0 keeps only account_contact_count.
+          fields:
+            type: string
+            description: |
+              Comma-separated Account fields to return; omit for all. Reach into a list with a dot (contacts.contact_name,
+              contacts.signals.signal_date). account_id and signal_id always ship.
+          filter:
+            type: object
+            description: |
+              Filter on any Account key GET /fields lists: filter = (repeat for any of several values) or filter = with eq,
+              ne, contains, gt, gte, lt, lte, exists. Keys inside a list (contacts.contact_job_title,
+              signals.signal_is_historic) match when any element matches. Combines with the dedicated filters; all…
+          page_size:
+            type: integer
+            description: Rows per page, 1-100. Default 25.
+          offset:
+            type: integer
+            description: Rows to skip, to jump to a position. Cannot be combined with cursor.
+          cursor:
+            type: string
+            description: |
+              pagination.next_cursor from the previous page. Send only cursor (plus page_size or fields): the query travels
+              inside it.
+    - id: GET /accounts/lookup
+      title: Find one account by domain or name
+      read-only: true
+      description: |
+        Resolve a company you already know to its account. Send domain (preferred) or name. 404 account_not_found
+        means the company is not in this workspace's table.
+      input-schema:
+        type: object
+        properties:
+          domain:
+            type: string
+            description: Company website domain, e.g. acme.com.
+          name:
+            type: string
+            description: Exact company name (case-insensitive).
+          include:
+            type: string
+            description: |
+              Comma-separated: contacts, buying_committee, job_postings, contact_info. Default contacts. buying_committee
+              adds each account's committee (one batched read; /accounts/account_id/buying-committee for one account);
+              job_postings adds the per-account job-postings rollup; contact_info adds…
+          max_contacts_per_account:
+            type: integer
+            description: Contacts per account when include has contacts. Default 10; 0 keeps only account_contact_count.
+          fields:
+            type: string
+            description: |
+              Comma-separated Account fields to return; omit for all. Reach into a list with a dot (contacts.contact_name,
+              contacts.signals.signal_date). account_id and signal_id always ship.
+    - id: GET /accounts/export
+      title: Export accounts as a CSV
+      read-only: true
+      description: |
+        An ad audience or a sequencing list, as a CSV link. Takes the same filters and presets as /accounts and pages
+        through them on the server. format=domains or company_page_urls gives one row per company; format=contacts one
+        row per person (contact_type signal_contacts, buying_committee or both), with work email and phone. filter...
+        works on any account key whatever the format: contacts.*, buying_committee.*, job_postings.* and the contact-
+        info keys (contacts.contact_work_email, buying_committee.contact_phone_number) included, so a domains export
+        can be narrowed by who the contacts are. Returns row_count, a 10-row preview and the file url (open for at
+        least 24 hours); truncated is true when max_rows was reached or some accounts had their signal contacts capped
+        at 100 (contacts_capped_accounts).
+      input-schema:
+        type: object
+        properties:
+          search:
+            type: string
+            description: Free-text match on company and contact names.
+          account_vendors:
+            type: array
+            items:
+              type: string
+            description: Accounts with signals for any of these vendors in your category (names from GET /fields?object=account).
+          account_vendor_cycle_stage:
+            type: array
+            items:
+              type: string
+            description: Inferred buying-cycle stage with a vendor in your category.
+          account_priority:
+            type: array
+            items:
+              type: string
+            description: Priority.
+          account_icp_fit:
+            type: string
+            description: true = only ICP-fit accounts, false = only the rest.
+          account_viewed_ads:
+            type: string
+            description: true = only accounts shown one of your Letterdrop ad sets. false does not filter.
+          latest_signal_within_days:
+            type: integer
+            description: Accounts whose latest signal was within the last N days.
+          latest_signal_after:
+            type: string
+            description: Latest signal on or after this date.
+          latest_signal_before:
+            type: string
+            description: Latest signal on or before this date.
+          company_size:
+            type: array
+            items:
+              type: string
+            description: Employee bands, e.g. "51-200".
+          company_hq_country:
+            type: array
+            items:
+              type: string
+            description: Headquarters country, ISO 3166-1 alpha-2 (e.g. "US"); a country name ("United States") is accepted too.
+          crm_has_account:
+            type: string
+            description: |
+              true = the account was already in your CRM when we found it, false = net new (it was not). An account added to
+              the CRM later can have crm_account_url set and still be net new.
+          crm_is_customer:
+            type: string
+            description: true = your customers only, false = exclude them.
+          crm_has_opp:
+            type: string
+            description: false = accounts with no CRM opportunity. true is the same as listing every crm_latest_opp_stage.
+          crm_latest_opp_stage:
+            type: array
+            items:
+              type: string
+            description: Latest opportunity's stage, as your CRM labels it (values from GET /fields?object=account).
+          crm_latest_opp_owner_email:
+            type: array
+            items:
+              type: string
+            description: Latest opportunity owner's email.
+          crm_account_owner_name:
+            type: array
+            items:
+              type: string
+            description: CRM account owner's name (values from GET /fields?object=account).
+          crm_account_owner_email:
+            type: array
+            items:
+              type: string
+            description: CRM account owner's email.
+          crm_latest_opp_date_within_days:
+            type: integer
+            description: Latest opportunity created or closed within the last N days.
+          crm_latest_opp_date_older_than_days:
+            type: integer
+            description: Latest opportunity created or closed more than N days ago.
+          crm_latest_opp_date_after:
+            type: string
+            description: Latest opportunity created or closed on or after this date.
+          crm_latest_opp_date_before:
+            type: string
+            description: Latest opportunity created or closed on or before this date.
+          outreach_status:
+            type: array
+            items:
+              type: string
+            description: Where outreach stands. *_after_signal values count only outreach after the first signal.
+          outreach_attribution:
+            type: array
+            items:
+              type: string
+            description: |
+              Attribution verdict. The old values direct_reply, driven, assisted, detected, competitive_deal are still
+              accepted as deprecated aliases.
+          preset:
+            type: string
+            description: |
+              A prebuilt view of the table, as in its preset menu: pilot_list (Pilot list), advertising_list (Advertising
+              list), capacity_outbound_list (Capacity outbound list), sell_now (Sell Now), marketing (Marketing),
+              customers_at_risk (Customers at Risk), competitive_deals (Competitive Deals). CRM presets…
+          crm_custom_fields:
+            type: object
+            description: |
+              Custom CRM fields, as crm_custom_fields : : = (e.g. crm_custom_fieldshubspot:company:Tier=A). Fields AND
+              together; values of one field OR.
+          filter:
+            type: object
+            description: |
+              Filter on any Account key GET /fields lists: filter = (repeat for any of several values) or filter = with eq,
+              ne, contains, gt, gte, lt, lte, exists. Keys inside a list (contacts.contact_job_title,
+              signals.signal_is_historic) match when any element matches. Combines with the dedicated filters; all…
+          format:
+            type: string
+            description: |
+              domains (default): one row per company domain. company_page_urls: one row per company page, for ad audiences.
+              contacts: one row per person, with work email and phone.
+          contact_type:
+            type: string
+            description: 'With format=contacts: signal_contacts (people with signals of their own), buying_committee, or both (default).'
+          max_rows:
+            type: integer
+            description: Rows in the file, 1-10000. Default 1000.
+    - id: GET /accounts/{account_id}
+      title: Get one account
+      read-only: true
+      description: One account by its account_id. Reads only that company, so it is cheaper than a list.
+      input-schema:
+        type: object
+        properties:
+          account_id:
+            type: string
+            description: The account_id of an account, URL-encoded (domain%3Aacme.com).
+          include:
+            type: string
+            description: |
+              Comma-separated: contacts, buying_committee, job_postings, contact_info. Default contacts. buying_committee
+              adds each account's committee (one batched read; /accounts/account_id/buying-committee for one account);
+              job_postings adds the per-account job-postings rollup; contact_info adds…
+          max_contacts_per_account:
+            type: integer
+            description: Contacts per account when include has contacts. Default 10; 0 keeps only account_contact_count.
+          fields:
+            type: string
+            description: |
+              Comma-separated Account fields to return; omit for all. Reach into a list with a dot (contacts.contact_name,
+              contacts.signals.signal_date). account_id and signal_id always ship.
+        required:
+          - account_id
+    - id: GET /accounts/{account_id}/outreach
+      title: Get an account's CRM outreach
+      read-only: true
+      description: |
+        Your team's outreach to the account from your CRM: the outreach summary and attribution verdict, the timeline
+        from signal to meeting and opportunity, outreach per contact, and the CRM activities themselves.
+      input-schema:
+        type: object
+        properties:
+          account_id:
+            type: string
+            description: The account_id of an account, URL-encoded (domain%3Aacme.com).
+          include:
+            type: string
+            description: contact_info adds contact emails to contact_activity and activities.
+          activity_limit:
+            type: integer
+            description: CRM activities to return, newest first, 1-200. Default 50.
+          fields:
+            type: string
+            description: Comma-separated top-level fields of data to return; omit for all.
+        required:
+          - account_id
+    - id: GET /accounts/{account_id}/opportunities
+      title: Get an account's CRM opportunities
+      read-only: true
+      description: Every CRM opportunity on the account, with our verdict on whether a signal led to it.
+      input-schema:
+        type: object
+        properties:
+          account_id:
+            type: string
+            description: The account_id of an account, URL-encoded (domain%3Aacme.com).
+          include:
+            type: string
+            description: contact_info adds contact_work_email and contact_phone_number.
+          fields:
+            type: string
+            description: Comma-separated fields of each item to return; omit for all.
+        required:
+          - account_id
+    - id: GET /accounts/{account_id}/buying-committee
+      title: Get an account's buying committee
+      read-only: true
+      description: |
+        Decision-makers at the account with no signals of their own (contact_type Buying Committee). The account's
+        signals came from other people; never describe them as something these people did.
+      input-schema:
+        type: object
+        properties:
+          account_id:
+            type: string
+            description: The account_id of an account, URL-encoded (domain%3Aacme.com).
+          include:
+            type: string
+            description: contact_info adds contact_work_email and contact_phone_number.
+          fields:
+            type: string
+            description: Comma-separated fields of each item to return; omit for all.
+        required:
+          - account_id
+    - id: GET /accounts/{account_id}/job-postings
+      title: Get an account's job postings
+      read-only: true
+      description: 'What the account''s job postings say: competitors and software in use, and projects relevant to what you sell.'
+      input-schema:
+        type: object
+        properties:
+          account_id:
+            type: string
+            description: The account_id of an account, URL-encoded (domain%3Aacme.com).
+          include:
+            type: string
+            description: contact_info adds contact_work_email and contact_phone_number.
+          fields:
+            type: string
+            description: Comma-separated fields of each item to return; omit for all.
+        required:
+          - account_id
+    - id: POST /accounts/{account_id}/actions
+      title: Claim, dismiss or confirm an account
+      read-only: false
+      description: |
+        Record what your team decided about an account, in Letterdrop (never in your CRM). claim marks you as working
+        it (account_claimed_by_email) and needs a user token (OAuth/MCP): a workspace API key carries no user, so
+        claim with one returns 422 invalid_request. dismiss marks it ruled out until until (YYYY-MM-DD, the last day)
+        or a newer signal (account_dismissed_*); lists still return it, so add
+        filteraccount_dismissed_dateexists=false to leave dismissed accounts out. unclaim and undismiss reverse them;
+        confirm_evaluating sets account_evaluating_vendors_confirmed. Returns the account's new state.
+      input-schema:
+        type: object
+        properties:
+          account_id:
+            type: string
+            description: The account_id of an account, URL-encoded (domain%3Aacme.com).
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - account_id
+    - id: GET /contacts
+      title: List contacts
+      read-only: true
+      description: |
+        One row per person with competitor signals: the person, their signals, and their account flattened alongside,
+        as the webhook sends it. Takes the same filters as /accounts. Best fit first unless sorted.
+      input-schema:
+        type: object
+        properties:
+          search:
+            type: string
+            description: Free-text match on company and contact names.
+          account_vendors:
+            type: array
+            items:
+              type: string
+            description: Accounts with signals for any of these vendors in your category (names from GET /fields?object=account).
+          account_vendor_cycle_stage:
+            type: array
+            items:
+              type: string
+            description: Inferred buying-cycle stage with a vendor in your category.
+          account_priority:
+            type: array
+            items:
+              type: string
+            description: Priority.
+          account_icp_fit:
+            type: string
+            description: true = only ICP-fit accounts, false = only the rest.
+          account_viewed_ads:
+            type: string
+            description: true = only accounts shown one of your Letterdrop ad sets. false does not filter.
+          latest_signal_within_days:
+            type: integer
+            description: Accounts whose latest signal was within the last N days.
+          latest_signal_after:
+            type: string
+            description: Latest signal on or after this date.
+          latest_signal_before:
+            type: string
+            description: Latest signal on or before this date.
+          company_size:
+            type: array
+            items:
+              type: string
+            description: Employee bands, e.g. "51-200".
+          company_hq_country:
+            type: array
+            items:
+              type: string
+            description: Headquarters country, ISO 3166-1 alpha-2 (e.g. "US"); a country name ("United States") is accepted too.
+          crm_has_account:
+            type: string
+            description: |
+              true = the account was already in your CRM when we found it, false = net new (it was not). An account added to
+              the CRM later can have crm_account_url set and still be net new.
+          crm_is_customer:
+            type: string
+            description: true = your customers only, false = exclude them.
+          crm_has_opp:
+            type: string
+            description: false = accounts with no CRM opportunity. true is the same as listing every crm_latest_opp_stage.
+          crm_latest_opp_stage:
+            type: array
+            items:
+              type: string
+            description: Latest opportunity's stage, as your CRM labels it (values from GET /fields?object=account).
+          crm_latest_opp_owner_email:
+            type: array
+            items:
+              type: string
+            description: Latest opportunity owner's email.
+          crm_account_owner_name:
+            type: array
+            items:
+              type: string
+            description: CRM account owner's name (values from GET /fields?object=account).
+          crm_account_owner_email:
+            type: array
+            items:
+              type: string
+            description: CRM account owner's email.
+          crm_latest_opp_date_within_days:
+            type: integer
+            description: Latest opportunity created or closed within the last N days.
+          crm_latest_opp_date_older_than_days:
+            type: integer
+            description: Latest opportunity created or closed more than N days ago.
+          crm_latest_opp_date_after:
+            type: string
+            description: Latest opportunity created or closed on or after this date.
+          crm_latest_opp_date_before:
+            type: string
+            description: Latest opportunity created or closed on or before this date.
+          outreach_status:
+            type: array
+            items:
+              type: string
+            description: Where outreach stands. *_after_signal values count only outreach after the first signal.
+          outreach_attribution:
+            type: array
+            items:
+              type: string
+            description: |
+              Attribution verdict. The old values direct_reply, driven, assisted, detected, competitive_deal are still
+              accepted as deprecated aliases.
+          preset:
+            type: string
+            description: |
+              A prebuilt view of the table, as in its preset menu: pilot_list (Pilot list), advertising_list (Advertising
+              list), capacity_outbound_list (Capacity outbound list), sell_now (Sell Now), marketing (Marketing),
+              customers_at_risk (Customers at Risk), competitive_deals (Competitive Deals). CRM presets…
+          crm_custom_fields:
+            type: object
+            description: |
+              Custom CRM fields, as crm_custom_fields : : = (e.g. crm_custom_fieldshubspot:company:Tier=A). Fields AND
+              together; values of one field OR.
+          sort:
+            type: string
+            description: Sort field. Default latest_signal_date.
+          order:
+            type: string
+            description: Sort order. Default desc.
+          include:
+            type: string
+            description: contact_info adds contact_work_email and contact_phone_number.
+          fields:
+            type: string
+            description: |
+              Comma-separated Contact row fields to return; omit for all. Reach into a list with a dot
+              (contacts.contact_name, contacts.signals.signal_date). account_id and signal_id always ship.
+          filter:
+            type: object
+            description: |
+              Filter on any Contact row key GET /fields lists: filter = (repeat for any of several values) or filter = with
+              eq, ne, contains, gt, gte, lt, lte, exists. Keys inside a list (contacts.contact_job_title,
+              signals.signal_is_historic) match when any element matches. Combines with the dedicated filters…
+          page_size:
+            type: integer
+            description: Rows per page, 1-500. Default 25.
+          offset:
+            type: integer
+            description: Rows to skip, to jump to a position. Cannot be combined with cursor.
+          cursor:
+            type: string
+            description: |
+              pagination.next_cursor from the previous page. Send only cursor (plus page_size or fields): the query travels
+              inside it.
+    - id: GET /analytics/deals-and-meetings
+      title: Deals and meetings after a signal
+      read-only: true
+      description: |
+        Deals created and meetings booked in the period on accounts with a signal, with the attribution verdict behind
+        each. Requires start_date and end_date; takes the same filters as /accounts except the *_within_days and
+        *_older_than_days ones.
+      input-schema:
+        type: object
+        properties:
+          start_date:
+            type: string
+            description: Start of the period, YYYY-MM-DD (UTC, inclusive). Required.
+          end_date:
+            type: string
+            description: End of the period, YYYY-MM-DD (UTC, inclusive). Required.
+          search:
+            type: string
+            description: Free-text match on company and contact names.
+          account_vendors:
+            type: array
+            items:
+              type: string
+            description: Accounts with signals for any of these vendors in your category (names from GET /fields?object=account).
+          account_vendor_cycle_stage:
+            type: array
+            items:
+              type: string
+            description: Inferred buying-cycle stage with a vendor in your category.
+          account_priority:
+            type: array
+            items:
+              type: string
+            description: Priority.
+          account_icp_fit:
+            type: string
+            description: true = only ICP-fit accounts, false = only the rest.
+          account_viewed_ads:
+            type: string
+            description: true = only accounts shown one of your Letterdrop ad sets. false does not filter.
+          latest_signal_after:
+            type: string
+            description: Latest signal on or after this date.
+          latest_signal_before:
+            type: string
+            description: Latest signal on or before this date.
+          company_size:
+            type: array
+            items:
+              type: string
+            description: Employee bands, e.g. "51-200".
+          company_hq_country:
+            type: array
+            items:
+              type: string
+            description: Headquarters country, ISO 3166-1 alpha-2 (e.g. "US"); a country name ("United States") is accepted too.
+          crm_has_account:
+            type: string
+            description: |
+              true = the account was already in your CRM when we found it, false = net new (it was not). An account added to
+              the CRM later can have crm_account_url set and still be net new.
+          crm_is_customer:
+            type: string
+            description: true = your customers only, false = exclude them.
+          crm_has_opp:
+            type: string
+            description: false = accounts with no CRM opportunity. true is the same as listing every crm_latest_opp_stage.
+          crm_latest_opp_stage:
+            type: array
+            items:
+              type: string
+            description: Latest opportunity's stage, as your CRM labels it (values from GET /fields?object=account).
+          crm_latest_opp_owner_email:
+            type: array
+            items:
+              type: string
+            description: Latest opportunity owner's email.
+          crm_account_owner_name:
+            type: array
+            items:
+              type: string
+            description: CRM account owner's name (values from GET /fields?object=account).
+          crm_account_owner_email:
+            type: array
+            items:
+              type: string
+            description: CRM account owner's email.
+          crm_latest_opp_date_after:
+            type: string
+            description: Latest opportunity created or closed on or after this date.
+          crm_latest_opp_date_before:
+            type: string
+            description: Latest opportunity created or closed on or before this date.
+          outreach_status:
+            type: array
+            items:
+              type: string
+            description: Where outreach stands. *_after_signal values count only outreach after the first signal.
+          outreach_attribution:
+            type: array
+            items:
+              type: string
+            description: |
+              Attribution verdict. The old values direct_reply, driven, assisted, detected, competitive_deal are still
+              accepted as deprecated aliases.
+          preset:
+            type: string
+            description: |
+              A prebuilt view of the table, as in its preset menu: pilot_list (Pilot list), advertising_list (Advertising
+              list), capacity_outbound_list (Capacity outbound list), sell_now (Sell Now), marketing (Marketing),
+              customers_at_risk (Customers at Risk), competitive_deals (Competitive Deals). CRM presets…
+          crm_custom_fields:
+            type: object
+            description: |
+              Custom CRM fields, as crm_custom_fields : : = (e.g. crm_custom_fieldshubspot:company:Tier=A). Fields AND
+              together; values of one field OR.
+          fields:
+            type: string
+            description: Comma-separated metrics to return; omit for all.
+        required:
+          - start_date
+          - end_date
+    - id: GET /analytics/pipeline-coverage
+      title: Share of new-business pipeline with a signal
+      read-only: true
+      description: |
+        What share of your open new-business pipeline sits on accounts whose latest competitor signal falls in the
+        period. All null when too much of the pipeline cannot be classified to say. Requires start_date and end_date;
+        takes the same filters as /accounts except the *_within_days and *_older_than_days ones.
+      input-schema:
+        type: object
+        properties:
+          start_date:
+            type: string
+            description: Start of the period, YYYY-MM-DD (UTC, inclusive). Required.
+          end_date:
+            type: string
+            description: End of the period, YYYY-MM-DD (UTC, inclusive). Required.
+          search:
+            type: string
+            description: Free-text match on company and contact names.
+          account_vendors:
+            type: array
+            items:
+              type: string
+            description: Accounts with signals for any of these vendors in your category (names from GET /fields?object=account).
+          account_vendor_cycle_stage:
+            type: array
+            items:
+              type: string
+            description: Inferred buying-cycle stage with a vendor in your category.
+          account_priority:
+            type: array
+            items:
+              type: string
+            description: Priority.
+          account_icp_fit:
+            type: string
+            description: true = only ICP-fit accounts, false = only the rest.
+          account_viewed_ads:
+            type: string
+            description: true = only accounts shown one of your Letterdrop ad sets. false does not filter.
+          latest_signal_after:
+            type: string
+            description: Latest signal on or after this date.
+          latest_signal_before:
+            type: string
+            description: Latest signal on or before this date.
+          company_size:
+            type: array
+            items:
+              type: string
+            description: Employee bands, e.g. "51-200".
+          company_hq_country:
+            type: array
+            items:
+              type: string
+            description: Headquarters country, ISO 3166-1 alpha-2 (e.g. "US"); a country name ("United States") is accepted too.
+          crm_has_account:
+            type: string
+            description: |
+              true = the account was already in your CRM when we found it, false = net new (it was not). An account added to
+              the CRM later can have crm_account_url set and still be net new.
+          crm_is_customer:
+            type: string
+            description: true = your customers only, false = exclude them.
+          crm_has_opp:
+            type: string
+            description: false = accounts with no CRM opportunity. true is the same as listing every crm_latest_opp_stage.
+          crm_latest_opp_stage:
+            type: array
+            items:
+              type: string
+            description: Latest opportunity's stage, as your CRM labels it (values from GET /fields?object=account).
+          crm_latest_opp_owner_email:
+            type: array
+            items:
+              type: string
+            description: Latest opportunity owner's email.
+          crm_account_owner_name:
+            type: array
+            items:
+              type: string
+            description: CRM account owner's name (values from GET /fields?object=account).
+          crm_account_owner_email:
+            type: array
+            items:
+              type: string
+            description: CRM account owner's email.
+          crm_latest_opp_date_after:
+            type: string
+            description: Latest opportunity created or closed on or after this date.
+          crm_latest_opp_date_before:
+            type: string
+            description: Latest opportunity created or closed on or before this date.
+          outreach_status:
+            type: array
+            items:
+              type: string
+            description: Where outreach stands. *_after_signal values count only outreach after the first signal.
+          outreach_attribution:
+            type: array
+            items:
+              type: string
+            description: |
+              Attribution verdict. The old values direct_reply, driven, assisted, detected, competitive_deal are still
+              accepted as deprecated aliases.
+          preset:
+            type: string
+            description: |
+              A prebuilt view of the table, as in its preset menu: pilot_list (Pilot list), advertising_list (Advertising
+              list), capacity_outbound_list (Capacity outbound list), sell_now (Sell Now), marketing (Marketing),
+              customers_at_risk (Customers at Risk), competitive_deals (Competitive Deals). CRM presets…
+          crm_custom_fields:
+            type: object
+            description: |
+              Custom CRM fields, as crm_custom_fields : : = (e.g. crm_custom_fieldshubspot:company:Tier=A). Fields AND
+              together; values of one field OR.
+          fields:
+            type: string
+            description: Comma-separated metrics to return; omit for all.
+        required:
+          - start_date
+          - end_date
+    - id: GET /analytics/priority-breakdown
+      title: Accounts by priority
+      read-only: true
+      description: |
+        How many accounts are talking to competitors, and how many are High, Medium, Low and Nurture priority.
+        Requires start_date and end_date; takes the same filters as /accounts except the *_within_days and
+        *_older_than_days ones.
+      input-schema:
+        type: object
+        properties:
+          start_date:
+            type: string
+            description: Start of the period, YYYY-MM-DD (UTC, inclusive). Required.
+          end_date:
+            type: string
+            description: End of the period, YYYY-MM-DD (UTC, inclusive). Required.
+          search:
+            type: string
+            description: Free-text match on company and contact names.
+          account_vendors:
+            type: array
+            items:
+              type: string
+            description: Accounts with signals for any of these vendors in your category (names from GET /fields?object=account).
+          account_vendor_cycle_stage:
+            type: array
+            items:
+              type: string
+            description: Inferred buying-cycle stage with a vendor in your category.
+          account_priority:
+            type: array
+            items:
+              type: string
+            description: Priority.
+          account_icp_fit:
+            type: string
+            description: true = only ICP-fit accounts, false = only the rest.
+          account_viewed_ads:
+            type: string
+            description: true = only accounts shown one of your Letterdrop ad sets. false does not filter.
+          latest_signal_after:
+            type: string
+            description: Latest signal on or after this date.
+          latest_signal_before:
+            type: string
+            description: Latest signal on or before this date.
+          company_size:
+            type: array
+            items:
+              type: string
+            description: Employee bands, e.g. "51-200".
+          company_hq_country:
+            type: array
+            items:
+              type: string
+            description: Headquarters country, ISO 3166-1 alpha-2 (e.g. "US"); a country name ("United States") is accepted too.
+          crm_has_account:
+            type: string
+            description: |
+              true = the account was already in your CRM when we found it, false = net new (it was not). An account added to
+              the CRM later can have crm_account_url set and still be net new.
+          crm_is_customer:
+            type: string
+            description: true = your customers only, false = exclude them.
+          crm_has_opp:
+            type: string
+            description: false = accounts with no CRM opportunity. true is the same as listing every crm_latest_opp_stage.
+          crm_latest_opp_stage:
+            type: array
+            items:
+              type: string
+            description: Latest opportunity's stage, as your CRM labels it (values from GET /fields?object=account).
+          crm_latest_opp_owner_email:
+            type: array
+            items:
+              type: string
+            description: Latest opportunity owner's email.
+          crm_account_owner_name:
+            type: array
+            items:
+              type: string
+            description: CRM account owner's name (values from GET /fields?object=account).
+          crm_account_owner_email:
+            type: array
+            items:
+              type: string
+            description: CRM account owner's email.
+          crm_latest_opp_date_after:
+            type: string
+            description: Latest opportunity created or closed on or after this date.
+          crm_latest_opp_date_before:
+            type: string
+            description: Latest opportunity created or closed on or before this date.
+          outreach_status:
+            type: array
+            items:
+              type: string
+            description: Where outreach stands. *_after_signal values count only outreach after the first signal.
+          outreach_attribution:
+            type: array
+            items:
+              type: string
+            description: |
+              Attribution verdict. The old values direct_reply, driven, assisted, detected, competitive_deal are still
+              accepted as deprecated aliases.
+          preset:
+            type: string
+            description: |
+              A prebuilt view of the table, as in its preset menu: pilot_list (Pilot list), advertising_list (Advertising
+              list), capacity_outbound_list (Capacity outbound list), sell_now (Sell Now), marketing (Marketing),
+              customers_at_risk (Customers at Risk), competitive_deals (Competitive Deals). CRM presets…
+          crm_custom_fields:
+            type: object
+            description: |
+              Custom CRM fields, as crm_custom_fields : : = (e.g. crm_custom_fieldshubspot:company:Tier=A). Fields AND
+              together; values of one field OR.
+          fields:
+            type: string
+            description: Comma-separated metrics to return; omit for all.
+        required:
+          - start_date
+          - end_date
+    - id: GET /analytics/estimated-opportunities
+      title: Estimated opportunities you can intercept
+      read-only: true
+      description: |
+        How many bookable competitor opportunities we expect among the accounts with a signal in the period, from each
+        priority's validated live-deal rate. Current customers are left out. Requires start_date and end_date; takes
+        the same filters as /accounts except the *_within_days and *_older_than_days ones.
+      input-schema:
+        type: object
+        properties:
+          start_date:
+            type: string
+            description: Start of the period, YYYY-MM-DD (UTC, inclusive). Required.
+          end_date:
+            type: string
+            description: End of the period, YYYY-MM-DD (UTC, inclusive). Required.
+          search:
+            type: string
+            description: Free-text match on company and contact names.
+          account_vendors:
+            type: array
+            items:
+              type: string
+            description: Accounts with signals for any of these vendors in your category (names from GET /fields?object=account).
+          account_vendor_cycle_stage:
+            type: array
+            items:
+              type: string
+            description: Inferred buying-cycle stage with a vendor in your category.
+          account_priority:
+            type: array
+            items:
+              type: string
+            description: Priority.
+          account_icp_fit:
+            type: string
+            description: true = only ICP-fit accounts, false = only the rest.
+          account_viewed_ads:
+            type: string
+            description: true = only accounts shown one of your Letterdrop ad sets. false does not filter.
+          latest_signal_after:
+            type: string
+            description: Latest signal on or after this date.
+          latest_signal_before:
+            type: string
+            description: Latest signal on or before this date.
+          company_size:
+            type: array
+            items:
+              type: string
+            description: Employee bands, e.g. "51-200".
+          company_hq_country:
+            type: array
+            items:
+              type: string
+            description: Headquarters country, ISO 3166-1 alpha-2 (e.g. "US"); a country name ("United States") is accepted too.
+          crm_has_account:
+            type: string
+            description: |
+              true = the account was already in your CRM when we found it, false = net new (it was not). An account added to
+              the CRM later can have crm_account_url set and still be net new.
+          crm_is_customer:
+            type: string
+            description: true = your customers only, false = exclude them.
+          crm_has_opp:
+            type: string
+            description: false = accounts with no CRM opportunity. true is the same as listing every crm_latest_opp_stage.
+          crm_latest_opp_stage:
+            type: array
+            items:
+              type: string
+            description: Latest opportunity's stage, as your CRM labels it (values from GET /fields?object=account).
+          crm_latest_opp_owner_email:
+            type: array
+            items:
+              type: string
+            description: Latest opportunity owner's email.
+          crm_account_owner_name:
+            type: array
+            items:
+              type: string
+            description: CRM account owner's name (values from GET /fields?object=account).
+          crm_account_owner_email:
+            type: array
+            items:
+              type: string
+            description: CRM account owner's email.
+          crm_latest_opp_date_after:
+            type: string
+            description: Latest opportunity created or closed on or after this date.
+          crm_latest_opp_date_before:
+            type: string
+            description: Latest opportunity created or closed on or before this date.
+          outreach_status:
+            type: array
+            items:
+              type: string
+            description: Where outreach stands. *_after_signal values count only outreach after the first signal.
+          outreach_attribution:
+            type: array
+            items:
+              type: string
+            description: |
+              Attribution verdict. The old values direct_reply, driven, assisted, detected, competitive_deal are still
+              accepted as deprecated aliases.
+          preset:
+            type: string
+            description: |
+              A prebuilt view of the table, as in its preset menu: pilot_list (Pilot list), advertising_list (Advertising
+              list), capacity_outbound_list (Capacity outbound list), sell_now (Sell Now), marketing (Marketing),
+              customers_at_risk (Customers at Risk), competitive_deals (Competitive Deals). CRM presets…
+          crm_custom_fields:
+            type: object
+            description: |
+              Custom CRM fields, as crm_custom_fields : : = (e.g. crm_custom_fieldshubspot:company:Tier=A). Fields AND
+              together; values of one field OR.
+          fields:
+            type: string
+            description: Comma-separated metrics to return; omit for all.
+        required:
+          - start_date
+          - end_date
+    - id: GET /analytics/deal-overlap
+      title: Deal overlap and net new accounts
+      read-only: true
+      description: |
+        How many accounts already have a deal with you, and how many are net new to your CRM. Requires start_date and
+        end_date; takes the same filters as /accounts except the *_within_days and *_older_than_days ones.
+      input-schema:
+        type: object
+        properties:
+          start_date:
+            type: string
+            description: Start of the period, YYYY-MM-DD (UTC, inclusive). Required.
+          end_date:
+            type: string
+            description: End of the period, YYYY-MM-DD (UTC, inclusive). Required.
+          search:
+            type: string
+            description: Free-text match on company and contact names.
+          account_vendors:
+            type: array
+            items:
+              type: string
+            description: Accounts with signals for any of these vendors in your category (names from GET /fields?object=account).
+          account_vendor_cycle_stage:
+            type: array
+            items:
+              type: string
+            description: Inferred buying-cycle stage with a vendor in your category.
+          account_priority:
+            type: array
+            items:
+              type: string
+            description: Priority.
+          account_icp_fit:
+            type: string
+            description: true = only ICP-fit accounts, false = only the rest.
+          account_viewed_ads:
+            type: string
+            description: true = only accounts shown one of your Letterdrop ad sets. false does not filter.
+          latest_signal_after:
+            type: string
+            description: Latest signal on or after this date.
+          latest_signal_before:
+            type: string
+            description: Latest signal on or before this date.
+          company_size:
+            type: array
+            items:
+              type: string
+            description: Employee bands, e.g. "51-200".
+          company_hq_country:
+            type: array
+            items:
+              type: string
+            description: Headquarters country, ISO 3166-1 alpha-2 (e.g. "US"); a country name ("United States") is accepted too.
+          crm_has_account:
+            type: string
+            description: |
+              true = the account was already in your CRM when we found it, false = net new (it was not). An account added to
+              the CRM later can have crm_account_url set and still be net new.
+          crm_is_customer:
+            type: string
+            description: true = your customers only, false = exclude them.
+          crm_has_opp:
+            type: string
+            description: false = accounts with no CRM opportunity. true is the same as listing every crm_latest_opp_stage.
+          crm_latest_opp_stage:
+            type: array
+            items:
+              type: string
+            description: Latest opportunity's stage, as your CRM labels it (values from GET /fields?object=account).
+          crm_latest_opp_owner_email:
+            type: array
+            items:
+              type: string
+            description: Latest opportunity owner's email.
+          crm_account_owner_name:
+            type: array
+            items:
+              type: string
+            description: CRM account owner's name (values from GET /fields?object=account).
+          crm_account_owner_email:
+            type: array
+            items:
+              type: string
+            description: CRM account owner's email.
+          crm_latest_opp_date_after:
+            type: string
+            description: Latest opportunity created or closed on or after this date.
+          crm_latest_opp_date_before:
+            type: string
+            description: Latest opportunity created or closed on or before this date.
+          outreach_status:
+            type: array
+            items:
+              type: string
+            description: Where outreach stands. *_after_signal values count only outreach after the first signal.
+          outreach_attribution:
+            type: array
+            items:
+              type: string
+            description: |
+              Attribution verdict. The old values direct_reply, driven, assisted, detected, competitive_deal are still
+              accepted as deprecated aliases.
+          preset:
+            type: string
+            description: |
+              A prebuilt view of the table, as in its preset menu: pilot_list (Pilot list), advertising_list (Advertising
+              list), capacity_outbound_list (Capacity outbound list), sell_now (Sell Now), marketing (Marketing),
+              customers_at_risk (Customers at Risk), competitive_deals (Competitive Deals). CRM presets…
+          crm_custom_fields:
+            type: object
+            description: |
+              Custom CRM fields, as crm_custom_fields : : = (e.g. crm_custom_fieldshubspot:company:Tier=A). Fields AND
+              together; values of one field OR.
+          fields:
+            type: string
+            description: Comma-separated metrics to return; omit for all.
+        required:
+          - start_date
+          - end_date
+    - id: GET /analytics/confirmed-evaluations
+      title: Confirmed evaluations
+      read-only: true
+      description: |
+        Accounts your team confirmed are evaluating vendors. Requires start_date and end_date; takes the same filters
+        as /accounts except the *_within_days and *_older_than_days ones.
+      input-schema:
+        type: object
+        properties:
+          start_date:
+            type: string
+            description: Start of the period, YYYY-MM-DD (UTC, inclusive). Required.
+          end_date:
+            type: string
+            description: End of the period, YYYY-MM-DD (UTC, inclusive). Required.
+          search:
+            type: string
+            description: Free-text match on company and contact names.
+          account_vendors:
+            type: array
+            items:
+              type: string
+            description: Accounts with signals for any of these vendors in your category (names from GET /fields?object=account).
+          account_vendor_cycle_stage:
+            type: array
+            items:
+              type: string
+            description: Inferred buying-cycle stage with a vendor in your category.
+          account_priority:
+            type: array
+            items:
+              type: string
+            description: Priority.
+          account_icp_fit:
+            type: string
+            description: true = only ICP-fit accounts, false = only the rest.
+          account_viewed_ads:
+            type: string
+            description: true = only accounts shown one of your Letterdrop ad sets. false does not filter.
+          latest_signal_after:
+            type: string
+            description: Latest signal on or after this date.
+          latest_signal_before:
+            type: string
+            description: Latest signal on or before this date.
+          company_size:
+            type: array
+            items:
+              type: string
+            description: Employee bands, e.g. "51-200".
+          company_hq_country:
+            type: array
+            items:
+              type: string
+            description: Headquarters country, ISO 3166-1 alpha-2 (e.g. "US"); a country name ("United States") is accepted too.
+          crm_has_account:
+            type: string
+            description: |
+              true = the account was already in your CRM when we found it, false = net new (it was not). An account added to
+              the CRM later can have crm_account_url set and still be net new.
+          crm_is_customer:
+            type: string
+            description: true = your customers only, false = exclude them.
+          crm_has_opp:
+            type: string
+            description: false = accounts with no CRM opportunity. true is the same as listing every crm_latest_opp_stage.
+          crm_latest_opp_stage:
+            type: array
+            items:
+              type: string
+            description: Latest opportunity's stage, as your CRM labels it (values from GET /fields?object=account).
+          crm_latest_opp_owner_email:
+            type: array
+            items:
+              type: string
+            description: Latest opportunity owner's email.
+          crm_account_owner_name:
+            type: array
+            items:
+              type: string
+            description: CRM account owner's name (values from GET /fields?object=account).
+          crm_account_owner_email:
+            type: array
+            items:
+              type: string
+            description: CRM account owner's email.
+          crm_latest_opp_date_after:
+            type: string
+            description: Latest opportunity created or closed on or after this date.
+          crm_latest_opp_date_before:
+            type: string
+            description: Latest opportunity created or closed on or before this date.
+          outreach_status:
+            type: array
+            items:
+              type: string
+            description: Where outreach stands. *_after_signal values count only outreach after the first signal.
+          outreach_attribution:
+            type: array
+            items:
+              type: string
+            description: |
+              Attribution verdict. The old values direct_reply, driven, assisted, detected, competitive_deal are still
+              accepted as deprecated aliases.
+          preset:
+            type: string
+            description: |
+              A prebuilt view of the table, as in its preset menu: pilot_list (Pilot list), advertising_list (Advertising
+              list), capacity_outbound_list (Capacity outbound list), sell_now (Sell Now), marketing (Marketing),
+              customers_at_risk (Customers at Risk), competitive_deals (Competitive Deals). CRM presets…
+          crm_custom_fields:
+            type: object
+            description: |
+              Custom CRM fields, as crm_custom_fields : : = (e.g. crm_custom_fieldshubspot:company:Tier=A). Fields AND
+              together; values of one field OR.
+          fields:
+            type: string
+            description: Comma-separated metrics to return; omit for all.
+        required:
+          - start_date
+          - end_date
+    - id: GET /analytics/outreach
+      title: Accounts reached out to
+      read-only: true
+      description: |
+        How many accounts your team reached out to and heard back from in the period. An account counts when its
+        latest outreach (or reply) falls in the period. Requires start_date and end_date; takes the same filters as
+        /accounts except the *_within_days and *_older_than_days ones.
+      input-schema:
+        type: object
+        properties:
+          start_date:
+            type: string
+            description: Start of the period, YYYY-MM-DD (UTC, inclusive). Required.
+          end_date:
+            type: string
+            description: End of the period, YYYY-MM-DD (UTC, inclusive). Required.
+          search:
+            type: string
+            description: Free-text match on company and contact names.
+          account_vendors:
+            type: array
+            items:
+              type: string
+            description: Accounts with signals for any of these vendors in your category (names from GET /fields?object=account).
+          account_vendor_cycle_stage:
+            type: array
+            items:
+              type: string
+            description: Inferred buying-cycle stage with a vendor in your category.
+          account_priority:
+            type: array
+            items:
+              type: string
+            description: Priority.
+          account_icp_fit:
+            type: string
+            description: true = only ICP-fit accounts, false = only the rest.
+          account_viewed_ads:
+            type: string
+            description: true = only accounts shown one of your Letterdrop ad sets. false does not filter.
+          latest_signal_after:
+            type: string
+            description: Latest signal on or after this date.
+          latest_signal_before:
+            type: string
+            description: Latest signal on or before this date.
+          company_size:
+            type: array
+            items:
+              type: string
+            description: Employee bands, e.g. "51-200".
+          company_hq_country:
+            type: array
+            items:
+              type: string
+            description: Headquarters country, ISO 3166-1 alpha-2 (e.g. "US"); a country name ("United States") is accepted too.
+          crm_has_account:
+            type: string
+            description: |
+              true = the account was already in your CRM when we found it, false = net new (it was not). An account added to
+              the CRM later can have crm_account_url set and still be net new.
+          crm_is_customer:
+            type: string
+            description: true = your customers only, false = exclude them.
+          crm_has_opp:
+            type: string
+            description: false = accounts with no CRM opportunity. true is the same as listing every crm_latest_opp_stage.
+          crm_latest_opp_stage:
+            type: array
+            items:
+              type: string
+            description: Latest opportunity's stage, as your CRM labels it (values from GET /fields?object=account).
+          crm_latest_opp_owner_email:
+            type: array
+            items:
+              type: string
+            description: Latest opportunity owner's email.
+          crm_account_owner_name:
+            type: array
+            items:
+              type: string
+            description: CRM account owner's name (values from GET /fields?object=account).
+          crm_account_owner_email:
+            type: array
+            items:
+              type: string
+            description: CRM account owner's email.
+          crm_latest_opp_date_after:
+            type: string
+            description: Latest opportunity created or closed on or after this date.
+          crm_latest_opp_date_before:
+            type: string
+            description: Latest opportunity created or closed on or before this date.
+          outreach_status:
+            type: array
+            items:
+              type: string
+            description: Where outreach stands. *_after_signal values count only outreach after the first signal.
+          outreach_attribution:
+            type: array
+            items:
+              type: string
+            description: |
+              Attribution verdict. The old values direct_reply, driven, assisted, detected, competitive_deal are still
+              accepted as deprecated aliases.
+          preset:
+            type: string
+            description: |
+              A prebuilt view of the table, as in its preset menu: pilot_list (Pilot list), advertising_list (Advertising
+              list), capacity_outbound_list (Capacity outbound list), sell_now (Sell Now), marketing (Marketing),
+              customers_at_risk (Customers at Risk), competitive_deals (Competitive Deals). CRM presets…
+          crm_custom_fields:
+            type: object
+            description: |
+              Custom CRM fields, as crm_custom_fields : : = (e.g. crm_custom_fieldshubspot:company:Tier=A). Fields AND
+              together; values of one field OR.
+          fields:
+            type: string
+            description: Comma-separated metrics to return; omit for all.
+        required:
+          - start_date
+          - end_date
+    - id: GET /analytics/win-rate
+      title: Win rate with and without a signal
+      read-only: true
+      description: |
+        Closed-won rate on deals created in the period with a competitor signal, against those without one. Requires
+        start_date and end_date; takes the same filters as /accounts except the *_within_days and *_older_than_days
+        ones.
+      input-schema:
+        type: object
+        properties:
+          start_date:
+            type: string
+            description: Start of the period, YYYY-MM-DD (UTC, inclusive). Required.
+          end_date:
+            type: string
+            description: End of the period, YYYY-MM-DD (UTC, inclusive). Required.
+          search:
+            type: string
+            description: Free-text match on company and contact names.
+          account_vendors:
+            type: array
+            items:
+              type: string
+            description: Accounts with signals for any of these vendors in your category (names from GET /fields?object=account).
+          account_vendor_cycle_stage:
+            type: array
+            items:
+              type: string
+            description: Inferred buying-cycle stage with a vendor in your category.
+          account_priority:
+            type: array
+            items:
+              type: string
+            description: Priority.
+          account_icp_fit:
+            type: string
+            description: true = only ICP-fit accounts, false = only the rest.
+          account_viewed_ads:
+            type: string
+            description: true = only accounts shown one of your Letterdrop ad sets. false does not filter.
+          latest_signal_after:
+            type: string
+            description: Latest signal on or after this date.
+          latest_signal_before:
+            type: string
+            description: Latest signal on or before this date.
+          company_size:
+            type: array
+            items:
+              type: string
+            description: Employee bands, e.g. "51-200".
+          company_hq_country:
+            type: array
+            items:
+              type: string
+            description: Headquarters country, ISO 3166-1 alpha-2 (e.g. "US"); a country name ("United States") is accepted too.
+          crm_has_account:
+            type: string
+            description: |
+              true = the account was already in your CRM when we found it, false = net new (it was not). An account added to
+              the CRM later can have crm_account_url set and still be net new.
+          crm_is_customer:
+            type: string
+            description: true = your customers only, false = exclude them.
+          crm_has_opp:
+            type: string
+            description: false = accounts with no CRM opportunity. true is the same as listing every crm_latest_opp_stage.
+          crm_latest_opp_stage:
+            type: array
+            items:
+              type: string
+            description: Latest opportunity's stage, as your CRM labels it (values from GET /fields?object=account).
+          crm_latest_opp_owner_email:
+            type: array
+            items:
+              type: string
+            description: Latest opportunity owner's email.
+          crm_account_owner_name:
+            type: array
+            items:
+              type: string
+            description: CRM account owner's name (values from GET /fields?object=account).
+          crm_account_owner_email:
+            type: array
+            items:
+              type: string
+            description: CRM account owner's email.
+          crm_latest_opp_date_after:
+            type: string
+            description: Latest opportunity created or closed on or after this date.
+          crm_latest_opp_date_before:
+            type: string
+            description: Latest opportunity created or closed on or before this date.
+          outreach_status:
+            type: array
+            items:
+              type: string
+            description: Where outreach stands. *_after_signal values count only outreach after the first signal.
+          outreach_attribution:
+            type: array
+            items:
+              type: string
+            description: |
+              Attribution verdict. The old values direct_reply, driven, assisted, detected, competitive_deal are still
+              accepted as deprecated aliases.
+          preset:
+            type: string
+            description: |
+              A prebuilt view of the table, as in its preset menu: pilot_list (Pilot list), advertising_list (Advertising
+              list), capacity_outbound_list (Capacity outbound list), sell_now (Sell Now), marketing (Marketing),
+              customers_at_risk (Customers at Risk), competitive_deals (Competitive Deals). CRM presets…
+          crm_custom_fields:
+            type: object
+            description: |
+              Custom CRM fields, as crm_custom_fields : : = (e.g. crm_custom_fieldshubspot:company:Tier=A). Fields AND
+              together; values of one field OR.
+          fields:
+            type: string
+            description: Comma-separated metrics to return; omit for all.
+        required:
+          - start_date
+          - end_date
+    - id: GET /target-accounts
+      title: List target accounts
+      read-only: true
+      description: |
+        The companies on the workspace's Target Accounts page, by domain: uploaded, added over the API, and synced
+        from your CRM.
+      input-schema:
+        type: object
+        properties:
+          search:
+            type: string
+            description: Free-text match on company and contact names.
+          page_size:
+            type: integer
+            description: Rows per page, 1-100. Default 25.
+          cursor:
+            type: string
+            description: pagination.next_cursor from the previous page.
+    - id: POST /target-accounts
+      title: Add target accounts
+      read-only: false
+      description: |
+        Add companies by domain, company page URL, or both (the page is the more precise match). An account already in
+        the workspace is updated, not duplicated. Accounts with only a domain are matched to their company page in the
+        background when job-change tracking or Find contacts is on.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: DELETE /target-accounts
+      title: Remove target accounts
+      read-only: false
+      description: |
+        Remove companies by id, domain or company page URL. Accounts synced from a CRM are skipped (they would come
+        back on the next sync); remove them in the CRM. Contacts already found at a removed company are kept.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /target-accounts/job-changes
+      title: List job changes at target accounts
+      read-only: true
+      description: |
+        People who recently joined, or were promoted at, one of your target accounts and match your buying committee,
+        newest first. Collected daily once job-change tracking is turned on under Target Accounts. A person appears
+        once per company; last_seen_at moves forward while the change is still being reported (about 90 days).
+      input-schema:
+        type: object
+        properties:
+          since:
+            type: string
+            description: Only job changes first seen at or after this date.
+          until:
+            type: string
+            description: Only job changes first seen before this date.
+          company_domain:
+            type: string
+            description: Only job changes into this target account, by domain.
+          company_linkedin_url:
+            type: string
+            description: Only job changes into this target account, by company page URL.
+          change_type:
+            type: string
+            description: new_hire (joined the company), promotion (new role at the same company) or unknown.
+          page_size:
+            type: integer
+            description: Rows per page, 1-100. Default 25.
+          cursor:
+            type: string
+            description: pagination.next_cursor from the previous page.
+    - id: GET /buyer-filters
+      title: Get buyer filters
+      read-only: true
+      description: |
+        The workspace's buyer filters (Knowledge Base Buyer Filters): the companies you sell to, and the Decision
+        Makers, End Users and Full Buying Committee you target there. An empty list means no restriction.
+    - id: PUT /buyer-filters
+      title: Update buyer filters
+      read-only: false
+      description: |
+        Edit the workspace's buyer filters (Knowledge Base Buyer Filters). Send only what you change: each list you
+        send replaces the stored list, and every list you leave out is kept, so to add one job title, read the list
+        with Get buyer filters and send it back with the addition (sending the whole GET data back works too:
+        full_buying_committee.contact_seniorities is read-only and ignored when unchanged). Values that can't be
+        stored (an unknown company size, industry, seniority or country) are a 422 listing them in
+        details.invalid_values, and nothing is saved. Returns the buyer filters as saved. Needs a workspace member who
+        can edit settings.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /company-context
+      title: Get company context
+      read-only: true
+      description: |
+        What the workspace says about itself in the Knowledge Base: the Company Details description and the "Who do
+        you sell to?" answer. An empty string means it was never filled in.
+    - id: PUT /company-context
+      title: Update company context
+      read-only: false
+      description: |
+        Edit the Company Details description, the "Who do you sell to?" answer, or both. A field you leave out is
+        unchanged; an empty string clears it. Changing who_we_sell_to rebuilds the workspace's closed-won profile in
+        the background, as saving it in the app does. Needs a workspace member who can edit settings.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /outbound-messaging-insights
+      title: Get outbound messaging insights
+      read-only: true
+      description: |
+        What the workspace's outbound messages that booked cold meetings have in common, learned from its CRM:
+        patterns for the opener, the problem named, what makes the product different, social proof and the call to
+        action, with a few example messages (prospect names, companies, emails, links and phone numbers replaced by
+        placeholders such as first_name and company). Read it before writing outreach, and write new messages in the
+        same style without copying an example. Refreshed weekly. status is not_enough_data when there is not enough
+        CRM data yet (fewer than 3 such messages), or the weekly build has not run or failed; reason says which.
+    - id: GET /vendors
+      title: List vendors
+      read-only: true
+      description: |
+        The vendors in your category this workspace tracks (the Tracking competitors card on Competitor Signals), in
+        the order they were added. vendor_name is the name account_vendors and vendor_name use elsewhere in this API.
+    - id: GET /workspaces
+      title: List workspaces
+      read-only: true
+      description: |
+        The workspaces you can query, with the one every other endpoint reads flagged workspace_is_active. With a user
+        token (OAuth/MCP) that is every workspace the user belongs to; a workspace API key lists only its own
+        workspace.
+    - id: PUT /workspaces/active
+      title: Switch the active workspace
+      read-only: false
+      description: |
+        Point the user's authorization for this app at another of their workspaces: every later request from every
+        token this user has from the same OAuth client (e.g. ChatGPT) reads it, without reconnecting, and the switch
+        survives a token refresh. A new authorization (reconnecting the app) starts on the workspace picked on the
+        consent screen. Access is checked again on every request. A workspace API key belongs to one workspace, so it
+        gets 422 invalid_request; a workspace you cannot access is 404 workspace_not_found. Returns the now-active
+        workspace.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /workflows/{workflow_id}
+      title: Get a workflow
+      read-only: true
+      description: |
+        One workflow: its name, status, link in the app, and its steps in order from the trigger (step_kind source,
+        filter or action), each with the steps it leads to. Step settings are not returned. 404 workflow_not_found if
+        the workflow_id is not in this workspace.
+      input-schema:
+        type: object
+        properties:
+          workflow_id:
+            type: string
+            description: 'The workflow''s id: the last part of its URL in the app (…/workflows/ ).'
+        required:
+          - workflow_id
+    - id: GET /workflows/{workflow_id}/runs/lookup
+      title: Find a person's run through a workflow
+      read-only: true
+      description: |
+        What a workflow did with one person: send contact as their email (exact), profile URL, or name. Returns their
+        most recent run: when they entered, where it stands, and each step's status, with the reason a filter passed
+        or stopped them. A name with no exact match falls back to a name that contains it (run_matched_by
+        name_partial), which may be someone else. 404 workflow_run_not_found when no run matches; try the email or
+        profile URL.
+      input-schema:
+        type: object
+        properties:
+          workflow_id:
+            type: string
+            description: 'The workflow''s id: the last part of its URL in the app (…/workflows/ ).'
+          contact:
+            type: string
+            description: 'The person whose run to find: their email, profile URL, or name. The most recent run that matches is returned.'
+        required:
+          - workflow_id
+          - contact
+    - id: GET /public-profiles/lookup
+      title: Get a public profile
+      read-only: true
+      description: |
+        Everything public about one person, from their profile URL, and their content from the last
+        content_within_days days. Works for anyone, not only people in your Competitor Signals table. Returns the
+        person's public profile and their recent content. An uncached lookup counts as 4 uncached computations and
+        uses workspace credits; the same lookup is cached for a day. 404 public_profile_not_found when the profile is
+        private, deleted or cannot be read; 402 insufficient_credits when the workspace is out of credits.
+      input-schema:
+        type: object
+        properties:
+          contact_linkedin_url:
+            type: string
+            description: The person's profile URL. A query string and a trailing slash are ignored.
+          content_within_days:
+            type: integer
+            description: Content from the last N days (1-90). Default 90.
+          max_content:
+            type: integer
+            description: At most this many content items, newest first (0-100). Default 25. 0 skips content.
+          fields:
+            type: string
+            description: |
+              Comma-separated fields to return; omit for all. Reach into a list with a dot ( . ). contact_linkedin_url
+              always ships.
+        required:
+          - contact_linkedin_url
+    - id: GET /fields
+      title: Every key of an object, and how to select and filter on it
+      read-only: true
+      description: |
+        Call this first. With object=account (or contact, signal, …) it lists every key the object carries: its type,
+        whether fields= can select it and filter... can filter on it, the operators, and the values it takes, with
+        this workspace's competitors, opportunity stages, owners and custom CRM fields filled in. Without object, it
+        lists the objects.
+      input-schema:
+        type: object
+        properties:
+          object:
+            type: string
+            description: The object whose keys to list. Omit to list the objects.
+          filterable:
+            type: string
+            description: true = only keys filter... accepts.
+  x-operations-source: https://api.letterdrop.com/api/v2/openapi.json
