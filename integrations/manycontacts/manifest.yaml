@@ -1,0 +1,677 @@
+vendor:
+  name: manycontacts
+  description: 'ManyContacts. WhatsApp team inbox and CRM. Category: communication.'
+
+provider:
+  name: manycontacts
+  auth-type: api-key
+  description: |
+    The ManyContacts API, authenticated with an API key sent in the apikey header.
+    Alpha: written from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.manycontacts.com
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API key
+        description: API key from Settings, Developers in ManyContacts. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: apikey
+      value: ${ref.api-key}
+  docs: https://www.manycontacts.com/en/api
+  x-categories:
+    - communication
+    - crm
+  x-maturity: alpha
+  scopes:
+    - id: users.read
+      title: Read users
+      description: Read-only operations on users.
+      operations:
+        - GET /v1/users
+    - id: teams.read
+      title: Read teams
+      description: Read-only operations on teams.
+      operations:
+        - GET /v1/teams
+    - id: templates.read
+      title: Read message templates
+      description: Read-only operations on message templates.
+      operations:
+        - GET /v1/templates
+    - id: tags.read
+      title: Read tags
+      description: Read-only operations on tags.
+      operations:
+        - GET /v1/tags
+    - id: tags.write
+      title: Change tags
+      description: Create, change and delete operations on tags.
+      operations:
+        - POST /v1/tag
+        - PUT /v1/tag/{id}
+        - DELETE /v1/tag/{id}
+    - id: contacts.read
+      title: Read contacts
+      description: Read-only operations on contacts.
+      operations:
+        - GET /v1/contacts
+        - GET /v1/contact/{id}
+        - GET /v1/contact/phone/{phone}
+        - GET /v2/contact/{phone}
+    - id: contacts.write
+      title: Change contacts
+      description: Create, change and delete operations on contacts.
+      operations:
+        - POST /v1/contact
+        - PUT /v1/contact/{id}
+        - PUT /v2/contact/{phone}
+        - PUT /v1/contact/{id}/customField
+        - PUT /v2/contact/{phone}/customField
+        - POST /v1/contact/{id}/assign/{userId}
+        - POST /v2/contact/{phone}/assign/{userId}
+        - POST /v2/contact/{phone}/assign-rotation
+        - POST /v1/contact/{id}/unassign
+        - POST /v2/contact/{phone}/unassign
+        - POST /v1/contact/{id}/open
+        - POST /v2/contact/{phone}/open
+        - POST /v1/contact/{id}/close
+        - POST /v2/contact/{phone}/close
+        - POST /v1/contact/{id}/tag/{tagId}
+        - DELETE /v1/contact/{id}/tag/{tagId}
+        - POST /v2/contact/{phone}/tag/{tagId}
+        - POST /v2/contact/{phone}/tag/name/{tagName}
+        - DELETE /v2/contact/{phone}/tag/{tagId}
+        - POST /v1/contact/{id}/team/{teamId}
+        - DELETE /v1/contact/{id}/team/{teamId}
+        - POST /v2/contact/{phone}/team/{teamId}
+        - DELETE /v2/contact/{phone}/team/{teamId}
+        - PUT /v2/contact/{phone}/stage/{column}
+        - GET /v1/contact/{id}/bot/init
+        - GET /v2/contact/{phone}/bot/init
+    - id: messages.write
+      title: Change messages
+      description: Create, change and delete operations on messages.
+      operations:
+        - POST /v1/message/text
+        - POST /v1/message/note
+        - POST /v1/message/interactive
+        - POST /v1/template/{templateName}/{number}
+        - POST /v2/template/{templateName}/{number}
+  operations:
+    - id: GET /v1/users
+      title: List users
+      read-only: true
+      description: List the users of the account, with their id, name and whether each is an AI agent.
+    - id: GET /v1/teams
+      title: List teams
+      read-only: true
+      description: List the teams of the account together with their members.
+    - id: GET /v1/templates
+      title: List message templates
+      read-only: true
+      description: List the approved WhatsApp templates that are visible to the account.
+    - id: GET /v1/tags
+      title: List tags
+      read-only: true
+      description: List tags, optionally narrowed by a partial, case-insensitive name.
+      input-schema:
+        type: object
+        properties:
+          filter:
+            type: string
+            description: Partial tag name to search for.
+    - id: POST /v1/tag
+      title: Create a tag
+      read-only: false
+      description: Create a tag with a name and an optional hex colour.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: 'Tag fields: name (required) and color (hex, up to 7 characters).'
+    - id: PUT /v1/tag/{id}
+      title: Update a tag
+      read-only: false
+      description: Change the name or colour of a tag.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Tag identifier.
+          body:
+            type: object
+            description: 'Tag fields: name and color.'
+        required:
+          - id
+    - id: DELETE /v1/tag/{id}
+      title: Delete a tag
+      read-only: false
+      description: Delete a tag.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Tag identifier.
+        required:
+          - id
+    - id: GET /v1/contacts
+      title: List contacts
+      read-only: true
+      description: List contacts with paging, optionally filtered by status, assigned users and tags.
+      input-schema:
+        type: object
+        properties:
+          filter:
+            type: integer
+            description: 0 returns unassigned open contacts only, 1 returns all.
+          page:
+            type: integer
+            description: Page number.
+          closed:
+            type: boolean
+            description: Return closed contacts.
+          users:
+            type: array
+            description: User identifiers to filter by.
+          tags:
+            type: array
+            description: Tag identifiers; a contact must carry all of them.
+    - id: GET /v1/contact/{id}
+      title: Get a contact by id
+      read-only: true
+      description: Fetch one contact by its identifier.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Contact identifier (UUID).
+        required:
+          - id
+    - id: GET /v1/contact/phone/{phone}
+      title: Get a contact by phone
+      read-only: true
+      description: Fetch one contact by phone number. Returns an empty object when none matches.
+      input-schema:
+        type: object
+        properties:
+          phone:
+            type: string
+            description: Contact phone number in international format, digits only, without a plus sign.
+        required:
+          - phone
+    - id: GET /v2/contact/{phone}
+      title: Get a contact (v2)
+      read-only: true
+      description: Fetch one contact by phone number, including its internal notes.
+      input-schema:
+        type: object
+        properties:
+          phone:
+            type: string
+            description: Contact phone number in international format, digits only, without a plus sign.
+        required:
+          - phone
+    - id: POST /v1/contact
+      title: Create a contact
+      read-only: false
+      description: Create a contact from a phone number, with an optional name and assigned user.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: 'Contact fields: number (required), name and assigned (user id).'
+    - id: PUT /v1/contact/{id}
+      title: Update a contact
+      read-only: false
+      description: Change the details of a contact found by identifier.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Contact identifier (UUID).
+          body:
+            type: object
+            description: 'Contact fields: name, number, open, notes, email and locked.'
+        required:
+          - id
+    - id: PUT /v2/contact/{phone}
+      title: Create or update a contact (v2)
+      read-only: false
+      description: Create or update a contact by phone number.
+      input-schema:
+        type: object
+        properties:
+          phone:
+            type: string
+            description: Contact phone number in international format, digits only, without a plus sign.
+          body:
+            type: object
+            description: 'Contact fields: name, email, open, notes and locked.'
+        required:
+          - phone
+    - id: PUT /v1/contact/{id}/customField
+      title: Set a custom field
+      read-only: false
+      description: Set one custom field value on a contact.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Contact identifier (UUID).
+          body:
+            type: object
+            description: 'Fields: key and value (both required).'
+        required:
+          - id
+    - id: PUT /v2/contact/{phone}/customField
+      title: Set a custom field by phone
+      read-only: false
+      description: Set one custom field value on a contact found by phone number.
+      input-schema:
+        type: object
+        properties:
+          phone:
+            type: string
+            description: Contact phone number in international format, digits only, without a plus sign.
+          body:
+            type: object
+            description: 'Fields: key and value (both required).'
+        required:
+          - phone
+    - id: POST /v1/contact/{id}/assign/{userId}
+      title: Assign a contact
+      read-only: false
+      description: Assign a contact to a user.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Contact identifier (UUID).
+          userId:
+            type: string
+            description: User identifier.
+        required:
+          - id
+          - userId
+    - id: POST /v2/contact/{phone}/assign/{userId}
+      title: Assign a contact by phone
+      read-only: false
+      description: Assign a contact found by phone number to a user.
+      input-schema:
+        type: object
+        properties:
+          phone:
+            type: string
+            description: Contact phone number in international format, digits only, without a plus sign.
+          userId:
+            type: string
+            description: User identifier.
+        required:
+          - phone
+          - userId
+    - id: POST /v2/contact/{phone}/assign-rotation
+      title: Assign by rotation
+      read-only: false
+      description: Assign a contact to the next user in the rotation.
+      input-schema:
+        type: object
+        properties:
+          phone:
+            type: string
+            description: Contact phone number in international format, digits only, without a plus sign.
+        required:
+          - phone
+    - id: POST /v1/contact/{id}/unassign
+      title: Unassign a contact
+      read-only: false
+      description: Remove the assigned user from a contact.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Contact identifier (UUID).
+        required:
+          - id
+    - id: POST /v2/contact/{phone}/unassign
+      title: Unassign a contact by phone
+      read-only: false
+      description: Remove the assigned user from a contact found by phone number.
+      input-schema:
+        type: object
+        properties:
+          phone:
+            type: string
+            description: Contact phone number in international format, digits only, without a plus sign.
+        required:
+          - phone
+    - id: POST /v1/contact/{id}/open
+      title: Open a contact
+      read-only: false
+      description: Reopen the conversation of a contact.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Contact identifier (UUID).
+        required:
+          - id
+    - id: POST /v2/contact/{phone}/open
+      title: Open a contact by phone
+      read-only: false
+      description: Reopen the conversation of a contact found by phone number.
+      input-schema:
+        type: object
+        properties:
+          phone:
+            type: string
+            description: Contact phone number in international format, digits only, without a plus sign.
+        required:
+          - phone
+    - id: POST /v1/contact/{id}/close
+      title: Close a contact
+      read-only: false
+      description: Close the conversation of a contact.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Contact identifier (UUID).
+        required:
+          - id
+    - id: POST /v2/contact/{phone}/close
+      title: Close a contact by phone
+      read-only: false
+      description: Close the conversation of a contact found by phone number.
+      input-schema:
+        type: object
+        properties:
+          phone:
+            type: string
+            description: Contact phone number in international format, digits only, without a plus sign.
+        required:
+          - phone
+    - id: POST /v1/contact/{id}/tag/{tagId}
+      title: Add a tag to a contact
+      read-only: false
+      description: Attach a tag to a contact.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Contact identifier (UUID).
+          tagId:
+            type: string
+            description: Tag identifier.
+        required:
+          - id
+          - tagId
+    - id: DELETE /v1/contact/{id}/tag/{tagId}
+      title: Remove a tag from a contact
+      read-only: false
+      description: Detach a tag from a contact.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Contact identifier (UUID).
+          tagId:
+            type: string
+            description: Tag identifier.
+        required:
+          - id
+          - tagId
+    - id: POST /v2/contact/{phone}/tag/{tagId}
+      title: Add a tag by phone
+      read-only: false
+      description: Attach a tag to a contact found by phone number.
+      input-schema:
+        type: object
+        properties:
+          phone:
+            type: string
+            description: Contact phone number in international format, digits only, without a plus sign.
+          tagId:
+            type: string
+            description: Tag identifier.
+        required:
+          - phone
+          - tagId
+    - id: POST /v2/contact/{phone}/tag/name/{tagName}
+      title: Add a tag by name
+      read-only: false
+      description: Attach a tag by its name to a contact found by phone number; creates the tag if needed.
+      input-schema:
+        type: object
+        properties:
+          phone:
+            type: string
+            description: Contact phone number in international format, digits only, without a plus sign.
+          tagName:
+            type: string
+            description: Tag name.
+        required:
+          - phone
+          - tagName
+    - id: DELETE /v2/contact/{phone}/tag/{tagId}
+      title: Remove a tag by phone
+      read-only: false
+      description: Detach a tag from a contact found by phone number.
+      input-schema:
+        type: object
+        properties:
+          phone:
+            type: string
+            description: Contact phone number in international format, digits only, without a plus sign.
+          tagId:
+            type: string
+            description: Tag identifier.
+        required:
+          - phone
+          - tagId
+    - id: POST /v1/contact/{id}/team/{teamId}
+      title: Assign a contact to a team
+      read-only: false
+      description: Put a contact in a team.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Contact identifier (UUID).
+          teamId:
+            type: string
+            description: Team identifier.
+        required:
+          - id
+          - teamId
+    - id: DELETE /v1/contact/{id}/team/{teamId}
+      title: Remove a contact from a team
+      read-only: false
+      description: Take a contact out of a team.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Contact identifier (UUID).
+          teamId:
+            type: string
+            description: Team identifier.
+        required:
+          - id
+          - teamId
+    - id: POST /v2/contact/{phone}/team/{teamId}
+      title: Assign a contact to a team by phone
+      read-only: false
+      description: Put a contact found by phone number in a team.
+      input-schema:
+        type: object
+        properties:
+          phone:
+            type: string
+            description: Contact phone number in international format, digits only, without a plus sign.
+          teamId:
+            type: string
+            description: Team identifier.
+        required:
+          - phone
+          - teamId
+    - id: DELETE /v2/contact/{phone}/team/{teamId}
+      title: Remove a contact from a team by phone
+      read-only: false
+      description: Take a contact found by phone number out of a team.
+      input-schema:
+        type: object
+        properties:
+          phone:
+            type: string
+            description: Contact phone number in international format, digits only, without a plus sign.
+          teamId:
+            type: string
+            description: Team identifier.
+        required:
+          - phone
+          - teamId
+    - id: PUT /v2/contact/{phone}/stage/{column}
+      title: Move a contact to a funnel stage
+      read-only: false
+      description: Move a contact to a funnel stage, given as a zero-based index.
+      input-schema:
+        type: object
+        properties:
+          phone:
+            type: string
+            description: Contact phone number in international format, digits only, without a plus sign.
+          column:
+            type: integer
+            description: Zero-based index of the funnel stage.
+        required:
+          - phone
+          - column
+    - id: GET /v1/contact/{id}/bot/init
+      title: Start the chatbot
+      read-only: true
+      description: Trigger the first chatbot message for a contact. It sends a message, so it is not read-only.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Contact identifier (UUID).
+        required:
+          - id
+    - id: GET /v2/contact/{phone}/bot/init
+      title: Start the chatbot by phone
+      read-only: true
+      description: Trigger the first chatbot message for a contact found by phone number. It sends a message.
+      input-schema:
+        type: object
+        properties:
+          phone:
+            type: string
+            description: Contact phone number in international format, digits only, without a plus sign.
+        required:
+          - phone
+    - id: POST /v1/message/text
+      title: Send a text message
+      read-only: false
+      description: Send a WhatsApp text message to a number or contact.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: 'Message fields: text (required), number or contactid, and conchi_user_id.'
+    - id: POST /v1/message/note
+      title: Add an internal note
+      read-only: false
+      description: Add an internal note to a conversation.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: 'Note fields: number and text (both required), hidden and tagId.'
+    - id: POST /v1/message/interactive
+      title: Send an interactive message
+      read-only: false
+      description: Send a message with reply buttons or a list to a contact.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: 'Fields: text and buttons (required), number or contactid, header, footer and cta.'
+    - id: POST /v1/template/{templateName}/{number}
+      title: Send a template
+      read-only: false
+      description: Send an approved WhatsApp template to a number.
+      input-schema:
+        type: object
+        properties:
+          templateName:
+            type: string
+            description: Template name.
+          number:
+            type: string
+            description: Recipient number.
+          body:
+            type: object
+            description: 'Field: text, the body variable value.'
+        required:
+          - templateName
+          - number
+    - id: POST /v2/template/{templateName}/{number}
+      title: Send a template (v2)
+      read-only: false
+      description: Send an approved WhatsApp template with header, body and button variables.
+      input-schema:
+        type: object
+        properties:
+          templateName:
+            type: string
+            description: Template name.
+          number:
+            type: string
+            description: Recipient number.
+          body:
+            type: object
+            description: 'Fields: header_variables, variables and button_variables, each an array.'
+        required:
+          - templateName
+          - number
+  x-operations-source: https://www.manycontacts.com/en/api
