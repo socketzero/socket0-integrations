@@ -1,0 +1,1257 @@
+vendor:
+  name: autype
+  description: 'Autype. Category: productivity.'
+
+provider:
+  name: autype
+  auth-type: api-key
+  description: |
+    The Autype Developer API for documents and PDF tools, authenticated with an API key. Alpha: written from the
+    vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.autype.com/api/v1/dev
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API Key
+        description: API key for your Autype account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: X-API-Key
+      value: ${ref.api-key}
+  docs: https://docs.autype.com/api-reference/introduction
+  x-categories:
+    - productivity
+  x-maturity: alpha
+  scopes:
+    - id: developer-api.write
+      title: Change developer api
+      description: Create, change and delete operations on developer api.
+      operations:
+        - POST /render
+        - POST /render/images
+        - POST /render/markdown
+        - POST /render/markdown/images
+        - POST /render/validate
+        - POST /render/validate/markdown
+        - POST /render/readiness
+        - POST /render/readiness/markdown
+        - POST /render/document/{documentId}
+        - POST /bulk-render
+        - POST /bulk-render/file
+        - POST /images/upload
+        - DELETE /images/{imageId}
+        - POST /projects
+        - POST /documents
+        - POST /documents/markdown
+        - PATCH /documents/{documentId}/markdown
+        - POST /tools/files/upload
+        - DELETE /tools/files/{fileId}
+        - POST /tools/pdf/merge
+        - POST /tools/pdf/split
+        - POST /tools/pdf/rotate
+        - POST /tools/pdf/pages
+        - POST /tools/pdf/watermark
+        - POST /tools/pdf/metadata
+        - POST /tools/pdf/protect
+        - POST /tools/pdf/unlock
+        - POST /tools/pdf/compress
+        - POST /tools/pdf/toimage
+        - POST /tools/pdf/form-fields
+        - POST /tools/pdf/fill-form
+        - POST /tools/pdf/flatten
+        - POST /tools/convert/docx-to-pdf
+        - POST /tools/convert/odt-to-pdf
+        - POST /tools/convert/html-to-pdf
+        - POST /tools/convert/image-to-pdf
+        - POST /tools/docx/replace-placeholders
+        - POST /tools/lens/ocr
+        - POST /tools/lens/generate-filename
+        - POST /tools/lens/classify
+        - POST /tools/lens/extract
+        - POST /styles
+        - PATCH /styles/{styleId}
+        - DELETE /styles/{styleId}
+        - POST /reusable-blocks
+        - PATCH /reusable-blocks/{blockId}
+        - DELETE /reusable-blocks/{blockId}
+        - POST /reusable-blocks/{blockId}/insert
+        - POST /documents/{documentId}/records
+        - POST /documents/{documentId}/fillouts
+        - POST /documents/{documentId}/records/prepare
+        - POST /documents/{documentId}/fillouts/prepare
+        - PATCH /records/{recordId}
+        - DELETE /records/{recordId}
+        - PATCH /fillouts/{recordId}
+        - DELETE /fillouts/{recordId}
+        - POST /records/{recordId}/render
+        - POST /fillouts/{recordId}/render
+        - POST /import/docx
+        - POST /import/docx/file
+    - id: developer-api.read
+      title: Read developer api
+      description: Read-only operations on developer api.
+      operations:
+        - GET /render
+        - GET /render/{jobId}
+        - GET /render/{jobId}/download
+        - GET /bulk-render/{bulkJobId}
+        - GET /bulk-render/{bulkJobId}/download
+        - GET /images
+        - GET /profile
+        - GET /projects
+        - GET /documents
+        - GET /documents/{documentId}
+        - GET /documents/{documentId}/markdown
+        - GET /tools/files
+        - GET /tools/files/{fileId}
+        - GET /tools/files/{fileId}/download
+        - GET /tools/jobs/{jobId}
+        - GET /tools/jobs
+        - GET /styles
+        - GET /styles/{styleId}
+        - GET /reusable-blocks
+        - GET /reusable-blocks/{blockId}
+        - GET /documents/{documentId}/records
+        - GET /documents/{documentId}/fillouts
+        - GET /records/{recordId}
+        - GET /fillouts/{recordId}
+        - GET /templates
+        - GET /templates/{templateId}/markdown
+    - id: developer-api-credentials.read
+      title: Read developer api credentials
+      description: Read keys, tokens or secrets of developer api. Grant with care.
+      operations:
+        - GET /documents/{documentId}/variables
+        - GET /api-key/info
+  operations:
+    - id: GET /render
+      title: List render jobs
+      read-only: true
+      description: |
+        List all render jobs for the organization. Jobs are retained for 1 hour after completion (DOCX/ODT) or until
+        cleanup (PDF keeps last 5 per document).
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: number
+            description: 'Page number (default: 1)'
+          limit:
+            type: number
+            description: 'Items per page (default: 20, max: 100)'
+          status:
+            type: string
+            description: Filter by status
+    - id: POST /render
+      title: Render a document from JSON (temporary)
+      read-only: false
+      description: |
+        Submit a document JSON for rendering to PDF, DOCX, or ODT. This is a **temporary render** — the document JSON
+        is not persisted and the render output expires. No document is created in your Autype workspace. Use POST
+        /render/document/documentId to render a persistent document instead. Returns a job ID for status polling.
+        Credits are charged on successful completion.
+      input-schema:
+        type: object
+        properties:
+          strict:
+            type: boolean
+            description: Enable strict validation mode (validates anchors, references, citations, abbreviations, and footnotes)
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /render/images
+      title: Render a document from JSON as page images (temporary)
+      read-only: false
+      description: |
+        Submit a document JSON and receive PNG/JPEG page images. Single-page output is a PNG/JPEG file; multi-page
+        output is a ZIP archive.
+      input-schema:
+        type: object
+        properties:
+          strict:
+            type: boolean
+            description: Enable strict validation mode (validates anchors, references, citations, abbreviations, and footnotes)
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /render/markdown
+      title: Render a document from Extended Markdown (temporary)
+      read-only: false
+      description: |
+        Submit Extended Markdown content for rendering to PDF, DOCX, or ODT. This is a **temporary render** — the
+        Markdown is not persisted and the render output expires. No document is created in your Autype workspace.
+        Supports all Autype Extended Markdown syntax (directives, charts, math, tables, etc.). Returns a job ID for
+        status polling. Credits are charged on successful completion.
+      input-schema:
+        type: object
+        properties:
+          strict:
+            type: boolean
+            description: Enable strict validation mode (validates anchors, references, citations, abbreviations, and footnotes)
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /render/markdown/images
+      title: Render a document from Extended Markdown as page images (temporary)
+      read-only: false
+      description: |
+        Submit Extended Markdown content and receive PNG/JPEG page images. This is the recommended image endpoint for
+        MCP/AI clients. Single-page output is a direct image; multi-page output is a ZIP archive.
+      input-schema:
+        type: object
+        properties:
+          strict:
+            type: boolean
+            description: Enable strict validation mode (validates anchors, references, citations, abbreviations, and footnotes)
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /render/validate
+      title: Validate a document JSON
+      read-only: false
+      description: |
+        Validate a document JSON against the Autype document schema without rendering it. No credits are charged.
+        Returns validation errors and warnings. Use strict=true to also check anchors, references, citations,
+        abbreviations, and footnotes.
+      input-schema:
+        type: object
+        properties:
+          strict:
+            type: boolean
+            description: Enable strict validation mode (validates anchors, references, citations, abbreviations, and footnotes)
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /render/validate/markdown
+      title: Validate Extended Markdown content
+      read-only: false
+      description: |
+        Validate Extended Markdown content by converting it to document JSON and validating the result. No credits are
+        charged. Returns validation errors and warnings. Use strict=true to also check anchors, references, citations,
+        abbreviations, and footnotes.
+      input-schema:
+        type: object
+        properties:
+          strict:
+            type: boolean
+            description: Enable strict validation mode (validates anchors, references, citations, abbreviations, and footnotes)
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /render/readiness
+      title: Check JSON document export readiness
+      read-only: false
+      description: |
+        Checks required metadata, image descriptions, heading hierarchy and table headers without rendering or
+        charging credits. This is not PDF/A or PDF/UA certification.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /render/readiness/markdown
+      title: Check Extended Markdown export readiness
+      read-only: false
+      description: |
+        Checks Extended Markdown metadata, media, headings, tables, and references without rendering or charging
+        credits.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /render/document/{documentId}
+      title: Render a persistent document
+      read-only: false
+      description: |
+        Render a pre-existing document from your Autype workspace by its ID. The document must belong to a PUBLIC
+        project in your organization. Uses the latest saved document content (snapshot). You can optionally override
+        variables or output format. Images stored in the document are resolved automatically. Returns a job ID for
+        status polling. Credits are charged on successful completion.
+      input-schema:
+        type: object
+        properties:
+          documentId:
+            type: string
+            description: ID of the persistent document to render
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - documentId
+    - id: GET /render/{jobId}
+      title: Get render job status
+      read-only: true
+      description: Poll for render job status. When completed, includes a download URL.
+      input-schema:
+        type: object
+        properties:
+          jobId:
+            type: string
+        required:
+          - jobId
+    - id: GET /render/{jobId}/download
+      title: Download render output file
+      read-only: true
+      description: |
+        Download the rendered document file. Supports two authentication methods: (1) API key via X-API-Key header, or
+        (2) signed download token via ?token= query parameter. The token is included in the downloadUrl returned by
+        the job status endpoint.
+      input-schema:
+        type: object
+        properties:
+          jobId:
+            type: string
+          token:
+            type: string
+            description: Signed download token (alternative to API key authentication)
+        required:
+          - jobId
+    - id: GET /documents/{documentId}/variables
+      title: Get document variables
+      read-only: true
+      description: |
+        Get the variable definitions for a document. Use this to understand what variables are required for bulk
+        rendering.
+      input-schema:
+        type: object
+        properties:
+          documentId:
+            type: string
+        required:
+          - documentId
+    - id: POST /bulk-render
+      title: Create bulk render job from JSON
+      read-only: false
+      description: Create a bulk render job with an array of variable sets. Each item generates one document.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /bulk-render/file
+      title: Create bulk render job from file
+      read-only: false
+      description: Create a bulk render job by uploading a CSV, Excel, or JSON file with variable data.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /bulk-render/{bulkJobId}
+      title: Get bulk render job status
+      read-only: true
+      description: Poll for bulk render job status. When completed, includes a download URL for the ZIP file.
+      input-schema:
+        type: object
+        properties:
+          bulkJobId:
+            type: string
+        required:
+          - bulkJobId
+    - id: GET /bulk-render/{bulkJobId}/download
+      title: Download bulk render output ZIP
+      read-only: true
+      description: |
+        Download the bulk render output as a ZIP file. Supports two authentication methods: (1) API key via X-API-Key
+        header, or (2) signed download token via ?token= query parameter. The token is included in the downloadUrl
+        returned by the bulk job status endpoint.
+      input-schema:
+        type: object
+        properties:
+          bulkJobId:
+            type: string
+          token:
+            type: string
+            description: Signed download token (alternative to API key authentication)
+        required:
+          - bulkJobId
+    - id: POST /images/upload
+      title: Upload a temporary image
+      read-only: false
+      description: |
+        Upload an image and use the returned refPath (for example /temp-image/id) in Autype Extended Markdown or
+        document JSON. Unused temporary images expire after 24 hours. Images referenced by a persistent document
+        remain available with that document.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /images
+      title: List temporary images
+      read-only: true
+      description: List all non-expired temporary images for the organization.
+    - id: DELETE /images/{imageId}
+      title: Delete a temporary image
+      read-only: false
+      description: Delete a temporary image before it expires.
+      input-schema:
+        type: object
+        properties:
+          imageId:
+            type: string
+        required:
+          - imageId
+    - id: GET /profile
+      title: Identify the connected workspace profile
+      read-only: true
+      description: Returns a stable opaque profile ID and workspace label without reading documents or charging credits.
+    - id: GET /api-key/info
+      title: Get credential context
+      read-only: true
+      description: |
+        Returns the organization, user, scopes, and credits associated with the current API key or MCP OAuth
+        credential.
+    - id: GET /projects
+      title: List projects
+      read-only: true
+      description: List all projects for the organization. Results are paginated and sorted by creation date (oldest first).
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: number
+            description: 'Page number (default: 1)'
+          limit:
+            type: number
+            description: 'Items per page (default: 20, max: 100)'
+    - id: POST /projects
+      title: Create project
+      read-only: false
+      description: |
+        Create a new project in the organization. Projects created via the API are always PUBLIC (visible to all org
+        members).
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /documents
+      title: List documents
+      read-only: true
+      description: |
+        List all documents for the organization. Optionally filter by project ID. Results are paginated and sorted by
+        last updated date (newest first).
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: number
+            description: 'Page number (default: 1)'
+          limit:
+            type: number
+            description: 'Items per page (default: 20, max: 100)'
+          projectId:
+            type: string
+            description: Filter by project ID
+    - id: POST /documents
+      title: Create document
+      read-only: false
+      description: |
+        Create a new document in a project. The document is attributed to the API key creator. Optionally provide
+        initial document content following the Autype document JSON schema. If no content is provided, a default
+        document with the title as heading is created.
+
+        Image handling:** If the document content contains /temp-image/id references (from temporary image uploads),
+        they are automatically converted to permanent /image/assetId assets attached to the new document. This allows
+        you to upload images first via POST /images/upload, then reference them in the document content — the
+        conversion happens transparently on creation.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /documents/markdown
+      title: Create document from Extended Markdown
+      read-only: false
+      description: |
+        Create a persistent document from Extended Markdown. This is the recommended endpoint for AI agents and
+        automation: send human-readable markdown plus compact JSON metadata (document, variables, stylePresetId,
+        etc.). The full document JSON API remains available for advanced clients.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /documents/{documentId}
+      title: Get document
+      read-only: true
+      description: |
+        Get a document by ID including its latest content (JSON snapshot). Only documents in PUBLIC projects belonging
+        to the organization are accessible.
+      input-schema:
+        type: object
+        properties:
+          documentId:
+            type: string
+            description: Document ID
+        required:
+          - documentId
+    - id: GET /documents/{documentId}/markdown
+      title: Get document as Extended Markdown
+      read-only: true
+      description: |
+        Read a persistent document as Extended Markdown plus compact JSON metadata. This is the preferred read format
+        for MCP and AI agents. Use GET /documents/id when a client needs the full JSON snapshot.
+      input-schema:
+        type: object
+        properties:
+          documentId:
+            type: string
+            description: Document ID
+        required:
+          - documentId
+    - id: PATCH /documents/{documentId}/markdown
+      title: Update document from Extended Markdown
+      read-only: false
+      description: |
+        Replace the latest document content from Extended Markdown while preserving omitted metadata. This is the
+        preferred persistent edit endpoint for AI agents.
+      input-schema:
+        type: object
+        properties:
+          documentId:
+            type: string
+            description: Document ID
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - documentId
+    - id: POST /tools/files/upload
+      title: Upload a file
+      read-only: false
+      description: |
+        Upload a file (PDF, DOCX, ODT, PNG, or JPEG, max 50 MB) for use with tool actions. Files expire after 60
+        minutes.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /tools/files
+      title: List files
+      read-only: true
+      description: List all non-expired tool files for the organization.
+    - id: GET /tools/files/{fileId}
+      title: Get file details
+      read-only: true
+      description: Get metadata for a specific tool file.
+      input-schema:
+        type: object
+        properties:
+          fileId:
+            type: string
+        required:
+          - fileId
+    - id: DELETE /tools/files/{fileId}
+      title: Delete a file
+      read-only: false
+      description: Delete a tool file. The file is removed from storage immediately.
+      input-schema:
+        type: object
+        properties:
+          fileId:
+            type: string
+        required:
+          - fileId
+    - id: GET /tools/files/{fileId}/download
+      title: Download a file
+      read-only: true
+      description: |
+        Download a tool file by ID using an API key or the signed token included in a completed job downloadUrl.
+        Returns the raw file stream.
+      input-schema:
+        type: object
+        properties:
+          fileId:
+            type: string
+          token:
+            type: string
+            description: Signed download token (alternative to API key authentication)
+        required:
+          - fileId
+    - id: POST /tools/pdf/merge
+      title: Merge PDFs
+      read-only: false
+      description: Merge 2–20 PDF files into a single PDF. Pages are concatenated in the order of the provided file IDs.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /tools/pdf/split
+      title: Split PDF
+      read-only: false
+      description: |
+        Split a PDF into multiple parts by page ranges. Each range produces a separate PDF. One range returns a PDF
+        (application/pdf); multiple ranges return a ZIP archive (application/zip).
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /tools/pdf/rotate
+      title: Rotate PDF pages
+      read-only: false
+      description: Rotate specific pages of a PDF by 90, 180, or 270 degrees.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /tools/pdf/pages
+      title: Keep or remove PDF pages
+      read-only: false
+      description: Keep or remove specific pages from a PDF. Use page specs like "1", "2-5", "3-".
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /tools/pdf/watermark
+      title: Add PDF watermark
+      read-only: false
+      description: Add a text watermark to all or specific pages of a PDF.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /tools/pdf/metadata
+      title: Get PDF metadata
+      read-only: false
+      description: |
+        Extract metadata from a PDF (page count, title, author, etc.). Result is returned in the job metadata field —
+        no output file is created.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /tools/pdf/protect
+      title: Protect PDF
+      read-only: false
+      description: |
+        Encrypt a PDF with password protection. Provide a user password (to open) and/or an owner password (to edit).
+        At least one is required.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /tools/pdf/unlock
+      title: Unlock PDF
+      read-only: false
+      description: Remove password protection from a PDF. Provide the password used to protect it.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /tools/pdf/compress
+      title: Compress PDF
+      read-only: false
+      description: |
+        Compress a PDF to reduce file size. Choose from three compression levels: low (light), medium (balanced), high
+        (maximum).
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /tools/pdf/toimage
+      title: PDF to image
+      read-only: false
+      description: |
+        Convert PDF pages to images (PNG or JPEG). Single-page output is a direct image file, multi-page output is a
+        ZIP archive.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /tools/pdf/form-fields
+      title: Get PDF form fields
+      read-only: false
+      description: |
+        Extract form field names, types, and current values from a PDF. Result is returned in the job metadata — no
+        output file is created.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /tools/pdf/fill-form
+      title: Fill PDF form fields
+      read-only: false
+      description: |
+        Fill form fields in a PDF with provided values. Supports text fields, checkboxes, dropdowns, and radio groups.
+        Optionally flatten fields to make them non-editable.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /tools/pdf/flatten
+      title: Flatten PDF
+      read-only: false
+      description: |
+        Flatten a PDF by merging all annotations, form fields, and interactive elements into the page content, making
+        them non-editable.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /tools/convert/docx-to-pdf
+      title: Convert DOCX to PDF
+      read-only: false
+      description: Convert a DOCX file to PDF or other formats like ODT.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /tools/convert/odt-to-pdf
+      title: Convert ODT to PDF
+      read-only: false
+      description: Convert an ODT file to PDF or other formats like DOCX.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /tools/convert/html-to-pdf
+      title: Convert HTML to PDF
+      read-only: false
+      description: |
+        Convert an HTML file to a high-quality PDF. Supports custom page settings, margins, headers, footers with page
+        numbers, and CSS media emulation for framework compatibility.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /tools/convert/image-to-pdf
+      title: Convert images to PDF
+      read-only: false
+      description: |
+        Convert one or more images (PNG, JPEG, GIF, BMP) into a single PDF. Each image becomes one page. Images are
+        scaled to fit the page while maintaining aspect ratio.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /tools/docx/replace-placeholders
+      title: Replace placeholders in DOCX/ODT
+      read-only: false
+      description: |
+        Replace placeholder tags in a DOCX or ODT document with provided values. Supports text, images, lists, and
+        tables. Output format is configurable.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /tools/lens/ocr
+      title: Lens OCR
+      read-only: false
+      description: |
+        Extract text from a document using AI. Supports PDF, DOCX, ODT, and Markdown files. Output formats: "md" (raw
+        standard markdown, 2 credits per page), "mdd" (Autype extended markdown, 18 credits per page), and "json"
+        (full Autype document JSON, 18 credits per page). For PDF files with "md" format you can optionally specify
+        which pages to process.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /tools/lens/generate-filename
+      title: Generate document filename
+      read-only: false
+      description: |
+        Generate a structured filename for a document based on a naming schema with placeholders (e.g. "invoice-
+        invoiceNr-dateCreated"). The AI reads up to the first three PDF pages and uses an LLM to fill in the
+        placeholder values. Cost: 6 credits per request.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /tools/lens/classify
+      title: Classify document
+      read-only: false
+      description: |
+        Classify a document into one of the provided categories using AI. The AI reads the first 3 pages of the
+        document and picks the best matching category. Supports PDF, DOCX, ODT, and Markdown files. Cost: 6 credits
+        per request.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /tools/lens/extract
+      title: Extract structured data
+      read-only: false
+      description: |
+        Extract structured data from a document based on a user-defined field schema. Define field names, types
+        (string, number, boolean, date, array), and optional descriptions. The AI reads the document and returns a
+        JSON object with the extracted values. For PDF files, you can optionally specify which pages to process. Cost:
+        14 credits per processed page.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /tools/jobs/{jobId}
+      title: Get job status
+      read-only: true
+      description: Get the current status of a tool job. Poll this endpoint until status is COMPLETED or FAILED.
+      input-schema:
+        type: object
+        properties:
+          jobId:
+            type: string
+        required:
+          - jobId
+    - id: GET /tools/jobs
+      title: List jobs
+      read-only: true
+      description: List tool jobs for the organization, ordered by creation date (newest first).
+      input-schema:
+        type: object
+        properties:
+          limit:
+            type: number
+            description: 'Items per page (default: 20, max: 100)'
+          offset:
+            type: number
+            description: 'Number of items to skip (default: 0)'
+    - id: GET /styles
+      title: List reusable workspace and system styles
+      read-only: true
+      description: |
+        Returns reusable workspace styles and immutable built-in system style templates. Every item includes an
+        explicit source; use source=workspace or source=system to avoid mixing them.
+      input-schema:
+        type: object
+        properties:
+          source:
+            type: string
+            description: Filter reusable workspace styles, built-in system style templates, or both.
+          search:
+            type: string
+            description: Search style name, description, category, or tags.
+    - id: POST /styles
+      title: Create an organization style preset
+      read-only: false
+      description: Create an organization style preset
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /styles/{styleId}
+      title: Get a style preset by ID
+      read-only: true
+      description: Get a style preset by ID
+      input-schema:
+        type: object
+        properties:
+          styleId:
+            type: string
+        required:
+          - styleId
+    - id: PATCH /styles/{styleId}
+      title: Update an organization style preset
+      read-only: false
+      description: Update an organization style preset
+      input-schema:
+        type: object
+        properties:
+          styleId:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - styleId
+    - id: DELETE /styles/{styleId}
+      title: Delete an organization style preset
+      read-only: false
+      description: Delete an organization style preset
+      input-schema:
+        type: object
+        properties:
+          styleId:
+            type: string
+        required:
+          - styleId
+    - id: GET /reusable-blocks
+      title: List organization reusable blocks
+      read-only: true
+      description: |
+        Returns reusable document blocks. Use their markdown for AI workflows or insert them as snapshot/reference
+        blocks.
+      input-schema:
+        type: object
+        properties:
+          query:
+            type: string
+          category:
+            type: string
+        required:
+          - query
+          - category
+    - id: POST /reusable-blocks
+      title: Create an organization reusable block
+      read-only: false
+      description: Create an organization reusable block
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /reusable-blocks/{blockId}
+      title: Get a reusable block with versions
+      read-only: true
+      description: Get a reusable block with versions
+      input-schema:
+        type: object
+        properties:
+          blockId:
+            type: string
+        required:
+          - blockId
+    - id: PATCH /reusable-blocks/{blockId}
+      title: Update an organization reusable block
+      read-only: false
+      description: Update an organization reusable block
+      input-schema:
+        type: object
+        properties:
+          blockId:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - blockId
+    - id: DELETE /reusable-blocks/{blockId}
+      title: Delete an organization reusable block
+      read-only: false
+      description: Delete an organization reusable block
+      input-schema:
+        type: object
+        properties:
+          blockId:
+            type: string
+        required:
+          - blockId
+    - id: POST /reusable-blocks/{blockId}/insert
+      title: Build insert payload for snapshot/reference insertion
+      read-only: false
+      description: Build insert payload for snapshot/reference insertion
+      input-schema:
+        type: object
+        properties:
+          blockId:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - blockId
+    - id: GET /documents/{documentId}/records
+      title: List saved records for a document
+      read-only: true
+      description: List saved records for a document
+      input-schema:
+        type: object
+        properties:
+          documentId:
+            type: string
+        required:
+          - documentId
+    - id: POST /documents/{documentId}/records
+      title: Create a saved record for a document
+      read-only: false
+      description: Create a saved record for a document
+      input-schema:
+        type: object
+        properties:
+          documentId:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - documentId
+    - id: GET /documents/{documentId}/fillouts
+      title: List saved records for a document
+      read-only: true
+      description: List saved records for a document
+      input-schema:
+        type: object
+        properties:
+          documentId:
+            type: string
+        required:
+          - documentId
+    - id: POST /documents/{documentId}/fillouts
+      title: Create a saved record for a document
+      read-only: false
+      description: Create a saved record for a document
+      input-schema:
+        type: object
+        properties:
+          documentId:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - documentId
+    - id: POST /documents/{documentId}/records/prepare
+      title: Inspect document variables before creating or updating a saved record
+      read-only: false
+      description: Inspect document variables before creating or updating a saved record
+      input-schema:
+        type: object
+        properties:
+          documentId:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - documentId
+    - id: POST /documents/{documentId}/fillouts/prepare
+      title: Inspect document variables before creating or updating a saved record
+      read-only: false
+      description: Inspect document variables before creating or updating a saved record
+      input-schema:
+        type: object
+        properties:
+          documentId:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - documentId
+    - id: GET /records/{recordId}
+      title: Get a saved record
+      read-only: true
+      description: Get a saved record
+      input-schema:
+        type: object
+        properties:
+          recordId:
+            type: string
+        required:
+          - recordId
+    - id: PATCH /records/{recordId}
+      title: Update a saved record
+      read-only: false
+      description: Update a saved record
+      input-schema:
+        type: object
+        properties:
+          recordId:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - recordId
+    - id: DELETE /records/{recordId}
+      title: Archive a saved record
+      read-only: false
+      description: Archive a saved record
+      input-schema:
+        type: object
+        properties:
+          recordId:
+            type: string
+        required:
+          - recordId
+    - id: GET /fillouts/{recordId}
+      title: Get a saved record
+      read-only: true
+      description: Get a saved record
+      input-schema:
+        type: object
+        properties:
+          recordId:
+            type: string
+        required:
+          - recordId
+    - id: PATCH /fillouts/{recordId}
+      title: Update a saved record
+      read-only: false
+      description: Update a saved record
+      input-schema:
+        type: object
+        properties:
+          recordId:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - recordId
+    - id: DELETE /fillouts/{recordId}
+      title: Archive a saved record
+      read-only: false
+      description: Archive a saved record
+      input-schema:
+        type: object
+        properties:
+          recordId:
+            type: string
+        required:
+          - recordId
+    - id: POST /records/{recordId}/render
+      title: Render/export a saved record
+      read-only: false
+      description: Render/export a saved record
+      input-schema:
+        type: object
+        properties:
+          recordId:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - recordId
+    - id: POST /fillouts/{recordId}/render
+      title: Render/export a saved record
+      read-only: false
+      description: Render/export a saved record
+      input-schema:
+        type: object
+        properties:
+          recordId:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - recordId
+    - id: GET /templates
+      title: List compact template summaries
+      read-only: true
+      description: |
+        Defaults to templates owned by the API-key organization for productive filling and export. Pass scope=catalog
+        only to browse built-in system templates as inspiration. The two sets are never mixed in one response.
+      input-schema:
+        type: object
+        properties:
+          scope:
+            type: string
+            description: |
+              workspace lists templates owned by the API-key organization for productive filling/export. catalog lists
+              built-in system templates for discovery only.
+          page:
+            type: number
+          limit:
+            type: number
+          search:
+            type: string
+            description: Search name, description, or category
+          category:
+            type: string
+          locale:
+            type: string
+    - id: GET /templates/{templateId}/markdown
+      title: Get one template as Extended Markdown
+      read-only: true
+      description: |
+        Returns an organization-owned template or an active built-in catalog template with Markdown content plus the
+        original JSON config. The response explicitly marks whether productive filling is permitted.
+      input-schema:
+        type: object
+        properties:
+          templateId:
+            type: string
+        required:
+          - templateId
+    - id: POST /import/docx
+      title: Convert an uploaded DOCX to validated Autype Document JSON
+      read-only: false
+      description: Convert an uploaded DOCX to validated Autype Document JSON
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /import/docx/file
+      title: Convert a previously uploaded toolkit DOCX to Autype JSON
+      read-only: false
+      description: Convert a previously uploaded toolkit DOCX to Autype JSON
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+  x-operations-source: https://docs.autype.com/api-reference/openapi.json

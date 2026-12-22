@@ -1,0 +1,286 @@
+vendor:
+  name: autocalls
+  description: Autocalls. AI phone calling and messaging platform.
+
+provider:
+  name: autocalls-ai
+  auth-type: api-key
+  description: |
+    The Autocalls API, authenticated with an API key.
+    Alpha: written from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://app.autocalls.ai/api
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API Key
+        description: API key from your autocalls account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: Authorization
+      value: Bearer ${ref.api-key}
+  docs: https://docs.autocalls.ai/api-reference/introduction
+  x-categories:
+    - communication
+    - marketing
+  x-maturity: alpha
+  scopes:
+    - id: calls.read
+      title: Read calls
+      description: Read-only operations on calls.
+      operations:
+        - GET /user/calls
+        - GET /user/calls/{id}
+    - id: account.read
+      title: Read account
+      description: Read-only operations on the account, campaigns, leads and assistants.
+      operations:
+        - GET /user/me
+        - GET /user/campaigns
+        - GET /user/leads
+        - GET /user/assistants/get
+    - id: leads.write
+      title: Change leads
+      description: Change operations on leads.
+      operations:
+        - PUT /user/leads/{id}
+    - id: conversations.read
+      title: Read conversations
+      description: Read-only operations on conversations.
+      operations:
+        - GET /user/conversations
+    - id: conversations.write
+      title: Change conversations
+      description: Change AI reply state and generate replies.
+      operations:
+        - POST /user/conversations/{conversation_id}/disable-ai
+        - POST /user/conversations/{conversation_id}/enable-ai
+        - POST /user/ai/generate-reply
+    - id: whatsapp.read
+      title: Read WhatsApp
+      description: Read-only operations on WhatsApp senders, templates and sessions.
+      operations:
+        - GET /user/whatsapp/senders
+        - GET /user/whatsapp/senders/{sender_id}/templates
+        - GET /user/whatsapp/session-status
+    - id: whatsapp.write
+      title: Send WhatsApp messages
+      description: Send WhatsApp messages.
+      operations:
+        - POST /user/whatsapp/send
+        - POST /user/whatsapp/send-freeform
+  operations:
+    - id: GET /user/me
+      title: Get current user
+      read-only: true
+      description: Return the profile of the authenticated user.
+    - id: GET /user/calls
+      title: List calls
+      read-only: true
+      description: List calls with optional filters and pagination.
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+            description: Page number.
+          per_page:
+            type: integer
+            description: Items per page, 1 to 100.
+          status:
+            type: string
+            description: Call status filter.
+          type:
+            type: string
+            description: inbound, outbound or web.
+          phone_number:
+            type: string
+            description: Client phone number.
+          assistant_id:
+            type: integer
+            description: Assistant id.
+          campaign_id:
+            type: integer
+            description: Campaign id.
+          date_from:
+            type: string
+            description: Start date, YYYY-MM-DD.
+          date_to:
+            type: string
+            description: End date, YYYY-MM-DD.
+    - id: GET /user/calls/{id}
+      title: Get a call
+      read-only: true
+      description: Return the details of one call.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: Call id.
+        required:
+          - id
+    - id: GET /user/campaigns
+      title: List campaigns
+      read-only: true
+      description: List call, WhatsApp and SMS campaigns.
+    - id: GET /user/leads
+      title: List leads
+      read-only: true
+      description: List leads with optional filters and pagination.
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+            description: Page number.
+          per_page:
+            type: integer
+            description: Items per page, 1 to 100.
+          status:
+            type: string
+            description: Lead status filter.
+          campaign_id:
+            type: integer
+            description: Campaign id.
+          phone_number:
+            type: string
+            description: Phone number, partial match.
+          date_from:
+            type: string
+            description: Start date, YYYY-MM-DD.
+          date_to:
+            type: string
+            description: End date, YYYY-MM-DD.
+    - id: PUT /user/leads/{id}
+      title: Update a lead
+      read-only: false
+      description: Change an existing lead in your campaigns.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: Lead id.
+        required:
+          - id
+    - id: GET /user/assistants/get
+      title: List assistants
+      read-only: true
+      description: List the assistants of the account with pagination.
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+            description: Page number.
+          per_page:
+            type: integer
+            description: Items per page, 1 to 100.
+    - id: GET /user/conversations
+      title: List conversations
+      read-only: true
+      description: List conversations with filters and cursor pagination.
+      input-schema:
+        type: object
+        properties:
+          type:
+            type: string
+            description: Conversation type, for example whatsapp.
+          customer_phone:
+            type: string
+            description: Customer phone number.
+          whatsapp_sender_phone:
+            type: string
+            description: WhatsApp sender phone number.
+          per_page:
+            type: integer
+            description: Items per page.
+          cursor:
+            type: string
+            description: Cursor from the previous page.
+    - id: POST /user/conversations/{conversation_id}/disable-ai
+      title: Disable AI replies
+      read-only: false
+      description: Turn off AI replies in one conversation so a person can take over.
+      input-schema:
+        type: object
+        properties:
+          conversation_id:
+            type: string
+            description: Conversation id.
+        required:
+          - conversation_id
+    - id: POST /user/conversations/{conversation_id}/enable-ai
+      title: Enable AI replies
+      read-only: false
+      description: Turn AI replies back on in a conversation after a human takeover.
+      input-schema:
+        type: object
+        properties:
+          conversation_id:
+            type: string
+            description: Conversation id.
+        required:
+          - conversation_id
+    - id: POST /user/ai/generate-reply
+      title: Generate an AI reply
+      read-only: false
+      description: Generate an assistant reply for a customer identified by an external identifier.
+    - id: GET /user/whatsapp/senders
+      title: List WhatsApp senders
+      read-only: true
+      description: List the WhatsApp Business senders of the account.
+      input-schema:
+        type: object
+        properties:
+          status:
+            type: string
+            description: Status filter, for example all.
+    - id: GET /user/whatsapp/senders/{sender_id}/templates
+      title: List WhatsApp templates
+      read-only: true
+      description: List message templates of one WhatsApp sender.
+      input-schema:
+        type: object
+        properties:
+          sender_id:
+            type: integer
+            description: Sender id.
+          status:
+            type: string
+            description: Status filter, for example all.
+        required:
+          - sender_id
+    - id: POST /user/whatsapp/send
+      title: Send a WhatsApp template message
+      read-only: false
+      description: Send a WhatsApp message from an approved template.
+    - id: POST /user/whatsapp/send-freeform
+      title: Send a WhatsApp freeform message
+      read-only: false
+      description: Send a free-text WhatsApp message inside an active 24-hour session.
+    - id: GET /user/whatsapp/session-status
+      title: Get WhatsApp session status
+      read-only: true
+      description: Check the 24-hour messaging window of a WhatsApp conversation.
+  x-operations-source: https://docs.autocalls.ai/llms.txt
