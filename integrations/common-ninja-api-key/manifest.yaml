@@ -1,0 +1,384 @@
+vendor:
+  name: common-ninja
+  description: 'Common Ninja. Category: marketing.'
+
+provider:
+  name: common-ninja-api-key
+  auth-type: api-key
+  description: |
+    The Common Ninja Platform API, authenticated with an account API token. Alpha: written from the vendor's public
+    docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.commoninja.com/platform/api/v1
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API token
+        description: Account API token from the Common Ninja dashboard. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: CN-API-Token
+      value: ${ref.api-key}
+  docs: https://developers.commoninja.com/docs/api/overview
+  x-categories:
+    - marketing
+    - cms
+  x-maturity: alpha
+  scopes:
+    - id: analytics.read
+      title: Read analytics
+      description: Read-only operations on analytics.
+      operations:
+        - GET /widgets/{id}/analytics
+    - id: crm.read
+      title: Read crm
+      description: Read-only operations on crm.
+      operations:
+        - GET /projects/{id}/contacts
+        - GET /projects/{id}/contacts/{contactId}
+        - GET /projects/{id}/submissions
+        - GET /projects/{id}/submissions/{submissionId}
+    - id: projects.read
+      title: Read projects
+      description: Read-only operations on projects.
+      operations:
+        - GET /projects
+        - GET /projects/{id}
+    - id: user.read
+      title: Read user
+      description: Read-only operations on user.
+      operations:
+        - GET /user
+        - GET /user/plan-features
+    - id: widget-types.read
+      title: Read widget types
+      description: Read-only operations on widget types.
+      operations:
+        - GET /widget-types
+        - GET /widget-types/{id}
+        - GET /widget-types/{id}/schema
+    - id: widgets.write
+      title: Change widgets
+      description: Create, change and delete operations on widgets.
+      operations:
+        - POST /widgets
+        - PUT /widgets/{id}
+        - DELETE /widgets/{id}
+    - id: widgets.read
+      title: Read widgets
+      description: Read-only operations on widgets.
+      operations:
+        - GET /widgets
+        - GET /widgets/{id}
+        - GET /widgets/{id}/embed-code
+    - id: widget-editor-credentials.read
+      title: Read widget editor links
+      description: Read the widget editor URL, which can carry a signed editor token.
+      operations:
+        - GET /widgets/{id}/editor
+  operations:
+    - id: GET /user
+      title: Get the authenticated user
+      read-only: true
+      description: |
+        Returns the authenticated account's id, email and name. This is also the OAuth user-info endpoint:
+        email_verified is true only for confirmed accounts.
+    - id: GET /user/plan-features
+      title: Get plan features (white-label only)
+      read-only: true
+      description: |
+        White-label partners only: returns the plan features of the tenant sent in CN-Reseller-Tenant-ID, as reported
+        by the partner's own plan-features endpoint. Fails for other accounts.
+      input-schema:
+        type: object
+        properties:
+          widgetId:
+            type: string
+            description: Scope the answer to one widget.
+          projectId:
+            type: string
+            description: Scope the answer to one project.
+    - id: GET /widget-types
+      title: List widget types
+      read-only: true
+      description: |
+        Lists the widget types that can be created (for example countdown, comparison_table, bracket). Use a type id
+        as type when creating a widget.
+      input-schema:
+        type: object
+        properties:
+          limit:
+            type: integer
+            description: Number of items to return.
+          fields:
+            type: string
+            description: Comma-separated list of fields to include in each item.
+    - id: GET /widget-types/{id}
+      title: Get a widget type
+      read-only: true
+      description: Get a widget type
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The widget type id, for example countdown.
+          fields:
+            type: string
+            description: Comma-separated list of fields to include in each item.
+        required:
+          - id
+    - id: GET /widget-types/{id}/schema
+      title: Get a widget type's data schema
+      read-only: true
+      description: |
+        Returns the JSON Schema (draft-07) of the data object for widgets of this type: its content, settings and
+        styles. Use it to build a valid data payload for create or update.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The widget type id, for example countdown.
+        required:
+          - id
+    - id: GET /widgets
+      title: List widgets
+      read-only: true
+      description: Lists the account's widgets, newest first. Items do not include data; get one widget to read it.
+      input-schema:
+        type: object
+        properties:
+          limit:
+            type: integer
+            description: Number of items to return.
+          page:
+            type: integer
+            description: Page number, from 1.
+          fields:
+            type: string
+            description: Comma-separated list of fields to include in each item.
+          projectId:
+            type: string
+            description: Only widgets in this project.
+          search:
+            type: string
+            description: Filter by widget name.
+          type:
+            type: string
+            description: Only widgets of this type id.
+    - id: POST /widgets
+      title: Create a widget
+      read-only: false
+      description: |
+        Creates a widget of the given type. Without data, the type's default content is used. The response includes
+        the embed code and the editor URL.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /widgets/{id}
+      title: Get a widget
+      read-only: true
+      description: Returns one widget including its data.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The widget id.
+        required:
+          - id
+    - id: PUT /widgets/{id}
+      title: Update a widget
+      read-only: false
+      description: Updates the fields that are sent; all fields are optional.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The widget id.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: DELETE /widgets/{id}
+      title: Delete a widget
+      read-only: false
+      description: |
+        Deletes a widget. By default it can be restored from the dashboard; with permanent=true it is deleted for
+        good.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The widget id.
+          permanent:
+            type: boolean
+            description: Delete permanently (cannot be restored).
+        required:
+          - id
+    - id: GET /widgets/{id}/embed-code
+      title: Get a widget's embed code
+      read-only: true
+      description: Returns the HTML snippet that renders the widget and the SDK script tag. Add the script once per page.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The widget id.
+        required:
+          - id
+    - id: GET /widgets/{id}/editor
+      title: Get a widget's editor URL
+      read-only: true
+      description: |
+        Returns the URL of the widget's visual editor. For white-label partners the URL carries a signed editor token
+        for the tenant.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The widget id.
+        required:
+          - id
+    - id: GET /widgets/{id}/analytics
+      title: Get widget analytics
+      read-only: true
+      description: |
+        Returns event counts per period. Analytics are compiled daily, so today may be incomplete. Event names depend
+        on the widget type (for example widget-load, widget-view).
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The widget id.
+          from:
+            type: string
+            description: 'Start date, MM-DD-YYYY. Default: 7 days ago.'
+          to:
+            type: string
+            description: 'End date (inclusive), MM-DD-YYYY. Default: today.'
+          breakdown:
+            type: string
+            description: Period size.
+          events:
+            type: string
+            description: 'Comma-separated event names. Default: all events.'
+        required:
+          - id
+    - id: GET /projects
+      title: List projects
+      read-only: true
+      description: List projects
+      input-schema:
+        type: object
+        properties:
+          limit:
+            type: integer
+            description: Number of items to return.
+    - id: GET /projects/{id}
+      title: Get a project
+      read-only: true
+      description: Get a project
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The project id.
+        required:
+          - id
+    - id: GET /projects/{id}/contacts
+      title: List a project's contacts
+      read-only: true
+      description: List a project's contacts
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The project id.
+          limit:
+            type: integer
+            description: Number of items to return.
+        required:
+          - id
+    - id: GET /projects/{id}/contacts/{contactId}
+      title: Get a contact
+      read-only: true
+      description: Get a contact
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The project id.
+          contactId:
+            type: string
+            description: The contact id.
+        required:
+          - id
+          - contactId
+    - id: GET /projects/{id}/submissions
+      title: List a project's form submissions
+      read-only: true
+      description: List a project's form submissions
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The project id.
+          limit:
+            type: integer
+            description: Number of items to return.
+          widgetId:
+            type: string
+            description: Only submissions from this widget.
+        required:
+          - id
+    - id: GET /projects/{id}/submissions/{submissionId}
+      title: Get a form submission
+      read-only: true
+      description: Get a form submission
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The project id.
+          submissionId:
+            type: string
+            description: The submission id.
+        required:
+          - id
+          - submissionId
+  x-operations-source: https://api.commoninja.com/openapi.json
