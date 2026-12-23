@@ -1,0 +1,334 @@
+vendor:
+  name: spinitron
+  description: Spinitron, radio playlist software.
+
+provider:
+  name: spinitron
+  auth-type: api-key
+  description: |
+    The spinitron API, authenticated with an API key. Alpha: written from the vendor's OpenAPI spec, not yet checked
+    against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://spinitron.com/api
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API Key
+        description: API key for your account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: query
+      name: access-token
+      value: ${ref.api-key}
+  docs: https://spinitron.com/api/docs
+  x-categories:
+    - communication
+  x-maturity: alpha
+  scopes:
+    - id: persona.read
+      title: Read persona
+      description: Read-only operations on persona.
+      operations:
+        - GET /personas
+        - GET /personas/{id}
+    - id: playlist.read
+      title: Read playlist
+      description: Read-only operations on playlist.
+      operations:
+        - GET /playlists
+        - GET /playlists/{id}
+    - id: show.read
+      title: Read show
+      description: Read-only operations on show.
+      operations:
+        - GET /shows
+        - GET /shows/{id}
+    - id: spin.write
+      title: Change spin
+      description: Create, change and delete operations on spin.
+      operations:
+        - POST /spins
+    - id: spin.read
+      title: Read spin
+      description: Read-only operations on spin.
+      operations:
+        - GET /spins
+        - GET /spins/{id}
+  operations:
+    - id: GET /personas
+      title: Get Personas
+      read-only: true
+      description: Get Personas
+      input-schema:
+        type: object
+        properties:
+          name:
+            type: string
+            description: Filter by Persona name
+          count:
+            type: integer
+            description: Amount of items to return
+          page:
+            type: integer
+            description: Offset, used together with count
+          fields:
+            type: array
+            items:
+              type: string
+            description: Allows to select only needed fields
+          expand:
+            type: array
+            items:
+              type: string
+            description: Allows to select extra fields
+    - id: GET /personas/{id}
+      title: Get Persona by id
+      read-only: true
+      description: Get Persona by id
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+          fields:
+            type: array
+            items:
+              type: string
+            description: Allows to select only needed fields
+          expand:
+            type: array
+            items:
+              type: string
+            description: Allows to select extra fields
+        required:
+          - id
+    - id: GET /playlists
+      title: Returns playlists optionally filtered by start and/or end datetimes
+      read-only: true
+      description: |
+        Get Playlists optionally filtered by a datetime range. Only past Playlists will be returned (with allowed
+        tolerance equals 1 hour in future).
+
+        Ordered chronologically from newest to oldest.
+      input-schema:
+        type: object
+        properties:
+          start:
+            type: string
+            description: The datetime starting from items must be returned. Maximum 1 hour in future.
+          end:
+            type: string
+            description: The ending datetime. Maximum 1 hour in future.
+          show_id:
+            type: integer
+            description: Filter by show
+          persona_id:
+            type: integer
+            description: Filter by persona
+          count:
+            type: integer
+            description: Amount of items to return
+          page:
+            type: integer
+            description: Offset, used together with count
+          fields:
+            type: array
+            items:
+              type: string
+            description: Allows to select only needed fields
+          expand:
+            type: array
+            items:
+              type: string
+            description: Allows to select extra fields
+    - id: GET /playlists/{id}
+      title: Get a Playlist by id
+      read-only: true
+      description: |
+        The response object represents the playlist specified by id.
+
+        Status 404 is returned if a playlist with id does not exist or if it does but starts in the future (with
+        allowed tolerance equals 1 hour in future).
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+          fields:
+            type: array
+            items:
+              type: string
+            description: Allows to select only needed fields
+          expand:
+            type: array
+            items:
+              type: string
+            description: Allows to select extra fields
+        required:
+          - id
+    - id: GET /shows
+      title: Returns scheduled shows optionally filtered by start and/or end datetimes
+      read-only: true
+      description: |
+        Terminology**: Spinitron defines a *show* as a radio program. A show can have one or more *schedules*, each of
+        which may specify either an *occurence* or a *repetition*, which represents a set of occurences. Thus
+        scheduled shows have occurences that, for example, may be displayed in a calendar.
+
+        In the response, items is an array of objects representing occurences of scheduled shows.
+
+        You may optionally filter items to a datetime *range* by including in the request start and/or end parameters,
+        both of which must be no more than one hour in the past. An occurence starting at end is included in the
+        reponse.
+
+        itmes can include occurences that begin *or* end within the filter range. A show that goes on air before start
+        appears in items if it ends *after* but not *at* start. An occurence starting at or before end is included.
+
+        If the request omits the start parameter, the server sets its value to the current time so that the filter
+        range's start is always defined. If the request specifies end then the requested range is *bounded*, otherwise
+        it is *unbounded*.
+
+        For a bounded request, items includes *every* occurence of all shows occuring in the range. The only
+        difference between objects in items representing a given show will be the start field value.
+
+        For an unbounded request, items includes *only one* occurence per show, specifically, the next occurrence
+        after start of all shows occuring after start.
+
+        Use an unbounded request to get a straight list all shows. Use a bounded request to get a calendar/agenda of
+        shows expanded into occurrences by thir shedules and repetitions.
+
+        Objects in items are ordered first by datetime and then by id.
+      input-schema:
+        type: object
+        properties:
+          start:
+            type: string
+            description: The datetime starting from items must be returned. Maximum 1 hour in past.
+          end:
+            type: string
+            description: The ending datetime. Maximum 1 hour in past.
+          count:
+            type: integer
+            description: Amount of items to return
+          page:
+            type: integer
+            description: Offset, used together with count
+          fields:
+            type: array
+            items:
+              type: string
+            description: Allows to select only needed fields
+          expand:
+            type: array
+            items:
+              type: string
+            description: Allows to select extra fields
+    - id: GET /shows/{id}
+      title: Get a Show by id
+      read-only: true
+      description: |
+        The response object represents the next occurence of the show specified by id.
+
+        Status 404 is returned if a show with id does not exist or if it does but all its scheduled occurences elapsed
+        in the past.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+          fields:
+            type: array
+            items:
+              type: string
+            description: Allows to select only needed fields
+          expand:
+            type: array
+            items:
+              type: string
+            description: Allows to select extra fields
+        required:
+          - id
+    - id: GET /spins
+      title: Returns spins optionally filtered by start and/or end datetimes
+      read-only: true
+      description: Get Spins optionally filtered by a datetime range. Only past Spins will be returned.
+      input-schema:
+        type: object
+        properties:
+          start:
+            type: string
+            description: The datetime starting from items must be returned.
+          end:
+            type: string
+            description: The ending datetime.
+          playlist_id:
+            type: integer
+            description: Filter by playlist
+          show_id:
+            type: integer
+            description: Filter by show
+          count:
+            type: integer
+            description: Amount of items to return
+          page:
+            type: integer
+            description: Offset, used together with count
+          fields:
+            type: array
+            items:
+              type: string
+            description: Allows to select only needed fields
+          expand:
+            type: array
+            items:
+              type: string
+            description: Allows to select extra fields
+    - id: POST /spins
+      title: Log a Spin
+      read-only: false
+      description: An endpoint for automation systems to log spins into the spin table.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /spins/{id}
+      title: Get a Spin by id
+      read-only: true
+      description: Get a Spin by id
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+          fields:
+            type: array
+            items:
+              type: string
+            description: Allows to select only needed fields
+          expand:
+            type: array
+            items:
+              type: string
+            description: Allows to select extra fields
+        required:
+          - id
+  x-operations-source: https://api.apis.guru/v2/specs/spinitron.com/1.0.0/openapi.json

@@ -1,0 +1,1667 @@
+vendor:
+  name: trashnothing
+  description: 'trashnothing. Category: social.'
+
+provider:
+  name: trashnothing
+  auth-type: oauth2
+  description: |
+    The trash nothing API for free-item sharing groups and posts, authenticated with an OAuth 2.0 access token from the
+    authorization-code flow. The vendor enables this flow on request. Alpha: written from the vendor's OpenAPI spec, not
+    yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://trashnothing.com/api/v1.3
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      access-token:
+        type: string
+        title: Access token
+        description: Written by the authorization flow, never typed. The relay presents it on every call.
+        x-sealed: true
+        x-scope: edge
+        x-source: oauth
+      refresh-token:
+        type: string
+        title: Refresh token
+        description: 'Broker scope: never compiled into a bundle. Used only to renew the access token.'
+        x-sealed: true
+        x-scope: broker
+        x-source: oauth
+      expires-at:
+        type: integer
+        title: Access token expiry
+        description: 'UNIX seconds. Not secret: the relay reads it to decide when to renew.'
+        x-sealed: false
+        x-scope: edge
+        x-source: oauth
+  filters:
+    - type: set
+      in: header
+      name: authorization
+      value: Bearer ${ref.access-token}
+  authorization-url: https://trashnothing.com/oauth2/authorize
+  token-url: https://trashnothing.com/oauth2/token
+  token-auth-method: client_secret_post
+  docs: https://trashnothing.com/developer
+  x-categories:
+    - social
+  x-maturity: alpha
+  scopes:
+    - id: groups.write
+      title: Change groups
+      description: Create, change and delete operations on groups.
+      operations:
+        - POST /groups/subscribe
+        - POST /groups/{group_id}/answers
+        - POST /groups/{group_id}/contact
+        - POST /groups/{group_id}/unsubscribe
+    - id: groups.read
+      title: Read groups
+      description: Read-only operations on groups.
+      operations:
+        - GET /groups
+        - GET /groups/multiple
+        - GET /groups/{group_id}
+    - id: messages.write
+      title: Change messages
+      description: Create, change and delete operations on messages.
+      operations:
+        - PUT /conversations/archive-all
+        - PUT /conversations/mark-all-read
+        - DELETE /conversations/{conversation_id}
+        - PUT /conversations/{conversation_id}/archive
+        - PUT /conversations/{conversation_id}/block
+        - PUT /conversations/{conversation_id}/mark-read
+        - POST /conversations/{conversation_id}/reply
+        - POST /conversations/{conversation_id}/report
+        - PUT /conversations/{conversation_id}/unarchive
+        - PUT /conversations/{conversation_id}/unblock
+    - id: messages.read
+      title: Read messages
+      description: Read-only operations on messages. Returns private messages and personal details of people. Grant with care.
+      operations:
+        - GET /conversations
+        - GET /conversations/search
+        - GET /conversations/{conversation_id}/messages
+    - id: misc.write
+      title: Change misc
+      description: Create, change and delete operations on misc.
+      operations:
+        - POST /feedback
+    - id: photos.write
+      title: Change photos
+      description: Create, change and delete operations on photos.
+      operations:
+        - POST /photos
+        - DELETE /photos/{photo_id}
+        - POST /photos/{photo_id}/rotate
+    - id: photos.read
+      title: Read photos
+      description: Read-only operations on photos.
+      operations:
+        - GET /photos/multiple
+    - id: posts.write
+      title: Change posts
+      description: Create, change and delete operations on posts.
+      operations:
+        - POST /posts
+        - PUT /posts/{post_id}
+        - DELETE /posts/{post_id}
+        - PUT /posts/{post_id}/bookmark
+        - DELETE /posts/{post_id}/bookmark
+        - PUT /posts/{post_id}/promise
+        - POST /posts/{post_id}/reply
+        - POST /posts/{post_id}/report
+        - PUT /posts/{post_id}/satisfy
+        - POST /posts/{post_id}/share
+        - PUT /posts/{post_id}/unpromise
+        - PUT /posts/{post_id}/withdraw
+    - id: posts.read
+      title: Read posts
+      description: Read-only operations on posts.
+      operations:
+        - GET /posts
+        - GET /posts/all
+        - GET /posts/all/changes
+        - GET /posts/multiple
+        - GET /posts/search
+        - GET /posts/{post_id}
+        - GET /posts/{post_id}/display
+    - id: stories.write
+      title: Change stories
+      description: Create, change and delete operations on stories.
+      operations:
+        - POST /stories
+        - PUT /stories/{story_id}/like
+        - PUT /stories/{story_id}/unlike
+        - POST /stories/{story_id}/viewed
+    - id: stories.read
+      title: Read stories
+      description: Read-only operations on stories.
+      operations:
+        - GET /stories
+        - GET /stories/{story_id}
+    - id: users.write
+      title: Change users
+      description: Create, change and delete operations on users.
+      operations:
+        - PUT /users/me
+        - PUT /users/me/alerts
+        - DELETE /users/me/alerts/{alert_id}
+        - PUT /users/me/email/not-bouncing
+        - PUT /users/me/location
+        - PUT /users/me/post-locations
+        - POST /users/me/profile-image
+        - POST /users/me/resend-verification
+        - POST /users/report
+        - POST /users/{user_id}/feedback
+        - DELETE /users/{user_id}/feedback
+    - id: users.read
+      title: Read users
+      description: Read-only operations on users. Returns private messages and personal details of people. Grant with care.
+      operations:
+        - GET /users/me
+        - GET /users/me/alerts
+        - GET /users/me/groups
+        - GET /users/me/notices
+        - GET /users/me/post-locations
+        - GET /users/me/posts
+        - GET /users/me/posts/search
+        - GET /users/me/profile-images
+        - GET /users/{user_id}
+        - GET /users/{user_id}/display
+        - GET /users/{user_id}/posts
+        - GET /users/{user_id}/posts/search
+        - GET /users/{user_id}/profile-image
+  operations:
+    - id: GET /conversations
+      title: List conversations
+      read-only: true
+      description: List conversations
+      input-schema:
+        type: object
+        properties:
+          category:
+            type: string
+            description: |
+              Used to filter messases by category. Must be set to one of the following three categories: inbox, archived,
+              blocked
+          page:
+            type: integer
+            description: The page of conversations to return.
+          per_page:
+            type: integer
+            description: The number of conversations to return per page (must be = 1 and = 30).
+          num_messages:
+            type: integer
+            description: |
+              The number of recent messages to return with each conversation. Additional messages can be retrieved using get
+              conversation messages endpoint.
+          include_num_unread:
+            type: integer
+            description: |
+              If set to 1, the num_unread field in the response will be set to the count of the total number of
+              conversations that have unread messages. This is useful for showing users the total number of unread messages
+              that they have in their inbox. Calculating the count will slow the request down a bit so…
+          device_pixel_ratio:
+            type: number
+            description: Client device pixel ratio used to determine thumbnail size (default 1.0).
+    - id: PUT /conversations/archive-all
+      title: Archive all conversations
+      read-only: false
+      description: Archive all conversations
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: PUT /conversations/mark-all-read
+      title: Mark all conversations as read
+      read-only: false
+      description: Mark all conversations as read
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /conversations/search
+      title: Search conversations
+      read-only: true
+      description: Searches all conversations except blocked conversations.
+      input-schema:
+        type: object
+        properties:
+          search:
+            type: string
+            description: The search query used to find conversations and messages.
+          page:
+            type: integer
+            description: The page of conversations to return.
+          per_page:
+            type: integer
+            description: The number of conversations to return per page (must be = 1 and = 30).
+          device_pixel_ratio:
+            type: number
+            description: Client device pixel ratio used to determine thumbnail size (default 1.0).
+        required:
+          - search
+    - id: DELETE /conversations/{conversation_id}
+      title: Delete conversation
+      read-only: false
+      description: Delete conversation
+      input-schema:
+        type: object
+        properties:
+          conversation_id:
+            type: string
+            description: The ID of the conversation to delete.
+          message_id:
+            type: string
+            description: The ID of the newest message in the conversation that the client has downloaded.
+        required:
+          - conversation_id
+          - message_id
+    - id: PUT /conversations/{conversation_id}/archive
+      title: Archive conversation
+      read-only: false
+      description: Archive conversation
+      input-schema:
+        type: object
+        properties:
+          conversation_id:
+            type: string
+            description: The ID of the conversation to archive.
+        required:
+          - conversation_id
+    - id: PUT /conversations/{conversation_id}/block
+      title: Block conversation
+      read-only: false
+      description: Block conversation
+      input-schema:
+        type: object
+        properties:
+          conversation_id:
+            type: string
+            description: The ID of the conversation to block.
+        required:
+          - conversation_id
+    - id: PUT /conversations/{conversation_id}/mark-read
+      title: Mark conversation as read
+      read-only: false
+      description: Mark conversation as read
+      input-schema:
+        type: object
+        properties:
+          conversation_id:
+            type: string
+            description: The ID of the conversation to mark as read.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - conversation_id
+    - id: GET /conversations/{conversation_id}/messages
+      title: List conversation messages
+      read-only: true
+      description: List conversation messages
+      input-schema:
+        type: object
+        properties:
+          conversation_id:
+            type: string
+            description: The ID of the conversation to return messages from.
+          page:
+            type: integer
+            description: The page of messages to return.
+          per_page:
+            type: integer
+            description: The number of messages to return per page (must be = 1 and = 30).
+          device_pixel_ratio:
+            type: number
+            description: Client device pixel ratio used to determine thumbnail size (default 1.0).
+          include_conversation:
+            type: integer
+            description: If set to 1, the conversation will be returned along with the messages.
+        required:
+          - conversation_id
+    - id: POST /conversations/{conversation_id}/reply
+      title: Reply to conversation
+      read-only: false
+      description: Reply to conversation
+      input-schema:
+        type: object
+        properties:
+          conversation_id:
+            type: string
+            description: The ID of the conversation to reply to.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - conversation_id
+    - id: POST /conversations/{conversation_id}/report
+      title: Report conversation
+      read-only: false
+      description: Report conversation
+      input-schema:
+        type: object
+        properties:
+          conversation_id:
+            type: string
+            description: The ID of the conversation to report.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - conversation_id
+    - id: PUT /conversations/{conversation_id}/unarchive
+      title: Unarchive conversation
+      read-only: false
+      description: Unarchive conversation
+      input-schema:
+        type: object
+        properties:
+          conversation_id:
+            type: string
+            description: The ID of the conversation to unarchive.
+        required:
+          - conversation_id
+    - id: PUT /conversations/{conversation_id}/unblock
+      title: Unblock conversation
+      read-only: false
+      description: Unblock conversation
+      input-schema:
+        type: object
+        properties:
+          conversation_id:
+            type: string
+            description: The ID of the conversation to unblock.
+        required:
+          - conversation_id
+    - id: POST /feedback
+      title: Send feedback
+      read-only: false
+      description: Allows users to send feedback about the trashnothing.com site or apps.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /groups
+      title: Search groups
+      read-only: true
+      description: Search groups
+      input-schema:
+        type: object
+        properties:
+          name:
+            type: string
+            description: Find groups that have the given text somewhere in their name (case insensitive).
+          latitude:
+            type: number
+            description: Find groups near the given latitude and longitude.
+          longitude:
+            type: number
+            description: Find groups near the given latitude and longitude.
+          distance:
+            type: number
+            description: |
+              When latitude and longitude are passed, distance can optionally be passed to only return groups within a
+              certain distance (in kilometers) from the point specified by the latitude and longitude. The distance must be
+              0 and = 150 and will default to 100.
+          country:
+            type: string
+            description: Find groups in the given country where country is a 2 letter country code for the country (see ).
+          region:
+            type: string
+            description: |
+              For countries with regions (AU, CA, GB, US), search groups in a specific region as specified by the region
+              abbreviation. The supported regions and their abbreviations are listed below. NOTE: The region and postal_code
+              parameters cannot be used at the same time and if both are passed then the…
+          postal_code:
+            type: string
+            description: |
+              Find groups in the given postal code. Only a few countries support postal code searches (US, CA, AU, GB). The
+              country parameter must be passed when the postal_code parameter is set. NOTE: The region and postal_code
+              parameters cannot be used at the same time and if both are passed then the…
+          page:
+            type: integer
+            description: The page of groups to return.
+          per_page:
+            type: integer
+            description: The number of groups to return per page (must be = 1 and = 100).
+    - id: GET /groups/multiple
+      title: Retrieve multiple groups
+      read-only: true
+      description: Retrieve multiple groups
+      input-schema:
+        type: object
+        properties:
+          group_ids:
+            type: string
+            description: |
+              The IDs of the groups to retrieve. If more than 20 group IDs are passed, only the first 20 groups will be
+              returned.
+        required:
+          - group_ids
+    - id: POST /groups/subscribe
+      title: Join groups
+      read-only: false
+      description: |
+        Request membership to one or more groups. NOTE: Any group with a has_questions field set to true will also
+        require answers to the groups' new member questionnaire to be submitted. Groups waiting for answers will have
+        their membership field set to 'pending-questions'. And the questionnaire that needs to be answered can be
+        found in the membership.questionnaire field of the group after a subscribe request is made to that group.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /groups/{group_id}
+      title: Retrieve a group
+      read-only: true
+      description: Retrieve a group
+      input-schema:
+        type: object
+        properties:
+          group_id:
+            type: string
+            description: The ID of the group to retrieve.
+        required:
+          - group_id
+    - id: POST /groups/{group_id}/answers
+      title: Submit group answers
+      read-only: false
+      description: |
+        Submits answers to a groups' membership questionnaire. The request body should be a JSON object mapping each
+        question from the group membership.questionnaire.questions field to an answer (eg. "Where do you live?": "New
+        York City" ). All questions are required so no null or empty string answers are allowed.
+      input-schema:
+        type: object
+        properties:
+          group_id:
+            type: string
+            description: The group ID of the group that the user is submitting answers for.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - group_id
+    - id: POST /groups/{group_id}/contact
+      title: Contact group moderators
+      read-only: false
+      description: Contact group moderators
+      input-schema:
+        type: object
+        properties:
+          group_id:
+            type: string
+            description: The group ID of the group whose moderators will be contacted.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - group_id
+    - id: POST /groups/{group_id}/unsubscribe
+      title: Leave a group
+      read-only: false
+      description: Leave a group
+      input-schema:
+        type: object
+        properties:
+          group_id:
+            type: string
+            description: The ID of the group to leave.
+        required:
+          - group_id
+    - id: POST /photos
+      title: Create a photo
+      read-only: false
+      description: Create a photo
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /photos/multiple
+      title: Retrieve multiple photos
+      read-only: true
+      description: Retrieve multiple photos
+      input-schema:
+        type: object
+        properties:
+          photo_ids:
+            type: string
+            description: |
+              The IDs of the photos to retrieve. If more than 50 photo IDs are passed, only the first 50 photos will be
+              returned.
+          device_pixel_ratio:
+            type: number
+            description: Client device pixel ratio used to determine thumbnail size (default 1.0).
+        required:
+          - photo_ids
+    - id: DELETE /photos/{photo_id}
+      title: Delete a photo
+      read-only: false
+      description: Delete a photo
+      input-schema:
+        type: object
+        properties:
+          photo_id:
+            type: string
+        required:
+          - photo_id
+    - id: POST /photos/{photo_id}/rotate
+      title: Rotate a photo
+      read-only: false
+      description: Rotate a photo
+      input-schema:
+        type: object
+        properties:
+          photo_id:
+            type: string
+          degrees:
+            type: integer
+            description: |
+              Rotation in degrees - currently only 90, 180 and 270 are supported which correspond to rotate left, rotate
+              upside down and rotate right.
+          device_pixel_ratio:
+            type: number
+            description: Client device pixel ratio used to determine thumbnail size (default 1.0).
+        required:
+          - photo_id
+          - degrees
+    - id: GET /posts
+      title: List posts
+      read-only: true
+      description: |
+        NOTE: When paging through the posts returned by this endpoint, there will be at most 1,000 posts that can be
+        returned (eg. 50 pages worth of posts with the default per_page value of 20). In areas where there are more
+        than 1,000 posts, clients can use more specific query parameters to adjust which posts are returned. NOTE:
+        Passing the latitude, longitude and radius parameters filters all posts by their location and so these
+        parameters will temporarily override the current users' location preferences. When latitude, longitude and
+        radius are not specified, public posts will be filtered by the current users' location preferences.
+      input-schema:
+        type: object
+        properties:
+          sort_by:
+            type: string
+            description: |
+              How to sort the posts that are returned. One of: date, active, distance Date sorting will sort posts from
+              newest to oldest. Active sorting will sort active posts before satisfied, withdrawn and expired posts and then
+              sort by date. Distance sorting will sort the closest posts first.
+          types:
+            type: string
+            description: |
+              A comma separated list of the post types to return. The available post types are: offer, taken, wanted,
+              received, admin
+          sources:
+            type: string
+            description: |
+              A comma separated list of the post sources to retrieve posts from. The available sources are: groups,
+              trashnothing, open_archive_groups. The trashnothing source is for public posts that are posted on trash
+              nothing but are not associated with any group. The open_archive_groups source provides a way…
+          group_ids:
+            type: string
+            description: |
+              A comma separated list of the group IDs to retrieve posts from. This parameter is only used if the 'groups'
+              source is passed in the sources parameter and only groups that the current user is a member of or that are
+              open archives groups will be used (the group IDs of other groups will be silently…
+          per_page:
+            type: integer
+            description: The number of posts to return per page (must be = 1 and = 100).
+          page:
+            type: integer
+            description: The page of posts to return.
+          device_pixel_ratio:
+            type: number
+            description: Client device pixel ratio used to determine thumbnail size (default 1.0).
+          latitude:
+            type: number
+            description: The latitude of a point around which to return posts.
+          longitude:
+            type: number
+            description: The longitude of a point around which to return posts.
+          radius:
+            type: number
+            description: |
+              The radius in meters of a circle centered at the point defined by the latitude and longitude parameters. When
+              latitude, longitude and radius are passed, only posts within the circle defined by these parameters will be
+              returned.
+          date_min:
+            type: string
+            description: |
+              Only posts newer than or equal to this UTC date and time will be returned. If unset, defaults to the current
+              date and time minus 90 days.
+          date_max:
+            type: string
+            description: |
+              Only posts older than this UTC date and time will be returned. If unset, defaults to the current date and
+              time.
+          outcomes:
+            type: string
+            description: |
+              A comma separated list of the post outcomes to return. The available post outcomes are: satisfied, withdrawn
+              There are also a couple special values that can be passed. If set to an empty string (the default), only posts
+              that are not satisfied and not withdrawn and not expired are returned. If set…
+          user_state:
+            type: string
+            description: |
+              If user_state is set, only posts matching the state specified will be returned. Only one state may be passed
+              and it must be one of the following: viewed, replied, bookmarked NOTE: This option will only work with oauth
+              requests.
+          include_reposts:
+            type: integer
+            description: |
+              If set to 1 (the default), posts that are reposts will be included. If set to 0, reposts will be excluded. See
+              the repost_count field of post objects for details about how reposts are identified.
+        required:
+          - types
+          - sources
+    - id: POST /posts
+      title: Submit a post
+      read-only: false
+      description: Submits a new post.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /posts/all
+      title: List all posts
+      read-only: true
+      description: |
+        This endpoint provides an easy way to get a feed of all the publicly published posts on trash nothing. It
+        provides access to all publicly published offer and wanted posts from the last 30 days. The posts are sorted
+        by date (newest first). There are fewer options for filtering, sorting and searching posts with this endpoint
+        but there is no 1,000 post limit and posts that are crossposted to multiple groups are not merged together in
+        the response. In most cases, crossposted posts are easy to detect because they have the same user_id, title
+        and content.
+      input-schema:
+        type: object
+        properties:
+          types:
+            type: string
+            description: 'A comma separated list of the post types to return. The available post types are: offer, wanted'
+          date_min:
+            type: string
+            description: |
+              Only posts newer than or equal to this UTC date and time will be returned. The UTC date and time used must be
+              within a day or less of date_max. And the date and time must be within the last 30 days. And the date and time
+              must be rounded to the nearest second.
+          date_max:
+            type: string
+            description: |
+              Only posts older than this UTC date and time will be returned. The UTC date and time used must be within a day
+              or less of date_min. And the date and time must be rounded to the nearest second.
+          per_page:
+            type: integer
+            description: The number of posts to return per page (must be = 1 and = 50).
+          page:
+            type: integer
+            description: The page of posts to return.
+          device_pixel_ratio:
+            type: number
+            description: Client device pixel ratio used to determine thumbnail size (default 1.0).
+        required:
+          - types
+          - date_min
+          - date_max
+    - id: GET /posts/all/changes
+      title: List all post changes
+      read-only: true
+      description: |
+        This endpoint provides an easy way to get a feed of all the changes that have been made to publicly published
+        posts on trash nothing. Similar to the /posts/all endpoint, only data from the last 30 days is available and
+        the changes are sorted by date (newest first). Every change includes the date of the change, the post_id of
+        the post that was changed and the type of change. The different types of changes that are returned are listed
+        below. - deleted - undeleted - satisfied - promised - unpromised - withdrawn - edited For edited changes,
+        clients can use the retrieve post API endpoint to get the edits that have been made to the post.
+      input-schema:
+        type: object
+        properties:
+          date_min:
+            type: string
+            description: |
+              Only changes newer than or equal to this UTC date and time will be returned. The UTC date and time used must
+              be within a day or less of date_max. And the date and time must be within the last 30 days. And the date and
+              time must be rounded to the nearest second.
+          date_max:
+            type: string
+            description: |
+              Only changes older than this UTC date and time will be returned. The UTC date and time used must be within a
+              day or less of date_min. And the date and time must be rounded to the nearest second.
+          per_page:
+            type: integer
+            description: The number of changes to return per page (must be = 1 and = 50).
+          page:
+            type: integer
+            description: The page of changes to return.
+        required:
+          - date_min
+          - date_max
+    - id: GET /posts/multiple
+      title: Retrieve multiple posts
+      read-only: true
+      description: Retrieve multiple posts
+      input-schema:
+        type: object
+        properties:
+          post_ids:
+            type: string
+            description: |
+              A comma separated list of the post IDs. If more than 10 post IDs are passed, only the first 10 posts will be
+              returned.
+        required:
+          - post_ids
+    - id: GET /posts/search
+      title: Search posts
+      read-only: true
+      description: |
+        Searching posts takes the same arguments as listing posts except for the addition of the search and sort_by
+        parameters. NOTE: When paging through the posts returned by this endpoint, there will be at most 1,000 posts
+        that can be returned (eg. 50 pages worth of posts with the default per_page value of 20). In areas where there
+        are more than 1,000 posts, clients can use more specific query parameters to adjust which posts are returned.
+      input-schema:
+        type: object
+        properties:
+          search:
+            type: string
+            description: The search query used to find posts.
+          sort_by:
+            type: string
+            description: |
+              How to sort the posts that are returned. One of: relevance, date, active, distance Relevance sorting will sort
+              the posts that best match the search query first. Date sorting will sort posts from newest to oldest. Active
+              sorting will sort active posts before satisfied, withdrawn and expired posts…
+          types:
+            type: string
+            description: |
+              A comma separated list of the post types to return. The available post types are: offer, taken, wanted,
+              received, admin
+          sources:
+            type: string
+            description: |
+              A comma separated list of the post sources to retrieve posts from. The available sources are: groups,
+              trashnothing, open_archive_groups. The trashnothing source is for public posts that are posted on trash
+              nothing but are not associated with any group. The open_archive_groups source provides a way…
+          group_ids:
+            type: string
+            description: |
+              A comma separated list of the group IDs to retrieve posts from. This parameter is only used if the 'groups'
+              source is passed in the sources parameter and only groups that the current user is a member of or that are
+              open archives groups will be used (the group IDs of other groups will be silently…
+          per_page:
+            type: integer
+            description: The number of posts to return per page (must be = 1 and = 100).
+          page:
+            type: integer
+            description: The page of posts to return.
+          device_pixel_ratio:
+            type: number
+            description: Client device pixel ratio used to determine thumbnail size (default 1.0).
+          latitude:
+            type: number
+            description: The latitude of a point around which to return posts.
+          longitude:
+            type: number
+            description: The longitude of a point around which to return posts.
+          radius:
+            type: number
+            description: |
+              The radius in meters of a circle centered at the point defined by the latitude and longitude parameters. When
+              latitude, longitude and radius are passed, only posts within the circle defined by these parameters will be
+              returned.
+          date_min:
+            type: string
+            description: |
+              Only posts newer than or equal to this UTC date and time will be returned. If unset, defaults to the current
+              date and time minus 90 days.
+          date_max:
+            type: string
+            description: |
+              Only posts older than this UTC date and time will be returned. If unset, defaults to the current date and
+              time.
+          outcomes:
+            type: string
+            description: |
+              A comma separated list of the post outcomes to return. The available post outcomes are: satisfied, withdrawn
+              There are also a couple special values that can be passed. If set to an empty string (the default), only posts
+              that are not satisfied and not withdrawn and not expired are returned. If set…
+          user_state:
+            type: string
+            description: |
+              If user_state is set, only posts matching the state specified will be returned. Only one state may be passed
+              and it must be one of the following: viewed, replied, bookmarked NOTE: This option will only work with oauth
+              requests.
+          include_reposts:
+            type: integer
+            description: |
+              If set to 1 (the default), posts that are reposts will be included. If set to 0, reposts will be excluded. See
+              the repost_count field of post objects for details about how reposts are identified.
+        required:
+          - search
+          - types
+          - sources
+    - id: GET /posts/{post_id}
+      title: Retrieve a post
+      read-only: true
+      description: Retrieve a post
+      input-schema:
+        type: object
+        properties:
+          post_id:
+            type: string
+            description: The ID of the post to retrieve.
+        required:
+          - post_id
+    - id: PUT /posts/{post_id}
+      title: Update a post
+      read-only: false
+      description: |
+        Users can update posts to fix mistakes with their post, add photos, or add more details about the items.
+        Updates should not be used to say that items in a post have been taken or received since the post satisfy
+        endpoint is designed to do that.
+      input-schema:
+        type: object
+        properties:
+          post_id:
+            type: string
+            description: The ID of the post to update.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - post_id
+    - id: DELETE /posts/{post_id}
+      title: Delete a post
+      read-only: false
+      description: |
+        Users can delete posts they have made that have been satisfied or withdrawn or that have expired. Deleting
+        posts isn't intended to be a normal part of the posting process since it makes reposting and viewing old posts
+        harder.
+      input-schema:
+        type: object
+        properties:
+          post_id:
+            type: string
+        required:
+          - post_id
+    - id: PUT /posts/{post_id}/bookmark
+      title: Bookmark a post
+      read-only: false
+      description: Bookmark a post
+      input-schema:
+        type: object
+        properties:
+          post_id:
+            type: string
+        required:
+          - post_id
+    - id: DELETE /posts/{post_id}/bookmark
+      title: Delete a post bookmark
+      read-only: false
+      description: Delete a post bookmark
+      input-schema:
+        type: object
+        properties:
+          post_id:
+            type: string
+        required:
+          - post_id
+    - id: GET /posts/{post_id}/display
+      title: Retrieve post display data
+      read-only: true
+      description: |
+        Retrieve a post and other data related to the post that is useful for displaying the post such as data about
+        the user who posted the post and the groups the post was posted on.
+      input-schema:
+        type: object
+        properties:
+          post_id:
+            type: string
+            description: The ID of the post to retrieve.
+        required:
+          - post_id
+    - id: PUT /posts/{post_id}/promise
+      title: Promise an offer post
+      read-only: false
+      description: |
+        Mark an offer by the current user as promised to someone. This helps people viewing the post know that the
+        items being offered may soon be given away as long as the person who was promised the items picks them up.
+      input-schema:
+        type: object
+        properties:
+          post_id:
+            type: string
+            description: The ID of the post to promise.
+        required:
+          - post_id
+    - id: POST /posts/{post_id}/reply
+      title: Reply to a post
+      read-only: false
+      description: Send a reply to a post from the current user to the post author.
+      input-schema:
+        type: object
+        properties:
+          post_id:
+            type: string
+            description: The ID of the post to reply to.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - post_id
+    - id: POST /posts/{post_id}/report
+      title: Report a post
+      read-only: false
+      description: Reports a post to be reviewed by the moderators.
+      input-schema:
+        type: object
+        properties:
+          post_id:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - post_id
+    - id: PUT /posts/{post_id}/satisfy
+      title: Satisfy a post
+      read-only: false
+      description: |
+        Mark an offer or wanted post by the current user as satisfied (eg. an offer has been taken or a wanted has
+        been received).
+      input-schema:
+        type: object
+        properties:
+          post_id:
+            type: string
+            description: The ID of the post to satisfy.
+        required:
+          - post_id
+    - id: POST /posts/{post_id}/share
+      title: Share a post
+      read-only: false
+      description: Forwards a copy of the post to the current user so that they can forward it to friends.
+      input-schema:
+        type: object
+        properties:
+          post_id:
+            type: string
+            description: The ID of the post to share.
+        required:
+          - post_id
+    - id: PUT /posts/{post_id}/unpromise
+      title: Unpromise an offer post
+      read-only: false
+      description: Mark an offer by the current user as unpromised.
+      input-schema:
+        type: object
+        properties:
+          post_id:
+            type: string
+            description: The ID of the post to unpromise.
+        required:
+          - post_id
+    - id: PUT /posts/{post_id}/withdraw
+      title: Withdraw a post
+      read-only: false
+      description: Mark an offer or wanted post by the current user as withdrawn.
+      input-schema:
+        type: object
+        properties:
+          post_id:
+            type: string
+            description: The ID of the post to withdraw.
+        required:
+          - post_id
+    - id: GET /stories
+      title: List stories
+      read-only: true
+      description: List stories
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+            description: The page of stories to return.
+          per_page:
+            type: integer
+            description: The number of stories to return per page (must be = 1 and = 50).
+          sort_by:
+            type: string
+            description: |
+              How to sort the stories that are returned. One of: date, distance, likes, views Setting sort_by to date will
+              sort posts from newest to oldest. Setting sort_by to distance will sort posts from nearest to farthest.
+              Setting sort_by to likes will sort posts with the most likes first. Setting sort_by…
+          latitude:
+            type: number
+            description: Find groups near the given latitude and longitude.
+          longitude:
+            type: number
+            description: Find groups near the given latitude and longitude.
+          device_pixel_ratio:
+            type: number
+            description: Client device pixel ratio used to determine thumbnail size (default 1.0).
+    - id: POST /stories
+      title: Submit a story
+      read-only: false
+      description: Submit a story
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /stories/{story_id}
+      title: Retrieve a story
+      read-only: true
+      description: Retrieve a story
+      input-schema:
+        type: object
+        properties:
+          story_id:
+            type: string
+            description: The ID of the story to retrieve.
+          device_pixel_ratio:
+            type: number
+            description: Client device pixel ratio used to determine thumbnail size (default 1.0).
+        required:
+          - story_id
+    - id: PUT /stories/{story_id}/like
+      title: Like a story
+      read-only: false
+      description: Like a story
+      input-schema:
+        type: object
+        properties:
+          story_id:
+            type: string
+            description: The ID of the story to like.
+          device_pixel_ratio:
+            type: number
+            description: Client device pixel ratio used to determine thumbnail size (default 1.0).
+        required:
+          - story_id
+    - id: PUT /stories/{story_id}/unlike
+      title: Unlike a story
+      read-only: false
+      description: Unlike a story
+      input-schema:
+        type: object
+        properties:
+          story_id:
+            type: string
+            description: The ID of the story to unlike.
+          device_pixel_ratio:
+            type: number
+            description: Client device pixel ratio used to determine thumbnail size (default 1.0).
+        required:
+          - story_id
+    - id: POST /stories/{story_id}/viewed
+      title: Record story viewed
+      read-only: false
+      description: Records every time a user views the full story (and not just a preview or snippet),
+      input-schema:
+        type: object
+        properties:
+          story_id:
+            type: string
+            description: The ID of the story viewed.
+        required:
+          - story_id
+    - id: GET /users/me
+      title: Retrieve current user
+      read-only: true
+      description: Retrieve current user
+    - id: PUT /users/me
+      title: Update current user
+      read-only: false
+      description: |
+        Update the current user. All fields are optional so requests can update just one or multiple user properties
+        at a time.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /users/me/alerts
+      title: List current users' email alerts
+      read-only: true
+      description: List current users' email alerts
+    - id: PUT /users/me/alerts
+      title: Create an email alert
+      read-only: false
+      description: Create an email alert
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: DELETE /users/me/alerts/{alert_id}
+      title: Delete an email alert
+      read-only: false
+      description: Delete an email alert
+      input-schema:
+        type: object
+        properties:
+          alert_id:
+            type: string
+            description: The ID of the email alert to delete.
+        required:
+          - alert_id
+    - id: PUT /users/me/email/not-bouncing
+      title: Set users' email address as not bouncing
+      read-only: false
+      description: |
+        Resets an email address bouncing state to false. The users' email address may be automatically marked as
+        bouncing again if further emails sent to it are bounced.
+    - id: GET /users/me/groups
+      title: List current users' groups
+      read-only: true
+      description: List current users' groups
+      input-schema:
+        type: object
+        properties:
+          membership:
+            type: string
+            description: |
+              Set the membership parameter to only return certain groups. The options are: - **subscribed**: Only return
+              groups the user is a member of. - **pending-questions**: Only return groups where the user needs to respond to
+              a new member questionnaire. - **pending**: Only return groups where the user is…
+    - id: PUT /users/me/location
+      title: Update location
+      read-only: false
+      description: |
+        Update the current users' location. The location is used to determine which posts are shown to the user (both
+        public posts and group posts).
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /users/me/notices
+      title: List current users' group notices
+      read-only: true
+      description: List current users' group notices
+      input-schema:
+        type: object
+        properties:
+          group_ids:
+            type: string
+            description: |
+              A comma separated list of group IDs to return notices for. If unset, notices for all the users groups will be
+              returned.
+    - id: GET /users/me/post-locations
+      title: List current users' post locations
+      read-only: true
+      description: Only the most recent 3 post locations are returned.
+    - id: PUT /users/me/post-locations
+      title: Save a post location for the current user
+      read-only: false
+      description: |
+        Creates or updates a post location for the current user. Updates will happen when the name of the post
+        location matches a previous post location.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /users/me/posts
+      title: List current users' posts
+      read-only: true
+      description: |
+        NOTE: In order to make it easier to see all a users' posts, the current users' location preferences are not
+        applied when listing or searching posts from a single user. If location based filtering of the posts is
+        needed, the latitude, longitude and radius parameters may be used.
+      input-schema:
+        type: object
+        properties:
+          sort_by:
+            type: string
+            description: |
+              How to sort the posts that are returned. One of: date, active, distance Date sorting will sort posts from
+              newest to oldest. Active sorting will sort active posts before satisfied, withdrawn and expired posts and then
+              sort by date. Distance sorting will sort the closest posts first.
+          types:
+            type: string
+            description: |
+              A comma separated list of the post types to return. The available post types are: offer, taken, wanted,
+              received, admin
+          sources:
+            type: string
+            description: |
+              A comma separated list of the post sources to retrieve posts from. The available sources are: groups,
+              trashnothing, open_archive_groups. The trashnothing source is for public posts that are posted on trash
+              nothing but are not associated with any group. The open_archive_groups source provides a way…
+          group_ids:
+            type: string
+            description: |
+              A comma separated list of the group IDs to retrieve posts from. This parameter is only used if the 'groups'
+              source is passed in the sources parameter and only groups that the current user is a member of or that are
+              open archives groups will be used (the group IDs of other groups will be silently…
+          per_page:
+            type: integer
+            description: The number of posts to return per page (must be = 1 and = 100).
+          page:
+            type: integer
+            description: The page of posts to return.
+          device_pixel_ratio:
+            type: number
+            description: Client device pixel ratio used to determine thumbnail size (default 1.0).
+          latitude:
+            type: number
+            description: The latitude of a point around which to return posts.
+          longitude:
+            type: number
+            description: The longitude of a point around which to return posts.
+          radius:
+            type: number
+            description: |
+              The radius in meters of a circle centered at the point defined by the latitude and longitude parameters. When
+              latitude, longitude and radius are passed, only posts within the circle defined by these parameters will be
+              returned.
+          date_min:
+            type: string
+            description: Only posts newer than or equal to this UTC date and time will be returned.
+          date_max:
+            type: string
+            description: Only posts older than this UTC date and time will be returned.
+          outcomes:
+            type: string
+            description: |
+              A comma separated list of the post outcomes to return. The available post outcomes are: satisfied, withdrawn
+              There are also a couple special values that can be passed. If set to an empty string (the default), only posts
+              that are not satisfied and not withdrawn and not expired are returned. If set…
+          user_state:
+            type: string
+            description: |
+              If user_state is set, only posts matching the state specified will be returned. Only one state may be passed
+              and it must be one of the following: viewed, replied, bookmarked NOTE: This option will only work with oauth
+              requests.
+          include_reposts:
+            type: integer
+            description: |
+              If set to 1 (the default), posts that are reposts will be included. If set to 0, reposts will be excluded. See
+              the repost_count field of post objects for details about how reposts are identified.
+        required:
+          - types
+          - sources
+    - id: GET /users/me/posts/search
+      title: Search current users' posts
+      read-only: true
+      description: |
+        Searching posts takes the same arguments as listing posts except for the addition of the search and sort_by
+        parameters.
+      input-schema:
+        type: object
+        properties:
+          search:
+            type: string
+            description: The search query used to find posts.
+          sort_by:
+            type: string
+            description: |
+              How to sort the posts that are returned. One of: relevance, date, active, distance Relevance sorting will sort
+              the posts that best match the search query first. Date sorting will sort posts from newest to oldest. Active
+              sorting will sort active posts before satisfied, withdrawn and expired posts…
+          types:
+            type: string
+            description: |
+              A comma separated list of the post types to return. The available post types are: offer, taken, wanted,
+              received, admin
+          sources:
+            type: string
+            description: |
+              A comma separated list of the post sources to retrieve posts from. The available sources are: groups,
+              trashnothing, open_archive_groups. The trashnothing source is for public posts that are posted on trash
+              nothing but are not associated with any group. The open_archive_groups source provides a way…
+          group_ids:
+            type: string
+            description: |
+              A comma separated list of the group IDs to retrieve posts from. This parameter is only used if the 'groups'
+              source is passed in the sources parameter and only groups that the current user is a member of or that are
+              open archives groups will be used (the group IDs of other groups will be silently…
+          per_page:
+            type: integer
+            description: The number of posts to return per page (must be = 1 and = 100).
+          page:
+            type: integer
+            description: The page of posts to return.
+          device_pixel_ratio:
+            type: number
+            description: Client device pixel ratio used to determine thumbnail size (default 1.0).
+          latitude:
+            type: number
+            description: The latitude of a point around which to return posts.
+          longitude:
+            type: number
+            description: The longitude of a point around which to return posts.
+          radius:
+            type: number
+            description: |
+              The radius in meters of a circle centered at the point defined by the latitude and longitude parameters. When
+              latitude, longitude and radius are passed, only posts within the circle defined by these parameters will be
+              returned.
+          date_min:
+            type: string
+            description: Only posts newer than or equal to this UTC date and time will be returned.
+          date_max:
+            type: string
+            description: Only posts older than this UTC date and time will be returned.
+          outcomes:
+            type: string
+            description: |
+              A comma separated list of the post outcomes to return. The available post outcomes are: satisfied, withdrawn
+              There are also a couple special values that can be passed. If set to an empty string (the default), only posts
+              that are not satisfied and not withdrawn and not expired are returned. If set…
+          user_state:
+            type: string
+            description: |
+              If user_state is set, only posts matching the state specified will be returned. Only one state may be passed
+              and it must be one of the following: viewed, replied, bookmarked NOTE: This option will only work with oauth
+              requests.
+          include_reposts:
+            type: integer
+            description: |
+              If set to 1 (the default), posts that are reposts will be included. If set to 0, reposts will be excluded. See
+              the repost_count field of post objects for details about how reposts are identified.
+        required:
+          - search
+          - types
+          - sources
+    - id: POST /users/me/profile-image
+      title: Set a profile image
+      read-only: false
+      description: |
+        Profile images must be at least 90 pixels wide and tall. And if the image used is not square it will be
+        automatically cropped to be square.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /users/me/profile-images
+      title: List current users' profile images
+      read-only: true
+      description: List current users' profile images
+    - id: POST /users/me/resend-verification
+      title: Resend account verification email
+      read-only: false
+      description: Resend account verification email
+    - id: POST /users/report
+      title: Report a user
+      read-only: false
+      description: Report a user
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /users/{user_id}
+      title: Retrieve a user
+      read-only: true
+      description: Retrieve a user
+      input-schema:
+        type: object
+        properties:
+          user_id:
+            type: string
+            description: A user ID.
+        required:
+          - user_id
+    - id: GET /users/{user_id}/display
+      title: Retrieve user display info
+      read-only: true
+      description: |
+        Retrieve a user and information related to the user (eg. recent posts) that is useful for displaying a more
+        detailed view of the user.
+      input-schema:
+        type: object
+        properties:
+          user_id:
+            type: string
+            description: A user ID.
+        required:
+          - user_id
+    - id: POST /users/{user_id}/feedback
+      title: Submit feedback on a user
+      read-only: false
+      description: |
+        Allows the current user to submit feedback on a user. The current user can only leave feedback on a user if
+        the feedback allowed property on that user is set to true (see User definition for more details). And the
+        system will only store the most recent feedback submission that the current user has submitted on a user. If
+        the current user submits feedback multiple times, the newest feedback will overwrite the older feedback. This
+        allows users to update their feedback as long as the feedback allowed property allows it.
+      input-schema:
+        type: object
+        properties:
+          user_id:
+            type: string
+            description: A user ID.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - user_id
+    - id: DELETE /users/{user_id}/feedback
+      title: Remove feedback on a user
+      read-only: false
+      description: Allows the current user to remove feedback that they left on a user.
+      input-schema:
+        type: object
+        properties:
+          user_id:
+            type: string
+            description: A user ID.
+        required:
+          - user_id
+    - id: GET /users/{user_id}/posts
+      title: List posts by a user
+      read-only: true
+      description: |
+        NOTE: In order to make it easier to see all a users' posts, the current users' location preferences are not
+        applied when listing or searching posts from a single user. If location based filtering of the posts is
+        needed, the latitude, longitude and radius parameters may be used.
+      input-schema:
+        type: object
+        properties:
+          user_id:
+            type: string
+            description: |
+              The user ID of the user whose posts will be retrieved. Using 'me' as the user_id will return the posts for the
+              current user.
+          sort_by:
+            type: string
+            description: |
+              How to sort the posts that are returned. One of: date, active, distance Date sorting will sort posts from
+              newest to oldest. Active sorting will sort active posts before satisfied, withdrawn and expired posts and then
+              sort by date. Distance sorting will sort the closest posts first.
+          types:
+            type: string
+            description: |
+              A comma separated list of the post types to return. The available post types are: offer, taken, wanted,
+              received, admin
+          sources:
+            type: string
+            description: |
+              A comma separated list of the post sources to retrieve posts from. The available sources are: groups,
+              trashnothing, open_archive_groups. The trashnothing source is for public posts that are posted on trash
+              nothing but are not associated with any group. The open_archive_groups source provides a way…
+          group_ids:
+            type: string
+            description: |
+              A comma separated list of the group IDs to retrieve posts from. This parameter is only used if the 'groups'
+              source is passed in the sources parameter and only groups that the current user is a member of or that are
+              open archives groups will be used (the group IDs of other groups will be silently…
+          per_page:
+            type: integer
+            description: The number of posts to return per page (must be = 1 and = 100).
+          page:
+            type: integer
+            description: The page of posts to return.
+          device_pixel_ratio:
+            type: number
+            description: Client device pixel ratio used to determine thumbnail size (default 1.0).
+          latitude:
+            type: number
+            description: The latitude of a point around which to return posts.
+          longitude:
+            type: number
+            description: The longitude of a point around which to return posts.
+          radius:
+            type: number
+            description: |
+              The radius in meters of a circle centered at the point defined by the latitude and longitude parameters. When
+              latitude, longitude and radius are passed, only posts within the circle defined by these parameters will be
+              returned.
+          date_min:
+            type: string
+            description: Only posts newer than or equal to this UTC date and time will be returned.
+          date_max:
+            type: string
+            description: Only posts older than this UTC date and time will be returned.
+          outcomes:
+            type: string
+            description: |
+              A comma separated list of the post outcomes to return. The available post outcomes are: satisfied, withdrawn
+              There are also a couple special values that can be passed. If set to an empty string (the default), only posts
+              that are not satisfied and not withdrawn and not expired are returned. If set…
+          include_reposts:
+            type: integer
+            description: |
+              If set to 1 (the default), posts that are reposts will be included. If set to 0, reposts will be excluded. See
+              the repost_count field of post objects for details about how reposts are identified.
+        required:
+          - user_id
+          - types
+          - sources
+    - id: GET /users/{user_id}/posts/search
+      title: Search posts by a user
+      read-only: true
+      description: |
+        Searching posts takes the same arguments as listing posts except for the addition of the search and sort_by
+        parameters.
+      input-schema:
+        type: object
+        properties:
+          user_id:
+            type: string
+            description: |
+              The user ID of the user whose posts will be retrieved. Using 'me' as the user_id will return the posts for the
+              current user.
+          search:
+            type: string
+            description: The search query used to find posts.
+          sort_by:
+            type: string
+            description: |
+              How to sort the posts that are returned. One of: relevance, date, active, distance Relevance sorting will sort
+              the posts that best match the search query first. Date sorting will sort posts from newest to oldest. Active
+              sorting will sort active posts before satisfied, withdrawn and expired posts…
+          types:
+            type: string
+            description: |
+              A comma separated list of the post types to return. The available post types are: offer, taken, wanted,
+              received, admin
+          sources:
+            type: string
+            description: |
+              A comma separated list of the post sources to retrieve posts from. The available sources are: groups,
+              trashnothing, open_archive_groups. The trashnothing source is for public posts that are posted on trash
+              nothing but are not associated with any group. The open_archive_groups source provides a way…
+          group_ids:
+            type: string
+            description: |
+              A comma separated list of the group IDs to retrieve posts from. This parameter is only used if the 'groups'
+              source is passed in the sources parameter and only groups that the current user is a member of or that are
+              open archives groups will be used (the group IDs of other groups will be silently…
+          per_page:
+            type: integer
+            description: The number of posts to return per page (must be = 1 and = 100).
+          page:
+            type: integer
+            description: The page of posts to return.
+          device_pixel_ratio:
+            type: number
+            description: Client device pixel ratio used to determine thumbnail size (default 1.0).
+          latitude:
+            type: number
+            description: The latitude of a point around which to return posts.
+          longitude:
+            type: number
+            description: The longitude of a point around which to return posts.
+          radius:
+            type: number
+            description: |
+              The radius in meters of a circle centered at the point defined by the latitude and longitude parameters. When
+              latitude, longitude and radius are passed, only posts within the circle defined by these parameters will be
+              returned.
+          date_min:
+            type: string
+            description: Only posts newer than or equal to this UTC date and time will be returned.
+          date_max:
+            type: string
+            description: Only posts older than this UTC date and time will be returned.
+          outcomes:
+            type: string
+            description: |
+              A comma separated list of the post outcomes to return. The available post outcomes are: satisfied, withdrawn
+              There are also a couple special values that can be passed. If set to an empty string (the default), only posts
+              that are not satisfied and not withdrawn and not expired are returned. If set…
+          include_reposts:
+            type: integer
+            description: |
+              If set to 1 (the default), posts that are reposts will be included. If set to 0, reposts will be excluded. See
+              the repost_count field of post objects for details about how reposts are identified.
+        required:
+          - user_id
+          - search
+          - types
+          - sources
+    - id: GET /users/{user_id}/profile-image
+      title: Retrieve a users' profile image
+      read-only: true
+      description: |
+        This is designed to be used as the src attribute of an HTML img tag to show the profile image of the given
+        user.
+      input-schema:
+        type: object
+        properties:
+          user_id:
+            type: string
+            description: The user ID of the user to return the profile image of.
+          default:
+            type: string
+            description: |
+              A default image URL to use when the user has no profile image. Or to use one of the Gravatar default images,
+              you can set default to any one of (404, mm, identicon, monsterid, wavatar, retro, blank). To learn how the
+              Gravatar default images options work, see the Default Image section on the page at:
+        required:
+          - user_id
+  x-operations-source: https://api.apis.guru/v2/specs/trashnothing.com/1.3/openapi.json

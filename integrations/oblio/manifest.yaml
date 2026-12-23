@@ -1,0 +1,544 @@
+vendor:
+  name: oblio
+  description: 'Oblio.eu. Category: invoicing, accounting.'
+
+provider:
+  name: oblio
+  auth-type: oauth2-client-credentials
+  description: |
+    The Oblio.eu API, authenticated with an OAuth 2.0 access token from the client-credentials grant.
+    Alpha: written from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://www.oblio.eu/api
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      access-token:
+        type: string
+        title: Access token
+        description: Written by the authorization flow, never typed. The relay presents it on every call.
+        x-sealed: true
+        x-scope: edge
+        x-source: oauth
+      expires-at:
+        type: integer
+        title: Access token expiry
+        description: 'UNIX seconds. Not secret: the relay reads it to decide when to renew.'
+        x-sealed: false
+        x-scope: edge
+        x-source: oauth
+  filters:
+    - type: set
+      in: header
+      name: authorization
+      value: Bearer ${ref.access-token}
+  docs: https://www.oblio.eu/api
+  x-categories:
+    - invoicing
+    - accounting
+  x-maturity: alpha
+  scopes:
+    - id: nomenclature.read
+      title: Read nomenclatures
+      description: Read-only operations on companies, clients, products, series and rates.
+      operations:
+        - GET /nomenclature/companies
+        - GET /nomenclature/vat_rates
+        - GET /nomenclature/clients
+        - GET /nomenclature/products
+        - GET /nomenclature/series
+        - GET /nomenclature/languages
+        - GET /nomenclature/management
+    - id: documents.read
+      title: Read documents
+      description: Read-only operations on invoices, proformas and notices.
+      operations:
+        - GET /docs/invoice
+        - GET /docs/proforma
+        - GET /docs/notice
+        - GET /docs/invoice/list
+        - GET /docs/einvoice
+    - id: documents.write
+      title: Change documents
+      description: Issue, cancel, restore, delete and collect documents, and send e-invoices.
+      operations:
+        - POST /docs/invoice
+        - POST /docs/proforma
+        - POST /docs/notice
+        - PUT /docs/invoice/cancel
+        - PUT /docs/invoice/restore
+        - PUT /docs/proforma/cancel
+        - PUT /docs/proforma/restore
+        - PUT /docs/notice/cancel
+        - PUT /docs/notice/restore
+        - DELETE /docs/invoice
+        - DELETE /docs/proforma
+        - DELETE /docs/notice
+        - PUT /docs/invoice/collect
+        - POST /docs/einvoice
+  operations:
+    - id: GET /nomenclature/companies
+      title: List companies
+      read-only: true
+      description: List the companies the account can issue documents for.
+    - id: GET /nomenclature/vat_rates
+      title: List VAT rates
+      read-only: true
+      description: List the VAT rates configured for a company.
+      input-schema:
+        type: object
+        properties:
+          cif:
+            type: string
+            description: Tax id (CIF) of the company.
+        required:
+          - cif
+    - id: GET /nomenclature/clients
+      title: List clients
+      read-only: true
+      description: List clients of a company, optionally filtered by name or tax id.
+      input-schema:
+        type: object
+        properties:
+          cif:
+            type: string
+            description: Tax id (CIF) of the company.
+          name:
+            type: string
+          clientCif:
+            type: string
+          offset:
+            type: integer
+        required:
+          - cif
+    - id: GET /nomenclature/products
+      title: List products
+      read-only: true
+      description: List products of a company, with optional filters.
+      input-schema:
+        type: object
+        properties:
+          cif:
+            type: string
+            description: Tax id (CIF) of the company.
+          name:
+            type: string
+          code:
+            type: string
+          management:
+            type: string
+          workStation:
+            type: string
+          includeUnsalable:
+            type: integer
+            enum:
+              - 0
+              - 1
+          offset:
+            type: integer
+        required:
+          - cif
+    - id: GET /nomenclature/series
+      title: List document series
+      read-only: true
+      description: List the document series of a company.
+      input-schema:
+        type: object
+        properties:
+          cif:
+            type: string
+            description: Tax id (CIF) of the company.
+        required:
+          - cif
+    - id: GET /nomenclature/languages
+      title: List languages
+      read-only: true
+      description: List the document languages available for a company.
+      input-schema:
+        type: object
+        properties:
+          cif:
+            type: string
+            description: Tax id (CIF) of the company.
+        required:
+          - cif
+    - id: GET /nomenclature/management
+      title: List stock managements
+      read-only: true
+      description: List the stock managements of a company.
+      input-schema:
+        type: object
+        properties:
+          cif:
+            type: string
+            description: Tax id (CIF) of the company.
+        required:
+          - cif
+    - id: GET /docs/invoice
+      title: Get a invoice
+      read-only: true
+      description: Fetch one invoice by company, series and number.
+      input-schema:
+        type: object
+        properties:
+          cif:
+            type: string
+            description: Tax id (CIF) of the company.
+          seriesName:
+            type: string
+            description: Series name of the document.
+          number:
+            type: string
+            description: Document number within the series.
+        required:
+          - cif
+          - seriesName
+          - number
+    - id: GET /docs/proforma
+      title: Get a proforma
+      read-only: true
+      description: Fetch one proforma by company, series and number.
+      input-schema:
+        type: object
+        properties:
+          cif:
+            type: string
+            description: Tax id (CIF) of the company.
+          seriesName:
+            type: string
+            description: Series name of the document.
+          number:
+            type: string
+            description: Document number within the series.
+        required:
+          - cif
+          - seriesName
+          - number
+    - id: GET /docs/notice
+      title: Get a notice
+      read-only: true
+      description: Fetch one notice by company, series and number.
+      input-schema:
+        type: object
+        properties:
+          cif:
+            type: string
+            description: Tax id (CIF) of the company.
+          seriesName:
+            type: string
+            description: Series name of the document.
+          number:
+            type: string
+            description: Document number within the series.
+        required:
+          - cif
+          - seriesName
+          - number
+    - id: GET /docs/invoice/list
+      title: List invoices
+      read-only: true
+      description: List invoices of a company with filters for series, client, dates, status and paging.
+      input-schema:
+        type: object
+        properties:
+          cif:
+            type: string
+            description: Tax id (CIF) of the company.
+          seriesName:
+            type: string
+          number:
+            type: string
+          client:
+            type: string
+          issuedAfter:
+            type: string
+          issuedBefore:
+            type: string
+          withProducts:
+            type: integer
+          withCollects:
+            type: integer
+          orderBy:
+            type: string
+            enum:
+              - id
+              - issueDate
+              - number
+          orderDir:
+            type: string
+            enum:
+              - ASC
+              - DESC
+          limitPerPage:
+            type: integer
+            maximum: 100
+          offset:
+            type: integer
+        required:
+          - cif
+    - id: GET /docs/einvoice
+      title: Download e-invoice archive
+      read-only: true
+      description: Download the SPV (e-Factura) archive of an invoice.
+      input-schema:
+        type: object
+        properties:
+          cif:
+            type: string
+            description: Tax id (CIF) of the company.
+          seriesName:
+            type: string
+            description: Series name of the document.
+          number:
+            type: string
+            description: Document number within the series.
+        required:
+          - cif
+          - seriesName
+          - number
+    - id: POST /docs/invoice
+      title: Issue a invoice
+      read-only: false
+      description: Create and issue a new invoice.
+    - id: POST /docs/proforma
+      title: Issue a proforma
+      read-only: false
+      description: Create and issue a new proforma.
+    - id: POST /docs/notice
+      title: Issue a notice
+      read-only: false
+      description: Create and issue a new notice.
+    - id: PUT /docs/invoice/cancel
+      title: Cancel a invoice
+      read-only: false
+      description: Cancel an existing invoice identified by series and number.
+      input-schema:
+        type: object
+        properties:
+          cif:
+            type: string
+            description: Tax id (CIF) of the company.
+          seriesName:
+            type: string
+            description: Series name of the document.
+          number:
+            type: string
+            description: Document number within the series.
+        required:
+          - cif
+          - seriesName
+          - number
+    - id: PUT /docs/invoice/restore
+      title: Restore a invoice
+      read-only: false
+      description: Restore an existing invoice identified by series and number.
+      input-schema:
+        type: object
+        properties:
+          cif:
+            type: string
+            description: Tax id (CIF) of the company.
+          seriesName:
+            type: string
+            description: Series name of the document.
+          number:
+            type: string
+            description: Document number within the series.
+        required:
+          - cif
+          - seriesName
+          - number
+    - id: PUT /docs/proforma/cancel
+      title: Cancel a proforma
+      read-only: false
+      description: Cancel an existing proforma identified by series and number.
+      input-schema:
+        type: object
+        properties:
+          cif:
+            type: string
+            description: Tax id (CIF) of the company.
+          seriesName:
+            type: string
+            description: Series name of the document.
+          number:
+            type: string
+            description: Document number within the series.
+        required:
+          - cif
+          - seriesName
+          - number
+    - id: PUT /docs/proforma/restore
+      title: Restore a proforma
+      read-only: false
+      description: Restore an existing proforma identified by series and number.
+      input-schema:
+        type: object
+        properties:
+          cif:
+            type: string
+            description: Tax id (CIF) of the company.
+          seriesName:
+            type: string
+            description: Series name of the document.
+          number:
+            type: string
+            description: Document number within the series.
+        required:
+          - cif
+          - seriesName
+          - number
+    - id: PUT /docs/notice/cancel
+      title: Cancel a notice
+      read-only: false
+      description: Cancel an existing notice identified by series and number.
+      input-schema:
+        type: object
+        properties:
+          cif:
+            type: string
+            description: Tax id (CIF) of the company.
+          seriesName:
+            type: string
+            description: Series name of the document.
+          number:
+            type: string
+            description: Document number within the series.
+        required:
+          - cif
+          - seriesName
+          - number
+    - id: PUT /docs/notice/restore
+      title: Restore a notice
+      read-only: false
+      description: Restore an existing notice identified by series and number.
+      input-schema:
+        type: object
+        properties:
+          cif:
+            type: string
+            description: Tax id (CIF) of the company.
+          seriesName:
+            type: string
+            description: Series name of the document.
+          number:
+            type: string
+            description: Document number within the series.
+        required:
+          - cif
+          - seriesName
+          - number
+    - id: DELETE /docs/invoice
+      title: Delete a invoice
+      read-only: false
+      description: Delete the last invoice of a series.
+      input-schema:
+        type: object
+        properties:
+          cif:
+            type: string
+            description: Tax id (CIF) of the company.
+          seriesName:
+            type: string
+            description: Series name of the document.
+          number:
+            type: string
+            description: Document number within the series.
+        required:
+          - cif
+          - seriesName
+          - number
+    - id: DELETE /docs/proforma
+      title: Delete a proforma
+      read-only: false
+      description: Delete the last proforma of a series.
+      input-schema:
+        type: object
+        properties:
+          cif:
+            type: string
+            description: Tax id (CIF) of the company.
+          seriesName:
+            type: string
+            description: Series name of the document.
+          number:
+            type: string
+            description: Document number within the series.
+        required:
+          - cif
+          - seriesName
+          - number
+    - id: DELETE /docs/notice
+      title: Delete a notice
+      read-only: false
+      description: Delete the last notice of a series.
+      input-schema:
+        type: object
+        properties:
+          cif:
+            type: string
+            description: Tax id (CIF) of the company.
+          seriesName:
+            type: string
+            description: Series name of the document.
+          number:
+            type: string
+            description: Document number within the series.
+        required:
+          - cif
+          - seriesName
+          - number
+    - id: PUT /docs/invoice/collect
+      title: Collect an invoice
+      read-only: false
+      description: Record a payment against an invoice.
+      input-schema:
+        type: object
+        properties:
+          cif:
+            type: string
+            description: Tax id (CIF) of the company.
+          seriesName:
+            type: string
+            description: Series name of the document.
+          number:
+            type: string
+            description: Document number within the series.
+        required:
+          - cif
+          - seriesName
+          - number
+    - id: POST /docs/einvoice
+      title: Send invoice to SPV
+      read-only: false
+      description: Send an invoice to the SPV (e-Factura) system.
+      input-schema:
+        type: object
+        properties:
+          cif:
+            type: string
+            description: Tax id (CIF) of the company.
+          seriesName:
+            type: string
+            description: Series name of the document.
+          number:
+            type: string
+            description: Document number within the series.
+        required:
+          - cif
+          - seriesName
+          - number
+  x-operations-source: https://www.oblio.eu/api
+  token-url: https://www.oblio.eu/api/authorize/token
+  token-auth-method: client_secret_post
