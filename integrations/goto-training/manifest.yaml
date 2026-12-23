@@ -1,0 +1,521 @@
+vendor:
+  name: goto
+  description: 'GoTo. Category: video.'
+
+provider:
+  name: goto-training
+  auth-type: oauth2
+  description: |
+    The GoToTraining API, authenticated with an OAuth 2.0 access token from the authorization-code flow. Alpha: written
+    from the vendor's OpenAPI spec, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.getgo.com/G2T/rest
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      access-token:
+        type: string
+        title: Access token
+        description: Written by the authorization flow, never typed. The relay presents it on every call.
+        x-sealed: true
+        x-scope: edge
+        x-source: oauth
+      refresh-token:
+        type: string
+        title: Refresh token
+        description: 'Broker scope: never compiled into a bundle. Used only to renew the access token.'
+        x-sealed: true
+        x-scope: broker
+        x-source: oauth
+      expires-at:
+        type: integer
+        title: Access token expiry
+        description: 'UNIX seconds. Not secret: the relay reads it to decide when to renew.'
+        x-sealed: false
+        x-scope: edge
+        x-source: oauth
+  filters:
+    - type: set
+      in: header
+      name: authorization
+      value: Bearer ${ref.access-token}
+  authorization-url: https://authentication.logmeininc.com/oauth/authorize
+  token-url: https://authentication.logmeininc.com/oauth/token
+  token-auth-method: client_secret_basic
+  docs: https://developer.goto.com/
+  x-categories:
+    - video
+  x-maturity: alpha
+  scopes:
+    - id: registrations.write
+      title: Change registrations
+      description: Create, change and delete operations on registrations.
+      operations:
+        - POST /organizers/{organizerKey}/trainings/{trainingKey}/registrants
+        - DELETE /organizers/{organizerKey}/trainings/{trainingKey}/registrants/{registrantKey}
+    - id: registrations.read
+      title: Read registrations
+      description: Read-only operations on registrations. Covers personal data of people. Grant with care.
+      operations:
+        - GET /organizers/{organizerKey}/trainings/{trainingKey}/registrants
+        - GET /organizers/{organizerKey}/trainings/{trainingKey}/registrants/{registrantKey}
+    - id: reports.write
+      title: Change reports
+      description: Create, change and delete operations on reports.
+      operations:
+        - POST /reports/organizers/{organizerKey}/sessions
+    - id: reports.read
+      title: Read reports
+      description: Read-only operations on reports. Covers personal data of people. Grant with care.
+      operations:
+        - GET /reports/organizers/{organizerKey}/sessions/{sessionKey}/attendees
+        - GET /reports/organizers/{organizerKey}/trainings/{trainingKey}
+    - id: trainings.write
+      title: Change trainings
+      description: Create, change and delete operations on trainings.
+      operations:
+        - POST /organizers/{organizerKey}/trainings
+        - DELETE /organizers/{organizerKey}/trainings/{trainingKey}
+        - PUT /organizers/{organizerKey}/trainings/{trainingKey}/nameDescription
+        - PUT /organizers/{organizerKey}/trainings/{trainingKey}/organizers
+        - PUT /organizers/{organizerKey}/trainings/{trainingKey}/registrationSettings
+        - PUT /organizers/{organizerKey}/trainings/{trainingKey}/times
+        - GET /organizers/{organizerKey}/trainings/{trainingKey}/startUrl
+        - GET /trainings/{trainingKey}/start
+    - id: trainings.read
+      title: Read trainings
+      description: Read-only operations on trainings.
+      operations:
+        - GET /organizers/{organizerKey}/trainings
+        - GET /organizers/{organizerKey}/trainings/{trainingKey}
+        - GET /organizers/{organizerKey}/trainings/{trainingKey}/organizers
+    - id: links-credentials.read
+      title: Read links credentials
+      description: Read start, management or recording links that give access to sessions. Grant with care.
+      operations:
+        - GET /organizers/{organizerKey}/trainings/{trainingKey}/manageUrl
+        - GET /trainings/{trainingKey}/recordings
+        - GET /trainings/{trainingKey}/recordings/{recordingId}
+  operations:
+    - id: GET /organizers/{organizerKey}/trainings
+      title: Get Trainings
+      read-only: true
+      description: |
+        This call retrieves information on all scheduled trainings for a given organizer. The trainings are returned
+        in the order in which they were created. Completed trainings are not included; ongoing trainings with past
+        sessions are included along with the past sessions. If the organizer does not have any scheduled trainings,
+        the response will be empty.
+      input-schema:
+        type: object
+        properties:
+          organizerKey:
+            type: integer
+            description: The key of the training organizer
+        required:
+          - organizerKey
+    - id: POST /organizers/{organizerKey}/trainings
+      title: Create Training
+      read-only: false
+      description: |
+        Schedules a training of one or more sessions. The call requires a training's name, at least one start and end
+        time, and optionally may include additional sessions, a description, additional organizers (presenters), and
+        registration settings. You can only add organizers to a training if you have a multi-user account. Once a
+        training has been created with this method, you can accept registrations to the training. Registration is for
+        the entire training - all sessions. (The GoToTraining admin site enables you to create trainings that allow
+        participants to register for individual sessions as well as automatically create weekly or monthly events.)
+        Registration settings controls whether you allow web registration for this training, and whether a
+        confirmation email is sent to the registrant following registration. Disabling the confirmation email is an
+        API-only setting. If the user registers through the GoToTraining website, a confirmation email is sent. If the
+        user is manually approved by the training administrator through the GoToTraining web site, the confirmation
+        email is sent. It is recommended that you disable web registration if you disable confirmation emails. The
+        response contains a trainingKey for the scheduled training.
+      input-schema:
+        type: object
+        properties:
+          organizerKey:
+            type: integer
+            description: The key of the training organizer
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - organizerKey
+    - id: GET /organizers/{organizerKey}/trainings/{trainingKey}
+      title: Get Training
+      read-only: true
+      description: Uses the organizer key and training key to retrieve information on a scheduled training.
+      input-schema:
+        type: object
+        properties:
+          organizerKey:
+            type: integer
+            description: The key of the training organizer
+          trainingKey:
+            type: integer
+            description: The key of the training
+        required:
+          - organizerKey
+          - trainingKey
+    - id: DELETE /organizers/{organizerKey}/trainings/{trainingKey}
+      title: Delete Training
+      read-only: false
+      description: |
+        Deletes a scheduled or completed training. For scheduled trainings, it deletes all scheduled sessions of the
+        training. For completed trainings, the sessions remain in the database. No email is sent to organizers or
+        registrants, but when participants attempt to start or join the training, they are directed to a page that
+        states: Training Not Found: The training you are trying to join is no longer available.
+      input-schema:
+        type: object
+        properties:
+          organizerKey:
+            type: integer
+            description: The key of the training organizer
+          trainingKey:
+            type: integer
+            description: The key of the training
+        required:
+          - organizerKey
+          - trainingKey
+    - id: GET /organizers/{organizerKey}/trainings/{trainingKey}/manageUrl
+      title: Get Management URL for Training
+      read-only: true
+      description: |
+        A request for a direct URL to the admin portal for a specific training. The request identifies the organizer
+        and the training; the response provides a link the organizer can use to manage or launch the training in the
+        admin portal. The training organizer will be required to log in. You can schedule and manage the training
+        (e.g., add tests, polls and training materials) from the URL provided in the response.
+      input-schema:
+        type: object
+        properties:
+          organizerKey:
+            type: integer
+            description: The key of the training organizer
+          trainingKey:
+            type: integer
+            description: The key of the training
+        required:
+          - organizerKey
+          - trainingKey
+    - id: PUT /organizers/{organizerKey}/trainings/{trainingKey}/nameDescription
+      title: Update Training Name and Description
+      read-only: false
+      description: Request to update a scheduled training name and description.
+      input-schema:
+        type: object
+        properties:
+          organizerKey:
+            type: integer
+            description: The key of the training organizer
+          trainingKey:
+            type: integer
+            description: The key of the training
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - organizerKey
+          - trainingKey
+    - id: GET /organizers/{organizerKey}/trainings/{trainingKey}/organizers
+      title: Get Training Organizers
+      read-only: true
+      description: |
+        Retrieves organizer details for a specific training. This is only applicable to multi-user accounts with
+        sharing enabled (co-organizers).
+      input-schema:
+        type: object
+        properties:
+          organizerKey:
+            type: integer
+            description: The key of the training organizer
+          trainingKey:
+            type: integer
+            description: The key of the training
+        required:
+          - organizerKey
+          - trainingKey
+    - id: PUT /organizers/{organizerKey}/trainings/{trainingKey}/organizers
+      title: Update Training Organizers
+      read-only: false
+      description: |
+        Replaces the co-organizers for a specific training. The scheduling organizer cannot be unassigned. Organizers
+        will be notified via email if the notifyOrganizers parameter is set to true. Replaced organizers are not
+        notified. This method is only applicable to multi-user accounts with sharing enabled (co-organizers).
+      input-schema:
+        type: object
+        properties:
+          organizerKey:
+            type: integer
+            description: The key of the training organizer
+          trainingKey:
+            type: integer
+            description: The key of the training
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - organizerKey
+          - trainingKey
+    - id: GET /organizers/{organizerKey}/trainings/{trainingKey}/registrants
+      title: Get Training Registrants
+      read-only: true
+      description: |
+        Retrieves details on all registrants for a specific training. Registrants can be: WAITING - registrant
+        registered and is awaiting approval (where organizer has required approval) APPROVED - registrant registered
+        and is approved DENIED - registrant registered and was not approved. IMPORTANT: The registrant data caches are
+        typically updated immediately and the data will be returned in the response. However, the update can take as
+        long as two hours.
+      input-schema:
+        type: object
+        properties:
+          organizerKey:
+            type: integer
+            description: The key of the training organizer
+          trainingKey:
+            type: integer
+            description: The key of the training
+        required:
+          - organizerKey
+          - trainingKey
+    - id: POST /organizers/{organizerKey}/trainings/{trainingKey}/registrants
+      title: Register for Training
+      read-only: false
+      description: |
+        Registers one person, identified by a unique email address, for a training. Approval is automatic unless
+        payment or approval is required. The response contains the Confirmation page URL and Join URL for the
+        registrant. NOTE: If some registrants do not receive a confirmation email, the emails could be getting blocked
+        by their email server due to spam filtering or a grey-listing setting.
+      input-schema:
+        type: object
+        properties:
+          organizerKey:
+            type: integer
+            description: The key of the training organizer
+          trainingKey:
+            type: integer
+            description: The key of the training
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - organizerKey
+          - trainingKey
+    - id: GET /organizers/{organizerKey}/trainings/{trainingKey}/registrants/{registrantKey}
+      title: Get Registrant
+      read-only: true
+      description: |
+        Retrieves details for specific registrant in a specific training. Registrants can be: WAITING - registrant
+        registered and is awaiting approval (where organizer has required approval) APPROVED - registrant registered
+        and is approved DENIED - registrant registered and was not approved. IMPORTANT: The registrant data caches are
+        typically updated immediately and the data will be returned in the response. However, the update can take as
+        long as two hours.
+      input-schema:
+        type: object
+        properties:
+          organizerKey:
+            type: integer
+            description: The key of the training organizer
+          trainingKey:
+            type: integer
+            description: The key of the training
+          registrantKey:
+            type: integer
+            description: The key of the registrant
+        required:
+          - organizerKey
+          - trainingKey
+          - registrantKey
+    - id: DELETE /organizers/{organizerKey}/trainings/{trainingKey}/registrants/{registrantKey}
+      title: Cancel Registration
+      read-only: false
+      description: |
+        This call cancels a registration in a scheduled training for a specific registrant. If the registrant has paid
+        for the training, a cancellation cannot be completed with this method; it must be completed on the external
+        admin site. No notification is sent to the registrant or the organizer by default. The registrant can re-
+        register if needed.
+      input-schema:
+        type: object
+        properties:
+          organizerKey:
+            type: integer
+            description: The key of the training organizer
+          trainingKey:
+            type: integer
+            description: The key of the training
+          registrantKey:
+            type: integer
+            description: The key of the registrant
+        required:
+          - organizerKey
+          - trainingKey
+          - registrantKey
+    - id: PUT /organizers/{organizerKey}/trainings/{trainingKey}/registrationSettings
+      title: Update Training Registration Settings
+      read-only: false
+      description: An API request to automatically enable or disable web registrations and confirmation emails to registrants.
+      input-schema:
+        type: object
+        properties:
+          organizerKey:
+            type: integer
+            description: The key of the training organizer
+          trainingKey:
+            type: integer
+            description: The key of the training
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - organizerKey
+          - trainingKey
+    - id: GET /organizers/{organizerKey}/trainings/{trainingKey}/startUrl
+      title: Get Start Url
+      read-only: false
+      description: |
+        Returns a URL that can be used to start a training. When this URL is opened in a web browser, the GoToTraining
+        client will be downloaded and launched and the training will start after the organizer logs in with its
+        credentials.
+      input-schema:
+        type: object
+        properties:
+          organizerKey:
+            type: integer
+            description: The key of the training organizer
+          trainingKey:
+            type: integer
+            description: The key of the training
+        required:
+          - organizerKey
+          - trainingKey
+    - id: PUT /organizers/{organizerKey}/trainings/{trainingKey}/times
+      title: Update Training Times
+      read-only: false
+      description: |
+        A request to update a scheduled training's start and end times. If the request contains 'notifyTrainers =
+        true' and 'notifyRegistrants = true', both organizers and registrants are notified. The response provides the
+        number of notified trainers and registrants.
+      input-schema:
+        type: object
+        properties:
+          organizerKey:
+            type: integer
+            description: The key of the training organizer
+          trainingKey:
+            type: integer
+            description: The key of the training
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - organizerKey
+          - trainingKey
+    - id: POST /reports/organizers/{organizerKey}/sessions
+      title: Get Sessions by Date Range
+      read-only: false
+      description: |
+        This call returns all session details over a given date range for a given organizer. A session is a completed
+        training event.
+      input-schema:
+        type: object
+        properties:
+          organizerKey:
+            type: integer
+            description: The key of the training organizer
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - organizerKey
+    - id: GET /reports/organizers/{organizerKey}/sessions/{sessionKey}/attendees
+      title: Get Attendance Details
+      read-only: true
+      description: |
+        This call retrieves a list of registrants from a specific completed training session. The response includes
+        the registrants' email addresses, and if they attended, it includes the duration of each period of their
+        attendance in minutes, and the times at which they joined and left. If a registrant does not attend, they
+        appear at the bottom of the listing with timeInSession = 0.
+      input-schema:
+        type: object
+        properties:
+          organizerKey:
+            type: integer
+            description: The key of the training organizer
+          sessionKey:
+            type: integer
+            description: The key of the training session
+        required:
+          - organizerKey
+          - sessionKey
+    - id: GET /reports/organizers/{organizerKey}/trainings/{trainingKey}
+      title: Get Sessions By Training
+      read-only: true
+      description: |
+        This call returns session details for a given training. A session is a completed training event. Each training
+        may contain one or more sessions.
+      input-schema:
+        type: object
+        properties:
+          organizerKey:
+            type: integer
+            description: The key of the training organizer
+          trainingKey:
+            type: integer
+            description: The key of the training
+        required:
+          - organizerKey
+          - trainingKey
+    - id: GET /trainings/{trainingKey}/recordings
+      title: Get Online Recordings for Training
+      read-only: true
+      description: |
+        This call retrieves information on all online recordings for a given training. If there are none, it returns
+        an empty list.
+      input-schema:
+        type: object
+        properties:
+          trainingKey:
+            type: integer
+            description: The key of the training
+        required:
+          - trainingKey
+    - id: GET /trainings/{trainingKey}/recordings/{recordingId}
+      title: Get Download for Online Recordings
+      read-only: true
+      description: This call provides the download for the given recording by returning a 302 redirect to the original file.
+      input-schema:
+        type: object
+        properties:
+          trainingKey:
+            type: integer
+            description: The key of the training
+          recordingId:
+            type: integer
+            description: the unique id of the recording
+        required:
+          - trainingKey
+          - recordingId
+    - id: GET /trainings/{trainingKey}/start
+      title: Start Training
+      read-only: false
+      description: |
+        Returns a URL that can be used to start a training. When this URL is opened in a web browser, the GoToTraining
+        client will be downloaded and launched and the training will start. A login of the organizer is not required.
+      input-schema:
+        type: object
+        properties:
+          trainingKey:
+            type: integer
+            description: The key of the training
+        required:
+          - trainingKey
+  x-operations-source: https://api.apis.guru/v2/specs/getgo.com/gototraining/1.0.0/swagger.json
