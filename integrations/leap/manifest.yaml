@@ -1,0 +1,705 @@
+vendor:
+  name: leap
+  description: 'Leap. Category: dev-tools.'
+
+provider:
+  name: leap
+  auth-type: api-key
+  description: |
+    The Leap API for running AI generation models, authenticated with a workspace API key. Alpha: written from the
+    vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.tryleap.ai
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API Key
+        description: Workspace API key for your Leap account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: x-api-key
+      value: ${ref.api-key}
+  docs: https://www.tryleap.ai/docs/
+  x-categories:
+    - dev-tools
+  x-maturity: alpha
+  scopes:
+    - id: batches.write
+      title: Change batches
+      description: Create, change and delete operations on batches.
+      operations:
+        - POST /v1/batches
+    - id: batches.read
+      title: Read batches
+      description: Read-only operations on batches.
+      operations:
+        - GET /v1/batches/{id}
+    - id: characters.write
+      title: Change characters
+      description: Create, change and delete operations on characters.
+      operations:
+        - POST /v1/characters
+        - PATCH /v1/characters/{id}
+        - DELETE /v1/characters/{id}
+    - id: characters.read
+      title: Read characters
+      description: Read-only operations on characters.
+      operations:
+        - GET /v1/characters
+        - GET /v1/characters/{id}
+    - id: credits.read
+      title: Read credits
+      description: Read-only operations on credits.
+      operations:
+        - GET /v1/credits
+    - id: events.write
+      title: Change events
+      description: Create, change and delete operations on events.
+      operations:
+        - POST /v1/events/{id}/redeliver
+    - id: events.read
+      title: Read events
+      description: Read-only operations on events.
+      operations:
+        - GET /v1/events
+        - GET /v1/events/{id}
+        - GET /v1/events/{id}/deliveries
+    - id: files.write
+      title: Change files
+      description: Create, change and delete operations on files.
+      operations:
+        - POST /v1/files
+        - DELETE /v1/files/{id}
+        - POST /v1/uploads
+        - POST /v1/uploads/{id}/complete
+    - id: files.read
+      title: Read files
+      description: Read-only operations on files.
+      operations:
+        - GET /v1/files/{id}
+    - id: generations.write
+      title: Change generations
+      description: Create, change and delete operations on generations.
+      operations:
+        - POST /v1/generations
+        - POST /v1/generations/{id}/cancel
+        - POST /v1/generations/{id}/outputs/{index}/file
+    - id: generations.read
+      title: Read generations
+      description: Read-only operations on generations.
+      operations:
+        - GET /v1/generations
+        - GET /v1/generations/{id}
+    - id: models.read
+      title: Read models
+      description: Read-only operations on models.
+      operations:
+        - GET /v1/models
+        - GET /v1/models/{creator}/{name}
+        - GET /v1/public/models
+        - GET /v1/public/models/{creator}/{name}
+    - id: quotes.write
+      title: Change quotes
+      description: Create, change and delete operations on quotes.
+      operations:
+        - POST /v1/quotes
+    - id: webhooks.write
+      title: Change webhooks
+      description: Create, change and delete operations on webhooks.
+      operations:
+        - POST /v1/webhook_endpoints
+        - PATCH /v1/webhook_endpoints/{id}
+        - DELETE /v1/webhook_endpoints/{id}
+        - POST /v1/webhook_endpoints/{id}/test
+    - id: webhooks.read
+      title: Read webhooks
+      description: Read-only operations on webhooks.
+      operations:
+        - GET /v1/webhook_endpoints
+        - GET /v1/webhook_endpoints/{id}
+  operations:
+    - id: GET /v1/models
+      title: List models
+      read-only: true
+      description: |
+        Every model and preset your key can run, with its price, in one answer. Filter it on your side by modality or
+        tasks. Read one model for the JSON Schema of its input.
+
+        Needs an API key with the generations:read scope.
+    - id: GET /v1/models/{creator}/{name}
+      title: Retrieve a model
+      read-only: true
+      description: |
+        One model or preset with input_schema, the JSON Schema (2020-12) of the input it takes. Build your request
+        from it: required fields, allowed values and defaults are all there, and unknown fields are refused.
+
+        Needs an API key with the generations:read scope.
+      input-schema:
+        type: object
+        properties:
+          creator:
+            type: string
+            description: The first part of the model ID, such as black-forest-labs or leap.
+          name:
+            type: string
+            description: The second part, such as flux-2-pro, or restore-photo@1 for a preset.
+        required:
+          - creator
+          - name
+    - id: GET /v1/public/models
+      title: List models without a key
+      read-only: true
+      description: |
+        The same catalog as GET /v1/models, for anyone: browse models and prices before you sign up.
+
+        No API key needed.
+    - id: GET /v1/public/models/{creator}/{name}
+      title: Retrieve a model without a key
+      read-only: true
+      description: |
+        The same as GET /v1/models/creator/name, for anyone.
+
+        No API key needed.
+      input-schema:
+        type: object
+        properties:
+          creator:
+            type: string
+            description: The first part of the model ID, such as black-forest-labs or leap.
+          name:
+            type: string
+            description: The second part, such as flux-2-pro, or restore-photo@1 for a preset.
+        required:
+          - creator
+          - name
+    - id: POST /v1/quotes
+      title: Create a quote
+      read-only: false
+      description: |
+        The exact price of a run, without running it or holding credit. It takes the same body as POST
+        /v1/generations, checks the input against the model's schema and fills in its defaults, so an input the schema
+        refuses gets the same 400. It can't tell whether the model will accept the prompt itself.
+
+        Needs an API key with the generations:read scope.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v1/generations
+      title: List generations
+      read-only: true
+      description: |
+        Your workspace's generations, newest first, 50 to a page by default. Filter by model, status or where they
+        were started. To read the next page, send next_cursor as cursor with the same filters.
+
+        Needs an API key with the generations:read scope.
+      input-schema:
+        type: object
+        properties:
+          limit:
+            type: string
+            description: 'Maximum number of rows to return: 1 to 100; default 50.'
+          cursor:
+            type: string
+            description: Send next_cursor as cursor; omit it for the first page.
+          model:
+            type: string
+            description: |
+              Only runs of this model or preset. A preset's ID without a version, such as leap/headshot, takes in every
+              version.
+          source:
+            type: string
+            description: 'Only runs started from these places, comma-separated: api, mcp or studio, such as api,mcp.'
+          status:
+            type: string
+            description: Only runs in these states, comma-separated, such as queued,running.
+    - id: POST /v1/generations
+      title: Create a generation
+      read-only: false
+      description: |
+        Starts a run of any model or preset. Every model takes this same shape; only input differs, as the model's
+        input_schema says. The price is held from your balance first, and charged only if the run succeeds.
+
+        Without Prefer, the answer comes at once with the generation queued. With Prefer: wait=60, it comes when the
+        run finishes or after 60 seconds, whichever is first: most images finish inside the wait, and video doesn't.
+        Send an Idempotency-Key so a retry never starts a second run.
+
+        A run that undresses a real person, puts them in sexual content, or makes anything sexual of someone under 18
+        is refused with 422 sexualized_real_person before anything is held, whether the words ask for it or a face
+        swap's or a recast's target shows it. Any clothes and any look with clothes on are fine, and so is lingerie
+        when the prompt says what it is modelled for, such as an ad or a catalog.
+
+        Needs an API key with the generations:write scope.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v1/generations/{id}
+      title: Retrieve a generation
+      read-only: true
+      description: |
+        A generation's status, outputs and cost. Each read signs fresh output links, valid for 24 hours.
+
+        To wait for the result, send Prefer: wait=60: the read holds until status is succeeded, failed or canceled, or
+        60 seconds pass, so a loop of these reads long-polls a video in a few requests. Without it the read answers at
+        once; while the run isn't final, Retry-After says how many seconds to wait before the next read.
+
+        Needs an API key with the generations:read scope.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The generation's ID, gen_....
+        required:
+          - id
+    - id: POST /v1/generations/{id}/cancel
+      title: Cancel a generation
+      read-only: false
+      description: |
+        Stops a queued or running generation and releases its hold; if the provider finishes it anyway, the result is
+        thrown away and nothing is charged. A generation that already ended comes back as it is. Two kinds can't be
+        stopped once started and answer 409: a run at a provider that bills it either way, and a preset run that has
+        already shown its preview. Each runs to its end and is charged only if it succeeds.
+
+        Needs an API key with the generations:write scope.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The generation's ID, gen_....
+        required:
+          - id
+    - id: POST /v1/generations/{id}/outputs/{index}/file
+      title: Keep an output as a file
+      read-only: false
+      description: |
+        Turns an image, a video or a sound of a succeeded generation into a file of your workspace, so you can pass
+        its ID to the next run without downloading and uploading it. Calling it again returns the same file. Other
+        outputs answer 400.
+
+        Needs an API key with the generations:write scope.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The generation's ID, gen_....
+          index:
+            type: integer
+            description: The output's position in output, from 0.
+        required:
+          - id
+          - index
+    - id: POST /v1/batches
+      title: Create a batch
+      read-only: false
+      description: |
+        Starts up to 50 generations in one request. They're priced and held together, so either all start or none do,
+        and each then runs as its own generation with this batch's batch_id. Read each one with GET
+        /v1/generations/id. One request refused with 422 sexualized_real_person refuses the whole batch.
+
+        Needs an API key with the generations:write scope.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v1/batches/{id}
+      title: Retrieve a batch
+      read-only: true
+      description: |
+        A batch with every generation in it, each as GET /v1/generations/id would return it. Send Prefer: wait=60 to
+        hold the read until every run is final or 60 seconds pass. While any run isn't final, Retry-After says how
+        many seconds to wait before the next read.
+
+        Needs an API key with the generations:read scope.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The batch's ID, bat_....
+        required:
+          - id
+    - id: GET /v1/webhook_endpoints
+      title: List webhook endpoints
+      read-only: true
+      description: |
+        Your workspace's webhook endpoints, newest first. Their secrets are never listed.
+
+        Needs an API key with the generations:read scope.
+      input-schema:
+        type: object
+        properties:
+          limit:
+            type: string
+            description: 'Maximum number of rows to return: 1 to 100; default 50.'
+          cursor:
+            type: string
+            description: Send next_cursor as cursor; omit it for the first page.
+    - id: POST /v1/webhook_endpoints
+      title: Create a webhook endpoint
+      read-only: false
+      description: |
+        Starts sending your workspace's events to an https URL: every type by default ("*", including types added
+        later), or the ones you list. Runs started from the API, the studio and MCP all send events. The answer holds
+        the endpoint's signing secret, shown only here and when you rotate it. A workspace can have up to 16
+        endpoints; one more answers 409.
+
+        Needs an API key with the generations:write scope.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v1/webhook_endpoints/{id}
+      title: Retrieve a webhook endpoint
+      read-only: true
+      description: |
+        One endpoint, without its secret.
+
+        Needs an API key with the generations:read scope.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The endpoint's ID, we_....
+        required:
+          - id
+    - id: PATCH /v1/webhook_endpoints/{id}
+      title: Update a webhook endpoint
+      read-only: false
+      description: |
+        Changes any of url, events and description (null clears it), and turns deliveries off and on with disabled.
+        "disabled": false turns back on an endpoint Leap disabled after 72 hours of failures, and clears
+        disabled_reason. Fields you leave out stay as they are.
+
+        Needs an API key with the generations:write scope.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The endpoint's ID, we_....
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: DELETE /v1/webhook_endpoints/{id}
+      title: Delete a webhook endpoint
+      read-only: false
+      description: |
+        Removes an endpoint. Its events stop going there.
+
+        Needs an API key with the generations:write scope.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The endpoint's ID, we_....
+        required:
+          - id
+    - id: POST /v1/webhook_endpoints/{id}/test
+      title: Send a test event
+      read-only: false
+      description: |
+        Sends a webhook.test event to this endpoint only, once, even if it's disabled, and answers with the delivery
+        and how the try went. The event's data.object is the endpoint, never its secret. Tests and redeliveries share
+        a budget of 100 an hour per workspace.
+
+        Needs an API key with the generations:write scope.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The endpoint's ID, we_....
+        required:
+          - id
+    - id: GET /v1/events
+      title: List events
+      read-only: true
+      description: |
+        Your workspace's events from the last 30 days, newest first, optionally only some types. Use it to catch up
+        after your endpoint was down.
+
+        Needs an API key with the generations:read scope.
+      input-schema:
+        type: object
+        properties:
+          limit:
+            type: string
+            description: 'Maximum number of rows to return: 1 to 100; default 50.'
+          cursor:
+            type: string
+            description: Send next_cursor as cursor; omit it for the first page.
+          type:
+            type: string
+            description: Only events of these types, comma-separated, such as generation.succeeded,generation.failed.
+    - id: GET /v1/events/{id}
+      title: Retrieve an event
+      read-only: true
+      description: |
+        One event, with its data.object as the API returns it now, so its output links are fresh.
+
+        Needs an API key with the generations:read scope.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The event's ID, evt_....
+        required:
+          - id
+    - id: GET /v1/events/{id}/deliveries
+      title: List an event's deliveries
+      read-only: true
+      description: |
+        Where the event went, newest first: one delivery per URL, each with every try, the status your server
+        answered, and when Leap tries again.
+
+        Needs an API key with the generations:read scope.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The event's ID, evt_....
+          limit:
+            type: string
+            description: 'Maximum number of rows to return: 1 to 100; default 50.'
+          cursor:
+            type: string
+            description: Send next_cursor as cursor; omit it for the first page.
+        required:
+          - id
+    - id: POST /v1/events/{id}/redeliver
+      title: Redeliver an event
+      read-only: false
+      description: |
+        Sends the event again: to one endpoint with "endpoint": "we_...", or else to every enabled endpoint that
+        subscribes to its type and to the webhook URL its request named. It keeps the event's webhook-id, so a
+        receiver that skips duplicates handles it once. A disabled endpoint, or nowhere to send, answers 409. Tests
+        and redeliveries share a budget of 100 an hour per workspace.
+
+        Needs an API key with the generations:write scope.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The event's ID, evt_....
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: POST /v1/files
+      title: Upload an image
+      read-only: false
+      description: |
+        Stores an image you send as the request body, with no multipart encoding: curl --data-binary @photo.jpg. PNG,
+        JPEG or WebP, up to 4 MB; the type is read from the bytes. Pass the returned ID in a model's input. Send
+        videos and sounds through POST /v1/uploads instead.
+
+        Needs an API key with the generations:write scope.
+      input-schema:
+        type: object
+        properties:
+          filename:
+            type: string
+            description: A name to keep with the file, such as portrait.jpg.
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v1/files/{id}
+      title: Retrieve a file
+      read-only: true
+      description: |
+        A file's details, with a fresh signed link valid for 24 hours.
+
+        Needs an API key with the generations:read scope.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The file's ID, file_....
+        required:
+          - id
+    - id: DELETE /v1/files/{id}
+      title: Delete a file
+      read-only: false
+      description: |
+        Deletes a file you uploaded, and its bytes. Runs that already used it keep their results, and their input
+        still names the deleted ID. A file that points at a run's result, such as one made from an output to pass to
+        another model, loses only its file ID: the run keeps its result. Answers 409 file_in_use while a run that
+        hasn't finished takes the file, or while it is someone's saved photo.
+
+        Needs an API key with the generations:write scope.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The file's ID, file_....
+        required:
+          - id
+    - id: POST /v1/uploads
+      title: Start a video or sound upload
+      read-only: false
+      description: |
+        The first of three steps for a video or a sound: this answers with a URL. PUT the file's bytes there with
+        exactly upload_headers within the hour, then complete the upload. Up to 1 GB of video (MP4, MOV, WebM) or 500
+        MB of audio (MP3, WAV, M4A), and up to 4 hours long. Needs credit on your balance. A workspace can upload 5 GB
+        a day, with 10 uploads in flight at once. The file is kept as you send it, with any location its camera saved
+        in it.
+
+        Needs an API key with the generations:write scope.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /v1/uploads/{id}/complete
+      title: Complete an upload
+      read-only: false
+      description: |
+        After the PUT, makes the upload a file with the same ID, ready to pass in a model's input. Send a JSON body,
+        even an empty one (). The file's type and length are read from its bytes.
+
+        Needs an API key with the generations:write scope.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The upload's ID, file_....
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: GET /v1/characters
+      title: List characters
+      read-only: true
+      description: |
+        Your workspace's characters, newest first, the ones made in the studio included.
+
+        Needs an API key with the generations:read scope.
+      input-schema:
+        type: object
+        properties:
+          limit:
+            type: string
+            description: 'Maximum number of rows to return: 1 to 100; default 50.'
+          cursor:
+            type: string
+            description: Send next_cursor as cursor; omit it for the first page.
+    - id: POST /v1/characters
+      title: Create a character
+      read-only: false
+      description: |
+        Keeps a character from 1 to 4 pictures you uploaded (POST /v1/files) or made (POST
+        /v1/generations/id/outputs/index/file). Leap reads its look from them once. From then on, pass its chr_... ID
+        wherever a model or recipe takes an image file: a list such as images gets all its pictures, a single image
+        input its first. Free; a workspace keeps up to 200.
+
+        Needs an API key with the generations:write scope.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v1/characters/{id}
+      title: Retrieve a character
+      read-only: true
+      description: |
+        One character, with fresh links to its pictures.
+
+        Needs an API key with the generations:read scope.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The character's ID, chr_....
+        required:
+          - id
+    - id: PATCH /v1/characters/{id}
+      title: Update a character
+      read-only: false
+      description: |
+        Renames a character, or gives it new pictures in place of all the old ones; Leap then reads its look again.
+        Runs that named it stay as they ran.
+
+        Needs an API key with the generations:write scope.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The character's ID, chr_....
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: DELETE /v1/characters/{id}
+      title: Delete a character
+      read-only: false
+      description: |
+        Deletes a character. Its pictures stay as files in your workspace, and runs that named it keep their results.
+
+        Needs an API key with the generations:write scope.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The character's ID, chr_....
+        required:
+          - id
+    - id: GET /v1/credits
+      title: Retrieve your balance
+      read-only: true
+      description: |
+        What your workspace can spend now, what running generations hold, whether auto top-up will add more when it
+        runs low, its plan if it has one, and whether it got the welcome credit, which workspaces made since
+        2026-10-14 don't get. Pick a plan at add_credits_url; with one, you can add credit there any time and turn on
+        auto top-up.
+
+        Needs an API key with the generations:read scope.
+  x-operations-source: https://www.tryleap.ai/docs/openapi.json

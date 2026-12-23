@@ -1,0 +1,205 @@
+vendor:
+  name: llmwhisperer
+  description: 'LLMWhisperer by Unstract. Category: dev-tools.'
+
+provider:
+  name: llmwhisperer
+  auth-type: api-key
+  description: |
+    The LLMWhisperer API (US Central region), authenticated with an API key. Alpha: written from the vendor's public
+    docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://llmwhisperer-api.us-central.unstract.com/api/v2
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API Key
+        description: API key of your LLMWhisperer account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: unstract-key
+      value: ${ref.api-key}
+  docs: https://docs.unstract.com/llmwhisperer/llm_whisperer/apis/index/
+  x-categories:
+    - dev-tools
+  x-maturity: alpha
+  scopes:
+    - id: extraction.write
+      title: Start extractions
+      description: Submit a document for text extraction.
+      operations:
+        - POST /whisper
+    - id: extraction.read
+      title: Read extractions
+      description: Read-only operations on extraction jobs, their results and line metadata.
+      operations:
+        - GET /whisper-status
+        - GET /whisper-retrieve
+        - GET /whisper-detail
+        - GET /highlights
+    - id: usage.read
+      title: Read usage
+      description: Read-only operations on account usage.
+      operations:
+        - GET /get-usage-info
+    - id: webhooks.write
+      title: Change webhooks
+      description: Create, change and delete operations on webhooks.
+      operations:
+        - POST /whisper-manage-callback
+        - PUT /whisper-manage-callback
+        - DELETE /whisper-manage-callback
+  operations:
+    - id: POST /whisper
+      title: Extract text from a document
+      read-only: false
+      description: |
+        Submit a document, as binary content or as a URL in the body, for conversion to text. Returns a hash that the
+        status and retrieve calls use.
+      input-schema:
+        type: object
+        properties:
+          mode:
+            type: string
+            description: Extraction mode, one of native_text, low_cost, high_quality, form or table.
+          output_mode:
+            type: string
+            description: Either layout_preserving or text.
+          page_separator:
+            type: string
+            description: Text placed between pages in the result.
+          pages_to_extract:
+            type: string
+            description: Pages to process, for example `1-5,7,21-`. All pages by default.
+          url_in_post:
+            type: boolean
+            description: When true, the request body holds a URL of the document instead of the file.
+          tag:
+            type: string
+            description: Label used for auditing.
+          file_name:
+            type: string
+            description: File name used for auditing.
+          use_webhook:
+            type: string
+            description: Name of a registered webhook to call when the job ends.
+          webhook_metadata:
+            type: string
+            description: Text passed unchanged to the webhook.
+          add_line_nos:
+            type: boolean
+            description: Add line numbers to the output.
+          body:
+            type: string
+            description: The document content, or its URL when url_in_post is true.
+    - id: GET /whisper-status
+      title: Get extraction status
+      read-only: true
+      description: Check the progress of an extraction job by its hash.
+      input-schema:
+        type: object
+        properties:
+          whisper_hash:
+            type: string
+            description: The hash returned when the extraction started.
+        required:
+          - whisper_hash
+    - id: GET /whisper-retrieve
+      title: Retrieve extracted text
+      read-only: true
+      description: Fetch the text of a finished extraction. The text can be retrieved only once.
+      input-schema:
+        type: object
+        properties:
+          whisper_hash:
+            type: string
+            description: The hash returned when the extraction started.
+          text_only:
+            type: boolean
+            description: When true, return only the text and no metadata.
+        required:
+          - whisper_hash
+    - id: GET /whisper-detail
+      title: Get extraction details
+      read-only: true
+      description: Get details of an extraction, such as page counts, file size and processing time.
+      input-schema:
+        type: object
+        properties:
+          whisper_hash:
+            type: string
+            description: The hash returned when the extraction started.
+        required:
+          - whisper_hash
+    - id: GET /highlights
+      title: Get line metadata for highlighting
+      read-only: true
+      description: Get position data of chosen lines of an extraction, for highlighting them in the source document.
+      input-schema:
+        type: object
+        properties:
+          whisper_hash:
+            type: string
+            description: The hash returned when the extraction started.
+          lines:
+            type: string
+            description: Lines to return, for example `1-5,7,21-`.
+        required:
+          - whisper_hash
+          - lines
+    - id: GET /get-usage-info
+      title: Get usage information
+      read-only: true
+      description: Get usage counts and quota of the account.
+    - id: POST /whisper-manage-callback
+      title: Register a webhook
+      read-only: false
+      description: Register a webhook. The service sends a test call to the address and keeps it only on a 200 answer.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body, with url, auth_token and webhook_name.
+    - id: PUT /whisper-manage-callback
+      title: Update a webhook
+      read-only: false
+      description: Change the address or token of an existing webhook.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body, with url, auth_token and webhook_name.
+    - id: DELETE /whisper-manage-callback
+      title: Delete a webhook
+      read-only: false
+      description: Delete a webhook by name.
+      input-schema:
+        type: object
+        properties:
+          webhook_name:
+            type: string
+            description: Name of the webhook.
+        required:
+          - webhook_name
+  x-operations-source: https://docs.unstract.com/llmwhisperer/llm_whisperer/apis/index/
