@@ -1,0 +1,2318 @@
+vendor:
+  name: solcast
+  description: 'Solcast. Category: analytics.'
+
+provider:
+  name: solcast
+  auth-type: api-key
+  description: |
+    The Solcast API for solar irradiance, PV power and weather data, authenticated with an API key sent as a bearer
+    token. Alpha: written from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.solcast.com.au
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API Key
+        description: API key from your Solcast account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: Authorization
+      value: Bearer ${ref.api-key}
+  docs: https://docs.solcast.com.au
+  x-categories:
+    - analytics
+  x-maturity: alpha
+  scopes:
+    - id: forecast.read
+      title: Read forecast
+      description: Read-only operations on forecast.
+      operations:
+        - GET /data/forecast/advanced_pv_power
+        - GET /data/forecast/premium_pv_power
+        - GET /data/forecast/rooftop_pv_power
+        - GET /data/forecast/radiation_and_weather
+        - GET /data/forecast/premium_group_power
+        - GET /data/forecast/premium_wind_power
+        - GET /data/forecast/soiling/hsu
+        - GET /data/forecast/soiling/kimber
+    - id: geographic.read
+      title: Read geographic
+      description: Read-only operations on geographic.
+      operations:
+        - GET /data/geographic/horizon_angle
+    - id: grid-aggregations.read
+      title: Read grid aggregations
+      description: Read-only operations on grid aggregations.
+      operations:
+        - GET /data/live/aggregations
+        - GET /data/forecast/aggregations
+    - id: historic.read
+      title: Read historic
+      description: Read-only operations on historic.
+      operations:
+        - GET /data/historic/advanced_pv_power
+        - GET /data/historic/radiation_and_weather
+        - GET /data/historic/rooftop_pv_power
+        - GET /data/historic/soiling/hsu
+        - GET /data/historic/soiling/kimber
+    - id: live.read
+      title: Read live
+      description: Read-only operations on live.
+      operations:
+        - GET /data/live/advanced_pv_power
+        - GET /data/live/rooftop_pv_power
+        - GET /data/live/radiation_and_weather
+        - GET /data/live/soiling/hsu
+        - GET /data/live/soiling/kimber
+    - id: resources.write
+      title: Change resources
+      description: Create, change and delete operations on resources.
+      operations:
+        - POST /resources/pv_power_site
+        - PUT /resources/pv_power_site
+        - PATCH /resources/pv_power_site
+        - DELETE /resources/pv_power_site
+        - POST /utility_scale_sites/{ResourceId}/measurements
+        - POST /resources/site_group
+        - PUT /resources/site_group
+        - PATCH /resources/site_group
+        - DELETE /resources/site_group
+        - POST /resources/wind_power_site
+        - PUT /resources/wind_power_site
+        - PATCH /resources/wind_power_site
+        - DELETE /resources/wind_power_site
+        - POST /resources/pv_power_site_measurements
+        - DELETE /resources/pv_power_site_measurements
+        - POST /resources/pv_power_site_measurements/sub_units
+        - DELETE /resources/pv_power_site_measurements/sub_units
+        - POST /resources/wind_power_site_measurements
+        - DELETE /resources/wind_power_site_measurements
+        - POST /resources/wind_power_site_measurements/sub_units
+        - DELETE /resources/wind_power_site_measurements/sub_units
+    - id: resources.read
+      title: Read resources
+      description: Read-only operations on resources.
+      operations:
+        - GET /resources/pv_power_sites
+        - GET /resources/pv_power_site
+        - GET /resources/site_groups
+        - GET /resources/site_group
+        - GET /resources/wind_power_sites
+        - GET /resources/wind_power_site
+        - GET /resources/pv_power_site_measurements
+        - GET /resources/pv_power_site_measurements/sub_units
+        - GET /resources/wind_power_site_measurements
+        - GET /resources/wind_power_site_measurements/sub_units
+    - id: schedule.write
+      title: Change schedule
+      description: Create, change and delete operations on schedule.
+      operations:
+        - PATCH /manage/schedules
+        - DELETE /manage/schedules
+    - id: schedule.read
+      title: Read schedule
+      description: Read-only operations on schedule.
+      operations:
+        - GET /manage/schedules
+    - id: soiling-losses.read
+      title: Read soiling losses
+      description: Read-only operations on soiling losses.
+      operations:
+        - GET /data/monthly_averages/soiling/hsu
+        - GET /data/monthly_averages/soiling/kimber
+    - id: tmy.read
+      title: Read tmy
+      description: Read-only operations on tmy.
+      operations:
+        - GET /data/tmy/advanced_pv_power
+        - GET /data/tmy/radiation_and_weather
+        - GET /data/tmy/rooftop_pv_power
+  operations:
+    - id: GET /data/forecast/advanced_pv_power
+      title: Get Forecast Advanced PV
+      read-only: true
+      description: |
+        Get high-spec PV power forecasts for the requested site from the present up to 14 days ahead, derived from
+        satellite (clouds and irradiance over non-polar continental areas, nowcasted for approx. four hours ahead) and
+        numerical weather models (other data and longer horizons).
+      input-schema:
+        type: object
+        properties:
+          hours:
+            type: integer
+            description: The number of hours to return in the response.
+          output_parameters:
+            type: array
+            items:
+              type: string
+            description: The output parameters to include in the response.
+          resource_id:
+            type: string
+            description: The resource id of the resource.
+          period:
+            type: string
+            description: Length of the averaging period in ISO 8601 duration format. Default is PT30M.
+          apply_availability:
+            type: number
+            description: |
+              Percentage of the site’s total AC (inverter) capacity that is currently generating or expected to be
+              generating during the forecast request period. E.g. if you specify a 50% availability, your returned power
+              will be half of what it otherwise would be.
+          apply_constraint:
+            type: number
+            description: |
+              Constraint on site’s total AC production, applied as a cap in the same way as the metadata parameter Site
+              Export Limit. This will constrain all Solcast power values to be no higher than the apply_constraint value you
+              specify. If you need an unconstrained forecast, you should not use this parameter.
+          apply_dust_soiling:
+            type: number
+            description: |
+              A user-override for dust_soiling_average. If you specify this parameter in your API call, we will replace the
+              site's annual or monthly average dust soiling values with the value you specify in your API call.E.g. if you
+              specify a 0.7 dust soiling, your returned power will be reduced by 70%.
+          apply_snow_soiling:
+            type: number
+            description: |
+              A user-override for Solcast’s dynamic snow soiling, which is based on global snow cover and weather forecast
+              data, and changes from hour to hour. If you specify this parameter in your API call (e.g. if snow clearing has
+              just been performed), we will replace the Solcast dynamic hour to hour value…
+          apply_tracker_inactive:
+            type: boolean
+            description: |
+              Indicating if trackers are inactive. If True, panels are assumed all facing up (i.e. zero rotation). Only has
+              effect if your site has a tracking_type that is not “fixed”.
+          terrain_shading:
+            type: boolean
+            description: |
+              If true, irradiance parameters are modified based on the surrounding terrain from a 90m-horizontal-resolution
+              digital elevation model. The direct component of irradiance is set to zero when the beam from the sun is
+              blocked by the terrain. The diffuse component of irradiance is reduced throughout…
+          format:
+            type: string
+            description: Response format. Default is HTML if not supplied.
+        required:
+          - resource_id
+    - id: GET /data/live/advanced_pv_power
+      title: Get Live Advanced PV
+      read-only: true
+      description: |
+        Get high spec PV power estimated actuals for near real-time and past 7 days for the requested site, derived
+        from satellite (clouds and irradiance over non-polar continental areas) and numerical weather models (other
+        data).
+      input-schema:
+        type: object
+        properties:
+          hours:
+            type: integer
+            description: The number of hours to return in the response.
+          output_parameters:
+            type: array
+            items:
+              type: string
+            description: The output parameters to include in the response.
+          resource_id:
+            type: string
+            description: The resource id of the resource.
+          period:
+            type: string
+            description: Length of the averaging period in ISO 8601 duration format. Default is PT30M.
+          apply_availability:
+            type: number
+            description: |
+              Percentage of the site’s total AC (inverter) capacity that is currently generating or expected to be
+              generating during the forecast request period. E.g. if you specify a 50% availability, your returned power
+              will be half of what it otherwise would be.
+          apply_constraint:
+            type: number
+            description: |
+              Constraint on site’s total AC production, applied as a cap in the same way as the metadata parameter Site
+              Export Limit. This will constrain all Solcast power values to be no higher than the apply_constraint value you
+              specify. If you need an unconstrained forecast, you should not use this parameter.
+          apply_dust_soiling:
+            type: number
+            description: |
+              A user-override for dust_soiling_average. If you specify this parameter in your API call, we will replace the
+              site's annual or monthly average dust soiling values with the value you specify in your API call.E.g. if you
+              specify a 0.7 dust soiling, your returned power will be reduced by 70%.
+          apply_snow_soiling:
+            type: number
+            description: |
+              A user-override for Solcast’s dynamic snow soiling, which is based on global snow cover and weather forecast
+              data, and changes from hour to hour. If you specify this parameter in your API call (e.g. if snow clearing has
+              just been performed), we will replace the Solcast dynamic hour to hour value…
+          apply_tracker_inactive:
+            type: boolean
+            description: |
+              Indicating if trackers are inactive. If True, panels are assumed all facing up (i.e. zero rotation). Only has
+              effect if your site has a tracking_type that is not “fixed”.
+          terrain_shading:
+            type: boolean
+            description: |
+              If true, irradiance parameters are modified based on the surrounding terrain from a 90m-horizontal-resolution
+              digital elevation model. The direct component of irradiance is set to zero when the beam from the sun is
+              blocked by the terrain. The diffuse component of irradiance is reduced throughout…
+          format:
+            type: string
+            description: Response format. Default is HTML if not supplied.
+        required:
+          - resource_id
+    - id: GET /data/historic/advanced_pv_power
+      title: Get Historic Advanced PV
+      read-only: true
+      description: |
+        Get historical advanced PV power estimated actuals for the requested location, derived from satellite (clouds
+        and irradiance over non-polar continental areas) and numerical weather models (other data). Data is available
+        from 2007-01-01T00:00Z to 7 days ago.
+      input-schema:
+        type: object
+        properties:
+          start:
+            type: string
+            description: |
+              ISO_8601 compliant starting datetime for the historical data. If the supplied value does not specify a
+              timezone, the timezone will be inferred from the time_zone parameter, if supplied. Otherwise UTC is assumed.
+          end:
+            type: string
+            description: |
+              Must include one of end_date and duration. ISO_8601 compliant ending datetime for the historical data. Must be
+              within 31 days of the start_date. If the supplied value does not specify a timezone, the timezone will be
+              inferred from the time_zone parameter, if supplied. Otherwise UTC is assumed.
+          duration:
+            type: string
+            description: |
+              Must include one of end_date and duration. ISO_8601 compliant duration for the historical data. Must be within
+              31 days of the start_date.
+          time_zone:
+            type: string
+            description: |
+              Timezone to return in data set. Accepted values are utc, longitudinal, or a range from -13 to 13 in 0.25 hour
+              increments for utc offset.
+          output_parameters:
+            type: array
+            items:
+              type: string
+            description: The output parameters to include in the response.
+          resource_id:
+            type: string
+            description: The resource id of the resource.
+          period:
+            type: string
+            description: Length of the averaging period in ISO 8601 duration format. Default is PT30M.
+          apply_availability:
+            type: number
+            description: |
+              Percentage of the site’s total AC (inverter) capacity that is currently generating or expected to be
+              generating during the forecast request period. E.g. if you specify a 50% availability, your returned power
+              will be half of what it otherwise would be.
+          apply_constraint:
+            type: number
+            description: |
+              Constraint on site’s total AC production, applied as a cap in the same way as the metadata parameter Site
+              Export Limit. This will constrain all Solcast power values to be no higher than the apply_constraint value you
+              specify. If you need an unconstrained forecast, you should not use this parameter.
+          apply_dust_soiling:
+            type: number
+            description: |
+              A user-override for dust_soiling_average. If you specify this parameter in your API call, we will replace the
+              site's annual or monthly average dust soiling values with the value you specify in your API call.E.g. if you
+              specify a 0.7 dust soiling, your returned power will be reduced by 70%.
+          apply_snow_soiling:
+            type: number
+            description: |
+              A user-override for Solcast’s dynamic snow soiling, which is based on global snow cover and weather forecast
+              data, and changes from hour to hour. If you specify this parameter in your API call (e.g. if snow clearing has
+              just been performed), we will replace the Solcast dynamic hour to hour value…
+          apply_tracker_inactive:
+            type: boolean
+            description: |
+              Indicating if trackers are inactive. If True, panels are assumed all facing up (i.e. zero rotation). Only has
+              effect if your site has a tracking_type that is not “fixed”.
+          terrain_shading:
+            type: boolean
+            description: |
+              If true, irradiance parameters are modified based on the surrounding terrain from a 90m-horizontal-resolution
+              digital elevation model. The direct component of irradiance is set to zero when the beam from the sun is
+              blocked by the terrain. The diffuse component of irradiance is reduced throughout…
+          format:
+            type: string
+            description: Response format. Default is HTML if not supplied.
+        required:
+          - start
+          - resource_id
+    - id: GET /data/tmy/advanced_pv_power
+      title: Get TMY Advanced PV
+      read-only: true
+      description: |
+        Get the Advanced PV power estimated actuals for a Typical Meteorological Year (TMY) at a requested advanced PV
+        power site, derived from satellite (clouds and irradiance over non-polar continental areas) and numerical
+        weather models (other data). The TMY is calculated with data from 2007 to 2025.
+      input-schema:
+        type: object
+        properties:
+          time_zone:
+            type: string
+            description: |
+              Timezone to return in data set. Accepted values are utc, longitudinal, or a range from -13 to 13 in 0.25 hour
+              increments for utc offset.
+          period:
+            type: string
+            description: Length of the averaging period in ISO 8601 duration format. Default is PT60M.
+          ghi_weight:
+            type: number
+            description: |
+              When creating the TMY, the weighting of GHI to use in the target parameter. Note that ghi_weight + dni_weight
+              must equal 1.
+          dni_weight:
+            type: number
+            description: |
+              When creating the TMY, the weighting of DNI to use in the target parameter. Note that ghi_weight + dni_weight
+              must equal 1.
+          probability:
+            type: string
+            description: The probability percentile for the TMY.
+          output_parameters:
+            type: array
+            items:
+              type: string
+            description: The output parameters to include in the response.
+          resource_id:
+            type: string
+            description: The resource id of the resource.
+          apply_availability:
+            type: number
+            description: |
+              Percentage of the site’s total AC (inverter) capacity that is currently generating or expected to be
+              generating during the forecast request period. E.g. if you specify a 50% availability, your returned power
+              will be half of what it otherwise would be.
+          apply_constraint:
+            type: number
+            description: |
+              Constraint on site’s total AC production, applied as a cap in the same way as the metadata parameter Site
+              Export Limit. This will constrain all Solcast power values to be no higher than the apply_constraint value you
+              specify. If you need an unconstrained forecast, you should not use this parameter.
+          apply_dust_soiling:
+            type: number
+            description: |
+              A user-override for dust_soiling_average. If you specify this parameter in your API call, we will replace the
+              site's annual or monthly average dust soiling values with the value you specify in your API call.E.g. if you
+              specify a 0.7 dust soiling, your returned power will be reduced by 70%.
+          apply_snow_soiling:
+            type: number
+            description: |
+              A user-override for Solcast’s dynamic snow soiling, which is based on global snow cover and weather forecast
+              data, and changes from hour to hour. If you specify this parameter in your API call (e.g. if snow clearing has
+              just been performed), we will replace the Solcast dynamic hour to hour value…
+          apply_tracker_inactive:
+            type: boolean
+            description: |
+              Indicating if trackers are inactive. If True, panels are assumed all facing up (i.e. zero rotation). Only has
+              effect if your site has a tracking_type that is not “fixed”.
+          terrain_shading:
+            type: boolean
+            description: |
+              If true, irradiance parameters are modified based on the surrounding terrain from a 90m-horizontal-resolution
+              digital elevation model. The direct component of irradiance is set to zero when the beam from the sun is
+              blocked by the terrain. The diffuse component of irradiance is reduced throughout…
+          format:
+            type: string
+            description: Response format. Default is HTML if not supplied.
+        required:
+          - resource_id
+    - id: GET /data/live/aggregations
+      title: Get Live Aggregation
+      read-only: true
+      description: Get live aggregation data for up to 7 days of data at a time for a requested collection or aggregation.
+      input-schema:
+        type: object
+        properties:
+          output_parameters:
+            type: array
+            items:
+              type: string
+            description: The output parameters to include in the response.
+          collection_id:
+            type: string
+            description: Unique identifier for your collection.
+          aggregation_id:
+            type: string
+            description: Unique identifier that belongs to the requested collection.
+          hours:
+            type: integer
+            description: The number of hours to return in the response.
+          period:
+            type: string
+            description: Length of the averaging period in ISO 8601 duration format. Default is PT30M.
+          format:
+            type: string
+            description: Response format
+        required:
+          - collection_id
+    - id: GET /data/forecast/aggregations
+      title: Get Forecast Aggregation
+      read-only: true
+      description: Get forecast aggregation data for up to 14 days of data at a time for a requested collection or aggregation.
+      input-schema:
+        type: object
+        properties:
+          output_parameters:
+            type: array
+            items:
+              type: string
+            description: The output parameters to include in the response.
+          collection_id:
+            type: string
+            description: Unique identifier for your collection.
+          aggregation_id:
+            type: string
+            description: Unique identifier that belongs to the requested collection.
+          hours:
+            type: integer
+            description: The number of hours to return in the response.
+          period:
+            type: string
+            description: Length of the averaging period in ISO 8601 duration format. Default is PT30M.
+          format:
+            type: string
+            description: Response format
+        required:
+          - collection_id
+    - id: GET /data/historic/radiation_and_weather
+      title: Get Historic Irradiance
+      read-only: true
+      description: |
+        Get historical irradiance and weather estimated actuals for up to 31 days of data at a time for a requested
+        location, derived from satellite (clouds and irradiance over non-polar continental areas) and numerical
+        weather models (other data). Data is available from 2007-01-01T00:00Z to 7 days ago.
+      input-schema:
+        type: object
+        properties:
+          format:
+            type: string
+            description: Response format. Default is HTML if not supplied.
+          start:
+            type: string
+            description: |
+              ISO_8601 compliant starting datetime for the historical data. If the supplied value does not specify a
+              timezone, the timezone will be inferred from the time_zone parameter, if supplied. Otherwise UTC is assumed.
+          end:
+            type: string
+            description: |
+              Must include one of end_date and duration. ISO_8601 compliant ending datetime for the historical data. Must be
+              within 31 days of the start_date. If the supplied value does not specify a timezone, the timezone will be
+              inferred from the time_zone parameter, if supplied. Otherwise UTC is assumed.
+          duration:
+            type: string
+            description: |
+              Must include one of end_date and duration. ISO_8601 compliant duration for the historical data. Must be within
+              31 days of the start_date.
+          time_zone:
+            type: string
+            description: |
+              Timezone to return in data set. Accepted values are utc, longitudinal, or a range from -13 to 13 in 0.25 hour
+              increments for utc offset.
+          period:
+            type: string
+            description: Length of the averaging period in ISO 8601 duration format. Default is PT30M.
+          tilt:
+            type: number
+            description: |
+              The angle (degrees) that the PV system is tilted off the horizontal. A tilt of 0 means the system faces
+              directly upwards, and 90 means the system is vertical and facing the horizon. If you don't specify tilt, we
+              use a default tilt angle based on the latitude you specify in your request. Must be…
+          azimuth:
+            type: number
+            description: |
+              The azimuth is defined as the angle (degrees) from true north that the PV system is facing. An azimuth of 0
+              means the system is facing true north. Positive values are anticlockwise, so azimuth is -90 for an east-facing
+              system and 135 for a southwest-facing system. If you don't specify an azimuth…
+          array_type:
+            type: string
+            description: The type of sun-tracking or geometry configuration of your site's modules.
+          output_parameters:
+            type: array
+            items:
+              type: string
+            description: The output parameters to include in the response.
+          terrain_shading:
+            type: boolean
+            description: |
+              If true, irradiance parameters are modified based on the surrounding terrain from a 90m-horizontal-resolution
+              digital elevation model. The direct component of irradiance is set to zero when the beam from the sun is
+              blocked by the terrain. The diffuse component of irradiance is reduced throughout…
+          latitude:
+            type: number
+            description: The latitude of the location you request data for. Must be a decimal number between -90 and 90.
+          longitude:
+            type: number
+            description: The longitude of the location you request data for. Must be a decimal number between -180 and 180.
+        required:
+          - start
+          - latitude
+          - longitude
+    - id: GET /data/historic/rooftop_pv_power
+      title: Get Historic Rooftop PV
+      read-only: true
+      description: |
+        Get historical basic rooftop PV power estimated actuals for the requested location, derived from satellite
+        (clouds and irradiance over non-polar continental areas) and numerical weather models (other data). Data is
+        available from 2007-01-01T00:00Z to 7 days ago.
+      input-schema:
+        type: object
+        properties:
+          start:
+            type: string
+            description: |
+              ISO_8601 compliant starting datetime for the historical data. If the supplied value does not specify a
+              timezone, the timezone will be inferred from the time_zone parameter, if supplied. Otherwise UTC is assumed.
+          end:
+            type: string
+            description: |
+              Must include one of end_date and duration. ISO_8601 compliant ending datetime for the historical data. Must be
+              within 31 days of the start_date. If the supplied value does not specify a timezone, the timezone will be
+              inferred from the time_zone parameter, if supplied. Otherwise UTC is assumed.
+          duration:
+            type: string
+            description: |
+              Must include one of end_date and duration. ISO_8601 compliant duration for the historical data. Must be within
+              31 days of the start_date.
+          time_zone:
+            type: string
+            description: |
+              Timezone to return in data set. Accepted values are utc, longitudinal, or a range from -13 to 13 in 0.25 hour
+              increments for utc offset.
+          period:
+            type: string
+            description: Length of the averaging period in ISO 8601 duration format. Default is PT30M.
+          latitude:
+            type: number
+            description: The latitude of the location you request data for. Must be a decimal number between -90 and 90.
+          longitude:
+            type: number
+            description: The longitude of the location you request data for. Must be a decimal number between -180 and 180.
+          capacity:
+            type: number
+            description: The capacity of the inverter (AC) or the modules (DC), whichever is greater, in kilowatts (kW).
+          tilt:
+            type: number
+            description: |
+              The angle (degrees) that the PV system is tilted off the horizontal. A tilt of 0 means the system faces
+              directly upwards, and 90 means the system is vertical and facing the horizon. If you don't specify tilt, we
+              use a default tilt angle based on the latitude you specify in your request. Must be…
+          azimuth:
+            type: number
+            description: |
+              The azimuth is defined as the angle (degrees) from true north that the PV system is facing. An azimuth of 0
+              means the system is facing true north. Positive values are anticlockwise, so azimuth is -90 for an east-facing
+              system and 135 for a southwest-facing system. If you don't specify an azimuth…
+          install_date:
+            type: string
+            description: |
+              The date (yyyy-MM-dd) of installation of the PV system. We use this to estimate your loss_factor based on the
+              ageing of your system. If you provide us with a loss_factor directly, we will ignore this date.
+          loss_factor:
+            type: number
+            description: |
+              Default is 0.90 A factor to reduce your output forecast from the full capacity based on characteristics of the
+              PV array or inverter. This is effectively the non-temperature loss effects on the nameplate rating of the PV
+              system, including inefficiency and soiling. For a 1kW PV system anything that…
+          output_parameters:
+            type: array
+            items:
+              type: string
+            description: The output parameters to include in the response.
+          terrain_shading:
+            type: boolean
+            description: |
+              If true, irradiance parameters are modified based on the surrounding terrain from a 90m-horizontal-resolution
+              digital elevation model. The direct component of irradiance is set to zero when the beam from the sun is
+              blocked by the terrain. The diffuse component of irradiance is reduced throughout…
+          format:
+            type: string
+            description: Response format. Default is HTML if not supplied.
+          apply_snow_soiling:
+            type: number
+            description: |
+              A user-override for Solcast’s dynamic snow soiling, which is based on global snow cover and weather forecast
+              data, and changes from hour to hour. If you specify this parameter in your API call (e.g. if snow clearing has
+              just been performed), we will replace the Solcast dynamic hour to hour value…
+        required:
+          - start
+          - latitude
+          - longitude
+          - capacity
+    - id: GET /data/tmy/radiation_and_weather
+      title: Get TMY Irradiance
+      read-only: true
+      description: |
+        Get the irradiance and weather for a Typical Meteorological Year (TMY) at a requested location, derived from
+        satellite (clouds and irradiance over non-polar continental areas) and numerical weather models (other data).
+        The TMY is calculated with data from 2007 to 2025.
+      input-schema:
+        type: object
+        properties:
+          time_zone:
+            type: string
+            description: |
+              Timezone to return in data set. Accepted values are utc, longitudinal, or a range from -13 to 13 in 0.25 hour
+              increments for utc offset.
+          period:
+            type: string
+            description: Length of the averaging period in ISO 8601 duration format. Default is PT60M.
+          ghi_weight:
+            type: number
+            description: |
+              When creating the TMY, the weighting of GHI to use in the target parameter. Note that ghi_weight + dni_weight
+              must equal 1.
+          dni_weight:
+            type: number
+            description: |
+              When creating the TMY, the weighting of DNI to use in the target parameter. Note that ghi_weight + dni_weight
+              must equal 1.
+          probability:
+            type: string
+            description: The probability percentile for the TMY.
+          format:
+            type: string
+            description: Response format. Default is HTML if not supplied.
+          tilt:
+            type: number
+            description: |
+              The angle (degrees) that the PV system is tilted off the horizontal. A tilt of 0 means the system faces
+              directly upwards, and 90 means the system is vertical and facing the horizon. If you don't specify tilt, we
+              use a default tilt angle based on the latitude you specify in your request. Must be…
+          azimuth:
+            type: number
+            description: |
+              The azimuth is defined as the angle (degrees) from true north that the PV system is facing. An azimuth of 0
+              means the system is facing true north. Positive values are anticlockwise, so azimuth is -90 for an east-facing
+              system and 135 for a southwest-facing system. If you don't specify an azimuth…
+          array_type:
+            type: string
+            description: The type of sun-tracking or geometry configuration of your site's modules.
+          output_parameters:
+            type: array
+            items:
+              type: string
+            description: The output parameters to include in the response.
+          terrain_shading:
+            type: boolean
+            description: |
+              If true, irradiance parameters are modified based on the surrounding terrain from a 90m-horizontal-resolution
+              digital elevation model. The direct component of irradiance is set to zero when the beam from the sun is
+              blocked by the terrain. The diffuse component of irradiance is reduced throughout…
+          latitude:
+            type: number
+            description: The latitude of the location you request data for. Must be a decimal number between -90 and 90.
+          longitude:
+            type: number
+            description: The longitude of the location you request data for. Must be a decimal number between -180 and 180.
+        required:
+          - latitude
+          - longitude
+    - id: GET /data/tmy/rooftop_pv_power
+      title: Get TMY Rooftop PV
+      read-only: true
+      description: |
+        Get the basic rooftop PV power estimated actuals for a Typical Meteorological Year (TMY) at a requested
+        location, derived from satellite (clouds and irradiance over non-polar continental areas) and numerical
+        weather models (other data). The TMY is calculated with data from 2007 to 2025.
+      input-schema:
+        type: object
+        properties:
+          time_zone:
+            type: string
+            description: |
+              Timezone to return in data set. Accepted values are utc, longitudinal, or a range from -13 to 13 in 0.25 hour
+              increments for utc offset.
+          period:
+            type: string
+            description: Length of the averaging period in ISO 8601 duration format. Default is PT60M.
+          ghi_weight:
+            type: number
+            description: |
+              When creating the TMY, the weighting of GHI to use in the target parameter. Note that ghi_weight + dni_weight
+              must equal 1.
+          dni_weight:
+            type: number
+            description: |
+              When creating the TMY, the weighting of DNI to use in the target parameter. Note that ghi_weight + dni_weight
+              must equal 1.
+          probability:
+            type: string
+            description: The probability percentile for the TMY.
+          output_parameters:
+            type: array
+            items:
+              type: string
+            description: The output parameters to include in the response.
+          latitude:
+            type: number
+            description: The latitude of the location you request data for. Must be a decimal number between -90 and 90.
+          longitude:
+            type: number
+            description: The longitude of the location you request data for. Must be a decimal number between -180 and 180.
+          capacity:
+            type: number
+            description: The capacity of the inverter (AC) or the modules (DC), whichever is greater, in kilowatts (kW).
+          tilt:
+            type: number
+            description: |
+              The angle (degrees) that the PV system is tilted off the horizontal. A tilt of 0 means the system faces
+              directly upwards, and 90 means the system is vertical and facing the horizon. If you don't specify tilt, we
+              use a default tilt angle based on the latitude you specify in your request. Must be…
+          azimuth:
+            type: number
+            description: |
+              The azimuth is defined as the angle (degrees) from true north that the PV system is facing. An azimuth of 0
+              means the system is facing true north. Positive values are anticlockwise, so azimuth is -90 for an east-facing
+              system and 135 for a southwest-facing system. If you don't specify an azimuth…
+          install_date:
+            type: string
+            description: |
+              The date (yyyy-MM-dd) of installation of the PV system. We use this to estimate your loss_factor based on the
+              ageing of your system. If you provide us with a loss_factor directly, we will ignore this date.
+          loss_factor:
+            type: number
+            description: |
+              Default is 0.90 A factor to reduce your output forecast from the full capacity based on characteristics of the
+              PV array or inverter. This is effectively the non-temperature loss effects on the nameplate rating of the PV
+              system, including inefficiency and soiling. For a 1kW PV system anything that…
+          terrain_shading:
+            type: boolean
+            description: |
+              If true, irradiance parameters are modified based on the surrounding terrain from a 90m-horizontal-resolution
+              digital elevation model. The direct component of irradiance is set to zero when the beam from the sun is
+              blocked by the terrain. The diffuse component of irradiance is reduced throughout…
+          format:
+            type: string
+            description: Response format. Default is HTML if not supplied.
+          apply_snow_soiling:
+            type: number
+            description: |
+              A user-override for Solcast’s dynamic snow soiling, which is based on global snow cover and weather forecast
+              data, and changes from hour to hour. If you specify this parameter in your API call (e.g. if snow clearing has
+              just been performed), we will replace the Solcast dynamic hour to hour value…
+        required:
+          - latitude
+          - longitude
+          - capacity
+    - id: GET /data/geographic/horizon_angle
+      title: Get Horizon Angles
+      read-only: true
+      description: |
+        Returns a circular profile of angles to the horizon for a location at a given latitude, longitude point. The
+        angles are calculated based on the surrounding terrain elevation from a 90m horizontal-resolution digital
+        elevation model.
+
+        The angle returned is relative to due north, with negative angles eastwards and positive values westward .
+        Varies from -180 to 180. A value of -90 means east, 0 means north, and 90 means west.
+      input-schema:
+        type: object
+        properties:
+          latitude:
+            type: number
+            description: The latitude of the location you request data for. Must be a decimal number between -90 and 90.
+          longitude:
+            type: number
+            description: The longitude of the location you request data for. Must be a decimal number between -180 and 180.
+          azimuth_intervals:
+            type: integer
+            description: |
+              Number of sections to divide the azimuth circle into, governing how many items are returned in the response.
+              E.g. 10 = -180°, -144°, -108°, -72°, -36°, 0°, 36°, 72°, 108°, 144° Maximum 360
+          format:
+            type: string
+            description: Response format. Default is HTML if not supplied.
+        required:
+          - latitude
+          - longitude
+          - azimuth_intervals
+    - id: GET /data/forecast/premium_pv_power
+      title: Get Forecast Premium PV
+      read-only: true
+      description: Get Forecast Premium PV
+      input-schema:
+        type: object
+        properties:
+          output_parameters:
+            type: array
+            items:
+              type: string
+            description: The output parameters to include in the response.
+          issue_time:
+            type: string
+            description: |
+              Return the forecast issued at this time (ISO 8601). Must be in the past. When omitted, the latest forecast is
+              returned.
+          request_id:
+            type: string
+            description: Optional request identifier for tracing and log correlation.
+          hours:
+            type: integer
+            description: The number of hours to return in the response.
+          resource_id:
+            type: string
+            description: The resource id of the resource.
+          period:
+            type: string
+            description: Length of the averaging period in ISO 8601 duration format. Default is PT30M.
+          apply_availability:
+            type: number
+            description: |
+              Percentage of the site’s total AC (inverter) capacity that is currently generating or expected to be
+              generating during the forecast request period. E.g. if you specify a 50% availability, your returned power
+              will be half of what it otherwise would be.
+          apply_constraint:
+            type: number
+            description: |
+              Constraint on site’s total AC production, applied as a cap in the same way as the metadata parameter Site
+              Export Limit. This will constrain all Solcast power values to be no higher than the apply_constraint value you
+              specify. If you need an unconstrained forecast, you should not use this parameter.
+          apply_dust_soiling:
+            type: number
+            description: |
+              A user-override for dust_soiling_average. If you specify this parameter in your API call, we will replace the
+              site's annual or monthly average dust soiling values with the value you specify in your API call.E.g. if you
+              specify a 0.7 dust soiling, your returned power will be reduced by 70%.
+          apply_snow_soiling:
+            type: number
+            description: |
+              A user-override for Solcast’s dynamic snow soiling, which is based on global snow cover and weather forecast
+              data, and changes from hour to hour. If you specify this parameter in your API call (e.g. if snow clearing has
+              just been performed), we will replace the Solcast dynamic hour to hour value…
+          apply_tracker_inactive:
+            type: boolean
+            description: |
+              Indicating if trackers are inactive. If True, panels are assumed all facing up (i.e. zero rotation). Only has
+              effect if your site has a tracking_type that is not “fixed”.
+          terrain_shading:
+            type: boolean
+            description: |
+              If true, irradiance parameters are modified based on the surrounding terrain from a 90m-horizontal-resolution
+              digital elevation model. The direct component of irradiance is set to zero when the beam from the sun is
+              blocked by the terrain. The diffuse component of irradiance is reduced throughout…
+          format:
+            type: string
+            description: Response format. Default is HTML if not supplied.
+        required:
+          - resource_id
+    - id: GET /data/live/rooftop_pv_power
+      title: Get Live Rooftop PV
+      read-only: true
+      description: |
+        Get basic rooftop PV power estimated actuals for near real-time and past 7 days for the requested location,
+        derived from satellite (clouds and irradiance over non-polar continental areas) and numerical weather models
+        (other data).
+
+        The basic rooftop power simulation is only suitable for residential and smaller C&I rooftop sites, not for
+        grid-scale sites.
+      input-schema:
+        type: object
+        properties:
+          hours:
+            type: integer
+            description: The number of hours to return in the response.
+          period:
+            type: string
+            description: Length of the averaging period in ISO 8601 duration format. Default is PT30M.
+          latitude:
+            type: number
+            description: The latitude of the location you request data for. Must be a decimal number between -90 and 90.
+          longitude:
+            type: number
+            description: The longitude of the location you request data for. Must be a decimal number between -180 and 180.
+          capacity:
+            type: number
+            description: The capacity of the inverter (AC) or the modules (DC), whichever is greater, in kilowatts (kW).
+          tilt:
+            type: number
+            description: |
+              The angle (degrees) that the PV system is tilted off the horizontal. A tilt of 0 means the system faces
+              directly upwards, and 90 means the system is vertical and facing the horizon. If you don't specify tilt, we
+              use a default tilt angle based on the latitude you specify in your request. Must be…
+          azimuth:
+            type: number
+            description: |
+              The azimuth is defined as the angle (degrees) from true north that the PV system is facing. An azimuth of 0
+              means the system is facing true north. Positive values are anticlockwise, so azimuth is -90 for an east-facing
+              system and 135 for a southwest-facing system. If you don't specify an azimuth…
+          install_date:
+            type: string
+            description: |
+              The date (yyyy-MM-dd) of installation of the PV system. We use this to estimate your loss_factor based on the
+              ageing of your system. If you provide us with a loss_factor directly, we will ignore this date.
+          loss_factor:
+            type: number
+            description: |
+              Default is 0.90 A factor to reduce your output forecast from the full capacity based on characteristics of the
+              PV array or inverter. This is effectively the non-temperature loss effects on the nameplate rating of the PV
+              system, including inefficiency and soiling. For a 1kW PV system anything that…
+          output_parameters:
+            type: array
+            items:
+              type: string
+            description: The output parameters to include in the response.
+          terrain_shading:
+            type: boolean
+            description: |
+              If true, irradiance parameters are modified based on the surrounding terrain from a 90m-horizontal-resolution
+              digital elevation model. The direct component of irradiance is set to zero when the beam from the sun is
+              blocked by the terrain. The diffuse component of irradiance is reduced throughout…
+          format:
+            type: string
+            description: Response format. Default is HTML if not supplied.
+          apply_snow_soiling:
+            type: number
+            description: |
+              A user-override for Solcast’s dynamic snow soiling, which is based on global snow cover and weather forecast
+              data, and changes from hour to hour. If you specify this parameter in your API call (e.g. if snow clearing has
+              just been performed), we will replace the Solcast dynamic hour to hour value…
+        required:
+          - latitude
+          - longitude
+          - capacity
+    - id: GET /data/forecast/rooftop_pv_power
+      title: Get Forecast Rooftop PV
+      read-only: true
+      description: |
+        Get basic rooftop PV power forecasts from the present time up to 14 days ahead for the requested location,
+        derived from satellite (clouds and irradiance over non-polar continental areas, nowcasted for approx. four
+        hours ahead) and numerical weather models (other data and longer horizons).
+
+        The basic rooftop power simulation is only suitable for residential and smaller C&I rooftop sites, not for
+        grid-scale sites.
+      input-schema:
+        type: object
+        properties:
+          hours:
+            type: integer
+            description: The number of hours to return in the response.
+          output_parameters:
+            type: array
+            items:
+              type: string
+            description: The output parameters to include in the response.
+          period:
+            type: string
+            description: Length of the averaging period in ISO 8601 duration format. Default is PT30M.
+          latitude:
+            type: number
+            description: The latitude of the location you request data for. Must be a decimal number between -90 and 90.
+          longitude:
+            type: number
+            description: The longitude of the location you request data for. Must be a decimal number between -180 and 180.
+          capacity:
+            type: number
+            description: The capacity of the inverter (AC) or the modules (DC), whichever is greater, in kilowatts (kW).
+          tilt:
+            type: number
+            description: |
+              The angle (degrees) that the PV system is tilted off the horizontal. A tilt of 0 means the system faces
+              directly upwards, and 90 means the system is vertical and facing the horizon. If you don't specify tilt, we
+              use a default tilt angle based on the latitude you specify in your request. Must be…
+          azimuth:
+            type: number
+            description: |
+              The azimuth is defined as the angle (degrees) from true north that the PV system is facing. An azimuth of 0
+              means the system is facing true north. Positive values are anticlockwise, so azimuth is -90 for an east-facing
+              system and 135 for a southwest-facing system. If you don't specify an azimuth…
+          install_date:
+            type: string
+            description: |
+              The date (yyyy-MM-dd) of installation of the PV system. We use this to estimate your loss_factor based on the
+              ageing of your system. If you provide us with a loss_factor directly, we will ignore this date.
+          loss_factor:
+            type: number
+            description: |
+              Default is 0.90 A factor to reduce your output forecast from the full capacity based on characteristics of the
+              PV array or inverter. This is effectively the non-temperature loss effects on the nameplate rating of the PV
+              system, including inefficiency and soiling. For a 1kW PV system anything that…
+          terrain_shading:
+            type: boolean
+            description: |
+              If true, irradiance parameters are modified based on the surrounding terrain from a 90m-horizontal-resolution
+              digital elevation model. The direct component of irradiance is set to zero when the beam from the sun is
+              blocked by the terrain. The diffuse component of irradiance is reduced throughout…
+          format:
+            type: string
+            description: Response format. Default is HTML if not supplied.
+          apply_snow_soiling:
+            type: number
+            description: |
+              A user-override for Solcast’s dynamic snow soiling, which is based on global snow cover and weather forecast
+              data, and changes from hour to hour. If you specify this parameter in your API call (e.g. if snow clearing has
+              just been performed), we will replace the Solcast dynamic hour to hour value…
+        required:
+          - latitude
+          - longitude
+          - capacity
+    - id: GET /resources/pv_power_sites
+      title: List Resources
+      read-only: true
+      description: |
+        Lists all PV power sites accessible to the authenticated user. Supports pagination (skip/take), entitlement
+        filtering (advanced/premium), and date range filtering (start/end).
+      input-schema:
+        type: object
+        properties:
+          entitlement:
+            type: string
+            description: Optional filter for site entitlement.
+          show_all:
+            type: boolean
+            description: When true, returns all sites in the system. Requires admin privileges.
+          start:
+            type: string
+            description: Filter to sites created on or after this date (ISO 8601 format).
+          end:
+            type: string
+            description: Filter to sites created before this date (ISO 8601 format).
+          query:
+            type: string
+            description: Search query for site name or resource ID.
+          forecast_production:
+            type: boolean
+            description: Filter to sites where ML forecast production is enabled (premium only).
+          format:
+            type: string
+            description: Response format. Default is HTML if not supplied.
+    - id: GET /resources/pv_power_site
+      title: Get Resource
+      read-only: true
+      description: Get Resource
+      input-schema:
+        type: object
+        properties:
+          resource_id:
+            type: string
+            description: The unique identifier of the resource.
+          format:
+            type: string
+            description: Response format. Default is HTML if not supplied.
+        required:
+          - resource_id
+    - id: POST /resources/pv_power_site
+      title: Create Resource
+      read-only: false
+      description: Create Resource
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: PUT /resources/pv_power_site
+      title: Update Resource
+      read-only: false
+      description: |
+        For Premium PV resources, users without the appropriate permissions may update only name, grid_export_limit,
+        and use_live_measurements; other metadata and forecast_production_status remain unchanged. Advanced PV
+        behavior is unchanged.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: PATCH /resources/pv_power_site
+      title: Patch Resource
+      read-only: false
+      description: |
+        For Premium PV resources, users without the appropriate permissions may update only name, grid_export_limit,
+        and use_live_measurements; other metadata and forecast_production_status remain unchanged. Advanced PV
+        behavior is unchanged.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: DELETE /resources/pv_power_site
+      title: Remove Resource
+      read-only: false
+      description: Remove Resource
+      input-schema:
+        type: object
+        properties:
+          resource_id:
+            type: string
+            description: The unique identifier of the resource.
+        required:
+          - resource_id
+    - id: GET /data/live/radiation_and_weather
+      title: Get Live Irradiance
+      read-only: true
+      description: |
+        Get irradiance and weather estimated actuals for near real-time and past 7 days for the requested location,
+        derived from satellite (clouds and irradiance over non-polar continental areas) and numerical weather models
+        (other data).
+      input-schema:
+        type: object
+        properties:
+          hours:
+            type: integer
+            description: The number of hours to return in the response.
+          period:
+            type: string
+            description: Length of the averaging period in ISO 8601 duration format. Default is PT30M.
+          tilt:
+            type: number
+            description: |
+              The angle (degrees) that the PV system is tilted off the horizontal. A tilt of 0 means the system faces
+              directly upwards, and 90 means the system is vertical and facing the horizon. If you don't specify tilt, we
+              use a default tilt angle based on the latitude you specify in your request. Must be…
+          azimuth:
+            type: number
+            description: |
+              The azimuth is defined as the angle (degrees) from true north that the PV system is facing. An azimuth of 0
+              means the system is facing true north. Positive values are anticlockwise, so azimuth is -90 for an east-facing
+              system and 135 for a southwest-facing system. If you don't specify an azimuth…
+          array_type:
+            type: string
+            description: The type of sun-tracking or geometry configuration of your site's modules.
+          output_parameters:
+            type: array
+            items:
+              type: string
+            description: The output parameters to include in the response.
+          terrain_shading:
+            type: boolean
+            description: |
+              If true, irradiance parameters are modified based on the surrounding terrain from a 90m-horizontal-resolution
+              digital elevation model. The direct component of irradiance is set to zero when the beam from the sun is
+              blocked by the terrain. The diffuse component of irradiance is reduced throughout…
+          latitude:
+            type: number
+            description: The latitude of the location you request data for. Must be a decimal number between -90 and 90.
+          longitude:
+            type: number
+            description: The longitude of the location you request data for. Must be a decimal number between -180 and 180.
+          format:
+            type: string
+            description: Response format. Default is HTML if not supplied.
+        required:
+          - latitude
+          - longitude
+    - id: GET /data/forecast/radiation_and_weather
+      title: Get Forecast Irradiance
+      read-only: true
+      description: |
+        Get irradiance and weather forecasts for the requested location from the present up to 14 days ahead, derived
+        from satellite (clouds and irradiance over non-polar continental areas, nowcast for approx. four hours ahead)
+        and numerical weather models (other data and longer horizons).
+      input-schema:
+        type: object
+        properties:
+          output_parameters:
+            type: array
+            items:
+              type: string
+            description: The output parameters to include in the response.
+          hours:
+            type: integer
+            description: The number of hours to return in the response.
+          period:
+            type: string
+            description: Length of the averaging period in ISO 8601 duration format. Default is PT30M.
+          tilt:
+            type: number
+            description: |
+              The angle (degrees) that the PV system is tilted off the horizontal. A tilt of 0 means the system faces
+              directly upwards, and 90 means the system is vertical and facing the horizon. If you don't specify tilt, we
+              use a default tilt angle based on the latitude you specify in your request. Must be…
+          azimuth:
+            type: number
+            description: |
+              The azimuth is defined as the angle (degrees) from true north that the PV system is facing. An azimuth of 0
+              means the system is facing true north. Positive values are anticlockwise, so azimuth is -90 for an east-facing
+              system and 135 for a southwest-facing system. If you don't specify an azimuth…
+          array_type:
+            type: string
+            description: The type of sun-tracking or geometry configuration of your site's modules.
+          terrain_shading:
+            type: boolean
+            description: |
+              If true, irradiance parameters are modified based on the surrounding terrain from a 90m-horizontal-resolution
+              digital elevation model. The direct component of irradiance is set to zero when the beam from the sun is
+              blocked by the terrain. The diffuse component of irradiance is reduced throughout…
+          latitude:
+            type: number
+            description: The latitude of the location you request data for. Must be a decimal number between -90 and 90.
+          longitude:
+            type: number
+            description: The longitude of the location you request data for. Must be a decimal number between -180 and 180.
+          format:
+            type: string
+            description: Response format. Default is HTML if not supplied.
+        required:
+          - latitude
+          - longitude
+    - id: POST /utility_scale_sites/{ResourceId}/measurements
+      title: Create Site Measurements
+      read-only: false
+      description: |
+        Submit measurement data for an Advanced PV Power site. Provide exactly one of a single measurement or an array
+        of measurements. Maximum 1000 measurements per request.
+      input-schema:
+        type: object
+        properties:
+          ResourceId:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - ResourceId
+    - id: GET /resources/site_groups
+      title: List Premium Site Groups
+      read-only: true
+      description: List Premium Site Groups
+      input-schema:
+        type: object
+        properties:
+          show_all:
+            type: boolean
+            description: When true, returns all groups. Requires Premium Power administrative privileges.
+          query:
+            type: string
+            description: Search query for group name or resource ID.
+          start:
+            type: string
+            description: Filter to groups created on or after this date (ISO 8601 format).
+          end:
+            type: string
+            description: Filter to groups created before this date (ISO 8601 format).
+          forecast_production:
+            type: boolean
+            description: Filter by whether all member sites have active forecast production.
+          member_preview:
+            type: integer
+            description: |
+              Maximum number of Premium PV and of Premium Wind members to return for each group, from 0 to 1000. pv_count
+              and wind_count always give the full totals. When omitted, all members are returned.
+          format:
+            type: string
+            description: Response format.
+    - id: GET /data/forecast/premium_group_power
+      title: Get Forecast Premium Group Power
+      read-only: true
+      description: Get Forecast Premium Group Power
+      input-schema:
+        type: object
+        properties:
+          resource_id:
+            type: string
+            description: The resource ID of the site group.
+          output_parameters:
+            type: array
+            items:
+              type: string
+            description: The output parameters to include in the response.
+          period:
+            type: string
+            description: Length of the averaging period in ISO 8601 duration format. Default is PT30M.
+          hours:
+            type: integer
+            description: The number of hours to return in the response.
+          format:
+            type: string
+            description: Response format. Default is HTML if not supplied.
+          request_id:
+            type: string
+            description: Optional request identifier for tracing and log correlation.
+          issue_time:
+            type: string
+            description: Return the forecast issued at this time (ISO 8601). When omitted, the latest forecast is returned.
+          show_group_metadata:
+            type: boolean
+            description: Include the members and aggregate capacity and effective export limit from the selected forecast. JSON only.
+        required:
+          - resource_id
+    - id: GET /resources/site_group
+      title: Get Premium Site Group
+      read-only: true
+      description: Get Premium Site Group
+      input-schema:
+        type: object
+        properties:
+          resource_id:
+            type: string
+            description: The unique identifier of the group.
+        required:
+          - resource_id
+    - id: POST /resources/site_group
+      title: Create Premium Site Group
+      read-only: false
+      description: Create Premium Site Group
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: PUT /resources/site_group
+      title: Replace Premium Site Group
+      read-only: false
+      description: Replace Premium Site Group
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: PATCH /resources/site_group
+      title: Patch Premium Site Group
+      read-only: false
+      description: Patch Premium Site Group
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: DELETE /resources/site_group
+      title: Delete Premium Site Group
+      read-only: false
+      description: Delete Premium Site Group
+      input-schema:
+        type: object
+        properties:
+          resource_id:
+            type: string
+            description: The unique identifier of the group.
+        required:
+          - resource_id
+    - id: GET /data/forecast/premium_wind_power
+      title: Get Forecast Premium Wind
+      read-only: true
+      description: Get Forecast Premium Wind
+      input-schema:
+        type: object
+        properties:
+          resource_id:
+            type: string
+            description: The resource id of the resource.
+          output_parameters:
+            type: array
+            items:
+              type: string
+            description: The output parameters to include in the response.
+          period:
+            type: string
+            description: Length of the averaging period in ISO 8601 duration format. Default is PT30M.
+          hours:
+            type: integer
+            description: The number of hours to return in the response.
+          format:
+            type: string
+            description: Response format. Default is HTML if not supplied.
+          request_id:
+            type: string
+            description: Optional request identifier for tracing and log correlation.
+          issue_time:
+            type: string
+            description: |
+              Return the forecast issued at this time (ISO 8601). Must be in the past. When omitted, the latest forecast is
+              returned.
+        required:
+          - resource_id
+    - id: GET /resources/wind_power_sites
+      title: List Resources
+      read-only: true
+      description: Lists all premium wind power sites accessible to the authenticated user.
+      input-schema:
+        type: object
+        properties:
+          show_all:
+            type: boolean
+            description: When true, returns all sites in the system. Requires admin privileges.
+          query:
+            type: string
+            description: Search query for site name or resource ID.
+          start:
+            type: string
+            description: Filter to sites created on or after this date (ISO 8601 format).
+          end:
+            type: string
+            description: Filter to sites created before this date (ISO 8601 format).
+          forecast_production:
+            type: boolean
+            description: Filter to sites where ML forecast production is enabled.
+          format:
+            type: string
+            description: Response format. Default is HTML if not supplied.
+    - id: GET /resources/wind_power_site
+      title: Get Resource
+      read-only: true
+      description: Retrieve details of a specific premium wind power site.
+      input-schema:
+        type: object
+        properties:
+          resource_id:
+            type: string
+            description: The unique identifier of the resource.
+          format:
+            type: string
+            description: Response format. Default is HTML if not supplied.
+        required:
+          - resource_id
+    - id: POST /resources/wind_power_site
+      title: Create Resource
+      read-only: false
+      description: |
+        Create a new premium wind power site. Required fields: name, latitude, longitude, capacity. Optional fields
+        with defaults: rotor_diameter (100m), hub_height (80m), number_of_turbines (1), cut_in_wind_speed (3 m/s),
+        cut_out_wind_speed (25 m/s), rated_wind_speed (12 m/s), allow_negative_power (false).
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: PUT /resources/wind_power_site
+      title: Update Resource
+      read-only: false
+      description: |
+        Update a premium wind power site. Users without the appropriate permissions may update only name,
+        grid_export_limit, and use_live_measurements; other metadata and forecast_production_status remain unchanged.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: PATCH /resources/wind_power_site
+      title: Patch Resource
+      read-only: false
+      description: |
+        Partially update a premium wind power site. Users without the appropriate permissions may update only name,
+        grid_export_limit, and use_live_measurements; other metadata and forecast_production_status remain unchanged.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: DELETE /resources/wind_power_site
+      title: Delete Resource
+      read-only: false
+      description: Delete a premium wind power site.
+      input-schema:
+        type: object
+        properties:
+          resource_id:
+            type: string
+            description: The unique identifier of the resource.
+        required:
+          - resource_id
+    - id: GET /resources/pv_power_site_measurements
+      title: Retrieve Site Measurements
+      read-only: true
+      description: |
+        Retrieve historical measurement data for a Premium PV Power site. Supports pagination via skip/take and date
+        filtering via start/end.
+      input-schema:
+        type: object
+        properties:
+          resource_id:
+            type: string
+            description: The unique identifier of the Premium PV Power resource.
+          start:
+            type: string
+            description: 'Filter: period_end = start (ISO-8601).'
+          end:
+            type: string
+            description: 'Filter: period_end = end (ISO-8601).'
+          format:
+            type: string
+            description: Response format. Default is HTML if not supplied.
+        required:
+          - resource_id
+    - id: POST /resources/pv_power_site_measurements
+      title: Create Site Measurements
+      read-only: false
+      description: |
+        Submit measurement data for a Premium PV Power site. Measurements are used for model training. Maximum 1000
+        measurements per request. Power units (AC) are measured in MW. Power is the actual measured power output by
+        the site. If there are availability and curtailment constraints in place, those fields should also be included
+        with the measurements.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: DELETE /resources/pv_power_site_measurements
+      title: Delete Site Measurements
+      read-only: false
+      description: Delete Site Measurements
+      input-schema:
+        type: object
+        properties:
+          resource_id:
+            type: string
+            description: The unique identifier of the Premium PV Power resource.
+          start:
+            type: string
+            description: Delete lower bound timestamp (ISO-8601).
+          end:
+            type: string
+            description: Delete upper bound timestamp (ISO-8601).
+        required:
+          - resource_id
+          - start
+          - end
+    - id: GET /resources/pv_power_site_measurements/sub_units
+      title: Retrieve Sub-Unit Site Measurements
+      read-only: true
+      description: |
+        Retrieve historical sub-unit measurement data for a Premium PV Power site. A sub-unit represents a subsection
+        of the site, such as an individual inverter or a subset of inverters. Supports pagination via skip/take, date
+        filtering via start/end, and an optional sub_unit filter.
+      input-schema:
+        type: object
+        properties:
+          resource_id:
+            type: string
+            description: The unique identifier of the Premium PV Power resource.
+          sub_unit:
+            type: string
+            description: 'Optional filter: return only measurements for this sub_unit.'
+          start:
+            type: string
+            description: 'Filter: period_end = start (ISO-8601).'
+          end:
+            type: string
+            description: 'Filter: period_end = end (ISO-8601).'
+          format:
+            type: string
+            description: Response format. Default is HTML if not supplied.
+        required:
+          - resource_id
+    - id: POST /resources/pv_power_site_measurements/sub_units
+      title: Create Sub-Unit Site Measurements
+      read-only: false
+      description: |
+        Submit sub-unit measurement data for a Premium PV Power site. A sub-unit represents a subsection of the site,
+        such as an individual inverter or a subset of inverters. Each measurement must include a 'sub_unit' label.
+        Maximum 1000 measurements per request. Power units (AC) are measured in MW.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: DELETE /resources/pv_power_site_measurements/sub_units
+      title: Delete Sub-Unit Site Measurements
+      read-only: false
+      description: Delete Sub-Unit Site Measurements
+      input-schema:
+        type: object
+        properties:
+          resource_id:
+            type: string
+            description: The unique identifier of the Premium PV Power resource.
+          sub_unit:
+            type: string
+            description: 'Optional filter: delete only measurements for this sub_unit.'
+          start:
+            type: string
+            description: Delete lower bound timestamp (ISO-8601).
+          end:
+            type: string
+            description: Delete upper bound timestamp (ISO-8601).
+        required:
+          - resource_id
+          - start
+          - end
+    - id: GET /manage/schedules
+      title: Retrieve Current Schedule
+      read-only: true
+      description: |
+        Retrieve the current availability and curtailment schedule for a premium resource. Use issue_time to query
+        historical schedule state.
+      input-schema:
+        type: object
+        properties:
+          resource_id:
+            type: string
+            description: The resource id.
+          period_start:
+            type: string
+            description: Start of the query window (ISO 8601). Must be on a 5-minute boundary.
+          period_end:
+            type: string
+            description: End of the query window (ISO 8601). Must be on a 5-minute boundary.
+          issue_time:
+            type: string
+            description: |
+              Return the schedule as it existed at this point in time (ISO 8601). When omitted, the latest schedule is
+              returned.
+          format:
+            type: string
+            description: Response format. Default is HTML if not supplied.
+        required:
+          - resource_id
+          - period_start
+          - period_end
+    - id: PATCH /manage/schedules
+      title: Patch Schedule Intervals
+      read-only: false
+      description: |
+        Merge new availability and/or curtailment schedule intervals into the existing stored schedule for a premium
+        resource. Overlapping intervals are replaced (existing intervals are split as needed). The request is all-or-
+        nothing: a validation error in any entry rejects the entire request.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: DELETE /manage/schedules
+      title: Remove Schedule Data
+      read-only: false
+      description: |
+        Remove stored schedule data for the given time window and schedule type(s). Intervals extending beyond the
+        window are trimmed; intervals entirely within are dropped.
+      input-schema:
+        type: object
+        properties:
+          resource_id:
+            type: string
+            description: The resource id.
+          period_start:
+            type: string
+            description: Start of the delete window (ISO 8601). Must be on a 5-minute boundary.
+          period_end:
+            type: string
+            description: End of the delete window (ISO 8601). Must be on a 5-minute boundary.
+          schedule_type:
+            type: string
+            description: 'Comma-separated list of schedule types to delete: availability, curtailment'
+        required:
+          - resource_id
+          - period_start
+          - period_end
+          - schedule_type
+    - id: GET /resources/wind_power_site_measurements
+      title: Retrieve Site Measurements
+      read-only: true
+      description: |
+        Retrieve historical measurement data for a Premium Wind Power site. Supports pagination via skip/take and date
+        filtering via start/end.
+      input-schema:
+        type: object
+        properties:
+          resource_id:
+            type: string
+            description: The unique identifier of the Premium Wind Power resource.
+          start:
+            type: string
+            description: 'Filter: period_end = start (ISO-8601).'
+          end:
+            type: string
+            description: 'Filter: period_end = end (ISO-8601).'
+          format:
+            type: string
+            description: Response format. Default is HTML if not supplied.
+        required:
+          - resource_id
+    - id: POST /resources/wind_power_site_measurements
+      title: Create Site Measurements
+      read-only: false
+      description: |
+        Submit measurement data for a Premium Wind Power site. Measurements are used for model training. Maximum 1000
+        measurements per request. Power units (AC) are measured in MW. Power is the actual measured power output by
+        the site. If there are availability and curtailment constraints in place, those fields should also be included
+        with the measurements.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: DELETE /resources/wind_power_site_measurements
+      title: Delete Site Measurements
+      read-only: false
+      description: Delete Site Measurements
+      input-schema:
+        type: object
+        properties:
+          resource_id:
+            type: string
+            description: The unique identifier of the Premium Wind Power resource.
+          start:
+            type: string
+            description: Delete lower bound timestamp (ISO-8601).
+          end:
+            type: string
+            description: Delete upper bound timestamp (ISO-8601).
+        required:
+          - resource_id
+          - start
+          - end
+    - id: GET /resources/wind_power_site_measurements/sub_units
+      title: Retrieve Sub-Unit Site Measurements
+      read-only: true
+      description: |
+        Retrieve historical sub-unit measurement data for a Premium Wind Power site. A sub-unit represents a
+        subsection of the site, such as an individual wind turbine or a subset of turbines. Supports pagination via
+        skip/take, date filtering via start/end, and an optional sub_unit filter.
+      input-schema:
+        type: object
+        properties:
+          resource_id:
+            type: string
+            description: The unique identifier of the Premium Wind Power resource.
+          sub_unit:
+            type: string
+            description: 'Optional filter: return only measurements for this sub_unit.'
+          start:
+            type: string
+            description: 'Filter: period_end = start (ISO-8601).'
+          end:
+            type: string
+            description: 'Filter: period_end = end (ISO-8601).'
+          format:
+            type: string
+            description: Response format. Default is HTML if not supplied.
+        required:
+          - resource_id
+    - id: POST /resources/wind_power_site_measurements/sub_units
+      title: Create Sub-Unit Site Measurements
+      read-only: false
+      description: |
+        Submit sub-unit measurement data for a Premium Wind Power site. A sub-unit represents a subsection of the
+        site, such as an individual wind turbine or a subset of turbines. Each measurement must include a 'sub_unit'
+        label. Maximum 1000 measurements per request. Power units (AC) are measured in MW.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: DELETE /resources/wind_power_site_measurements/sub_units
+      title: Delete Sub-Unit Site Measurements
+      read-only: false
+      description: Delete Sub-Unit Site Measurements
+      input-schema:
+        type: object
+        properties:
+          resource_id:
+            type: string
+            description: The unique identifier of the Premium Wind Power resource.
+          sub_unit:
+            type: string
+            description: 'Optional filter: delete only measurements for this sub_unit.'
+          start:
+            type: string
+            description: Delete lower bound timestamp (ISO-8601).
+          end:
+            type: string
+            description: Delete upper bound timestamp (ISO-8601).
+        required:
+          - resource_id
+          - start
+          - end
+    - id: GET /data/forecast/soiling/hsu
+      title: Get Forecast HSU Losses
+      read-only: true
+      description: |
+        Get soiling loss forecasts using the HSU model for the requested location from the present up to 14 days
+        ahead.
+      input-schema:
+        type: object
+        properties:
+          latitude:
+            type: number
+            description: The latitude of the location you request data for. Must be a decimal number between -90 and 90.
+          longitude:
+            type: number
+            description: The longitude of the location you request data for. Must be a decimal number between -180 and 180.
+          time_zone:
+            type: string
+            description: |
+              Timezone to return in data set. Accepted values are utc, longitudinal, or a range from -13 to 13 in 0.25 hour
+              increments for utc offset. Default is utc.
+          hours:
+            type: integer
+            description: Time window of the response in hours from 1 to 336. Default is 24.
+          period:
+            type: string
+            description: Length of the averaging period in ISO 8601 duration format. Default is PT30M.
+          depo_veloc_pm10:
+            type: number
+            description: Deposition or settling velocity of PM10 particulates. m/s. Default is 0.004.
+          depo_veloc_pm2_5:
+            type: number
+            description: Deposition or settling velocity of PM2.5 particulates. m/s. Default is 0.0009.
+          tilt:
+            type: number
+            description: |
+              The angle (degrees) that the PV system is tilted off the horizontal. A tilt of 0 means the system faces
+              directly upwards, and 90 means the system is vertical and facing the horizon. If you don't specify tilt, we
+              use a default tilt angle based on the latitude you specify in your request. Must be…
+          cleaning_threshold:
+            type: number
+            description: Amount of daily rainfall required to clean the panels (mm). Default is 1.0.
+          initial_soiling:
+            type: number
+            description: |
+              Initial percentage of energy lost due to soiling at time zero in the rainfall series input. If not provided,
+              Solcast will perform a ramp up series calculation to accurately determine this value. If provided must be = 0
+              and 0.3437.
+          manual_wash_dates:
+            type: array
+            items:
+              type: string
+            description: |
+              Optional. Default is none. A list of ISO_8601 compliant dates or a repeating interval when manual cleaning of
+              the panels occurred. A list of dates example: 2025-01-01,2025-01-05,2025-01-10. A repeating interval example:
+              R3/2025-01-01T00:00:00Z/P14D. Wash dates outside of the start and end of the…
+          format:
+            type: string
+            description: Response format. Default is HTML if not supplied.
+        required:
+          - latitude
+          - longitude
+    - id: GET /data/live/soiling/hsu
+      title: Get Live HSU Losses
+      read-only: true
+      description: |
+        Get soiling loss estimated actuals using the HSU model for near real-time and past 7 days for the requested
+        location.
+      input-schema:
+        type: object
+        properties:
+          latitude:
+            type: number
+            description: The latitude of the location you request data for. Must be a decimal number between -90 and 90.
+          longitude:
+            type: number
+            description: The longitude of the location you request data for. Must be a decimal number between -180 and 180.
+          time_zone:
+            type: string
+            description: |
+              Timezone to return in data set. Accepted values are utc, longitudinal, or a range from -13 to 13 in 0.25 hour
+              increments for utc offset. Default is utc.
+          hours:
+            type: integer
+            description: Time window of the response in hours from 1 to 336. Default is 24.
+          period:
+            type: string
+            description: Length of the averaging period in ISO 8601 duration format. Default is PT30M.
+          depo_veloc_pm10:
+            type: number
+            description: Deposition or settling velocity of PM10 particulates. m/s. Default is 0.004.
+          depo_veloc_pm2.5:
+            type: number
+            description: Deposition or settling velocity of PM2.5 particulates. m/s. Default is 0.0009.
+          tilt:
+            type: number
+            description: |
+              The angle (degrees) that the PV system is tilted off the horizontal. A tilt of 0 means the system faces
+              directly upwards, and 90 means the system is vertical and facing the horizon. If you don't specify tilt, we
+              use a default tilt angle based on the latitude you specify in your request. Must be…
+          cleaning_threshold:
+            type: number
+            description: Amount of daily rainfall required to clean the panels (mm). Default is 1.0.
+          initial_soiling:
+            type: number
+            description: |
+              Initial percentage of energy lost due to soiling at time zero in the rainfall series input. If not provided,
+              Solcast will perform a ramp up series calculation to accurately determine this value. If provided must be = 0
+              and 0.3437.
+          manual_wash_dates:
+            type: array
+            items:
+              type: string
+            description: |
+              Optional. Default is none. A list of ISO_8601 compliant dates or a repeating interval when manual cleaning of
+              the panels occurred. A list of dates example: 2025-01-01,2025-01-05,2025-01-10. A repeating interval example:
+              R3/2025-01-01T00:00:00Z/P14D. Wash dates outside of the start and end of the…
+          format:
+            type: string
+            description: Response format
+        required:
+          - latitude
+          - longitude
+    - id: GET /data/historic/soiling/hsu
+      title: Get Historic HSU Losses
+      read-only: true
+      description: |
+        Get historical soiling loss using the HSU model for up to 31 days of data at a time for a requested location.
+        Data is available from 2007-01-01T00:00Z to 7 days ago.
+      input-schema:
+        type: object
+        properties:
+          latitude:
+            type: number
+            description: The latitude of the location you request data for. Must be a decimal number between -90 and 90.
+          longitude:
+            type: number
+            description: The longitude of the location you request data for. Must be a decimal number between -180 and 180.
+          time_zone:
+            type: string
+            description: |
+              Timezone to return in data set. Accepted values are utc, longitudinal, or a range from -13 to 13 in 0.25 hour
+              increments for utc offset. Default is utc.
+          period:
+            type: string
+            description: Length of the averaging period in ISO 8601 duration format. Default is PT30M.
+          depo_veloc_pm10:
+            type: number
+            description: Deposition or settling velocity of PM10 particulates. m/s. Default is 0.004.
+          depo_veloc_pm2.5:
+            type: number
+            description: Deposition or settling velocity of PM2.5 particulates. m/s. Default is 0.0009.
+          tilt:
+            type: number
+            description: |
+              The angle (degrees) that the PV system is tilted off the horizontal. A tilt of 0 means the system faces
+              directly upwards, and 90 means the system is vertical and facing the horizon. If you don't specify tilt, we
+              use a default tilt angle based on the latitude you specify in your request. Must be…
+          start:
+            type: string
+            description: |
+              ISO_8601 compliant starting datetime for the historical data. If the supplied value does not specify a
+              timezone, the timezone will be inferred from the time_zone parameter, if supplied. Otherwise UTC is assumed.
+          duration:
+            type: string
+            description: |
+              ISO_8601 compliant duration for the historical data. Must be within 31 days of the start_date. Only one of end
+              or duration should be part of the request.
+          end:
+            type: string
+            description: |
+              ISO_8601 compliant ending datetime for the historical data. Must be within 31 days of the start_date. Only one
+              of end or duration should be part of the request. If the supplied value does not specify a timezone, the
+              timezone will be inferred from the time_zone parameter, if supplied. Otherwise UTC…
+          cleaning_threshold:
+            type: number
+            description: Amount of daily rainfall required to clean the panels (mm). Default is 1.0.
+          initial_soiling:
+            type: number
+            description: |
+              Initial percentage of energy lost due to soiling at time zero in the rainfall series input. If not provided,
+              Solcast will perform a ramp up series calculation to accurately determine this value. If provided must be = 0
+              and 0.3437.
+          manual_wash_dates:
+            type: array
+            items:
+              type: string
+            description: |
+              Optional. Default is none. A list of ISO_8601 compliant dates or a repeating interval when manual cleaning of
+              the panels occurred. A list of dates example: 2025-01-01,2025-01-05,2025-01-10. A repeating interval example:
+              R3/2025-01-01T00:00:00Z/P14D. Wash dates outside of the start and end of the…
+          format:
+            type: string
+            description: Response format. Default is HTML if not supplied.
+        required:
+          - latitude
+          - longitude
+          - start
+    - id: GET /data/monthly_averages/soiling/hsu
+      title: Get Monthly HSU Losses
+      read-only: true
+      description: |
+        Get the monthly soiling-loss climatology for a site using the HSU model. Returns twelve monthly soiling loss
+        fractions and precipitation totals, with optional fixed or optimised recurring wash schedules. The soiling
+        climatology is calculated with data from 2007 to 2025.
+      input-schema:
+        type: object
+        properties:
+          latitude:
+            type: number
+            description: The latitude of the location (EPSG:4326). Must be between -90 and 90.
+          longitude:
+            type: number
+            description: The longitude of the location (EPSG:4326). Must be between -180 and 180.
+          tilt:
+            type: number
+            description: |
+              The angle (degrees) that the PV system is tilted off the horizontal. A tilt of 0 means the system faces
+              directly upwards, and 90 means the system is vertical and facing the horizon. If you don't specify tilt, we
+              use a default tilt angle based on the latitude you specify in your request. Must be…
+          depo_veloc_pm10:
+            type: number
+            description: Deposition or settling velocity of PM10 particulates. m/s. Default is 0.004.
+          depo_veloc_pm2_5:
+            type: number
+            description: Deposition or settling velocity of PM2.5 particulates. m/s. Default is 0.0009.
+          cleaning_threshold:
+            type: number
+            description: Amount of daily rainfall required to clean the panels (mm). Default is 1.0.
+          wash_schedule:
+            type: object
+            description: |
+              Optional. Omit to evaluate a no-wash climatology. For a fixed recurring wash schedule, specify wash dates as
+              comma-separated MM-DD pairs (e.g. 05-01,09-15); the model applies those washes each year and the response
+              echoes the same dates. For an optimized schedule, specify the number of washes per…
+          format:
+            type: string
+            description: Response format. Default is HTML if not supplied.
+        required:
+          - latitude
+          - longitude
+    - id: GET /data/forecast/soiling/kimber
+      title: Get Forecast Kimber Losses
+      read-only: true
+      description: |
+        Get soiling loss forecasts using the Kimber model for the requested location from the present up to 14 days
+        ahead.
+      input-schema:
+        type: object
+        properties:
+          latitude:
+            type: number
+            description: The latitude of the location (EPSG:4326). Must be between -90 and 90.
+          longitude:
+            type: number
+            description: The longitude of the location (EPSG:4326). Must be between -180 and 180.
+          time_zone:
+            type: string
+            description: |
+              Timezone to return in data set. Accepted values are utc, longitudinal, or a range from -13 to 13 in 0.25 hour
+              increments for utc offset. Default is utc.
+          hours:
+            type: integer
+            description: Time window of the response in hours from 1 to 336. Default is 24.
+          period:
+            type: string
+            description: Length of the averaging period in ISO 8601 duration format. Default is PT30M.
+          cleaning_threshold:
+            type: number
+            description: |
+              Amount of daily rainfall required to clean the panels (mm). Default is 6.0. Must be greater than 0 and at most
+              100.
+          soiling_loss_rate:
+            type: number
+            description: Fraction of energy lost due to one day of soiling. Default is 0.0015.
+          grace_period:
+            type: integer
+            description: Number of days after a rainfall event when it's assumed the ground is damp (0 to 100). Default is 14 days.
+          max_soiling:
+            type: number
+            description: |
+              Maximum fraction of energy lost due to soiling. Soiling will build up until this value (0 to 1). Default is
+              0.3.
+          initial_soiling:
+            type: number
+            description: |
+              Initial fraction of energy lost due to soiling at time zero in the rainfall series input (0 to 1). Default is
+              0.
+          manual_wash_dates:
+            type: array
+            items:
+              type: string
+            description: |
+              Optional. Default is none. A list of ISO_8601 compliant dates or a repeating interval when manual cleaning of
+              the panels occurred. A list of dates example: 2025-01-01,2025-01-05,2025-01-10. A repeating interval example:
+              R3/2025-01-01T00:00:00Z/P14D. Wash dates outside of the start and end of the…
+          format:
+            type: string
+            description: Response format. Default is HTML if not supplied.
+        required:
+          - latitude
+          - longitude
+    - id: GET /data/live/soiling/kimber
+      title: Get Live Kimber Losses
+      read-only: true
+      description: |
+        Get soiling loss estimated actuals using the Kimber model for near real-time and past 7 days for the requested
+        location.
+      input-schema:
+        type: object
+        properties:
+          latitude:
+            type: number
+            description: The latitude of the location (EPSG:4326). Must be between -90 and 90.
+          longitude:
+            type: number
+            description: The longitude of the location (EPSG:4326). Must be between -180 and 180.
+          time_zone:
+            type: string
+            description: |
+              Timezone to return in data set. Accepted values are utc, longitudinal, or a range from -13 to 13 in 0.25 hour
+              increments for utc offset. Default is utc.
+          hours:
+            type: integer
+            description: Time window of the response in hours from 1 to 336. Default is 24.
+          period:
+            type: string
+            description: Length of the averaging period in ISO 8601 duration format. Default is PT30M.
+          cleaning_threshold:
+            type: number
+            description: |
+              Amount of daily rainfall required to clean the panels (mm). Default is 6.0. Must be greater than 0 and at most
+              100.
+          soiling_loss_rate:
+            type: number
+            description: Fraction of energy lost due to one day of soiling. Default is 0.0015.
+          grace_period:
+            type: integer
+            description: Number of days after a rainfall event when it's assumed the ground is damp (0 to 100). Default is 14 days.
+          max_soiling:
+            type: number
+            description: |
+              Maximum fraction of energy lost due to soiling. Soiling will build up until this value (0 to 1). Default is
+              0.3.
+          initial_soiling:
+            type: number
+            description: |
+              Initial fraction of energy lost due to soiling at time zero in the rainfall series input (0 to 1). Default is
+              0.
+          manual_wash_dates:
+            type: array
+            items:
+              type: string
+            description: |
+              Optional. Default is none. A list of ISO_8601 compliant dates or a repeating interval when manual cleaning of
+              the panels occurred. A list of dates example: 2025-01-01,2025-01-05,2025-01-10. A repeating interval example:
+              R3/2025-01-01T00:00:00Z/P14D. Wash dates outside of the start and end of the…
+          format:
+            type: string
+            description: Response format. Default is HTML if not supplied.
+        required:
+          - latitude
+          - longitude
+    - id: GET /data/historic/soiling/kimber
+      title: Get Historic Kimber Losses
+      read-only: true
+      description: |
+        Get historical soiling loss using the Kimber model for up to 31 days of data at a time for a requested
+        location. Data is available from 2007-01-01T00:00Z to 7 days ago.
+      input-schema:
+        type: object
+        properties:
+          latitude:
+            type: number
+            description: The latitude of the location (EPSG:4326). Must be between -90 and 90.
+          longitude:
+            type: number
+            description: The longitude of the location (EPSG:4326). Must be between -180 and 180.
+          time_zone:
+            type: string
+            description: |
+              Timezone to return in data set. Accepted values are utc, longitudinal, or a range from -13 to 13 in 0.25 hour
+              increments for utc offset. Default is utc.
+          period:
+            type: string
+            description: Length of the averaging period in ISO 8601 duration format. Default is PT30M.
+          start:
+            type: string
+            description: |
+              ISO_8601 compliant starting datetime for the historical data. If the supplied value does not specify a
+              timezone, the timezone will be inferred from the time_zone parameter, if supplied. Otherwise UTC is assumed.
+          duration:
+            type: string
+            description: |
+              ISO_8601 compliant duration for the historical data. Must be within 31 days of the start_date. Only one of end
+              or duration should be part of the request.
+          end:
+            type: string
+            description: |
+              ISO_8601 compliant ending datetime for the historical data. Must be within 31 days of the start_date. Only one
+              of end or duration should be part of the request. If the supplied value does not specify a timezone, the
+              timezone will be inferred from the time_zone parameter, if supplied. Otherwise UTC…
+          cleaning_threshold:
+            type: number
+            description: |
+              Amount of daily rainfall required to clean the panels (mm). Default is 6.0. Must be greater than 0 and at most
+              100.
+          soiling_loss_rate:
+            type: number
+            description: Fraction of energy lost due to one day of soiling. Default is 0.0015.
+          grace_period:
+            type: integer
+            description: Number of days after a rainfall event when it's assumed the ground is damp (0 to 100). Default is 14 days.
+          max_soiling:
+            type: number
+            description: |
+              Maximum fraction of energy lost due to soiling. Soiling will build up until this value (0 to 1). Default is
+              0.3.
+          initial_soiling:
+            type: number
+            description: |
+              Initial fraction of energy lost due to soiling at time zero in the rainfall series input (0 to 1). Default is
+              0.
+          manual_wash_dates:
+            type: array
+            items:
+              type: string
+            description: |
+              Optional. Default is none. A list of ISO_8601 compliant dates or a repeating interval when manual cleaning of
+              the panels occurred. A list of dates example: 2025-01-01,2025-01-05,2025-01-10. A repeating interval example:
+              R3/2025-01-01T00:00:00Z/P14D. Wash dates outside of the start and end of the…
+          format:
+            type: string
+            description: Response format. Default is HTML if not supplied.
+        required:
+          - latitude
+          - longitude
+          - start
+    - id: GET /data/monthly_averages/soiling/kimber
+      title: Get Monthly Kimber Losses
+      read-only: true
+      description: |
+        Get the monthly soiling-loss climatology for a site using the Kimber model. Returns twelve monthly soiling
+        loss fractions and precipitation totals, with optional fixed or optimised recurring wash schedules. The
+        soiling climatology is calculated with data from 2007 to 2025.
+      input-schema:
+        type: object
+        properties:
+          latitude:
+            type: number
+            description: The latitude of the location (EPSG:4326). Must be between -90 and 90.
+          longitude:
+            type: number
+            description: The longitude of the location (EPSG:4326). Must be between -180 and 180.
+          cleaning_threshold:
+            type: number
+            description: |
+              Amount of daily rainfall required to clean the panels (mm). Default is 6.0. Must be greater than 0 and at most
+              100.
+          soiling_loss_rate:
+            type: number
+            description: Fraction of energy lost due to one day of soiling. Default is 0.0015.
+          grace_period:
+            type: integer
+            description: Number of days after a rainfall event when it's assumed the ground is damp (0 to 100). Default is 14 days.
+          max_soiling:
+            type: number
+            description: |
+              Maximum fraction of energy lost due to soiling. Soiling will build up until this value (0 to 1). Default is
+              0.3.
+          wash_schedule:
+            type: object
+            description: |
+              Optional. Omit to evaluate a no-wash climatology. For a fixed recurring wash schedule, specify wash dates as
+              comma-separated MM-DD pairs (e.g. 05-01,09-15); the model applies those washes each year and the response
+              echoes the same dates. For an optimized schedule, specify the number of washes per…
+          format:
+            type: string
+            description: Response format. Default is HTML if not supplied.
+        required:
+          - latitude
+          - longitude
+  x-operations-source: https://api.solcast.com.au/openapi/v1/openapi.json

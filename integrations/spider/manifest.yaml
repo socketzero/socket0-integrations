@@ -1,0 +1,271 @@
+vendor:
+  name: spider
+  description: 'Spider. Web crawling and scraping API. Category: dev-tools.'
+
+provider:
+  name: spider
+  auth-type: api-key
+  description: |
+    The Spider web crawling and scraping API, authenticated with an API key. Alpha: written from the vendor's
+    public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.spider.cloud
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API Key
+        description: API key from your Spider account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: Authorization
+      value: Bearer ${ref.api-key}
+  docs: https://spider.cloud/docs/api
+  x-categories:
+    - dev-tools
+  x-maturity: alpha
+  scopes:
+    - id: account.read
+      title: Read account
+      description: Read-only operations on account.
+      operations:
+        - GET /data/credits
+    - id: ai.write
+      title: Change ai
+      description: Create, change and delete operations on ai.
+      operations:
+        - POST /ai/crawl
+        - POST /ai/scrape
+        - POST /ai/search
+        - POST /ai/browser
+        - POST /ai/links
+    - id: core.write
+      title: Change core
+      description: Create, change and delete operations on core.
+      operations:
+        - POST /crawl
+        - POST /scrape
+        - POST /links
+        - POST /search
+        - POST /screenshot
+        - POST /transform
+        - POST /fetch/{domain}/{path}
+    - id: unlimited.write
+      title: Change unlimited
+      description: Create, change and delete operations on unlimited.
+      operations:
+        - POST /unlimited/crawl
+        - POST /unlimited/scrape
+        - POST /unlimited/links
+  operations:
+    - id: POST /crawl
+      title: Crawl a site
+      read-only: false
+      description: Follows links from the starting URL and returns one object per page. Set limit to bound the crawl.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /scrape
+      title: Scrape one page
+      read-only: false
+      description: |
+        Fetches one page with no traversal. This is the one route with a free tier. Keyless access is /scrape only and
+        needs no account. Send Authorization: Bearer free. It is rate limited. On a 429, honor Retry-After. Get a key
+        for anything sustained. A call with no Authorization header gets 402 with code x402_payment_required and a
+        PAYMENT-REQUIRED header, like every other priced route.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /links
+      title: Collect links
+      read-only: false
+      description: Crawls like /crawl and returns the URLs found on each page instead of the content.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /unlimited/crawl
+      title: Unlimited crawl
+      read-only: false
+      description: |
+        Needs a key on an account with an active Unlimited plan. Billing is by purchased concurrency, not credits. AI
+        parameters are refused with a 400. With every seat busy the route answers 429 at once and queues nothing. With
+        no key it answers 401.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /unlimited/scrape
+      title: Unlimited scrape
+      read-only: false
+      description: |
+        Needs a key on an account with an active Unlimited plan. Billing is by purchased concurrency, not credits. AI
+        parameters are refused with a 400. With every seat busy the route answers 429 at once and queues nothing. With
+        no key it answers 401.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /unlimited/links
+      title: Unlimited links
+      read-only: false
+      description: |
+        Needs a key on an account with an active Unlimited plan. Billing is by purchased concurrency, not credits. AI
+        parameters are refused with a 400. With every seat busy the route answers 429 at once and queues nothing. With
+        no key it answers 401.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /search
+      title: Search the web
+      read-only: false
+      description: |
+        Returns ranked results for a query. With fetch_page_content: true it also fetches each result and returns page
+        objects instead.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /screenshot
+      title: Take a screenshot
+      read-only: false
+      description: Renders the page in a browser and returns the image as URL-safe base64 in content.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /transform
+      title: Convert HTML you already have
+      read-only: false
+      description: Converts HTML to markdown or text. It fetches nothing. Up to 10 MB per request.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /ai/crawl
+      title: AI crawl
+      read-only: false
+      description: |
+        Crawls a site and lets the prompt decide what to extract from each page. Needs a key on an account with an
+        active AI plan, see Extracted fields arrive under metadata.extracted_data.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /ai/scrape
+      title: AI scrape
+      read-only: false
+      description: |
+        Fetches one page and extracts what the prompt asks for. Needs a key on an account with an active AI plan, see
+        Extracted fields arrive under metadata.extracted_data.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /ai/search
+      title: AI search
+      read-only: false
+      description: |
+        Searches the web with a query built from the prompt and returns the results. Needs a key on an account with an
+        active AI plan, see Extracted fields arrive under metadata.extracted_data.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /ai/browser
+      title: AI browser automation
+      read-only: false
+      description: |
+        Drives a browser to carry out the prompt, so clicks and form steps happen before extraction. Needs a key on an
+        account with an active AI plan, see Extracted fields arrive under metadata.extracted_data.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /ai/links
+      title: AI links extraction
+      read-only: false
+      description: |
+        Returns the links on a page that match the prompt. Needs a key on an account with an active AI plan, see
+        Extracted fields arrive under metadata.extracted_data.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /fetch/{domain}/{path}
+      title: Fetch a page by path with stored settings
+      read-only: false
+      description: |
+        Reads one page. The target is the path instead of a url field, so POST /fetch/news.ycombinator.com/newest
+        reads The settings saved for that domain and exact path apply before the fetch, and a body overrides them. A
+        url in the body is dropped. The first call for a path with no stored settings runs discovery, which is slow
+        and can return a retryable 503. A GET returns 400.
+      input-schema:
+        type: object
+        properties:
+          domain:
+            type: string
+            description: The host to read, for example news.ycombinator.com.
+          path:
+            type: string
+            description: The rest of the address. It can contain slashes. Leave it empty for the site root.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - domain
+          - path
+    - id: GET /data/credits
+      title: Remaining credit balance
+      read-only: true
+      description: Returns the credits left on the account. There is no GET /credits.
+  x-operations-source: https://spider.cloud/openapi.yaml

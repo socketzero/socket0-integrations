@@ -1,0 +1,260 @@
+vendor:
+  name: starshipit
+  description: Starshipit. Shipping and label software for online stores.
+
+provider:
+  name: starshipit
+  auth-type: api-key
+  description: |
+    The Starshipit shipping API, authenticated with an API key and a subscription key sent in headers.
+    Alpha: written from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+      - subscription-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.starshipit.com
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API Key
+        description: Starshipit API key from Settings > API. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+      subscription-key:
+        type: string
+        title: Subscription Key
+        description: Starshipit subscription key from Settings > API. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 2
+  filters:
+    - type: set
+      in: header
+      name: StarShipIT-Api-Key
+      value: ${ref.api-key}
+    - type: set
+      in: header
+      name: Ocp-Apim-Subscription-Key
+      value: ${ref.subscription-key}
+  docs: https://api-docs.starshipit.com
+  x-categories:
+    - e-commerce
+  x-maturity: alpha
+  scopes:
+    - id: orders.read
+      title: Read orders
+      description: Read-only operations on orders.
+      operations:
+        - GET /api/orders/unshipped
+        - GET /api/orders/shipped
+        - GET /api/orders/delivered
+        - GET /api/orders/shipments
+        - GET /api/orders/summary
+        - GET /api/orders/search
+        - GET /api/orders
+        - GET /api/orders/mergeable
+    - id: tracking.read
+      title: Read tracking
+      description: Read-only operations on tracking.
+      operations:
+        - GET /api/track
+    - id: address-book.read
+      title: Read address book
+      description: Read-only operations on address book.
+      operations:
+        - GET /api/addressbook/filtered
+    - id: manifests.read
+      title: Read manifests
+      description: Read-only operations on manifests.
+      operations:
+        - GET /api/manifests
+        - GET /api/manifests/files/
+    - id: products.read
+      title: Read products
+      description: Read-only operations on products.
+      operations:
+        - GET /api/products
+  operations:
+    - id: GET /api/orders/unshipped
+      title: List unshipped orders
+      read-only: true
+      description: List orders that are not yet shipped. By default covers orders updated in the last 24 hours.
+      input-schema:
+        type: object
+        properties:
+          since_order_date:
+            type: string
+            description: Only orders created after this UTC date-time (RFC3339).
+          since_last_updated:
+            type: string
+            description: Only orders updated after this UTC date-time (RFC3339).
+    - id: GET /api/orders/shipped
+      title: List shipped orders
+      read-only: true
+      description: List orders that have been shipped.
+    - id: GET /api/orders/delivered
+      title: List delivered orders
+      read-only: true
+      description: List orders that have been delivered, optionally narrowed by order reference.
+      input-schema:
+        type: object
+        properties:
+          order_ref:
+            type: string
+            description: Order reference to look for.
+    - id: GET /api/orders/shipments
+      title: List printed orders
+      read-only: true
+      description: List orders with printed labels, such as recently printed or not yet manifested ones.
+      input-schema:
+        type: object
+        properties:
+          status:
+            type: string
+            description: Shipment status filter, for example recently_printed.
+    - id: GET /api/orders/summary
+      title: Get order summary
+      read-only: true
+      description: Get a summary of orders for one status.
+      input-schema:
+        type: object
+        properties:
+          order_status:
+            type: string
+            description: One of new, shipped, printed, archived.
+          page:
+            type: integer
+            description: Page number.
+          page_size:
+            type: integer
+            description: Results per page, maximum 500.
+        required:
+          - order_status
+    - id: GET /api/orders/search
+      title: Search orders
+      read-only: true
+      description: Search printed orders by order number, tracking number or recipient name.
+      input-schema:
+        type: object
+        properties:
+          phrase:
+            type: string
+            description: Search phrase.
+          limit:
+            type: integer
+            description: Results per page, maximum 250.
+          page:
+            type: integer
+            description: Page number.
+    - id: GET /api/orders
+      title: Get orders
+      read-only: true
+      description: Get one order by its id or order number, or several orders matching the given criteria.
+      input-schema:
+        type: object
+        properties:
+          order_id:
+            type: integer
+            description: Numeric order id.
+          order_number:
+            type: string
+            description: Order number from the source store.
+    - id: GET /api/orders/mergeable
+      title: Get suggested merges
+      read-only: true
+      description: Get orders that Starshipit suggests merging.
+    - id: GET /api/track
+      title: Get tracking details
+      read-only: true
+      description: Get tracking details for a shipment by tracking number or order number.
+      input-schema:
+        type: object
+        properties:
+          tracking_number:
+            type: string
+            description: Tracking number of the shipment.
+          order_number:
+            type: string
+            description: Order number from the source store.
+    - id: GET /api/addressbook/filtered
+      title: List address book contacts
+      read-only: true
+      description: List address book contacts, sorted and paged.
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+            description: Page number.
+          page_size:
+            type: integer
+            description: Records per page.
+          sort:
+            type: string
+            description: Column to sort by.
+    - id: GET /api/manifests
+      title: List manifests
+      read-only: true
+      description: List manifests, newest first.
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+            description: Page number.
+          limit:
+            type: integer
+            description: Maximum records per page.
+    - id: GET /api/manifests/files/
+      title: List manifest files
+      read-only: true
+      description: List the files of one manifest.
+      input-schema:
+        type: object
+        properties:
+          manifest_id:
+            type: integer
+            description: Numeric manifest id.
+        required:
+          - manifest_id
+    - id: GET /api/products
+      title: List products
+      read-only: true
+      description: List products with search, paging and sorting.
+      input-schema:
+        type: object
+        properties:
+          search_term:
+            type: string
+            description: Text to search for.
+          page_number:
+            type: integer
+            description: Page number.
+          page_size:
+            type: integer
+            description: Records per page.
+          skip_records:
+            type: integer
+            description: Records to skip.
+          sort_column:
+            type: string
+            description: Column to sort by, for example Sku.
+          sort_direction:
+            type: string
+            description: Ascending or Descending.
+  x-operations-source: https://api-docs.starshipit.com
