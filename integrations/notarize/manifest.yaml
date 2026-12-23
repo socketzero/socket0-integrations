@@ -1,0 +1,306 @@
+vendor:
+  name: notarize
+  description: 'Notarize (now Proof). Category: legal.'
+
+provider:
+  name: notarize
+  auth-type: api-key
+  description: |
+    The Notarize (Proof) Business API for notarization and eSign transactions, authenticated with an API key.
+    Alpha: written from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.proof.com
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API Key
+        description: Full access API key from Settings, API Keys in your Proof business account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: ApiKey
+      value: ${ref.api-key}
+  docs: https://dev.proof.com/docs
+  x-categories:
+    - legal
+  x-maturity: alpha
+  scopes:
+    - id: account.read
+      title: Read account
+      description: Read-only operations on organization, cost centers, custom fields, templates and notaries.
+      operations:
+        - GET /v1/organization
+        - GET /v1/cost_centers
+        - GET /v1/custom_data_fields
+        - GET /v1/templates
+        - GET /v1/notaries/{id}
+        - GET /v1/notaries
+    - id: transactions-credentials.read
+      title: Read transactions and records
+      description: |
+        Read transactions, documents, audit trails and meeting records.
+        Results can hold signer access links and time-limited document links.
+      operations:
+        - GET /v1/transactions
+        - GET /v1/transactions/{id}
+        - GET /v1/transactions/{id}/documents/{document_id}
+        - GET /v1/transactions/{id}/assets/audit_trail
+        - GET /v1/notarization_records
+        - GET /v1/notarization_records/{id}
+    - id: transactions.read
+      title: Read eligible notaries
+      description: Read-only lookup of notaries that can take a transaction.
+      operations:
+        - GET /v1/transactions/{id}/notaries
+    - id: transactions.write
+      title: Change transactions
+      description: Activate, resend, recall, cancel and delete transactions.
+      operations:
+        - POST /v1/transactions/{id}/notarization_ready
+        - POST /v1/transactions/{id}/send_email
+        - POST /v1/transactions/{id}/recall
+        - POST /v1/transactions/{id}/cancel
+        - DELETE /v1/transactions/{id}
+  operations:
+    - id: GET /v1/organization
+      title: Get organization
+      read-only: true
+      description: Fetch details of the organization that owns the API key.
+    - id: GET /v1/cost_centers
+      title: List cost centers
+      read-only: true
+      description: List the cost centers of the organization, ordered by name.
+      input-schema:
+        type: object
+        properties:
+          limit:
+            type: integer
+          offset:
+            type: integer
+    - id: GET /v1/custom_data_fields
+      title: List custom data fields
+      read-only: true
+      description: List the active custom data fields the organization can use.
+    - id: GET /v1/templates
+      title: List templates
+      read-only: true
+      description: List document templates available to the organization.
+      input-schema:
+        type: object
+        properties:
+          limit:
+            type: integer
+          offset:
+            type: integer
+    - id: GET /v1/notaries
+      title: List notaries
+      read-only: true
+      description: List notaries of the organization, optionally filtered by organization or US state.
+      input-schema:
+        type: object
+        properties:
+          organization_id:
+            type: string
+          us_state_abbr:
+            type: string
+    - id: GET /v1/notaries/{id}
+      title: Get a notary
+      read-only: true
+      description: Fetch one notary by ID.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: GET /v1/transactions
+      title: List transactions
+      read-only: true
+      description: List transactions with date and status filters.
+      input-schema:
+        type: object
+        properties:
+          limit:
+            type: integer
+          offset:
+            type: integer
+          created_date_start:
+            type: string
+          created_date_end:
+            type: string
+          last_updated_date_start:
+            type: string
+          last_updated_date_end:
+            type: string
+          transaction_status:
+            type: string
+          document_url_version:
+            type: string
+    - id: GET /v1/transactions/{id}
+      title: Get a transaction
+      read-only: true
+      description: Fetch one transaction, including its signers and documents.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+          document_url_version:
+            type: string
+        required:
+          - id
+    - id: GET /v1/transactions/{id}/notaries
+      title: List eligible notaries
+      read-only: true
+      description: List the notaries that can take a given transaction.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: GET /v1/transactions/{id}/documents/{document_id}
+      title: Get a document
+      read-only: true
+      description: Fetch one document of a transaction.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+          document_id:
+            type: string
+          encoding:
+            type: string
+          document_url_version:
+            type: string
+        required:
+          - id
+          - document_id
+    - id: GET /v1/transactions/{id}/assets/audit_trail
+      title: Get the audit trail
+      read-only: true
+      description: Fetch the audit trail file of a transaction.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+          encoding:
+            type: string
+        required:
+          - id
+    - id: GET /v1/notarization_records
+      title: List meeting records
+      read-only: true
+      description: List notarization meeting records.
+      input-schema:
+        type: object
+        properties:
+          limit:
+            type: integer
+          offset:
+            type: integer
+          document_url_version:
+            type: string
+    - id: GET /v1/notarization_records/{id}
+      title: Get a meeting record
+      read-only: true
+      description: Fetch one notarization meeting record.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+          document_url_version:
+            type: string
+        required:
+          - id
+    - id: POST /v1/transactions/{id}/notarization_ready
+      title: Activate a draft transaction
+      read-only: false
+      description: Move a draft transaction to the ready state so signers are invited.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+          document_url_version:
+            type: string
+        required:
+          - id
+    - id: POST /v1/transactions/{id}/send_email
+      title: Resend transaction email
+      read-only: false
+      description: Send the transaction email to the signers again.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+          message_to_signer:
+            type: string
+          document_url_version:
+            type: string
+        required:
+          - id
+    - id: POST /v1/transactions/{id}/recall
+      title: Recall a transaction
+      read-only: false
+      description: Recall a transaction that is in progress.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+          recall_reason:
+            type: string
+          document_url_version:
+            type: string
+        required:
+          - id
+    - id: POST /v1/transactions/{id}/cancel
+      title: Cancel a transaction
+      read-only: false
+      description: Cancel a transaction.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+          document_url_version:
+            type: string
+        required:
+          - id
+    - id: DELETE /v1/transactions/{id}
+      title: Delete a transaction
+      read-only: false
+      description: Delete a transaction.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+  x-operations-source: https://dev.proof.com/llms.txt

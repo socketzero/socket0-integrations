@@ -1,0 +1,1419 @@
+vendor:
+  name: navigatr
+  description: 'Navigatr, a platform for digital badge and skills programmes. Category: productivity.'
+
+provider:
+  name: navigatr
+  auth-type: api-key
+  description: |
+    The Navigatr API, authenticated with a personal access token. Alpha: written from the vendor's public docs, not
+    yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.navigatr.app/v1
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: Personal access token
+        description: Personal access token created in your Navigatr settings. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: X-Access-Token
+      value: ${ref.api-key}
+  docs: https://api.navigatr.app/docs
+  x-categories:
+    - productivity
+  x-maturity: alpha
+  scopes:
+    - id: badge.write
+      title: Change badge
+      description: Create, change and delete operations on badge.
+      operations:
+        - POST /badge/
+        - PUT /badge/{badge_id}
+        - DELETE /badge/{badge_id}
+        - PUT /badge/{badge_id}/publish
+        - PUT /badge/{badge_id}/expire
+        - POST /badge/{badge_id}/criteria
+        - POST /badge/{badge_id}/criteria/multi
+        - PUT /badge/criteria/{criteria_id}
+        - DELETE /badge/criteria/{criteria_id}
+        - POST /badge/{badge_id}/alignment
+        - POST /badge/{badge_id}/alignment/multi
+        - PUT /badge/alignment/{alignment_id}
+        - DELETE /badge/alignment/{alignment_id}
+        - POST /badge/{badge_id}/endorsements
+        - POST /badge/{badge_id}/endorsement/multi
+        - PUT /badge/endorsement/{endorsement_id}
+        - DELETE /badge/endorsement/{endorsement_id}
+        - PUT /badge/{badge_id}/issue
+        - POST /badge/{badge_id}/tag
+        - DELETE /badge/{badge_id}/tag
+        - POST /badge/{badge_id}/tag/multi
+        - DELETE /badge/{badge_id}/tag/multi
+        - GET /badge/{badge_id}/delete_check
+    - id: badge.read
+      title: Read badge
+      description: Read-only operations on badge.
+      operations:
+        - GET /badge/framework
+        - GET /badge/
+        - GET /badge/{badge_id}
+        - GET /badge/{badge_id}/open_badges
+        - GET /badge/provider_endorsement/{endorsement_id}/open_badges
+        - GET /badge/endorsement/{endorsement_id}/open_badges
+        - GET /badge/{badge_id}/criteria
+        - GET /badge/{badge_id}/alignment
+        - GET /badge/{badge_id}/endorsements
+        - GET /badge/{badge_id}/assertions
+        - GET /badge/{badge_id}/tags
+    - id: badge-assertion.write
+      title: Change badge assertion
+      description: Create, change and delete operations on badge assertion.
+      operations:
+        - DELETE /badge_assertion/{badge_assertion_id}
+        - POST /badge_assertion/push
+        - PUT /badge_assertion/{badge_assertion_id}/revoke
+        - PUT /badge_assertion/{badge_assertion_id}/details
+        - POST /badge_assertion/{badge_assertion_id}/change_request
+        - PUT /badge_assertion/{badge_assertion_id}/change_request/{request_id}
+    - id: badge-assertion.read
+      title: Read badge assertion
+      description: Read-only operations on badge assertion.
+      operations:
+        - GET /badge_assertion/
+        - GET /badge_assertion/{badge_assertion_id}
+        - GET /badge_assertion/{badge_assertion_id}/open_badges
+        - GET /badge_assertion/{badge_assertion_id}/verify
+    - id: community.read
+      title: Read community
+      description: Read-only operations on community.
+      operations:
+        - GET /community/{community_id}
+        - GET /community/{community_id}/providers
+        - GET /community/{community_id}/badges
+    - id: provider.read
+      title: Read provider
+      description: Read-only operations on provider.
+      operations:
+        - GET /provider/{provider_id}
+        - GET /provider/{provider_id}/open_badges
+        - GET /provider/{provider_id}/badges
+    - id: user-detail.write
+      title: Change user detail
+      description: Create, change and delete operations on user detail.
+      operations:
+        - POST /user_detail/{user_id}/interest/multi
+        - POST /user_detail/{user_id}/learning_style/multi
+    - id: user-detail.read
+      title: Read user detail
+      description: Read-only operations on user detail.
+      operations:
+        - GET /user_detail/{user_id}
+        - GET /user_detail/{user_id}/providers
+        - GET /user_detail/{user_id}/communities
+        - GET /user_detail/{user_id}/badges
+  operations:
+    - id: GET /user_detail/{user_id}
+      title: Read User Detail
+      read-only: true
+      description: |
+        Get details about a user. This data will be initialised if user detail doesn't exist.
+
+        Use ID 0 to get the current user. ID 0 (or any lower ID, which also means "me") answers 401 unless the Bearer
+        or PAT sent resolves to a user. **Only platform admins can view all users.** Another user's address,
+        postal_address, latitude, longitude, city, country, country_code, location_check_requested_at and
+        location_checked_at, and their keycloak_id, credly_id, spydus_barcode_id, spydus_community_id and every
+        consent_* field, are omitted unless the caller is that user or a platform admin. Another user's communities,
+        providers, admin_communities, admin_providers, opt_out_communities and opt_out_providers are limited to the
+        organisations in the caller's own scope (a community admin's communities and their providers, a provider
+        admin's providers and their communities), as an empty list when none is in scope; the user and platform admins
+        see them all (2628). Accepts Bearer or PAT; auth is optional (unauthenticated requests have no current user).
+        A new account whose email is verified on another profile, or is another profile's primary, gets a 409 whose
+        code says why (email_verified_secondary_elsewhere, keycloak_account_mismatch or
+        email_unverified_primary_elsewhere). An unverified secondary elsewhere is not a conflict: the new account
+        takes the address.
+      input-schema:
+        type: object
+        properties:
+          user_id:
+            type: integer
+        required:
+          - user_id
+    - id: POST /user_detail/{user_id}/interest/multi
+      title: Create User Interests
+      read-only: false
+      description: Add a new string to the user's interest. The input data could be anything typed by the user.
+      input-schema:
+        type: object
+        properties:
+          user_id:
+            type: integer
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - user_id
+    - id: POST /user_detail/{user_id}/learning_style/multi
+      title: Create User Learning Styles
+      read-only: false
+      description: Add a new string to the user's learning_style. The input data could be anything typed by the user.
+      input-schema:
+        type: object
+        properties:
+          user_id:
+            type: integer
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - user_id
+    - id: GET /user_detail/{user_id}/providers
+      title: Read User Providers
+      read-only: true
+      description: |
+        Get an array containing providers associated to the user. If enable_badge_create is set to true, only return
+        providers where the user can create badges.
+
+        Read by someone other than the user or a platform admin (an organisation's admin), only the providers in the
+        reader's own scope are returned: a provider admin's providers, a community admin's providers in their
+        communities.
+
+        Use ID 0 to get the current user.
+
+        keyword = Filter providers by keyword enable_badge_create = Only return providers where the user can create
+        badges.
+      input-schema:
+        type: object
+        properties:
+          user_id:
+            type: integer
+          enable_badge_create:
+            type: boolean
+          keyword:
+            type: string
+        required:
+          - user_id
+    - id: GET /user_detail/{user_id}/communities
+      title: Read User Communities
+      read-only: true
+      description: |
+        Get a list of communities associated to the user. Auth required (Bearer or PAT). Use ID 0 to get the current
+        user. Read by someone other than the user or a platform admin (an organisation's admin), only the communities
+        in the reader's own scope are returned.
+      input-schema:
+        type: object
+        properties:
+          user_id:
+            type: integer
+        required:
+          - user_id
+    - id: GET /user_detail/{user_id}/badges
+      title: Read User Badges
+      read-only: true
+      description: |
+        Get a list of the user's badges.
+
+        Use ID 0 to get the current user. Each item's recipient email, change requests, created_by_id, updated_by_id
+        and reminder_emails_sent are returned only to the recipient, platform admins, the issuing provider's admins
+        and community admins of that provider's community.
+      input-schema:
+        type: object
+        properties:
+          user_id:
+            type: integer
+          order_by:
+            type: string
+          keyword:
+            type: string
+          status:
+            type: string
+          paginated:
+            type: boolean
+          page:
+            type: integer
+          size:
+            type: integer
+        required:
+          - user_id
+    - id: GET /badge/framework
+      title: Read Badge Framework
+      read-only: true
+      description: 'The Navigatr Badge Framework: each badge type and mode with its label and definition. Public.'
+    - id: GET /badge/
+      title: Read Badges
+      read-only: true
+      description: |
+        Retrieve an array of badges filtered by a **Provider**, **Community** or a **Badge Issuer**. Only one value is
+        required. On the public API, authentication is required and only badges for the current user's own provider or
+        community may be listed. Optional parameters may be passed to filter the query.
+
+        Results can be ordered by name or time_created, either ascending or descending by passing a value into
+        order_by. See below. By default, badges are ordered alphabetically.
+
+        Filter Description --- --- provider_id (int) Set the provider ID to get the badges that belong to a specific
+        provider. You can find your provider ID in the URL of your provider profile. community_id (int) Set the
+        community ID to get the badges that belong to a specific community. You can find your community ID in the URL
+        of your community profile. issuer_id (int) Set the issuer ID to get the badges that belong to a specific
+        issuer. This is a rarely used filter. status (string) A comma separated list of badge statuses. Filter badges
+        by status. If none are provided, all statuses the current user has access to will be returned. keyword
+        (string) Get badges with names similar to the provided string. featured (bool) Get only featured or unfeatured
+        badges. qa_locked (bool) Get only badges that are QA locked (an edit lock: only QA approvers can edit them).
+        type (Badge_Type) Get only badges of a certain type. See below for the available types source (Source_Type)
+        Get only badges of a certain sort. See below for available sources role (Badge_List_Role) With provider_id
+        only: get the badges where that provider is a Manager (edits, publishes, issues and submits for QA) or an
+        Issuer (issues only), or, with Endorser, the Published badges it endorses (an accepted provider endorsement).
+        Any other filter with role is a 400. include_endorsed (bool) With provider_id only: add the Published badges
+        the provider endorses to its list. Ignored with role=Manager or role=Issuer. Any other filter with it is a
+        400.…
+      input-schema:
+        type: object
+        properties:
+          issuer_id:
+            type: integer
+          community_id:
+            type: integer
+          provider_id:
+            type: integer
+          featured:
+            type: boolean
+          qa_locked:
+            type: boolean
+          type:
+            type: string
+          recipient_type:
+            type: string
+          source:
+            type: string
+          order_by:
+            type: string
+          keyword:
+            type: string
+          status:
+            type: string
+          role:
+            type: string
+          include_endorsed:
+            type: boolean
+          collection_id:
+            type: integer
+          paginated:
+            type: boolean
+          page:
+            type: integer
+          size:
+            type: integer
+    - id: POST /badge/
+      title: Create Badge
+      read-only: false
+      description: |
+        Creates a new badge. This is metadata describing a **Badge** provided on a digital credentialing platform. A
+        **provider_id** can be specified for internal and Open University badges. That provider will have access to
+        edit and issue the badge. More providers can be added later by platform admins.
+
+        available_to_all (bool) : Defaults to True. availability (str): Optional field. If not None, available_to_all
+        is automatically set to False. type (Badge_Type): Mandatory field. recipient_type (Recipient_Type): Optional
+        field. Defaults to User. source (Source_Type): Optional field. Defaults to Internal. Other options are Credly
+        and Open_University. If External, external_id and external_url are mandatory. external_id (str): Optional
+        field. The unique ID on the external platform. If the badge already exists on Navigatr, it will be updated. If
+        not, it will be created. External ID is required for all external badges. external_url (str): Optional field.
+        URL of the badge on the external platform. External URL is required for all external badges. earn_url (str):
+        Optional field. URL to earn the badge. Defaults to None. information_url (str): Optional field. A link to
+        display additional information about this badge. Defaults to None. cost (Badge_Cost): Optional field. Defaults
+        to Free level (Badge_Level): Optional field. Defaults to Foundational time_to_earn (Time_To_Earn): Optional
+        field. Defaults to Hours participation_type (Participation_Type): Optional field. Defaults to In_Person
+        end_date (datetime): Optional field. Defaults to None time_created (datetime): Optional field. Defaults to the
+        current time. For external badges, set the time created to match with the external platform. tags (ListTag):
+        Optional field. Defaults to None. criteria (ListCriteria): Optional field. Defaults to None. alignments
+        (ListAlignment): Optional field. Defaults to None. endorsements (ListEndorsement): Optional field. Defaults to
+        None. design_parameters (object): Optional field. An object or null. A…
+      input-schema:
+        type: object
+        properties:
+          provider_id:
+            type: integer
+          generate_image:
+            type: boolean
+          title:
+            type: string
+          subtitle:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /badge/{badge_id}
+      title: Read Badge
+      read-only: true
+      description: Retrieve data for a specific badge ID.
+      input-schema:
+        type: object
+        properties:
+          badge_id:
+            type: integer
+        required:
+          - badge_id
+    - id: PUT /badge/{badge_id}
+      title: Update Badge
+      read-only: false
+      description: |
+        Update a badge. Partial updates are supported by only sending the keys with values that changed. A badge
+        approver who cannot otherwise edit the badge may set qa_locked to true on its own, to re-lock it. source,
+        issuer_id, external_id, external_url, provider_ids and community_ids are platform admin only: anyone else gets
+        403 when the value differs from the saved one, and a value sent unchanged is accepted and ignored, so a full-
+        object PUT still works. design_parameters replaces the saved object whole. A qa key in it is retired: it is
+        ignored and not stored, and never refused (the QA frame follows qa_tier).
+
+        available_to_all (bool) : Defaults to True.
+
+        availability (str): Optional field. If not None, available_to_all is automatically set to False. type
+        (Badge_Type): See below for available types. source (Source_Type): Defaults to Internal cost (Badge_Cost):
+        Defaults to Free level (Badge_Level): Defaults to Foundational time_to_earn (Time_To_Earn): Defaults to Hours
+        participation_type (Participation_Type): Defaults to In_Person qualification_code (str): Max 100 characters.
+        credits_available (float): = 0, stored rounded to two decimal places. credits_unit (str): Max 20 characters;
+        null means "credits". qualification_type (Qualification_Type): Only accepted when the badge type is
+        Qualification (422 otherwise). When the type changes away from Qualification it is cleared if not sent or sent
+        as null, and the request returns 422 if a non-null value is sent. qualification_framework
+        (Qualification_Framework): RQF, CQFW, SCQF, EQF or QFEmirates. qualification_level (str): Checked against the
+        framework after the body is applied, so a framework-only change the stored level is not valid for is a 422, as
+        is a null framework while a level remains. Changing or clearing it replaces or removes the badge's system-
+        managed alignment; alignments of that framework in the body are ignored. grade (Badge_Grade): Pass, Merit,
+        Distinction or Distinction*. Setting or changing it shows the new…
+      input-schema:
+        type: object
+        properties:
+          badge_id:
+            type: integer
+          confirm_qa_removal:
+            type: boolean
+            description: |
+              Accept that this save removes the badge's QA mark. Without it a save that would remove the mark is refused
+              with 409 and code qa_mark_would_be_removed.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - badge_id
+    - id: DELETE /badge/{badge_id}
+      title: Delete Badge
+      read-only: false
+      description: |
+        Delete a badge. For example, the badge is no longer available on the credentialing platform. This should only
+        be used in extremely rare circumstances.
+
+        Refused with 409 delete_blocked (and a list of what is outstanding, see GET /badge/id/delete_check) while a
+        Pending, Claimed or Expired assertion remains or the badge is used in a live pathway, as a live pathway's
+        completion badge or in a Published activity. A refused delete changes nothing; a delete never deletes, revokes
+        or unlinks assertions, pathways or activities.
+      input-schema:
+        type: object
+        properties:
+          badge_id:
+            type: integer
+        required:
+          - badge_id
+    - id: GET /badge/{badge_id}/open_badges
+      title: Read Open Badge
+      read-only: true
+      description: Retrieve a badge using the Open Badges Schema.
+      input-schema:
+        type: object
+        properties:
+          badge_id:
+            type: integer
+        required:
+          - badge_id
+    - id: GET /badge/provider_endorsement/{endorsement_id}/open_badges
+      title: Read Open Badge Provider Endorsement
+      read-only: true
+      description: |
+        Retrieve a provider's endorsement of a badge as an Open Badges 2.0 Endorsement: the object a BadgeClass's
+        endorsement entry points at. 404 unless the endorsement is Accepted, its provider is Active and the badge is a
+        Navigatr-issued one the caller may read. A badge the caller cannot read (Draft, Deleted, private) is the same
+        404, so an endorsement's existence is not disclosed.
+      input-schema:
+        type: object
+        properties:
+          endorsement_id:
+            type: integer
+        required:
+          - endorsement_id
+    - id: GET /badge/endorsement/{endorsement_id}/open_badges
+      title: Read Open Badge Free Text Endorsement
+      read-only: true
+      description: |
+        Retrieve a free-text badge endorsement as an Open Badges 2.0 Endorsement (unsigned): the object a BadgeClass's
+        endorsement entry points at. 404 unless the badge is a Navigatr-issued one the caller may read (a Draft,
+        Deleted or private badge is the same 404).
+      input-schema:
+        type: object
+        properties:
+          endorsement_id:
+            type: integer
+        required:
+          - endorsement_id
+    - id: GET /badge/{badge_id}/delete_check
+      title: Delete Check Badge
+      read-only: false
+      description: |
+        What would stop this badge being deleted: the delete_blocked list DELETE /badge/id answers with 409. Pending,
+        Claimed and Expired assertions, and the live pathways, live pathway completion badges and Published activities
+        that use the badge, are listed; the counts cover all of them, the items only what the caller may see. It does
+        not look at provider templates: DELETE also answers 409 provider_template_in_use when an Active template uses
+        the badge (see /provider_template/usage). An already Deleted badge answers can_delete: true with nothing
+        outstanding, as DELETE is a no-op for it; terminate (the permanent delete) runs the same checks.
+
+        Same permission and refusals as deleting it (an Imported badge with active wallet assertions is 422).
+      input-schema:
+        type: object
+        properties:
+          badge_id:
+            type: integer
+        required:
+          - badge_id
+    - id: PUT /badge/{badge_id}/publish
+      title: Publish Badge
+      read-only: false
+      description: |
+        Publish a draft badge. While draft, only provider admins or the owner can see this badge. Published badges are
+        available to all users.
+      input-schema:
+        type: object
+        properties:
+          badge_id:
+            type: integer
+        required:
+          - badge_id
+    - id: PUT /badge/{badge_id}/expire
+      title: Expire Badge
+      read-only: false
+      description: Expire a badge. An expired badge can not longer be issued, but existing assertions will be retained.
+      input-schema:
+        type: object
+        properties:
+          badge_id:
+            type: integer
+        required:
+          - badge_id
+    - id: GET /badge/{badge_id}/criteria
+      title: Read Badge Criteria
+      read-only: true
+      description: Get an array of criteria for a badge.
+      input-schema:
+        type: object
+        properties:
+          badge_id:
+            type: integer
+        required:
+          - badge_id
+    - id: POST /badge/{badge_id}/criteria
+      title: Create Badge Criteria
+      read-only: false
+      description: Add a new string to the badge's criteria. The input data could be anything typed by the user.
+      input-schema:
+        type: object
+        properties:
+          badge_id:
+            type: integer
+          confirm_qa_removal:
+            type: boolean
+            description: |
+              Accept that this save removes the badge's QA mark. Without it a save that would remove the mark is refused
+              with 409 and code qa_mark_would_be_removed.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - badge_id
+    - id: POST /badge/{badge_id}/criteria/multi
+      title: Create Badge Criteria Multi
+      read-only: false
+      description: Add list of criteria to the badge.
+      input-schema:
+        type: object
+        properties:
+          badge_id:
+            type: integer
+          confirm_qa_removal:
+            type: boolean
+            description: |
+              Accept that this save removes the badge's QA mark. Without it a save that would remove the mark is refused
+              with 409 and code qa_mark_would_be_removed.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - badge_id
+    - id: PUT /badge/criteria/{criteria_id}
+      title: Update Badge Criteria
+      read-only: false
+      description: Update a specific badge criteria
+      input-schema:
+        type: object
+        properties:
+          criteria_id:
+            type: integer
+          confirm_qa_removal:
+            type: boolean
+            description: |
+              Accept that this save removes the badge's QA mark. Without it a save that would remove the mark is refused
+              with 409 and code qa_mark_would_be_removed.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - criteria_id
+    - id: DELETE /badge/criteria/{criteria_id}
+      title: Delete Badge Criteria
+      read-only: false
+      description: Delete a string of badge criteria.
+      input-schema:
+        type: object
+        properties:
+          criteria_id:
+            type: integer
+          confirm_qa_removal:
+            type: boolean
+            description: |
+              Accept that this save removes the badge's QA mark. Without it a save that would remove the mark is refused
+              with 409 and code qa_mark_would_be_removed.
+        required:
+          - criteria_id
+    - id: GET /badge/{badge_id}/alignment
+      title: Read Badge Alignment
+      read-only: true
+      description: Get an array of alignment for a badge.
+      input-schema:
+        type: object
+        properties:
+          badge_id:
+            type: integer
+        required:
+          - badge_id
+    - id: POST /badge/{badge_id}/alignment
+      title: Create Badge Alignment
+      read-only: false
+      description: |
+        Add a new string to the badge's alignment. The input data could be anything typed by the user.
+
+        Refused with a 422 when the alignment is the one the badge's qualification level manages: change the
+        qualification level instead.
+      input-schema:
+        type: object
+        properties:
+          badge_id:
+            type: integer
+          confirm_qa_removal:
+            type: boolean
+            description: |
+              Accept that this save removes the badge's QA mark. Without it a save that would remove the mark is refused
+              with 409 and code qa_mark_would_be_removed.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - badge_id
+    - id: POST /badge/{badge_id}/alignment/multi
+      title: Create Badge Alignment Multi
+      read-only: false
+      description: |
+        Add a list of alignments to the badge.
+
+        Refused with a 422 when the alignment is the one the badge's qualification level manages: change the
+        qualification level instead.
+      input-schema:
+        type: object
+        properties:
+          badge_id:
+            type: integer
+          confirm_qa_removal:
+            type: boolean
+            description: |
+              Accept that this save removes the badge's QA mark. Without it a save that would remove the mark is refused
+              with 409 and code qa_mark_would_be_removed.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - badge_id
+    - id: PUT /badge/alignment/{alignment_id}
+      title: Update Badge Alignment
+      read-only: false
+      description: |
+        Update a specific badge alignment
+
+        Refused with a 422 when the alignment is the one the badge's qualification level manages: change the
+        qualification level instead.
+      input-schema:
+        type: object
+        properties:
+          alignment_id:
+            type: integer
+          confirm_qa_removal:
+            type: boolean
+            description: |
+              Accept that this save removes the badge's QA mark. Without it a save that would remove the mark is refused
+              with 409 and code qa_mark_would_be_removed.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - alignment_id
+    - id: DELETE /badge/alignment/{alignment_id}
+      title: Delete Badge Alignment
+      read-only: false
+      description: |
+        Delete a string of badge alignment.
+
+        Refused with a 422 when the alignment is the one the badge's qualification level manages: change the
+        qualification level instead.
+      input-schema:
+        type: object
+        properties:
+          alignment_id:
+            type: integer
+          confirm_qa_removal:
+            type: boolean
+            description: |
+              Accept that this save removes the badge's QA mark. Without it a save that would remove the mark is refused
+              with 409 and code qa_mark_would_be_removed.
+        required:
+          - alignment_id
+    - id: GET /badge/{badge_id}/endorsements
+      title: Read Badge Endorsements
+      read-only: true
+      description: Get an array of endorsement for a badge.
+      input-schema:
+        type: object
+        properties:
+          badge_id:
+            type: integer
+        required:
+          - badge_id
+    - id: POST /badge/{badge_id}/endorsements
+      title: Create Badge Endorsement
+      read-only: false
+      description: Add a new string to the badge's endorsement. The input data could be anything typed by the user.
+      input-schema:
+        type: object
+        properties:
+          badge_id:
+            type: integer
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - badge_id
+    - id: POST /badge/{badge_id}/endorsement/multi
+      title: Create Badge Endorsements
+      read-only: false
+      description: Add a list of endorsements to the badge.
+      input-schema:
+        type: object
+        properties:
+          badge_id:
+            type: integer
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - badge_id
+    - id: PUT /badge/endorsement/{endorsement_id}
+      title: Update Badge Endorsement
+      read-only: false
+      description: Update a specific badge endorsement
+      input-schema:
+        type: object
+        properties:
+          endorsement_id:
+            type: integer
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - endorsement_id
+    - id: DELETE /badge/endorsement/{endorsement_id}
+      title: Delete Badge Endorsement
+      read-only: false
+      description: Delete a string of badge endorsement.
+      input-schema:
+        type: object
+        properties:
+          endorsement_id:
+            type: integer
+        required:
+          - endorsement_id
+    - id: PUT /badge/{badge_id}/issue
+      title: Issue Badge
+      read-only: false
+      description: |
+        Create a badge assertion and issue a badge to a user (or organisation).
+
+        Issuing to an organisation follows the same functionally as issuing to a user, except that the user will be
+        accepting the badge on behalf of their organisation.
+
+        Required: - provider_id - Assertions are issued from a provider. This ID must be one of the badge's providers.
+
+        If the user ID is known (the user has a Navigatr account): - recipient_id
+
+        If the user ID is not known (the user may or may not have a Navigatr account): - recipient_email -
+        recipient_firstname - recipient_lastname
+
+        If the user QR code is known (the user has a Navigatr account): - qr_id
+
+        If the user's Spydus library card barcode ID is known (the user has a Navigatr account): - spydus_barcode_id
+
+        If the assertion is for an organisation: - recipient_organisation - Name of the organisation (as it should
+        appear on the assertion).
+
+        Optional: - issue_date - the date when the assertion will become valid. - end_date - the date when this
+        assertion should expire. - evidence_text - a plain text field to add evidence e.g. Recipient completed the
+        course XYZ on ABC. - evidence_url - a URL linking to the evidence. The API checks it when the badge is issued,
+        and a link that cannot be reached (for example one that returns 404) stops the badge being issued. - score -
+        the score the user achieved. This is used to determine if the badge should be issued. Leave blank if the badge
+        should be issued regardless of the score. - min_score - the minimum score required to issue the badge. If the
+        score is lower than this, the badge will not be issued. Leave blank if the badge should be issued regardless
+        of the score. - grade - Pass, Merit, Distinction or Distinction*. Leave blank to use the badge's grade; if the
+        badge has a grade, a different one is refused (422). - credits_earned - the credits the recipient earned, 0 or
+        more and no more than the badge's credits_available when that is set (422 otherwise). Leave blank when not
+        stated.
+
+        If the recipient…
+      input-schema:
+        type: object
+        properties:
+          badge_id:
+            type: integer
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - badge_id
+    - id: GET /badge/{badge_id}/assertions
+      title: Read Badge Assertions
+      read-only: true
+      description: |
+        Get a list of badge assertions by badge ID.
+
+        view=row returns slim rows: the badge embed is dropped and the provider is reduced to its id, name and image.
+        The default view=full is unchanged.
+
+        Search, filters and sort run in SQL across the whole list, so total is the filtered count. All filters AND
+        together and with status; none of them changes the default response. - search: case-insensitive substring of
+        the recipient's first name, last name, email or organisation. Admins only (403 otherwise), as is
+        change_request. keyword is unchanged. - change_request=open: assertions with a change request still awaiting a
+        decision. - issuing_method: comma list of issuing methods (400 on an unknown value). - issued_from: ISO 8601
+        datetime WITH a timezone offset (encode + as %2B), inclusive, compared with the issue date; there is no upper
+        bound. - order_by: besides the time orders, Name (last name, first name), Email, Status, Issue_Date,
+        Issuing_Method and Provider, each _Asc or _Desc, ending in an id tie-break.
+      input-schema:
+        type: object
+        properties:
+          badge_id:
+            type: integer
+          provider_id:
+            type: integer
+          order_by:
+            type: string
+          keyword:
+            type: string
+          status:
+            type: string
+          search:
+            type: string
+          change_request:
+            type: string
+          issuing_method:
+            type: string
+          issued_from:
+            type: string
+          paginated:
+            type: boolean
+          view:
+            type: string
+          page:
+            type: integer
+          size:
+            type: integer
+        required:
+          - badge_id
+    - id: GET /badge/{badge_id}/tags
+      title: Read Badge Tags
+      read-only: true
+      description: Get an array of tags for an badge.
+      input-schema:
+        type: object
+        properties:
+          badge_id:
+            type: integer
+        required:
+          - badge_id
+    - id: POST /badge/{badge_id}/tag
+      title: Create Badge Tag
+      read-only: false
+      description: |
+        Add a tag to a badge. The input data could be anything typed by the user.
+
+        name (str) : Mandatory external_id (str) : Optional field. source (Source_Type) : Optional field. type
+        (Tag_Type) : Optional field.
+
+        Source_Type**:
+
+        Custom, Lightcast
+
+        Tag_Type**:
+
+        Specialised_Skill, Common_Skill, Certification, Software, Outcome, Learning_Style, Interest, Other
+      input-schema:
+        type: object
+        properties:
+          badge_id:
+            type: integer
+          confirm_qa_removal:
+            type: boolean
+            description: |
+              Accept that this save removes the badge's QA mark. Without it a save that would remove the mark is refused
+              with 409 and code qa_mark_would_be_removed.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - badge_id
+    - id: DELETE /badge/{badge_id}/tag
+      title: Delete Badge Tag
+      read-only: false
+      description: Delete a tag stored for a badge.
+      input-schema:
+        type: object
+        properties:
+          badge_id:
+            type: integer
+          name:
+            type: string
+          confirm_qa_removal:
+            type: boolean
+            description: |
+              Accept that this save removes the badge's QA mark. Without it a save that would remove the mark is refused
+              with 409 and code qa_mark_would_be_removed.
+        required:
+          - badge_id
+          - name
+    - id: POST /badge/{badge_id}/tag/multi
+      title: Create Badge Tags
+      read-only: false
+      description: Add a list of tags to the badge. If the tag already exists, it will be ignored.
+      input-schema:
+        type: object
+        properties:
+          badge_id:
+            type: integer
+          confirm_qa_removal:
+            type: boolean
+            description: |
+              Accept that this save removes the badge's QA mark. Without it a save that would remove the mark is refused
+              with 409 and code qa_mark_would_be_removed.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - badge_id
+    - id: DELETE /badge/{badge_id}/tag/multi
+      title: Delete Badge Tags
+      read-only: false
+      description: Delete a list of tags from a badge. If a tag does not exist, it will be ignored.
+      input-schema:
+        type: object
+        properties:
+          badge_id:
+            type: integer
+          names:
+            type: string
+          confirm_qa_removal:
+            type: boolean
+            description: |
+              Accept that this save removes the badge's QA mark. Without it a save that would remove the mark is refused
+              with 409 and code qa_mark_would_be_removed.
+        required:
+          - badge_id
+          - names
+    - id: GET /badge_assertion/
+      title: Read Badge Assertions
+      read-only: true
+      description: |
+        Retrieve an array of badges that has been issued to users. Optional parameters may be passed to filter the
+        query.
+
+        Provider and community admins can only access badges issued by their own organisation(s).
+
+        order_by accepts the Email, Status, Issue_Date, Issuing_Method and Provider keys (and Name by last name) only
+        on the badge/provider read, GET /badge/id/assertions; every other read behind this route falls back to its
+        default order for them.
+
+        Filter Description --- --- badge_id (integer) - optional Retrieve the assertions for a certain badge.
+        provider_id (integer) - optional Retrieve the assertions issued by a certain provider. recipient_id (integer)
+        - optional Retrieve the assertions issued to a certain user. status (string) - optional A comma separated list
+        of badge statuses. Filter by badge assertion status. If none are provided, will default to showing all
+        assertions the user has access to. Deleted is platform admins only, except that a recipient listing their own
+        assertions (recipient_id = themselves) gets the ones they deleted themselves and that the restore route could
+        accept (the filter is in get_multi_by_recipient); the restore route can still refuse one, with a message
+        saying why. recipient_email (string) - optional Get the assertions issued to a certain email address. Admins,
+        and a user for a verified address on their own account. keyword (string) - optional Get badge assertions for
+        badges with names similar to the provided string. order_by (string) - optional By default, badge assertions
+        are ordered by newest first. Results can be ordered by name of badge or time_created, either ascending or
+        descending by passing a value into order_by. See below.
+
+        Badge_Assertion_Status**:
+
+        Pending, Claimed, Revoked, Expired, Deleted
+
+        Badge_Assertion_Order_By**:
+
+        Time_Created_Asc, Time_Created_Desc, Name_Asc, Name_Desc
+      input-schema:
+        type: object
+        properties:
+          recipient_id:
+            type: integer
+          badge_id:
+            type: integer
+          provider_id:
+            type: integer
+          recipient_email:
+            type: string
+          order_by:
+            type: string
+          keyword:
+            type: string
+          status:
+            type: string
+          paginated:
+            type: boolean
+          page:
+            type: integer
+          size:
+            type: integer
+    - id: GET /badge_assertion/{badge_assertion_id}
+      title: Read Badge Assertion
+      read-only: true
+      description: |
+        Get a single badge assertion by ID.
+
+        This is the publicly verifiable badge page surface, so it is optional-auth. Recipient PII (plaintext email and
+        platform role) is returned only to the recipient, the issuing org's admins, and platform admins (the full
+        Badge_Assertion); every other caller — anonymous or otherwise — receives the redacted Badge_Assertion_Public.
+        See P-Nav-APISA-202606-010 / -014.
+      input-schema:
+        type: object
+        properties:
+          badge_assertion_id:
+            type: integer
+        required:
+          - badge_assertion_id
+    - id: DELETE /badge_assertion/{badge_assertion_id}
+      title: Delete Badge Assertion
+      read-only: false
+      description: Delete a badge assertion. Accepts Bearer or PAT.
+      input-schema:
+        type: object
+        properties:
+          badge_assertion_id:
+            type: integer
+        required:
+          - badge_assertion_id
+    - id: GET /badge_assertion/{badge_assertion_id}/open_badges
+      title: Read Open Badge Assertion
+      read-only: true
+      description: |
+        Retrieve a badge assertion using the Open Badges Schema.
+
+        Imported wallet assertions (source == Imported) are returned as a verbatim passthrough of the original
+        raw_payload so the recipient identity hash, salt, and source URLs match the original assertion bit-for-bit.
+        Re-building the wrapper from the local database would roll a fresh salt and re-hash the user's primary email,
+        breaking the cryptographic tie back to the source issuer. (Imports are served in their original version
+        regardless of the version param.)
+
+        version=3.0 emits a signed OB 3.0 OpenBadgeCredential for Navigatr-issued assertions: a JSON-LD credential
+        with an embedded Data Integrity proof (format=json, application/ld+json) or a VC-JWT (format=jwt,
+        application/jwt). A **revoked** assertion is NOT refused: the credential is emitted (200) with a
+        credentialStatus entry pointing at the hosted BitstringStatusList, where the assertion's bit is set — the
+        cryptographic-revocation mechanism OB 3.0 expects (a verifier dereferences the list and sees the revocation).
+        Returns 400 for an unknown format and 422 when OB 3.0 emission is not enabled / keys are not provisioned / the
+        assertion is not provider-issued. (410 still applies to deleted or otherwise unavailable assertions, as for
+        2.0.)
+
+        All other (2.0) assertions are built fresh from the database — raw_payload is NULL for those rows by design.
+      input-schema:
+        type: object
+        properties:
+          badge_assertion_id:
+            type: integer
+          version:
+            type: string
+            description: 'Open Badges version: ''2.0'' (default) or ''3.0'''
+          format:
+            type: string
+            description: |
+              For version=3.0 only: 'json' (JSON-LD with an eddsa-rdfc-2022 Data Integrity proof) or 'jwt' (VC-JWT Compact
+              JWS)
+        required:
+          - badge_assertion_id
+    - id: POST /badge_assertion/push
+      title: Push External Badge Assertion
+      read-only: false
+      description: Push an external badge assertion to Navigatr. Accepts Bearer or PAT.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: PUT /badge_assertion/{badge_assertion_id}/revoke
+      title: Revoke Badge Assertion
+      read-only: false
+      description: |
+        Change the status of the badge assertion to 'Revoked'. A Deleted assertion is refused (410) until it is
+        restored. Accepts Bearer or PAT.
+      input-schema:
+        type: object
+        properties:
+          badge_assertion_id:
+            type: integer
+          revocation_reason:
+            type: string
+        required:
+          - badge_assertion_id
+    - id: PUT /badge_assertion/{badge_assertion_id}/details
+      title: Update Badge Assertion Details
+      read-only: false
+      description: |
+        Correct an issued badge assertion's recipient name / organisation, or its expiry date (extend, shorten, set,
+        or clear; a corrected end_date re-syncs status too). Restricted to Navigatr-issued assertions and to users
+        with revoke authority over the assertion (platform admin, issuing provider/community admin): deliberately
+        can_revoke, NOT can_update (which also returns True for the recipient; they must use the request-changes flow
+        instead of self-editing). A name change re-evaluates verification and the recipient is emailed. Accepts Bearer
+        or PAT.
+
+        Also sets grade (Pass, Merit, Distinction, Distinction*) and credits_earned (0 or more, no more than the
+        badge's credits_available when set); an explicit null clears either. When the badge has a grade, the same
+        grade or null changes nothing and a different one is a 422. A real change is audit-logged and the recipient
+        gets the same "updated" email, once, however many fields changed together.
+
+        A Deleted assertion is refused (410) until it is restored.
+      input-schema:
+        type: object
+        properties:
+          badge_assertion_id:
+            type: integer
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - badge_assertion_id
+    - id: POST /badge_assertion/{badge_assertion_id}/change_request
+      title: Create Badge Assertion Change Request
+      read-only: false
+      description: |
+        Open a change request against your own badge assertion (782). The recipient ticks which fields they want
+        changed and writes a free-text note; an issuing-org admin then approves (by editing the assertion) or rejects
+        it. Recipient of a Navigatr-issued assertion only; one open request at a time. Accepts Bearer or PAT.
+      input-schema:
+        type: object
+        properties:
+          badge_assertion_id:
+            type: integer
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - badge_assertion_id
+    - id: PUT /badge_assertion/{badge_assertion_id}/change_request/{request_id}
+      title: Update Badge Assertion Change Request
+      read-only: false
+      description: |
+        Approve or reject ONE requested field within a change request. Approve just records the outcome; the caller
+        applies the value via PUT /id/details. Issuing-org admin only (same authority as revoke). Accepts Bearer or
+        PAT.
+      input-schema:
+        type: object
+        properties:
+          badge_assertion_id:
+            type: integer
+          request_id:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - badge_assertion_id
+          - request_id
+    - id: GET /badge_assertion/{badge_assertion_id}/verify
+      title: Verify Badge Assertion
+      read-only: true
+      description: |
+        Public endpoint — no authentication required. Any user (logged in or not) may check verification status of a
+        badge assertion.
+
+        Verify a badge assertion against Open Badge criteria. Each failed criterion adds a key to reasons, and
+        verified is true only when there are none: - status: the assertion is Claimed. - issue_date: an issue date
+        exists and is not in the future. - provider: for a Navigatr-issued badge, the provider exists and is verified;
+        for an imported badge, the issuer record exists and has a source URL. - recipient_name: for a Navigatr-issued
+        badge, the recipient name matches the linked account (fuzzy); for an imported badge, a recipient identifier in
+        the credential matches one of the importer's verified emails. - source (imported badges only): the source
+        still verifies, by re-fetching the hosted assertion (OB 2.0) or re-checking the signature and revocation
+        status (OB 3.0). - time_claimed: a claim date exists and is not in the future. It is not compared with the
+        issue date, which the issuer supplies. - time_updated: if the assertion has been updated, the update is not
+        before the claim. - end_date: the assertion has not passed its expiry date.
+
+        time_verified reflects the current state: set when all criteria pass and cleared when any fail. The exception
+        is an imported badge whose only failure is a non-definitive source result (for example, the source is
+        unreachable), which leaves it intact. The website renders a green tick next to the recipient avatar while it
+        is set, so the flag must follow the live verification result rather than stick on the first success.
+
+        Returns 403 for non-public assertions (e.g. Pending).
+      input-schema:
+        type: object
+        properties:
+          badge_assertion_id:
+            type: integer
+        required:
+          - badge_assertion_id
+    - id: GET /community/{community_id}
+      title: Read Community
+      read-only: true
+      description: |
+        Get data for a specific community.
+
+        Returns the full Community schema to platform admins and the community's own admins. All other callers
+        (including unauthenticated) receive a reduced Community_Public schema that omits PII (email, phone), internal
+        CRM ids, consent audit trail, feature flags, Spydus credentials, and the arbitrary config dict.
+      input-schema:
+        type: object
+        properties:
+          community_id:
+            type: integer
+        required:
+          - community_id
+    - id: GET /community/{community_id}/providers
+      title: Read Community Providers
+      read-only: true
+      description: |
+        Get an array of providers in a community.
+
+        Returns the full Provider schema (PII, CRM ids, verification email, phone, feature flags) to platform admins
+        and community admins of the queried community. Every other caller — authenticated non-admin or unauthenticated
+        — receives the reduced Provider_Public schema. The public community page ("Providers" tab on /community/ / )
+        depends on the anonymous read path; this is the schema that path returns.
+
+        Precursor P-Nav-WAKSA-202605-013 (re-test of P-Nav-WAKA-202503-013 / 1282): the previous fix covered
+        /community/ and /provider/stats/community/id but missed this sibling. The pattern is identical.
+      input-schema:
+        type: object
+        properties:
+          community_id:
+            type: integer
+          order_by:
+            type: string
+          keyword:
+            type: string
+          status:
+            type: string
+          type:
+            type: string
+          featured:
+            type: boolean
+          paginated:
+            type: boolean
+          page:
+            type: integer
+          size:
+            type: integer
+        required:
+          - community_id
+    - id: GET /community/{community_id}/badges
+      title: Read Community Badges
+      read-only: true
+      description: |
+        Retrieve an array of badges created by a **Community**. Optional parameters may be passed to filter the query.
+
+        Results can be ordered by name or time_created, either ascending or descending by passing a value into
+        order_by. See below. By default, badges are ordered alphabetically.
+
+        Filter Description --- --- status (string) A comma separated list of badge statuses. Filter badges by status.
+        If none are provided, all statuses the current user has access to will be returned. keyword (string) Get
+        badges with names similar to the provided string. featured (bool) Get only featured or unfeatured badges.
+        qa_locked (bool) Get only badges that are QA locked (an edit lock: only QA approvers can edit them). type
+        (Badge_Type) Get only badges of a certain type. See below for the available types source (Source_Type) Get
+        only badges of a certain sort. See below for available sources
+
+        Badge_Status**:
+
+        Initialising, Draft, Awaiting_Approval, Published, Expired, Deleted
+
+        Badge_Type**:
+
+        Generic Types:
+
+        Experience, Learning, Validation, Certification, Attendance, Work_Experience, Volunteering, Job,
+        Apprenticeship, Course, Membership, Internship, Workshop, Campaigning, Activism, Other
+
+        Navigatr Standard Types:
+
+        Informal_Learning, Training, Certified, Qualification, Membership
+
+        Recipient_Type**:
+
+        User, Organisation
+
+        Source_Type**:
+
+        Internal, Credly
+
+        Badge_Order_By**:
+
+        Time_Created_Asc, Time_Created_Desc, Name_Asc, Name_Desc
+      input-schema:
+        type: object
+        properties:
+          community_id:
+            type: integer
+          featured:
+            type: boolean
+          qa_locked:
+            type: boolean
+          type:
+            type: string
+          recipient_type:
+            type: string
+          source:
+            type: string
+          order_by:
+            type: string
+          keyword:
+            type: string
+          status:
+            type: string
+          paginated:
+            type: boolean
+          page:
+            type: integer
+          size:
+            type: integer
+        required:
+          - community_id
+    - id: GET /provider/{provider_id}
+      title: Read Provider
+      read-only: true
+      description: |
+        Get data for a specific provider.
+
+        Returns the full Provider schema to platform admins, the provider's own admins, and the parent community's
+        admins. All other callers (including unauthenticated) receive a reduced Provider_Public schema that includes
+        the contact email and the analytics flag but omits phone, address, verification email, internal CRM ids,
+        consent audit trail, every other feature flag, and the arbitrary config dict.
+      input-schema:
+        type: object
+        properties:
+          provider_id:
+            type: integer
+        required:
+          - provider_id
+    - id: GET /provider/{provider_id}/open_badges
+      title: Read Provider As Open Badges Issuer
+      read-only: true
+      description: Get the provider data in style of an Open Badges assertion.
+      input-schema:
+        type: object
+        properties:
+          provider_id:
+            type: integer
+        required:
+          - provider_id
+    - id: GET /provider/{provider_id}/badges
+      title: Read Provider Badges
+      read-only: true
+      description: |
+        Retrieve an array of badges created by a **Provider**. Optional parameters may be passed to filter the query.
+
+        Results can be ordered by name or time_created, either ascending or descending by passing a value into
+        order_by. See below. By default, badges are ordered alphabetically.
+
+        Filter Description --- --- status (string) A comma separated list of badge statuses. Filter badges by status.
+        If none are provided, all statuses the current user has access to will be returned. keyword (string) Get
+        badges with names similar to the provided string. featured (bool) Get only featured or unfeatured badges.
+        qa_locked (bool) Get only badges that are QA locked (an edit lock: only QA approvers can edit them). type
+        (Badge_Type) Get only badges of a certain type. See below for the available types source (Source_Type) Get
+        only badges of a certain sort. See below for available sources
+
+        Badge_Status**:
+
+        Initialising, Draft, Awaiting_Approval, Published, Expired, Deleted
+
+        Badge_Type**:
+
+        Generic Types:
+
+        Experience, Learning, Validation, Certification, Attendance, Work_Experience, Volunteering, Job,
+        Apprenticeship, Course, Membership, Internship, Workshop, Campaigning, Activism, Other
+
+        Navigatr Standard Types:
+
+        Informal_Learning, Training, Certified, Qualification, Membership
+
+        Recipient_Type**:
+
+        User, Organisation
+
+        Source_Type**:
+
+        Internal, Credly
+
+        Badge_Order_By**:
+
+        Time_Created_Asc, Time_Created_Desc, Name_Asc, Name_Desc
+      input-schema:
+        type: object
+        properties:
+          provider_id:
+            type: integer
+          featured:
+            type: boolean
+          qa_locked:
+            type: boolean
+          type:
+            type: string
+          recipient_type:
+            type: string
+          source:
+            type: string
+          order_by:
+            type: string
+          keyword:
+            type: string
+          status:
+            type: string
+          paginated:
+            type: boolean
+          page:
+            type: integer
+          size:
+            type: integer
+        required:
+          - provider_id
+  x-operations-source: https://api.navigatr.app/openapi.json
