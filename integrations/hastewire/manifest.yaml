@@ -1,0 +1,145 @@
+vendor:
+  name: hastewire
+  description: 'Hastewire. Category: productivity.'
+
+provider:
+  name: hastewire
+  auth-type: api-key
+  description: |
+    The Hastewire API for rewriting text and detecting AI-written text or images, authenticated with a bearer
+    API key. Alpha: written from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://hastewire.com/api/v1
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API Key
+        description: API key from the Hastewire account page. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: Authorization
+      value: Bearer ${ref.api-key}
+  docs: https://hastewire.com/developers
+  x-categories:
+    - productivity
+  x-maturity: alpha
+  scopes:
+    - id: detect.write
+      title: Change detect
+      description: Create, change and delete operations on detect.
+      operations:
+        - POST /detect
+    - id: detect-image.write
+      title: Change detect image
+      description: Create, change and delete operations on detect image.
+      operations:
+        - POST /detect-image
+    - id: humanize.write
+      title: Change humanize
+      description: Create, change and delete operations on humanize.
+      operations:
+        - POST /humanize
+    - id: me.read
+      title: Read me
+      description: Read-only operations on me.
+      operations:
+        - GET /me
+    - id: status.read
+      title: Read status
+      description: Read-only operations on status.
+      operations:
+        - GET /status
+    - id: usage.read
+      title: Read usage
+      description: Read-only operations on usage.
+      operations:
+        - GET /usage
+  operations:
+    - id: POST /humanize
+      title: Humanize AI-generated text
+      read-only: false
+      description: |
+        Rewrites AI-generated text into natural, human-sounding prose while preserving meaning and formatting. Texts
+        shorter than 4 words are returned unchanged at no cost.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /detect
+      title: Detect AI-generated text
+      read-only: false
+      description: Analyzes text and returns AI-detection results, including sentence-level scoring.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /detect-image
+      title: Detect AI-generated images
+      read-only: false
+      description: |
+        Checks whether an image was generated or edited by AI, combining a visual classifier with C2PA Content
+        Credentials. Send the image as a multipart file, as base64 in JSON, or as a link the server fetches. PNG, JPEG
+        or WebP, up to 10MB; request bodies are capped at 4.5MB, so use image_url for larger files. Costs 2 credits
+        ($0.02) per image; a scan that fails is not charged. Limited to 60 scans per minute per account.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /status
+      title: API service status
+      read-only: true
+      description: |
+        Public health endpoint (no authentication). Returns overall and per-service status, 7-day uptime, and
+        infrastructure counts. Responds 503 when the platform is down.
+      input-schema:
+        type: object
+        properties:
+          deep:
+            type: boolean
+            description: When true, actively re-checks all backend servers before reporting.
+    - id: GET /me
+      title: Account behind the API key
+      read-only: true
+      description: |
+        Returns the authenticated account: prepaid balance in cents and USD, how many words and images that balance is
+        worth at the current rates, the billing rates themselves, and metadata about the calling key. Free — this call
+        is not billed.
+    - id: GET /usage
+      title: Billed usage for the account
+      read-only: true
+      description: |
+        Aggregated API usage across every key the account owns: request counts, cents charged and words processed,
+        split by operation and bucketed by UTC day. Never returns the text of past requests. Free — this call is not
+        billed.
+      input-schema:
+        type: object
+        properties:
+          days:
+            type: integer
+            description: Look-back window in days. Defaults to 30, capped at 365.
+  x-operations-source: https://hastewire.com/openapi.json

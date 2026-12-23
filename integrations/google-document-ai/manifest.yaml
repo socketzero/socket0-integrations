@@ -1,0 +1,873 @@
+vendor:
+  name: google
+  description: |
+    Google. Cloud document processing.
+
+provider:
+  name: google-document-ai
+  auth-type: oauth2
+  description: |
+    The Google Document AI API, authenticated with an OAuth 2.0 access token from the authorization-code flow. Alpha:
+    written from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://documentai.googleapis.com
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      access-token:
+        type: string
+        title: Access token
+        description: Written by the authorization flow, never typed. The relay presents it on every call.
+        x-sealed: true
+        x-scope: edge
+        x-source: oauth
+      refresh-token:
+        type: string
+        title: Refresh token
+        description: 'Broker scope: never compiled into a bundle. Used only to renew the access token.'
+        x-sealed: true
+        x-scope: broker
+        x-source: oauth
+      expires-at:
+        type: integer
+        title: Access token expiry
+        description: 'UNIX seconds. Not secret: the relay reads it to decide when to renew.'
+        x-sealed: false
+        x-scope: edge
+        x-source: oauth
+  filters:
+    - type: set
+      in: header
+      name: authorization
+      value: Bearer ${ref.access-token}
+  authorization-url: https://accounts.google.com/o/oauth2/auth
+  token-url: https://accounts.google.com/o/oauth2/token
+  token-auth-method: client_secret_post
+  authorize-params:
+    access_type: offline
+    prompt: consent
+  docs: https://cloud.google.com/document-ai/docs
+  x-categories:
+    - dev-tools
+    - productivity
+  x-maturity: alpha
+  scopes:
+    - id: locations.read
+      title: Read locations
+      description: Read-only operations on locations.
+      operations:
+        - GET /v1/projects/{project}/locations/{loc}
+        - GET /v1/projects/{project}/locations
+        - GET /v1/projects/{project}/locations/{loc}:fetchProcessorTypes
+    - id: processors.read
+      title: Read processors
+      description: Read-only operations on processors.
+      operations:
+        - GET /v1/projects/{project}/locations/{loc}/processorTypes
+        - GET /v1/projects/{project}/locations/{loc}/processorTypes/{processorType}
+        - GET /v1/projects/{project}/locations/{loc}/processors
+        - GET /v1/projects/{project}/locations/{loc}/processors/{proc}
+        - GET /v1/projects/{project}/locations/{loc}/processors/{proc}/processorVersions
+        - GET /v1/projects/{project}/locations/{loc}/processors/{proc}/processorVersions/{ver}
+        - GET /v1/projects/{project}/locations/{loc}/processors/{proc}/processorVersions/{ver}/evaluations
+        - GET /v1/projects/{project}/locations/{loc}/processors/{proc}/processorVersions/{ver}/evaluations/{evaluation}
+    - id: schemas.read
+      title: Read schemas
+      description: Read-only operations on schemas.
+      operations:
+        - GET /v1/projects/{project}/locations/{loc}/schemas
+        - GET /v1/projects/{project}/locations/{loc}/schemas/{schema}
+        - GET /v1/projects/{project}/locations/{loc}/schemas/{schema}/schemaVersions
+        - GET /v1/projects/{project}/locations/{loc}/schemas/{schema}/schemaVersions/{schemaVersion}
+    - id: operations.read
+      title: Read operations
+      description: Read-only operations on operations.
+      operations:
+        - GET /v1/projects/{project}/locations/{loc}/operations
+        - GET /v1/projects/{project}/locations/{loc}/operations/{operation}
+    - id: processors.write
+      title: Change processors
+      description: Create, change and delete operations on processors.
+      operations:
+        - POST /v1/projects/{project}/locations/{loc}/processors/{proc}:process
+        - POST /v1/projects/{project}/locations/{loc}/processors/{proc}/processorVersions/{ver}:process
+        - POST /v1/projects/{project}/locations/{loc}/processors/{proc}:batchProcess
+        - POST /v1/projects/{project}/locations/{loc}/processors/{proc}/processorVersions/{ver}:batchProcess
+        - POST /v1/projects/{project}/locations/{loc}/processors/{proc}/humanReviewConfig:reviewDocument
+        - POST /v1/projects/{project}/locations/{loc}/processors
+        - POST /v1/projects/{project}/locations/{loc}/processors/{proc}:enable
+        - POST /v1/projects/{project}/locations/{loc}/processors/{proc}:disable
+        - POST /v1/projects/{project}/locations/{loc}/processors/{proc}:setDefaultProcessorVersion
+        - POST /v1/projects/{project}/locations/{loc}/processors/{proc}/processorVersions:train
+        - POST /v1/projects/{project}/locations/{loc}/processors/{proc}/processorVersions/{ver}:deploy
+        - POST /v1/projects/{project}/locations/{loc}/processors/{proc}/processorVersions/{ver}:undeploy
+        - POST /v1/projects/{project}/locations/{loc}/processors/{proc}/processorVersions/{ver}:evaluateProcessorVersion
+        - DELETE /v1/projects/{project}/locations/{loc}/processors/{proc}
+        - DELETE /v1/projects/{project}/locations/{loc}/processors/{proc}/processorVersions/{ver}
+    - id: schemas.write
+      title: Change schemas
+      description: Create, change and delete operations on schemas.
+      operations:
+        - POST /v1/projects/{project}/locations/{loc}/schemas
+        - PATCH /v1/projects/{project}/locations/{loc}/schemas/{schema}
+        - POST /v1/projects/{project}/locations/{loc}/schemas/{schema}/schemaVersions
+        - POST /v1/projects/{project}/locations/{loc}/schemas/{schema}/schemaVersions:generate
+        - DELETE /v1/projects/{project}/locations/{loc}/schemas/{schema}
+    - id: operations.write
+      title: Change operations
+      description: Create, change and delete operations on operations.
+      operations:
+        - POST /v1/projects/{project}/locations/{loc}/operations/{operation}:cancel
+  operations:
+    - id: GET /v1/projects/{project}/locations/{loc}
+      title: Get a location
+      read-only: true
+      description: Return one supported location of Document AI.
+      input-schema:
+        type: object
+        properties:
+          project:
+            type: string
+          loc:
+            type: string
+        required:
+          - project
+          - loc
+    - id: GET /v1/projects/{project}/locations
+      title: List locations
+      read-only: true
+      description: List the locations where Document AI is available.
+      input-schema:
+        type: object
+        properties:
+          project:
+            type: string
+          pageSize:
+            type: integer
+          pageToken:
+            type: string
+          filter:
+            type: string
+        required:
+          - project
+    - id: GET /v1/projects/{project}/locations/{loc}:fetchProcessorTypes
+      title: Fetch processor types
+      read-only: true
+      description: Return the processor types that a location offers.
+      input-schema:
+        type: object
+        properties:
+          project:
+            type: string
+          loc:
+            type: string
+        required:
+          - project
+          - loc
+    - id: GET /v1/projects/{project}/locations/{loc}/processorTypes
+      title: List processor types
+      read-only: true
+      description: List the processor types available in a location.
+      input-schema:
+        type: object
+        properties:
+          project:
+            type: string
+          loc:
+            type: string
+          pageSize:
+            type: integer
+          pageToken:
+            type: string
+        required:
+          - project
+          - loc
+    - id: GET /v1/projects/{project}/locations/{loc}/processorTypes/{processorType}
+      title: Get a processor type
+      read-only: true
+      description: Return the details of one processor type.
+      input-schema:
+        type: object
+        properties:
+          project:
+            type: string
+          loc:
+            type: string
+          processorType:
+            type: string
+        required:
+          - project
+          - loc
+          - processorType
+    - id: GET /v1/projects/{project}/locations/{loc}/processors
+      title: List processors
+      read-only: true
+      description: List the processors in a location.
+      input-schema:
+        type: object
+        properties:
+          project:
+            type: string
+          loc:
+            type: string
+          pageSize:
+            type: integer
+          pageToken:
+            type: string
+        required:
+          - project
+          - loc
+    - id: GET /v1/projects/{project}/locations/{loc}/processors/{proc}
+      title: Get a processor
+      read-only: true
+      description: Return the details of one processor.
+      input-schema:
+        type: object
+        properties:
+          project:
+            type: string
+          loc:
+            type: string
+          proc:
+            type: string
+        required:
+          - project
+          - loc
+          - proc
+    - id: GET /v1/projects/{project}/locations/{loc}/processors/{proc}/processorVersions
+      title: List processor versions
+      read-only: true
+      description: List the versions of a processor.
+      input-schema:
+        type: object
+        properties:
+          project:
+            type: string
+          loc:
+            type: string
+          proc:
+            type: string
+          pageSize:
+            type: integer
+          pageToken:
+            type: string
+        required:
+          - project
+          - loc
+          - proc
+    - id: GET /v1/projects/{project}/locations/{loc}/processors/{proc}/processorVersions/{ver}
+      title: Get a processor version
+      read-only: true
+      description: Return the details of one processor version.
+      input-schema:
+        type: object
+        properties:
+          project:
+            type: string
+          loc:
+            type: string
+          proc:
+            type: string
+          ver:
+            type: string
+        required:
+          - project
+          - loc
+          - proc
+          - ver
+    - id: GET /v1/projects/{project}/locations/{loc}/processors/{proc}/processorVersions/{ver}/evaluations
+      title: List evaluations
+      read-only: true
+      description: List the evaluations of a processor version.
+      input-schema:
+        type: object
+        properties:
+          project:
+            type: string
+          loc:
+            type: string
+          proc:
+            type: string
+          ver:
+            type: string
+          pageSize:
+            type: integer
+          pageToken:
+            type: string
+        required:
+          - project
+          - loc
+          - proc
+          - ver
+    - id: GET /v1/projects/{project}/locations/{loc}/processors/{proc}/processorVersions/{ver}/evaluations/{evaluation}
+      title: Get an evaluation
+      read-only: true
+      description: Return one evaluation of a processor version.
+      input-schema:
+        type: object
+        properties:
+          project:
+            type: string
+          loc:
+            type: string
+          proc:
+            type: string
+          ver:
+            type: string
+          evaluation:
+            type: string
+        required:
+          - project
+          - loc
+          - proc
+          - ver
+          - evaluation
+    - id: GET /v1/projects/{project}/locations/{loc}/schemas
+      title: List schemas
+      read-only: true
+      description: List the schemas in a location.
+      input-schema:
+        type: object
+        properties:
+          project:
+            type: string
+          loc:
+            type: string
+          pageSize:
+            type: integer
+          pageToken:
+            type: string
+        required:
+          - project
+          - loc
+    - id: GET /v1/projects/{project}/locations/{loc}/schemas/{schema}
+      title: Get a schema
+      read-only: true
+      description: Return one schema.
+      input-schema:
+        type: object
+        properties:
+          project:
+            type: string
+          loc:
+            type: string
+          schema:
+            type: string
+        required:
+          - project
+          - loc
+          - schema
+    - id: GET /v1/projects/{project}/locations/{loc}/schemas/{schema}/schemaVersions
+      title: List schema versions
+      read-only: true
+      description: List the versions of a schema.
+      input-schema:
+        type: object
+        properties:
+          project:
+            type: string
+          loc:
+            type: string
+          schema:
+            type: string
+          pageSize:
+            type: integer
+          pageToken:
+            type: string
+        required:
+          - project
+          - loc
+          - schema
+    - id: GET /v1/projects/{project}/locations/{loc}/schemas/{schema}/schemaVersions/{schemaVersion}
+      title: Get a schema version
+      read-only: true
+      description: Return one version of a schema.
+      input-schema:
+        type: object
+        properties:
+          project:
+            type: string
+          loc:
+            type: string
+          schema:
+            type: string
+          schemaVersion:
+            type: string
+        required:
+          - project
+          - loc
+          - schema
+          - schemaVersion
+    - id: GET /v1/projects/{project}/locations/{loc}/operations
+      title: List operations
+      read-only: true
+      description: List the long-running operations of a location.
+      input-schema:
+        type: object
+        properties:
+          project:
+            type: string
+          loc:
+            type: string
+          filter:
+            type: string
+          pageSize:
+            type: integer
+          pageToken:
+            type: string
+        required:
+          - project
+          - loc
+    - id: GET /v1/projects/{project}/locations/{loc}/operations/{operation}
+      title: Get an operation
+      read-only: true
+      description: Return the state of one long-running operation.
+      input-schema:
+        type: object
+        properties:
+          project:
+            type: string
+          loc:
+            type: string
+          operation:
+            type: string
+        required:
+          - project
+          - loc
+          - operation
+    - id: POST /v1/projects/{project}/locations/{loc}/processors/{proc}:process
+      title: Process a document
+      read-only: false
+      description: Send one document to a processor and get the parsed result back in the response.
+      input-schema:
+        type: object
+        properties:
+          project:
+            type: string
+          loc:
+            type: string
+          proc:
+            type: string
+          body:
+            type: object
+            description: Request body as described in the vendor reference.
+        required:
+          - project
+          - loc
+          - proc
+    - id: POST /v1/projects/{project}/locations/{loc}/processors/{proc}/processorVersions/{ver}:process
+      title: Process with a processor version
+      read-only: false
+      description: Send one document to a chosen processor version.
+      input-schema:
+        type: object
+        properties:
+          project:
+            type: string
+          loc:
+            type: string
+          proc:
+            type: string
+          ver:
+            type: string
+          body:
+            type: object
+            description: Request body as described in the vendor reference.
+        required:
+          - project
+          - loc
+          - proc
+          - ver
+    - id: POST /v1/projects/{project}/locations/{loc}/processors/{proc}:batchProcess
+      title: Process documents in a batch
+      read-only: false
+      description: Start a long-running job that processes many documents with a processor.
+      input-schema:
+        type: object
+        properties:
+          project:
+            type: string
+          loc:
+            type: string
+          proc:
+            type: string
+          body:
+            type: object
+            description: Request body as described in the vendor reference.
+        required:
+          - project
+          - loc
+          - proc
+    - id: POST /v1/projects/{project}/locations/{loc}/processors/{proc}/processorVersions/{ver}:batchProcess
+      title: Batch process with a processor version
+      read-only: false
+      description: Start a long-running batch job on a chosen processor version.
+      input-schema:
+        type: object
+        properties:
+          project:
+            type: string
+          loc:
+            type: string
+          proc:
+            type: string
+          ver:
+            type: string
+          body:
+            type: object
+            description: Request body as described in the vendor reference.
+        required:
+          - project
+          - loc
+          - proc
+          - ver
+    - id: POST /v1/projects/{project}/locations/{loc}/processors/{proc}/humanReviewConfig:reviewDocument
+      title: Request a human review
+      read-only: false
+      description: Send a document to the human review queue of a processor.
+      input-schema:
+        type: object
+        properties:
+          project:
+            type: string
+          loc:
+            type: string
+          proc:
+            type: string
+          body:
+            type: object
+            description: Request body as described in the vendor reference.
+        required:
+          - project
+          - loc
+          - proc
+    - id: POST /v1/projects/{project}/locations/{loc}/processors
+      title: Create a processor
+      read-only: false
+      description: Create a processor of a given type in a location.
+      input-schema:
+        type: object
+        properties:
+          project:
+            type: string
+          loc:
+            type: string
+          body:
+            type: object
+            description: Request body as described in the vendor reference.
+        required:
+          - project
+          - loc
+    - id: POST /v1/projects/{project}/locations/{loc}/processors/{proc}:enable
+      title: Enable a processor
+      read-only: false
+      description: Turn on a processor that was disabled.
+      input-schema:
+        type: object
+        properties:
+          project:
+            type: string
+          loc:
+            type: string
+          proc:
+            type: string
+          body:
+            type: object
+            description: Request body as described in the vendor reference.
+        required:
+          - project
+          - loc
+          - proc
+    - id: POST /v1/projects/{project}/locations/{loc}/processors/{proc}:disable
+      title: Disable a processor
+      read-only: false
+      description: Turn off a processor so that it stops accepting requests.
+      input-schema:
+        type: object
+        properties:
+          project:
+            type: string
+          loc:
+            type: string
+          proc:
+            type: string
+          body:
+            type: object
+            description: Request body as described in the vendor reference.
+        required:
+          - project
+          - loc
+          - proc
+    - id: POST /v1/projects/{project}/locations/{loc}/processors/{proc}:setDefaultProcessorVersion
+      title: Set the default processor version
+      read-only: false
+      description: Choose which version a processor uses by default.
+      input-schema:
+        type: object
+        properties:
+          project:
+            type: string
+          loc:
+            type: string
+          proc:
+            type: string
+          body:
+            type: object
+            description: Request body as described in the vendor reference.
+        required:
+          - project
+          - loc
+          - proc
+    - id: POST /v1/projects/{project}/locations/{loc}/processors/{proc}/processorVersions:train
+      title: Train a processor version
+      read-only: false
+      description: Start training a new version of a processor.
+      input-schema:
+        type: object
+        properties:
+          project:
+            type: string
+          loc:
+            type: string
+          proc:
+            type: string
+          body:
+            type: object
+            description: Request body as described in the vendor reference.
+        required:
+          - project
+          - loc
+          - proc
+    - id: POST /v1/projects/{project}/locations/{loc}/processors/{proc}/processorVersions/{ver}:deploy
+      title: Deploy a processor version
+      read-only: false
+      description: Deploy a processor version so that it can serve requests.
+      input-schema:
+        type: object
+        properties:
+          project:
+            type: string
+          loc:
+            type: string
+          proc:
+            type: string
+          ver:
+            type: string
+          body:
+            type: object
+            description: Request body as described in the vendor reference.
+        required:
+          - project
+          - loc
+          - proc
+          - ver
+    - id: POST /v1/projects/{project}/locations/{loc}/processors/{proc}/processorVersions/{ver}:undeploy
+      title: Undeploy a processor version
+      read-only: false
+      description: Remove a processor version from serving.
+      input-schema:
+        type: object
+        properties:
+          project:
+            type: string
+          loc:
+            type: string
+          proc:
+            type: string
+          ver:
+            type: string
+          body:
+            type: object
+            description: Request body as described in the vendor reference.
+        required:
+          - project
+          - loc
+          - proc
+          - ver
+    - id: POST /v1/projects/{project}/locations/{loc}/processors/{proc}/processorVersions/{ver}:evaluateProcessorVersion
+      title: Evaluate a processor version
+      read-only: false
+      description: Start an evaluation of a processor version on a test set.
+      input-schema:
+        type: object
+        properties:
+          project:
+            type: string
+          loc:
+            type: string
+          proc:
+            type: string
+          ver:
+            type: string
+          body:
+            type: object
+            description: Request body as described in the vendor reference.
+        required:
+          - project
+          - loc
+          - proc
+          - ver
+    - id: POST /v1/projects/{project}/locations/{loc}/schemas
+      title: Create a schema
+      read-only: false
+      description: Create a schema in a location.
+      input-schema:
+        type: object
+        properties:
+          project:
+            type: string
+          loc:
+            type: string
+          body:
+            type: object
+            description: Request body as described in the vendor reference.
+        required:
+          - project
+          - loc
+    - id: PATCH /v1/projects/{project}/locations/{loc}/schemas/{schema}
+      title: Update a schema
+      read-only: false
+      description: Change fields of a schema.
+      input-schema:
+        type: object
+        properties:
+          project:
+            type: string
+          loc:
+            type: string
+          schema:
+            type: string
+          updateMask:
+            type: string
+        required:
+          - project
+          - loc
+          - schema
+    - id: POST /v1/projects/{project}/locations/{loc}/schemas/{schema}/schemaVersions
+      title: Create a schema version
+      read-only: false
+      description: Create a version of a schema.
+      input-schema:
+        type: object
+        properties:
+          project:
+            type: string
+          loc:
+            type: string
+          schema:
+            type: string
+          body:
+            type: object
+            description: Request body as described in the vendor reference.
+        required:
+          - project
+          - loc
+          - schema
+    - id: POST /v1/projects/{project}/locations/{loc}/schemas/{schema}/schemaVersions:generate
+      title: Generate a schema version
+      read-only: false
+      description: Ask the service to draft a schema version from sample documents.
+      input-schema:
+        type: object
+        properties:
+          project:
+            type: string
+          loc:
+            type: string
+          schema:
+            type: string
+          body:
+            type: object
+            description: Request body as described in the vendor reference.
+        required:
+          - project
+          - loc
+          - schema
+    - id: DELETE /v1/projects/{project}/locations/{loc}/processors/{proc}
+      title: Delete a processor
+      read-only: false
+      description: Delete a processor.
+      input-schema:
+        type: object
+        properties:
+          project:
+            type: string
+          loc:
+            type: string
+          proc:
+            type: string
+        required:
+          - project
+          - loc
+          - proc
+    - id: DELETE /v1/projects/{project}/locations/{loc}/processors/{proc}/processorVersions/{ver}
+      title: Delete a processor version
+      read-only: false
+      description: Delete a processor version.
+      input-schema:
+        type: object
+        properties:
+          project:
+            type: string
+          loc:
+            type: string
+          proc:
+            type: string
+          ver:
+            type: string
+        required:
+          - project
+          - loc
+          - proc
+          - ver
+    - id: DELETE /v1/projects/{project}/locations/{loc}/schemas/{schema}
+      title: Delete a schema
+      read-only: false
+      description: Delete a schema.
+      input-schema:
+        type: object
+        properties:
+          project:
+            type: string
+          loc:
+            type: string
+          schema:
+            type: string
+          force:
+            type: boolean
+        required:
+          - project
+          - loc
+          - schema
+    - id: POST /v1/projects/{project}/locations/{loc}/operations/{operation}:cancel
+      title: Cancel an operation
+      read-only: false
+      description: Ask the service to cancel a long-running operation.
+      input-schema:
+        type: object
+        properties:
+          project:
+            type: string
+          loc:
+            type: string
+          operation:
+            type: string
+          body:
+            type: object
+            description: Request body as described in the vendor reference.
+        required:
+          - project
+          - loc
+          - operation
+  x-operations-source: https://cloud.google.com/document-ai/docs/reference/rest
