@@ -1,0 +1,298 @@
+vendor:
+  name: peppolkit
+  description: 'PeppolKit. Category: invoicing.'
+
+provider:
+  name: peppolkit
+  auth-type: api-key
+  description: |
+    The PeppolKit API for sending and receiving e-invoices over Peppol,
+    authenticated with an API key sent as a Bearer token. Alpha: written from the vendor's public docs,
+    not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://app.peppolkit.com/api/v1
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API key
+        description: API key made in the PeppolKit dashboard under API.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: Authorization
+      value: Bearer ${ref.api-key}
+  docs: https://peppolkit.com/peppol-api/
+  x-categories:
+    - invoicing
+    - e-commerce
+  x-maturity: alpha
+  scopes:
+    - id: invoices.read
+      title: Read invoices
+      description: Read-only operations on invoices, documents and Peppol data.
+      operations:
+        - GET /invoices
+        - GET /invoices/{number}
+        - GET /invoices/{number}/pdf
+        - GET /stats
+        - GET /documents
+        - GET /documents/{id}
+        - GET /peppol/lookup
+        - GET /vat/check
+        - GET /received
+        - GET /received/{id}
+        - GET /received/{id}/pdf
+    - id: invoices.write
+      title: Send and change invoices
+      description: Send orders, invoices and documents and change invoice state.
+      operations:
+        - POST /orders
+        - POST /refunds
+        - POST /invoices
+        - POST /documents
+        - POST /invoices/{number}/email
+        - POST /invoices/{number}/peppol
+        - POST /invoices/{number}/paid
+        - POST /invoices/{number}/unpaid
+  operations:
+    - id: GET /invoices
+      title: List invoices
+      read-only: true
+      description: List invoices with filters on date, type, customer, Peppol status, email status and a search term.
+      input-schema:
+        type: object
+        properties:
+          orderId:
+            type: string
+          page:
+            type: integer
+          limit:
+            type: integer
+          from:
+            type: string
+          to:
+            type: string
+          type:
+            type: string
+          customer:
+            type: string
+          peppol:
+            type: string
+          email:
+            type: string
+          payment:
+            type: string
+          attention:
+            type: string
+          q:
+            type: string
+          lang:
+            type: string
+    - id: GET /invoices/{number}
+      title: Get an invoice
+      read-only: true
+      description: Fetch one invoice by its number.
+      input-schema:
+        type: object
+        properties:
+          number:
+            type: string
+        required:
+          - number
+    - id: GET /invoices/{number}/pdf
+      title: Download an invoice PDF
+      read-only: true
+      description: Download the PDF of one invoice.
+      input-schema:
+        type: object
+        properties:
+          number:
+            type: string
+        required:
+          - number
+    - id: GET /stats
+      title: Get statistics
+      read-only: true
+      description: Return revenue, VAT, counts and delivery status per month.
+    - id: GET /documents
+      title: List own documents
+      read-only: true
+      description: List documents you sent as your own UBL files.
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+    - id: GET /documents/{id}
+      title: Get a document
+      read-only: true
+      description: Fetch one document sent as your own UBL.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: GET /peppol/lookup
+      title: Look up a company on Peppol
+      read-only: true
+      description: Check whether a company is reachable on the Peppol network by VAT number or Peppol id.
+      input-schema:
+        type: object
+        properties:
+          vat:
+            type: string
+          id:
+            type: string
+    - id: GET /vat/check
+      title: Check a VAT number
+      read-only: true
+      description: Validate a VAT number against the EU VIES service.
+      input-schema:
+        type: object
+        properties:
+          vat:
+            type: string
+        required:
+          - vat
+    - id: GET /received
+      title: List received invoices
+      read-only: true
+      description: List invoices received over Peppol.
+      input-schema:
+        type: object
+        properties:
+          from:
+            type: string
+          to:
+            type: string
+          page:
+            type: integer
+    - id: GET /received/{id}
+      title: Get a received invoice
+      read-only: true
+      description: Fetch one invoice received over Peppol.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: GET /received/{id}/pdf
+      title: Download a received invoice PDF
+      read-only: true
+      description: Download the PDF of one received invoice.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: POST /orders
+      title: Send an order
+      read-only: false
+      description: Send a paid order as JSON in the Shopify order format. An invoice is created and delivered.
+      input-schema:
+        type: object
+        properties:
+          order:
+            type: object
+            additionalProperties: true
+    - id: POST /refunds
+      title: Send a refund
+      read-only: false
+      description: Send a refund, which becomes a credit note.
+      input-schema:
+        type: object
+        properties:
+          refund:
+            type: object
+            additionalProperties: true
+    - id: POST /invoices
+      title: Send an invoice
+      read-only: false
+      description: Create an invoice from JSON with your own reference, VAT rates and due date.
+      input-schema:
+        type: object
+        properties:
+          lang:
+            type: string
+          invoice:
+            type: object
+            additionalProperties: true
+    - id: POST /documents
+      title: Send a UBL document
+      read-only: false
+      description: Send your own UBL document; it is validated and sent unchanged over Peppol.
+      input-schema:
+        type: object
+        properties:
+          document:
+            type: object
+            additionalProperties: true
+    - id: POST /invoices/{number}/email
+      title: Resend an invoice by email
+      read-only: false
+      description: Send the invoice by email again.
+      input-schema:
+        type: object
+        properties:
+          number:
+            type: string
+        required:
+          - number
+    - id: POST /invoices/{number}/peppol
+      title: Resend an invoice over Peppol
+      read-only: false
+      description: Send the invoice over Peppol again.
+      input-schema:
+        type: object
+        properties:
+          number:
+            type: string
+        required:
+          - number
+    - id: POST /invoices/{number}/paid
+      title: Mark an invoice paid
+      read-only: false
+      description: Mark an invoice as paid.
+      input-schema:
+        type: object
+        properties:
+          number:
+            type: string
+        required:
+          - number
+    - id: POST /invoices/{number}/unpaid
+      title: Mark an invoice unpaid
+      read-only: false
+      description: Mark an invoice as unpaid.
+      input-schema:
+        type: object
+        properties:
+          number:
+            type: string
+        required:
+          - number
+  x-operations-source: https://app.peppolkit.com/api/v1/openapi.json

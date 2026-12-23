@@ -1,0 +1,347 @@
+vendor:
+  name: transcriptdock
+  description: 'Transcript Dock. Category: productivity.'
+
+provider:
+  name: transcriptdock
+  auth-type: api-key
+  description: |
+    The Transcript Dock API, authenticated with an API key.
+    Alpha: written from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://www.transcriptdock.com
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API Key
+        description: API key for your Transcript Dock account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: Authorization
+      value: Bearer ${ref.api-key}
+  docs: https://www.transcriptdock.com/docs
+  x-categories:
+    - productivity
+  x-maturity: alpha
+  scopes:
+    - id: account.read
+      title: Read account
+      description: Read-only operations on account.
+      operations:
+        - GET /v1/usage
+    - id: batches.write
+      title: Change batches
+      description: Create, change and delete operations on batches.
+      operations:
+        - POST /v1/batches
+    - id: batches.read
+      title: Read batches
+      description: Read-only operations on batches.
+      operations:
+        - GET /v1/batches/{id}
+    - id: jobs.write
+      title: Change jobs
+      description: Create, change and delete operations on jobs.
+      operations:
+        - POST /v1/jobs
+        - POST /v1/language-discoveries
+        - POST /v1/video-discoveries
+        - POST /v1/jobs/{id}/cancel
+        - POST /v1/jobs/{id}/retry
+    - id: jobs.read
+      title: Read jobs
+      description: Read-only operations on jobs.
+      operations:
+        - GET /v1/capabilities
+        - GET /v1/jobs
+        - GET /v1/language-discoveries/{id}
+        - GET /v1/video-discoveries/{id}
+        - GET /v1/jobs/{id}
+        - GET /health
+    - id: transcripts.write
+      title: Change transcripts
+      description: Create, change and delete operations on transcripts.
+      operations:
+        - DELETE /v1/transcripts/{id}
+    - id: transcripts.read
+      title: Read transcripts
+      description: Read-only operations on transcripts.
+      operations:
+        - GET /v1/transcripts/{id}
+        - GET /v1/transcripts/{id}/export
+    - id: uploads.write
+      title: Change uploads
+      description: Create, change and delete operations on uploads.
+      operations:
+        - POST /v1/uploads
+        - POST /v1/uploads/{id}/complete
+    - id: webhooks.write
+      title: Change webhooks
+      description: Create, change and delete operations on webhooks.
+      operations:
+        - POST /v1/webhook-endpoints
+        - DELETE /v1/webhook-endpoints/{id}
+    - id: webhooks.read
+      title: Read webhooks
+      description: Read-only operations on webhooks.
+      operations:
+        - GET /v1/webhook-endpoints
+  operations:
+    - id: GET /v1/capabilities
+      title: Supported platforms, modes, and limits
+      read-only: true
+      description: |
+        Without a credential this returns the public matrix, cached at the edge. With a key, a Supabase access token
+        or a session cookie it returns the matrix for that workspace's plan with Cache-Control private, no-store. A
+        credential that is sent and rejected gets 401, never the public matrix.
+    - id: GET /v1/jobs
+      title: Workspace job history (cursor pagination)
+      read-only: true
+      description: Workspace job history (cursor pagination)
+      input-schema:
+        type: object
+        properties:
+          cursor:
+            type: string
+            description: Opaque cursor from a previous page
+          limit:
+            type: integer
+          platform:
+            type: string
+            description: With source_id, only jobs for that one video (any mode). Both or neither.
+          source_id:
+            type: string
+            description: The platform media id, as returned in job.source.media_id
+    - id: POST /v1/jobs
+      title: Submit one source
+      read-only: false
+      description: Submit one source
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /v1/language-discoveries
+      title: Queue bounded YouTube timed text language discovery
+      read-only: false
+      description: Queue bounded YouTube timed text language discovery
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v1/language-discoveries/{id}
+      title: Read a workspace scoped language discovery
+      read-only: true
+      description: Read a workspace scoped language discovery
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: POST /v1/video-discoveries
+      title: Queue a video listing discovery
+      read-only: false
+      description: Queue a video listing discovery
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v1/video-discoveries/{id}
+      title: Read a workspace scoped video discovery
+      read-only: true
+      description: Read a workspace scoped video discovery
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: GET /v1/jobs/{id}
+      title: Job status, stage, error, result reference, billing
+      read-only: true
+      description: Job status, stage, error, result reference, billing
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+          wait:
+            type: integer
+            description: |
+              Long poll. Hold the request up to this many seconds and return as soon as the job is succeeded, failed or
+              cancelled. One rate-limited request replaces a client poll loop.
+          seen_status:
+            type: string
+            description: |
+              With wait, the status you already show. The long poll also returns as soon as the job's status or stage
+              differs from seen_status and seen_stage, so a progress view can follow each stage. Omit it to wait for the end
+              only.
+          seen_stage:
+            type: string
+            description: With seen_status, the stage you already show. Empty or absent means no stage yet.
+        required:
+          - id
+    - id: POST /v1/jobs/{id}/cancel
+      title: Cancel before AssemblyAI submission starts
+      read-only: false
+      description: Cancel before AssemblyAI submission starts
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: POST /v1/jobs/{id}/retry
+      title: New job from a retryable terminal failure
+      read-only: false
+      description: New job from a retryable terminal failure
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: POST /v1/batches
+      title: Submit 1 to plan limit jobs atomically
+      read-only: false
+      description: Submit 1 to plan limit jobs atomically
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v1/batches/{id}
+      title: Batch counters and child job ids
+      read-only: true
+      description: Batch counters and child job ids
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: GET /v1/transcripts/{id}
+      title: Normalized stored result
+      read-only: true
+      description: Normalized stored result
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: DELETE /v1/transcripts/{id}
+      title: Hide immediately and schedule purge
+      read-only: false
+      description: Hide immediately and schedule purge
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: GET /v1/transcripts/{id}/export
+      title: Export a stored result without paying again
+      read-only: true
+      description: Export a stored result without paying again
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+          format:
+            type: string
+        required:
+          - id
+          - format
+    - id: POST /v1/uploads
+      title: Reserve an upload slot and get a signed URL
+      read-only: false
+      description: Reserve an upload slot and get a signed URL
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /v1/uploads/{id}/complete
+      title: Verify a finished upload and mark it ready
+      read-only: false
+      description: Verify a finished upload and mark it ready
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: GET /v1/usage
+      title: Caption allowance, wallet balance, and reservations
+      read-only: true
+      description: Caption allowance, wallet balance, and reservations
+    - id: GET /v1/webhook-endpoints
+      title: List workspace endpoints (secrets never returned)
+      read-only: true
+      description: List workspace endpoints (secrets never returned)
+    - id: POST /v1/webhook-endpoints
+      title: Register an HTTPS endpoint (owner session in MVP)
+      read-only: false
+      description: Register an HTTPS endpoint (owner session in MVP)
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: DELETE /v1/webhook-endpoints/{id}
+      title: Disable an endpoint
+      read-only: false
+      description: Disable an endpoint
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: GET /health
+      title: Process liveness only (no extraction detail)
+      read-only: true
+      description: Process liveness only (no extraction detail)
+  x-operations-source: https://www.transcriptdock.com/docs/openapi.yaml

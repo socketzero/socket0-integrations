@@ -1,0 +1,1131 @@
+vendor:
+  name: oddsrelay
+  description: 'OddsRelay. Category: sports.'
+
+provider:
+  name: oddsrelay
+  auth-type: api-key
+  description: |
+    The OddsRelay API for sports betting odds, authenticated with an API key sent in the x-api-key header.
+    Alpha: written from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.oddsrelay.io
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API Key
+        description: API key of your OddsRelay account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: x-api-key
+      value: ${ref.api-key}
+  docs: https://oddsrelay.io/docs
+  x-categories:
+    - sports
+  x-maturity: alpha
+  scopes:
+    - id: account.read
+      title: Read account
+      description: Read-only operations on account.
+      operations:
+        - GET /v2/usage
+        - GET /v2/pricing
+    - id: discovery.read
+      title: Read discovery
+      description: Read-only operations on discovery.
+      operations:
+        - GET /v2/sports
+        - GET /v2/events
+        - GET /v2/events/state
+        - GET /v2/events/changes
+        - GET /v2/bookmakers
+        - GET /v2/regions
+    - id: historical.read
+      title: Read historical
+      description: Read-only operations on historical.
+      operations:
+        - GET /v2/historical/odds/raw
+        - GET /v2/historical/events/{id}/odds
+        - GET /v2/historical/closing
+        - GET /v2/historical/files
+        - GET /v2/historical/files/{tier}/{sport}/{file}
+    - id: odds.read
+      title: Read odds
+      description: Read-only operations on odds.
+      operations:
+        - GET /v2/odds/{type}
+        - GET /v2/odds/raw
+        - GET /v2/odds/event/{id}
+    - id: service.read
+      title: Read service
+      description: Read-only operations on service.
+      operations:
+        - GET /v2/coverage
+        - GET /v2/status
+        - GET /v2/spotlight
+        - GET /v2/health
+        - GET /v2/openapi.json
+        - GET /healthz
+  operations:
+    - id: GET /v2/odds/{type}
+      title: A matched board
+      read-only: true
+      description: |
+        The six matched boards: each event's bookmaker back prices beside the exchanges' lay prices (dutching: back
+        legs that cover every outcome, grouped by dutch_id; each-way and extra-place: each-way terms against win and
+        place lays).
+
+        Checks, in this order** (each refusal is free): the per-address shield, the key, the account's flood cap, a
+        suspended account, a browser key's website, the API version; then type (404 unknown_type), region, the region
+        in the key (403 region_not_in_scope), the product in the key (403 not_in_key_scope), the product in the region
+        (403 product_not_in_region: a region serves the products its coverage_model on /v2/regions names — every
+        international code raw alone, so all six matched types answer this 403 there; a region with no exchange serves
+        only dutching and raw); then the parameters: each one this route reads, once; format, oddsFormat and
+        dateFormat values; on standard and dutching decimal ISO only and gzip accepted (400 add Accept-Encoding: gzip;
+        with curl use --compressed); then the filters (400 unknown values, 403 bookmaker_not_in_region, then your
+        account's scope: 403 sport_not_in_plan, market_not_in_plan, bookmaker_not_in_plan, exchange_not_in_plan; and
+        your plan's bookmaker list), then quote=true, the price (402), and the board (503 while it is not ready).
+
+        Filters** cut the whole board's events in order: sport and kick-off, then markets, then back offers by
+        bookmaker and lay offers by exchange; an outcome left with no back or no lay goes, then empty markets and
+        events. On dutching, naming venues returns each market's best set made only from the named venues, bookmakers
+        and exchanges alike: a set whose every leg is named comes back unchanged, any other is replaced by the best
+        set the named venues make by the same rules (one leg per outcome, each at a different bookmaker or exchange,
+        sites that share one price feed counting as one; rated 100 / Σ(1 / price) inside the board's bounds), or left
+        out when they make none. Naming none…
+      input-schema:
+        type: object
+        properties:
+          type:
+            type: string
+            description: |
+              A matched board: standard, 2up, dutching, each-way, extra-place or bog. The aliases two-up, each_way and
+              extra_place are accepted and served as their canonical slug. Anything else is 404 unknown_type.
+          region:
+            type: string
+            description: |
+              ONE lowercase region code (/v2/regions lists yours). Missing means uk: on a data route only when your key
+              covers uk, else 400 region_required naming your account's home region or another code your key reads; on
+              discovery and keyless routes always. A comma list is 400 bad_request on every route but…
+          format:
+            type: string
+            description: 'envelope (default): meta, data. bare: the data array alone, meta moved to X-* headers.'
+          oddsFormat:
+            type: string
+            description: |
+              decimal (default) or american (a signed integer; null for a price at or below 1.0). standard and dutching
+              serve decimal only: anything else is 400.
+          dateFormat:
+            type: string
+            description: |
+              iso (default, ISO-8601 UTC) or unix (integer epoch seconds) for commence_time, processed_at, last_update, and
+              raw's meta.removed_since, meta.removed.at, bookmakers.last_read and bookmakers.card_read. standard and
+              dutching serve iso only: anything else is 400.
+          quote:
+            type: string
+            description: |
+              true (also 1, yes, on): price this exact request instead of serving it. 200 cost, remaining, rate_card, free,
+              every check before the price still applies; any other value is an ordinary request.
+          sports:
+            type: string
+            description: |
+              Comma-separated, at most 20: a sport key or a prefix of one as /v2/sports lists them (horse_racing, soccer),
+              lowercased. A competition key (an event's competition_key, listed on /v2/sports) returns every event of that
+              competition, whatever its venues call it. Any other key returns what it returned…
+          bookmakers:
+            type: string
+            description: |
+              Comma-separated, at most 40: bookmaker keys as /v2/bookmakers lists them (a listed name is accepted too). A
+              venue that has closed is accepted and ignored: it adds nothing, and a call whose venue lists name only closed
+              venues keeps nothing. Unknown is 400 unknown_bookmaker with valid; an exchange…
+          exchanges:
+            type: string
+            description: |
+              Comma-separated, at most 4: exchange keys as /v2/bookmakers lists them. A venue that has closed is accepted
+              and ignored: it adds nothing, and a call whose venue lists name only closed venues keeps nothing. Unknown is
+              400 unknown_exchange with valid; a bookmaker here is that 400 naming bookmakers…
+          markets:
+            type: string
+            description: |
+              Comma-separated, at most 20: market keys — raw: h2h, over_under, handicap, …; the matched boards: h2h, totals,
+              …. Each product's keys: keyless /v2/coverage's markets (an international region: /v2/coverage?region= , whose
+              /v2/sports rows list no market keys); a UK /v2/sports row lists the keys seen…
+          commenceTimeFrom:
+            type: string
+            description: |
+              Events kicking off at or after this ISO-8601 instant (no offset = UTC; a fraction of a second rounds up). Not
+              ISO-8601 is 400; on the matched boards a From after To is 400.
+          commenceTimeTo:
+            type: string
+            description: Events kicking off at or before this ISO-8601 instant (no offset = UTC).
+          inPlay:
+            type: string
+            description: |
+              standard and dutching only: on any other type it is 400 bad_request (an unknown parameter). exclude (default):
+              events in play are left out, the same reply as the call without it. only: in-play events alone, each with
+              in_play. An event is in play when its venues show it in play, not by its…
+        required:
+          - type
+    - id: GET /v2/odds/raw
+      title: The raw board, paged
+      read-only: true
+      description: |
+        Every venue's prices per event, one page at a time: bookmakers as name, price, exchanges quoting a lay side as
+        name, back_price, lay_price, available. Served gzip only: a request refusing gzip is 400 add Accept-Encoding:
+        gzip; with curl use --compressed.
+
+        Checks, in this order**: the per-address shield, the key, the flood cap, a suspended account, a browser key's
+        website, the API version; region, the region and raw in the key; the parameters (each one this route reads,
+        once) and their values; the filters (400 unknown values, 403 bookmaker_not_in_region, 403
+        bookmaker_not_in_plan, then your account's scope: 403 sport_not_in_plan, market_not_in_plan,
+        bookmaker_not_in_plan); includeLinks and includeLiquidity; limit; cursor; gzip; the raw board (503
+        raw_not_enabled); the page (503 while it cannot be cut); quote=true; the price (402).
+
+        Paging**: pages are ordered by (kick-off, event id) and a cursor resumes strictly after the last event it saw,
+        so an event that leaves the board between pages never restarts the walk. The accepted limit: an event whose
+        kick-off moves across the cursor during a walk can appear twice or be missed. Dedupe by event id, and take a
+        missed event on the next walk. A cursor expires 300 s after it was issued.
+
+        Following changes**: walk with updatedSince set 15 s before the start of your previous walk; last_update is
+        when a venue's market last moved (see the schema for what it is not), and the first page's meta.removed names
+        every event, bookmaker and market that left the board since then (apply it first; meta.removed_since later
+        than your updatedSince means walk once without it).
+
+        Several regions in one call**: region takes a comma list of international codes (region=us,global; every code
+        but uk, which is asked alone). The reply is ONE board: each event once, with the bookmaker rows of every
+        listed region (each row's region says which); an event two regions list under one id is one event, and a
+        fixture they list too differently to join stays two…
+      input-schema:
+        type: object
+        properties:
+          region:
+            type: string
+            description: |
+              ONE lowercase region code, or a COMMA LIST of international codes read as one board (region=us,global).
+              Missing means uk: only when your key covers uk, else 400 region_required naming your account's home region or
+              another code your key reads. THE LIST: two or more codes, each once, in any order…
+          format:
+            type: string
+            description: 'envelope (default): meta, data. bare: the data array alone, meta moved to X-* headers.'
+          oddsFormat:
+            type: string
+            description: |
+              decimal (default) or american (a signed integer; null for a price at or below 1.0). standard and dutching
+              serve decimal only: anything else is 400.
+          dateFormat:
+            type: string
+            description: |
+              iso (default, ISO-8601 UTC) or unix (integer epoch seconds) for commence_time, processed_at, last_update, and
+              raw's meta.removed_since, meta.removed.at, bookmakers.last_read and bookmakers.card_read. standard and
+              dutching serve iso only: anything else is 400.
+          sports:
+            type: string
+            description: |
+              Comma-separated, at most 20: a sport key, a prefix of one, or a sport name raw serves, lowercased. A
+              competition key (an event's competition_key, listed on /v2/sports) returns every event of that competition,
+              whatever its venues call it. Any other key returns what it returned before, plus every…
+          sport:
+            type: string
+            description: The same as sports (what /v2/events takes); ignored when sports is sent.
+          leagues:
+            type: string
+            description: |
+              Comma-separated, at most 40: competition names (an event's league or sport_title), lowercased. Not checked
+              against a catalogue.
+          bookmakers:
+            type: string
+            description: |
+              Comma-separated, at most 40: venue keys of either kind, bookmakers and exchanges, as /v2/bookmakers lists
+              them. A venue that has closed is accepted and ignored: it adds nothing, and a call whose venue lists name only
+              closed venues keeps nothing. Unknown is 400 unknown_bookmaker with valid; outside…
+          requireBookmakers:
+            type: string
+            description: |
+              Comma-separated, at most 40 venue keys, checked as bookmakers is (the same 400 and 403 codes); requiring a
+              venue that has closed keeps nothing. Keeps only the events where EVERY named venue quotes the call's markets
+              (with several, at least one of them each), under exchangesOnly if set; a venue…
+          markets:
+            type: string
+            description: |
+              Comma-separated, at most 20: market keys raw serves. Raw's keys: keyless /v2/coverage's markets.raw. Unknown
+              is 400 unknown_market with valid (raw's keys) and, when another product carries it, products. Keeps venues
+              quoting one of them, and only those markets. Outside your account's scope for this…
+          eventIds:
+            type: string
+            description: |
+              Comma-separated, at most 50 event ids. An id merged into another (in that event's previous_ids) returns that
+              event. Narrows the page, not the query: a page pays its share of the same call without eventIds.
+          commenceTimeFrom:
+            type: string
+            description: |
+              Events kicking off at or after this ISO-8601 instant (no offset = UTC; a fraction of a second rounds up). Not
+              ISO-8601 is 400; on the matched boards a From after To is 400.
+          commenceTimeTo:
+            type: string
+            description: Events kicking off at or before this ISO-8601 instant (no offset = UTC).
+          updatedSince:
+            type: string
+            description: |
+              Exactly YYYY-MM-DDTHH:MM:SSZ (any other form is 400). Keeps venues whose last_update is at or after it, and
+              the events holding one; an event that ARRIVED on the board at or after it (new, back from in-play, or back
+              after an absence), or whose OWN details changed then (kick-off, teams, course…
+          exchangesOnly:
+            type: string
+            description: 'true: exchanges only. true or false, else 400.'
+          inPlay:
+            type: string
+            description: |
+              exclude (default): events in play are left out. include: in-play and pre-match events, each with in_play.
+              only: in-play events alone, each with in_play. An event is in play when its venues show it in play, not by its
+              commence_time, and it keeps its id (and its place in the include order) when it…
+          includeLinks:
+            type: string
+            description: |
+              true: each venue's link (its primary event page; left out when it has none). Default false. true or false,
+              else 400.
+          includeLiquidity:
+            type: string
+            description: |
+              false: leave out an exchange's stakes, available beside its lay_price and back_available beside its back
+              price. Default true. true or false, else 400.
+          includeReadTimes:
+            type: string
+            description: |
+              true: each bookmaker's last_read, and card_read where it holds one. Default false, so a body changes only when
+              its odds do: a read moves them even when no price does, so asking for them means a fresh ETag, and a charged
+              200 instead of a free 304, on nearly every poll. true or false, else 400.
+          cursor:
+            type: string
+            description: |
+              The previous page's meta.next_cursor (or X-Next-Cursor). A cursor is bound to no account and expires 300 s
+              after it was issued: 400 cursor expired: start again from the first page; any other shape 400 cursor not
+              recognised: start again from the first page.
+          limit:
+            type: integer
+            description: Events per page, 1-250 (default and maximum 250). Anything else is 400.
+          quote:
+            type: string
+            description: |
+              true (also 1, yes, on): price this exact request instead of serving it. 200 cost, remaining, rate_card, free,
+              every check before the price still applies; any other value is an ordinary request.
+    - id: GET /v2/odds/event/{id}
+      title: One event from the raw board
+      read-only: true
+      description: |
+        One raw event by id, every venue (a plan with a bookmaker list sees those venues and the region's exchanges;
+        an account scope sees its raw venue list and markets only, no exchange added). Checks: the key and scope as
+        raw, the parameters and their values, the raw board (503 raw_not_enabled), the id (404 unknown_event), the
+        event's sport in your account's raw scope (403 sport_not_in_plan), quote=true, the price (402). The price is
+        the whole event's, whatever the scope cuts. Priced by the event's share of the region's raw prices. Gzip
+        unless refused (over 1 kB).
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: |
+              An event id (or_evt_…) from raw, a matched board or /v2/events. An id that was merged into another (it is in
+              that event's previous_ids) answers that event, whose own id is in the body. Not on the raw board now is 404
+              unknown_event.
+          region:
+            type: string
+            description: |
+              ONE lowercase region code (/v2/regions lists yours). Missing means uk: on a data route only when your key
+              covers uk, else 400 region_required naming your account's home region or another code your key reads; on
+              discovery and keyless routes always. A comma list is 400 bad_request on every route but…
+          oddsFormat:
+            type: string
+            description: |
+              decimal (default) or american (a signed integer; null for a price at or below 1.0). standard and dutching
+              serve decimal only: anything else is 400.
+          dateFormat:
+            type: string
+            description: |
+              iso (default, ISO-8601 UTC) or unix (integer epoch seconds) for commence_time, processed_at, last_update, and
+              raw's meta.removed_since, meta.removed.at, bookmakers.last_read and bookmakers.card_read. standard and
+              dutching serve iso only: anything else is 400.
+          includeLinks:
+            type: string
+            description: |
+              true: each venue's link (its primary event page; left out when it has none). Default false. true or false,
+              else 400.
+          includeLiquidity:
+            type: string
+            description: |
+              false: leave out an exchange's stakes, available beside its lay_price and back_available beside its back
+              price. Default true. true or false, else 400.
+          includeReadTimes:
+            type: string
+            description: |
+              true: each bookmaker's last_read, and card_read where it holds one. Default false, so a body changes only when
+              its odds do: a read moves them even when no price does, so asking for them means a fresh ETag, and a charged
+              200 instead of a free 304, on nearly every poll. true or false, else 400.
+          inPlay:
+            type: string
+            description: |
+              exclude (default): events in play are left out. include: in-play and pre-match events, each with in_play.
+              only: in-play events alone, each with in_play. An event is in play when its venues show it in play, not by its
+              commence_time, and it keeps its id (and its place in the include order) when it…
+          quote:
+            type: string
+            description: |
+              true (also 1, yes, on): price this exact request instead of serving it. 200 cost, remaining, rate_card, free,
+              every check before the price still applies; any other value is an ordinary request.
+        required:
+          - id
+    - id: GET /v2/sports
+      title: Sports and competitions
+      read-only: true
+      description: |
+        Every competition on the matched boards, grouped, with the market keys seen under each, and every sport only
+        /v2/odds/raw serves (greyhound racing, its markets empty). Free. Paged 250 rows at a time in (group, key)
+        order; a cursor expires 300 s after it was issued. region missing means uk; discovery is not scoped to your
+        key's regions. For a region that serves raw only (/v2/regions coverage_model raw), a row listed is that
+        region's own, never another region's row of the same key, its markets empty.
+      input-schema:
+        type: object
+        properties:
+          region:
+            type: string
+            description: |
+              ONE lowercase region code (/v2/regions lists yours). Missing means uk: on a data route only when your key
+              covers uk, else 400 region_required naming your account's home region or another code your key reads; on
+              discovery and keyless routes always. A comma list is 400 bad_request on every route but…
+          format:
+            type: string
+            description: 'envelope (default): meta, data. bare: the data array alone, meta moved to X-* headers.'
+          dateFormat:
+            type: string
+            description: |
+              iso (default, ISO-8601 UTC) or unix (integer epoch seconds) for commence_time, processed_at, last_update, and
+              raw's meta.removed_since, meta.removed.at, bookmakers.last_read and bookmakers.card_read. standard and
+              dutching serve iso only: anything else is 400.
+          cursor:
+            type: string
+            description: |
+              The previous page's meta.next_cursor (or X-Next-Cursor). A cursor is bound to no account and expires 300 s
+              after it was issued: 400 cursor expired: start again from the first page; any other shape 400 cursor not
+              recognised: start again from the first page.
+    - id: GET /v2/events
+      title: Events of a sport
+      read-only: true
+      description: |
+        Every event the API serves under one sport key or prefix — the matched boards' and the raw board's — with what
+        identifies it (teams, a race's venue, an outright's event_name, competition_key) and the matched boards
+        carrying each, so any served event id can be looked up here (merged ids answer in eventIds). Free. Paged 250
+        at a time in (kick-off, id) order; a cursor resumes strictly after the last event it saw, so an event whose
+        kick-off moves across the cursor during a walk can appear twice or be missed: dedupe by id and take a missed
+        event on the next walk. A cursor expires 300 s after it was issued. region missing means uk. An event listed
+        for a region that serves raw only is that region's own entry: its raw tree's values, has_coverage empty.
+      input-schema:
+        type: object
+        properties:
+          region:
+            type: string
+            description: |
+              ONE lowercase region code (/v2/regions lists yours). Missing means uk: on a data route only when your key
+              covers uk, else 400 region_required naming your account's home region or another code your key reads; on
+              discovery and keyless routes always. A comma list is 400 bad_request on every route but…
+          format:
+            type: string
+            description: 'envelope (default): meta, data. bare: the data array alone, meta moved to X-* headers.'
+          dateFormat:
+            type: string
+            description: |
+              iso (default, ISO-8601 UTC) or unix (integer epoch seconds) for commence_time, processed_at, last_update, and
+              raw's meta.removed_since, meta.removed.at, bookmakers.last_read and bookmakers.card_read. standard and
+              dutching serve iso only: anything else is 400.
+          cursor:
+            type: string
+            description: |
+              The previous page's meta.next_cursor (or X-Next-Cursor). A cursor is bound to no account and expires 300 s
+              after it was issued: 400 cursor expired: start again from the first page; any other shape 400 cursor not
+              recognised: start again from the first page.
+          sport:
+            type: string
+            description: |
+              Required: a sport key or a prefix of one as /v2/sports lists them. A competition key (an event's
+              competition_key, listed on /v2/sports) returns every event of that competition, whatever its venues call it.
+              Any other key returns what it returned before, plus every event a venue files under a key it…
+          eventIds:
+            type: string
+            description: |
+              Comma-separated, at most 50 event ids. An id merged into another (in that event's previous_ids) returns that
+              event.
+          commenceTimeFrom:
+            type: string
+            description: |
+              Events kicking off at or after this ISO-8601 instant (no offset = UTC; a fraction of a second rounds up). Not
+              ISO-8601 is 400; on the matched boards a From after To is 400.
+          commenceTimeTo:
+            type: string
+            description: Events kicking off at or before this ISO-8601 instant (no offset = UTC).
+        required:
+          - sport
+    - id: GET /v2/events/state
+      title: Event states (snapshot)
+      read-only: true
+      description: |
+        The event-state register's snapshot: each event's FATE in one region's lane, judged across every venue we
+        read, not only your bookmakers — scheduled (not known to be over or withdrawn), started (pre-match is over),
+        gone (withdrawn, confirmed; not issued yet: the changelog dates its start) or merged (a duplicate of
+        merged_into). Free, like /v2/events; it counts against your flood and in-flight caps. Rows are ordered by id
+        and paged with cursor (300 s); each page is read in one transaction with the log position in meta.since: keep
+        the FIRST page's and follow /v2/events/changes from it with the same region and filters. List your events from
+        raw (/v2/odds/raw), and use these routes for each event's fate: keep an event listed while its state is
+        scheduled, even when raw has no prices for it right now; hide it, but keep its row, while it is started, gone
+        or merged. The register covers the ids raw serves in the lane; an id served only on the matched boards answers
+        in meta.unknown_ids. Your account's scope is a ceiling: rows outside its sports are never returned. The client
+        recipe and the windows table (K, G and C per sport) are in the docs.
+      input-schema:
+        type: object
+        properties:
+          region:
+            type: string
+            description: |
+              ONE lowercase region code; missing means uk. Event ids are shared across regions wherever the two listings can
+              be matched: a fixture uk lists carries its uk id on any other region, and an id merged across regions keeps
+              answering in previous_ids on its own region's routes. Not matched across…
+          sports:
+            type: string
+            description: |
+              Comma-separated, at most 20, lowercased, judged exactly as raw's sports: a row passes when its sport_key
+              starts with a value, its sport name (football) equals one, its competition is the one a competition key names,
+              or a key one of its venues files it under starts with a value. Unknown is 400…
+          leagues:
+            type: string
+            description: |
+              Comma-separated, at most 40: competition names (an event's league or sport_title), lowercased. Not checked
+              against a catalogue.
+          eventIds:
+            type: string
+            description: |
+              Comma-separated, at most 50 event ids: one page holding each id's own row, plus each merged id's final
+              survivor, deduplicated and ordered by id. sports, leagues and the kick-off window are not applied, and a
+              survivor is returned whatever its sport, window or state; your account's scope still…
+          states:
+            type: string
+            description: |
+              Comma-separated: scheduled, started, gone, merged. Default scheduled; all four with eventIds. Without
+              eventIds, any value but scheduled needs commenceTimeFrom and commenceTimeTo at most 7 days apart. Any other
+              value is 400 bad_request.
+          commenceTimeFrom:
+            type: string
+            description: |
+              Events kicking off at or after this ISO-8601 instant (no offset = UTC; a fraction of a second rounds up). Not
+              ISO-8601 is 400; on the matched boards a From after To is 400.
+          commenceTimeTo:
+            type: string
+            description: Events kicking off at or before this ISO-8601 instant (no offset = UTC).
+          limit:
+            type: integer
+            description: Rows per page, 1-1000 (default 1000). Anything else is 400.
+          cursor:
+            type: string
+            description: |
+              The previous page's meta.next_cursor. This route sends no X-Next-Cursor header: page with the envelope. A
+              cursor is bound to no account and expires 300 s after it was issued: 400 cursor expired: start again from the
+              first page; any other shape 400 cursor not recognised: start again from the first…
+          dateFormat:
+            type: string
+            description: |
+              iso (default, second-precision ISO-8601 UTC) or unix (epoch seconds) for commence_time, from_commence_time,
+              state_since, first_seen, at and meta.as_of. board_version, X-OddsRelay-Version and meta.processed_at never
+              change.
+    - id: GET /v2/events/changes
+      title: Event state changes (log)
+      read-only: true
+      description: |
+        The event-state register's ordered log for one region's lane, from since (a snapshot's FIRST meta.since, then
+        each reply's meta.next_since). Free, like /v2/events. Each change carries the FULL row after it (event):
+        replace your row with it whenever its seq is above yours, whatever change says, including values you do not
+        know. A call scans at most 50,000 positions of the log: while meta.more is true call again at once with
+        meta.next_since (a reply can be empty and still have more), then store meta.next_since and call again in about
+        30 s. Filters run on each change as it was written: send exactly your snapshot's filters. A descriptors change
+        passes sports and leagues when the event passes before or after it (an event that leaves your filters still
+        reaches you with its new row); a kickoff passes a kick-off window when its old or new kick-off is inside; a
+        merged change passes when the merged id does. A kick-off window selects on each change's kick-off at the time
+        of the change: use a fixed window (re-snapshot to move it) or none. On 410 since_expired, snapshot again, then
+        look up with /v2/events/state?eventIds= every id you hold that the new snapshot lacks, before you hide it.
+        Your account's scope is a ceiling, judged before or after each change like sports.
+      input-schema:
+        type: object
+        properties:
+          since:
+            type: string
+            description: |
+              Required: the position to follow from, meta.since of a snapshot's FIRST page or the previous call's
+              meta.next_since. Missing is 400 missing_param; not of the form . 400 bad_request; one this lane can no longer
+              serve 410 since_expired with oldest_since.
+          region:
+            type: string
+            description: |
+              ONE lowercase region code; missing means uk. Event ids are shared across regions wherever the two listings can
+              be matched: a fixture uk lists carries its uk id on any other region, and an id merged across regions keeps
+              answering in previous_ids on its own region's routes. Not matched across…
+          sports:
+            type: string
+            description: |
+              Comma-separated, at most 20, lowercased, judged exactly as raw's sports: a row passes when its sport_key
+              starts with a value, its sport name (football) equals one, its competition is the one a competition key names,
+              or a key one of its venues files it under starts with a value. Unknown is 400…
+          leagues:
+            type: string
+            description: |
+              Comma-separated, at most 40: competition names (an event's league or sport_title), lowercased. Not checked
+              against a catalogue.
+          eventIds:
+            type: string
+            description: 'Comma-separated, at most 50 event ids: only their changes. Add a survivor when one of yours is merged.'
+          commenceTimeFrom:
+            type: string
+            description: |
+              Events kicking off at or after this ISO-8601 instant (no offset = UTC; a fraction of a second rounds up). Not
+              ISO-8601 is 400; on the matched boards a From after To is 400.
+          commenceTimeTo:
+            type: string
+            description: Events kicking off at or before this ISO-8601 instant (no offset = UTC).
+          limit:
+            type: integer
+            description: Changes per call, 1-5000 (default 1000). Anything else is 400.
+          dateFormat:
+            type: string
+            description: |
+              iso (default, second-precision ISO-8601 UTC) or unix (epoch seconds) for commence_time, from_commence_time,
+              state_since, first_seen, at and meta.as_of. board_version, X-OddsRelay-Version and meta.processed_at never
+              change.
+        required:
+          - since
+    - id: GET /v2/bookmakers
+      title: Venues
+      read-only: true
+      description: |
+        The bookmaker and exchange keys the API serves in a region, with each one's display name, regions and kind.
+        Free; not scoped to your key's regions. With no region: the venues of the default region (uk) in service. A
+        venue between reads, quiet overnight or down for hours or days stays listed; one taken out of service is left
+        off, and comes back by itself when its prices do. With region: that region's venues, the code read as every
+        discovery route reads it. With an international region (any code but uk): only the venues with events there
+        now, the ones /v2/regions counts; a venue without events is left off until it serves again, and comes back by
+        itself when it does. So a venue key in a history answer, or in raw's meta.removed as its venue stops serving,
+        can be one this list leaves off now. A bookmakers or exchanges filter naming a venue left off is still
+        accepted: it matches nothing while the venue has no prices.
+      input-schema:
+        type: object
+        properties:
+          region:
+            type: string
+            description: |
+              ONE lowercase region code (/v2/regions lists yours). Missing means uk: on a data route only when your key
+              covers uk, else 400 region_required naming your account's home region or another code your key reads; on
+              discovery and keyless routes always. A comma list is 400 bad_request on every route but…
+          format:
+            type: string
+            description: 'envelope (default): meta, data. bare: the data array alone, meta moved to X-* headers.'
+    - id: GET /v2/regions
+      title: Your regions
+      read-only: true
+      description: |
+        The regions your key covers that have live bookmakers here, with each region's exchanges and coverage model.
+        Free.
+    - id: GET /v2/coverage
+      title: Coverage per venue and sport
+      read-only: true
+      description: |
+        One document per region, in two views. **Keyless** (no Authorization and no x-api-key header): per product,
+        each (venue, sport) live or interrupted_24h, no counts and no times, then markets: per product, the market
+        keys it carries, each one a value its markets filter takes now; the per-address shield only; Cache-Control:
+        public, max-age=60 and Vary: Authorization, X-Api-Key, Accept-Encoding on a 200; Access-Control-Allow-Origin:
+        * on every reply, refusals and errors included. **Keyed** (either header present, even empty: an invalid key
+        is 401): your key's products the region serves, venues with rows now, their events and last_seen; on an
+        account with a scope, only its products and, per product, the venues and sports it admits (markets are not
+        applied: the document has no market grain; a scope that cannot be applied is 503 temporarily_unavailable);
+        free; the flood cap applies. Both: region missing means uk, gzip over 1 kB unless refused, 503 until the first
+        document is built.
+      input-schema:
+        type: object
+        properties:
+          region:
+            type: string
+            description: |
+              ONE lowercase region code (/v2/regions lists yours). Missing means uk: on a data route only when your key
+              covers uk, else 400 region_required naming your account's home region or another code your key reads; on
+              discovery and keyless routes always. A comma list is 400 bad_request on every route but…
+    - id: GET /v2/status
+      title: Product status, keyless
+      read-only: true
+      description: |
+        Per product the region serves: ok, slow or stale, judged on each board's odds age (not servable or not held is
+        stale). While boards warm every product reads stale in a 200. KEYLESS: the per-address shield only, a key
+        header is ignored, no token is spent. Cache-Control: public, max-age=10 on a 200; Access-Control-Allow-Origin:
+        * on every reply, refusals and errors included. Plain JSON (never gzip).
+      input-schema:
+        type: object
+        properties:
+          region:
+            type: string
+            description: |
+              ONE lowercase region code (/v2/regions lists yours). Missing means uk: on a data route only when your key
+              covers uk, else 400 region_required naming your account's home region or another code your key reads; on
+              discovery and keyless routes always. A comma list is 400 bad_request on every route but…
+    - id: GET /v2/spotlight
+      title: The home page's live arbitrage and pairs, keyless
+      read-only: true
+      description: |
+        THE OddsRelay HOME PAGE'S DISPLAY ROUTE, NOT FOR INTEGRATION: build on the matched boards. One live football
+        arbitrage and five back/lay pairs, worked out from the dutching and standard boards. Each arb leg, and each
+        pair's back and lay, carries link: that venue's page for the event as the board carries it, https only, left
+        out where the board has none; no other field holds a link. arb: football h2h only, kick-off at least 10
+        minutes away, one dutch's back legs covering the home team, Draw and the away team once each at three
+        different bookmakers, rated 100 lay, at most 125 % and still winning after the exchange's commission (5 % on
+        betfair_exchange, 2 % on any other: back × (1 − c) lay − c), else that outcome shows none; at most one per
+        event, the five with the highest 100 × back ÷ lay, best first; when none passes. selection is the outcome's
+        name with its line when the name lacks it (Over 2.5); a racing pair carries venue in place of the teams.
+        generated_at is the older board's processed_at: the data's age (the reply's own time when no board is held).
+        While boards warm it answers arb null and pairs in a 200. KEYLESS: the per-address shield only, a key header
+        is ignored, no token is spent. Cache-Control: public, max-age=10; ETag the content label, 304 on a match;
+        Access-Control-Allow-Origin: * on every reply, refusals and errors included. Plain JSON (never gzip).
+      input-schema:
+        type: object
+        properties:
+          region:
+            type: string
+            description: |
+              ONE lowercase region code (/v2/regions lists yours). Missing means uk: on a data route only when your key
+              covers uk, else 400 region_required naming your account's home region or another code your key reads; on
+              discovery and keyless routes always. A comma list is 400 bad_request on every route but…
+    - id: GET /v2/health
+      title: Board freshness
+      read-only: true
+      description: |
+        Each board's processed_at, odds age (age_s) and event count, and a verdict: degraded when a board is past the
+        age bound or cannot be served. Always HTTP 200 whatever the verdict. Free. Plain JSON.
+    - id: GET /v2/usage
+      title: Your plan, balance, key, flood cap and scope
+      read-only: true
+      description: |
+        Free, flood-capped, and answered for a SUSPENDED account too (it shows the reason). Plain JSON. scope and
+        scope_version are your account's scope (both null when it has none); key.products is your key's products
+        within it.
+    - id: GET /v2/pricing
+      title: The price table
+      read-only: true
+      description: |
+        The price table every call is priced from, byte for byte. Free. ETag is its SHA-256 (-gz on the gzip copy);
+        304 on a match. Gzip unless refused.
+    - id: GET /v2/openapi.json
+      title: This document, keyless
+      read-only: true
+      description: |
+        This OpenAPI document. KEYLESS: the per-address shield only, a key header is ignored, no token is spent. ETag
+        is its SHA-256 (-gz on the gzip copy); 304 on a match; gzip unless refused; Cache-Control: public, max-
+        age=300; Access-Control-Allow-Origin: * on every reply, refusals and errors included. Takes no parameters.
+    - id: GET /healthz
+      title: Liveness, keyless
+      read-only: true
+      description: |
+        Is the service up. KEYLESS and before every other check. text/plain, Cache-Control: no-store: the first line
+        is ok (200) or warming (503), then how many boards can be served and any that cannot. Liveness only: board
+        freshness is /v2/health and /v2/status.
+    - id: GET /v2/historical/odds/raw
+      title: The raw board as of an instant
+      read-only: true
+      description: |
+        /v2/odds/raw as it was served at date, bookmakers and exchanges (bookmakersOnly=true: bookmakers alone; BETDAQ
+        never): the same envelope and the same event objects (without the live-only outcome and bookmaker fields side,
+        point, description, team, unit, last_read and card_read), cut to sports and paged the same way (by kick-off,
+        then id; at most 250 events a page), plus historical, timestamp (the board version used: the latest at or
+        before date), previous_timestamp, next_timestamp and complete. sport_key, sport_title and competition_key are
+        the ones the live feed served the event: its first league and competition, held for the event's life (an event
+        last served before 2026-11-13 12:45 UTC has none held: its league as recorded and competition_key null). The
+        sports filter selects on sport_key (the key or its start) and the sport name (football), not on
+        competition_key as the live feed's does: to get one competition, ask its league's key and keep the events
+        whose competition_key is the competition's — the English Premier League is sports=soccer_premier_league (every
+        league named Premier League: 56 events at 2026-11-16T12:00:00Z, the 21 English ones with competition_key
+        soccer_english_premier_league), or sports=soccer for every league its events were first served under. An event
+        last served before 2026-11-13 12:45 UTC has competition_key null. A race names its course (venue) as the live
+        feed spells it; one recorded before 2026-11-13 12:49 UTC carries it only where the archive proves it (23,035
+        of 24,262 races 2026-10-15 to 2026-11-12; the rest carry no venue). previous_ids are the merges known at that
+        instant. Served gzip only. THE RELEASE LAG: history is released a UTC day at a time, cut the night after the
+        day; the newest instant served is the archive's newest checkpoint's board version plus one hour, and a later
+        one is 400 date_out_of_range with latest.
+
+        Checks, in this order** (the live feed's own): the per-address shield, the key, the flood cap, a…
+      input-schema:
+        type: object
+        properties:
+          date:
+            type: string
+            description: |
+              The instant, ISO-8601 to the millisecond (Z or an offset; a naive value is UTC). The board served is the board
+              version at or before it. From 2026-10-15T00:00:00Z (the recorded data starts 2026-10-17T00:00:00Z: earlier is
+              404 no_history) to the archive's newest instant — its newest checkpoint's…
+          sports:
+            type: string
+            description: |
+              Comma list, up to 20: a sport key or the start of one (soccer, soccer_premier_league), matched against each
+              event's sport_key, never its competition_key; on the snapshot route a sport name (football) too. Required (The
+              Odds API's historical snapshots are per sport too).
+          region:
+            type: string
+            description: |
+              uk, the archive's own region (default), or one international code. Each international code is its own archive
+              of its own venues: bookmakers, and in ca also STX (stx_ca, Ontario's betting exchange, as /v2/odds/raw serves
+              it there: its back prices under each market's key, its lay prices under _lay…
+          format:
+            type: string
+            description: 'envelope (default): meta, data. bare: the data array alone, meta moved to X-* headers.'
+          oddsFormat:
+            type: string
+            description: |
+              decimal (default) or american (a signed integer; null for a price at or below 1.0). standard and dutching
+              serve decimal only: anything else is 400.
+          dateFormat:
+            type: string
+            description: |
+              iso (default, ISO-8601 UTC) or unix (integer epoch seconds) for commence_time, processed_at, last_update, and
+              raw's meta.removed_since, meta.removed.at, bookmakers.last_read and bookmakers.card_read. standard and
+              dutching serve iso only: anything else is 400.
+          bookmakers:
+            type: string
+            description: |
+              Comma list of bookmaker keys (/v2/bookmakers), up to 40; none = every bookmaker. An exchange here is 400
+              naming exchanges.
+          exchanges:
+            type: string
+            description: |
+              Comma list of exchange keys (/v2/bookmakers), up to 4. While exchange history is switched off, any exchange
+              here is 403 exchange_history_unavailable; beside bookmakersOnly=true it is 400.
+          markets:
+            type: string
+            description: |
+              Comma list of raw's market keys (h2h, over_under, handicap, …; never the matched boards' totals), up to 20: a
+              key raw does not carry matches nothing, and venues and markets outside it are left out.
+          eventIds:
+            type: string
+            description: Comma list of event ids, up to 50; an id merged away by then answers as its survivor.
+          exchangesOnly:
+            type: string
+            description: |
+              true: exchanges alone. While exchange history is switched off, true is 403 exchange_history_unavailable;
+              beside bookmakersOnly=true it is 400.
+          bookmakersOnly:
+            type: string
+            description: |
+              true: bookmakers alone, no exchange — the answer this route gave before exchanges were added. Default false
+              (bookmakers and exchanges; BETDAQ never). true or false, else 400; true beside exchanges or exchangesOnly=true
+              is 400.
+          includeLiquidity:
+            type: string
+            description: |
+              false: leave out an exchange's stakes, available beside its lay_price and back_available beside its back
+              price. Default true. true or false, else 400.
+          limit:
+            type: integer
+            description: 'Events per page, 1-250 (default and maximum 250): the page one price buys.'
+          cursor:
+            type: string
+            description: |
+              The previous page's meta.next_cursor (or X-Next-Cursor). A cursor is bound to no account and expires 300 s
+              after it was issued: 400 cursor expired: start again from the first page; any other shape 400 cursor not
+              recognised: start again from the first page.
+          quote:
+            type: string
+            description: |
+              true (also 1, yes, on): price this exact request instead of serving it. 200 cost, remaining, rate_card, free,
+              every check before the price still applies; any other value is an ordinary request.
+        required:
+          - date
+          - sports
+    - id: GET /v2/historical/events/{id}/odds
+      title: One event's price changes
+      read-only: true
+      description: |
+        Every price change of one event from from to to (at most 24 hours), bookmakers and exchanges
+        (bookmakersOnly=true: bookmakers alone; BETDAQ never), as rows: first the event's prices at from, then one row
+        per outcome per board version it changed in, in time order. Ids merged with the event are followed too
+        (meta.ids). A recording gap is listed in meta.gaps. Fold the rows in order to hold the event's prices at any
+        instant of the window. Pages by cursor, at most 5,000 rows a page (a page never splits a board version, so it
+        can hold a few more). THE RELEASE LAG: history is released a UTC day at a time, cut the night after the day;
+        the newest instant served is the archive's newest checkpoint's board version plus one hour, and a later one is
+        400 date_out_of_range with latest.
+
+        Checks, in this order** (the live feed's own): the per-address shield, the key, the flood cap, a suspended
+        account, a browser key's website, the API version; region (uk or one international code; outside the regions
+        your key reads 403 region_not_in_scope), historical in the key; the parameters (each one this route reads,
+        once) and their values; the instant(s); the venues (400 unknown, 403 outside your plan, 403
+        exchange_history_unavailable for any exchange while exchange history is switched off; bookmakersOnly=true
+        beside an exchange filter is 400); your account's scope (403 with valid; a sport, market or venue left out is
+        the scope's list); quote=true; the price (402); the event's sport inside your account's scope (403
+        sport_not_in_plan).
+
+        Price**: /v2/pricing regions.uk.historical.event (an international region: its own regions. .historical.event)
+        tokens a page with rows; a page with none, a 304 and quote=true are free.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The event id (an id since merged away answers as its survivor).
+          from:
+            type: string
+            description: |
+              The window's start, ISO-8601 to the millisecond, from 2026-10-15T00:00:00Z (the recorded data starts
+              2026-10-17T00:00:00Z) to the archive's newest instant.
+          to:
+            type: string
+            description: |
+              The window's end (default: from + 24 h, or the archive's newest instant if that is earlier). At most 24 hours
+              after from, and never after the archive's newest instant (400 date_out_of_range, with latest).
+          region:
+            type: string
+            description: |
+              uk, the archive's own region (default), or one international code. Each international code is its own archive
+              of its own venues: bookmakers, and in ca also STX (stx_ca, Ontario's betting exchange, as /v2/odds/raw serves
+              it there: its back prices under each market's key, its lay prices under _lay…
+          oddsFormat:
+            type: string
+            description: |
+              decimal (default) or american (a signed integer; null for a price at or below 1.0). standard and dutching
+              serve decimal only: anything else is 400.
+          bookmakers:
+            type: string
+            description: |
+              Comma list of bookmaker keys (/v2/bookmakers), up to 40; none = every bookmaker. An exchange here is 400
+              naming exchanges.
+          exchanges:
+            type: string
+            description: |
+              Comma list of exchange keys (/v2/bookmakers), up to 4. While exchange history is switched off, any exchange
+              here is 403 exchange_history_unavailable; beside bookmakersOnly=true it is 400.
+          markets:
+            type: string
+            description: |
+              Comma list of raw's market keys (h2h, over_under, handicap, …; never the matched boards' totals), up to 20: a
+              key raw does not carry matches nothing, and venues and markets outside it are left out.
+          exchangesOnly:
+            type: string
+            description: |
+              true: exchanges alone. While exchange history is switched off, true is 403 exchange_history_unavailable;
+              beside bookmakersOnly=true it is 400.
+          bookmakersOnly:
+            type: string
+            description: |
+              true: bookmakers alone, no exchange — the answer this route gave before exchanges were added. Default false
+              (bookmakers and exchanges; BETDAQ never). true or false, else 400; true beside exchanges or exchangesOnly=true
+              is 400.
+          limit:
+            type: integer
+            description: |
+              Rows per page, 1-5000 (default 5000): the page one price buys. A page never splits one board version, so it
+              can hold a few more.
+          cursor:
+            type: string
+            description: |
+              The previous page's meta.next_cursor (or X-Next-Cursor). A cursor is bound to no account and expires 300 s
+              after it was issued: 400 cursor expired: start again from the first page; any other shape 400 cursor not
+              recognised: start again from the first page.
+          quote:
+            type: string
+            description: |
+              true (also 1, yes, on): price this exact request instead of serving it. 200 cost, remaining, rate_card, free,
+              every check before the price still applies; any other value is an ordinary request.
+        required:
+          - id
+          - from
+    - id: GET /v2/historical/closing
+      title: Closing lines of a day's events
+      read-only: true
+      description: |
+        For every event that started on the UTC day date in sports — matched against the event's held sport_key (the
+        key or its start), as on the snapshot route, and never against competition_key or a sport name (football
+        selects nothing, soccer all of soccer) — (bookmakers and exchanges — bookmakersOnly=true: bookmakers alone;
+        BETDAQ never): each bookmaker's each outcome's line on the event's kick-off day (UTC) up to kick-off — when it
+        was first seen that day and its price then (open_at, open_price: 00:00 if it was already listed; first_seen is
+        the same instant), its last state before kick-off (close_at, close_price), its high and low and how many times
+        it moved (moves) over that day up to kick-off (a horse or greyhound race from 2026-12-16: up to its off), when
+        it was last_seen, and whether it was still on the board after kick-off (inplay_seen; a race: never, racing is
+        not served in play); ord numbers outcomes of one name in one market. Each event names itself as the snapshot
+        does (its held sport_key/sport_title, a race's venue — the proven course on days before the archive recorded
+        one — or a teamless event's event_name). Nested as the raw board nests (event bookmakers markets outcomes);
+        paged by event (sport, kick-off, id), at most 50 events a page. A day's closing lines are cut the night after
+        it (the release lag).
+
+        Checks, in this order** (the live feed's own): the per-address shield, the key, the flood cap, a suspended
+        account, a browser key's website, the API version; region (uk or one international code; outside the regions
+        your key reads 403 region_not_in_scope), historical in the key; the parameters (each one this route reads,
+        once) and their values; the instant(s); the venues (400 unknown, 403 outside your plan, 403
+        exchange_history_unavailable for any exchange while exchange history is switched off; bookmakersOnly=true
+        beside an exchange filter is 400); your account's scope (403 with valid; a sport, market or venue left out is
+        the scope's list); quote=true…
+      input-schema:
+        type: object
+        properties:
+          date:
+            type: string
+            description: |
+              A UTC day, YYYY-MM-DD, from 2026-10-15 (the recorded data starts 2026-10-17) to the day of the archive's
+              newest instant (a later day is 400 date_out_of_range, with latest): a day's closing lines are cut the night
+              after it.
+          sports:
+            type: string
+            description: |
+              Comma list, up to 20: a sport key or the start of one (soccer, soccer_premier_league), matched against each
+              event's sport_key, never its competition_key; on the snapshot route a sport name (football) too. Required (The
+              Odds API's historical snapshots are per sport too).
+          region:
+            type: string
+            description: |
+              uk, the archive's own region (default), or one international code. Each international code is its own archive
+              of its own venues: bookmakers, and in ca also STX (stx_ca, Ontario's betting exchange, as /v2/odds/raw serves
+              it there: its back prices under each market's key, its lay prices under _lay…
+          bookmakers:
+            type: string
+            description: |
+              Comma list of bookmaker keys (/v2/bookmakers), up to 40; none = every bookmaker. An exchange here is 400
+              naming exchanges.
+          exchanges:
+            type: string
+            description: |
+              Comma list of exchange keys (/v2/bookmakers), up to 4. While exchange history is switched off, any exchange
+              here is 403 exchange_history_unavailable; beside bookmakersOnly=true it is 400.
+          markets:
+            type: string
+            description: |
+              Comma list of raw's market keys (h2h, over_under, handicap, …; never the matched boards' totals), up to 20: a
+              key raw does not carry matches nothing, and venues and markets outside it are left out.
+          exchangesOnly:
+            type: string
+            description: |
+              true: exchanges alone. While exchange history is switched off, true is 403 exchange_history_unavailable;
+              beside bookmakersOnly=true it is 400.
+          bookmakersOnly:
+            type: string
+            description: |
+              true: bookmakers alone, no exchange — the answer this route gave before exchanges were added. Default false
+              (bookmakers and exchanges; BETDAQ never). true or false, else 400; true beside exchanges or exchangesOnly=true
+              is 400.
+          limit:
+            type: integer
+            description: 'Events per page, 1-50 (default 50): the page one price buys.'
+          cursor:
+            type: string
+            description: |
+              The previous page's meta.next_cursor (or X-Next-Cursor). A cursor is bound to no account and expires 300 s
+              after it was issued: 400 cursor expired: start again from the first page; any other shape 400 cursor not
+              recognised: start again from the first page.
+          quote:
+            type: string
+            description: |
+              true (also 1, yes, on): price this exact request instead of serving it. 200 cost, remaining, rate_card, free,
+              every check before the price still applies; any other value is an ordinary request.
+        required:
+          - date
+          - sports
+    - id: GET /v2/historical/files
+      title: The bulk files
+      read-only: true
+      description: |
+        Betfair's model: the archive cut into one gzip CSV per tier, sport and UTC day, every bookmaker and exchange
+        (BETDAQ never; each file's bookmakers_only says whether it holds bookmakers alone) — closing (the closing
+        lines), 60s (the board as it stood at each whole minute) and changes (every price change), cut the night after
+        the day (the release lag); 5s and 1s (the board as it stood at each 5-second mark or at each second) are cut
+        by arrangement and listed only where a file exists. Each CSV row names its event's venue (a race's course) and
+        event_name (a teamless event's name) in two columns after op (changes, 60s, 5s, 1s) or inplay_seen (closing),
+        empty when the event has neither, from 2026-11-13 (event identity); on 2026-11-13 itself a race carries its
+        course only where it was recorded (from 12:49 UTC, and not on a card listed earlier whose prices did not move
+        after), and no day before carries the columns: an archived file is never rewritten, and the JSON routes
+        (snapshot, event history, closing) serve every course the archive proves for those days. An in_play column,
+        where present, stays last. Lists each file with its size and its price; download it from its url. Free. A day
+        file holds every bookmaker and market of its sport, so an account whose scope narrows historical, or whose
+        plan names a bookmaker list, is 403 files_need_whole_scope (contact OddsRelay to arrange files).
+
+        Checks, in this order** (the live feed's own): the per-address shield, the key, the flood cap, a suspended
+        account, a browser key's website, the API version; region (uk or one international code; outside the regions
+        your key reads 403 region_not_in_scope), historical in the key; the parameters (each one this route reads,
+        once); your account's scope or your plan's bookmaker list narrowing it (403 files_need_whole_scope); tier,
+        then from and to.
+      input-schema:
+        type: object
+        properties:
+          tier:
+            type: string
+            description: |
+              closing, 60s, 5s, 1s or changes; none = every tier. closing, 60s and changes are cut nightly; 5s and 1s by
+              arrangement, listed only where a file exists.
+          sports:
+            type: string
+            description: 'Comma list: sport directories a value prefixes (or that prefix it).'
+          from:
+            type: string
+            description: Files of this UTC day or later (an ISO-8601 instant).
+          to:
+            type: string
+            description: Files of this UTC day or earlier (an ISO-8601 instant).
+          region:
+            type: string
+            description: |
+              uk, the archive's own region (default), or one international code. Each international code is its own archive
+              of its own venues: bookmakers, and in ca also STX (stx_ca, Ontario's betting exchange, as /v2/odds/raw serves
+              it there: its back prices under each market's key, its lay prices under _lay…
+    - id: GET /v2/historical/files/{tier}/{sport}/{file}
+      title: Download one bulk file
+      read-only: true
+      description: |
+        The file's bytes, application/gzip (a gzip CSV: save it as it comes, do not decompress in transit), with
+        Content-Disposition: attachment; every bookmaker and exchange of its sport (BETDAQ never; its listing's
+        bookmakers_only says whether it holds bookmakers alone). A day file never changes once cut, so it is sent with
+        a long private cache, Cache-Control: private, max-age=86400, immutable (a re-cut changes its ETag). A day
+        before 2026-10-15 is 400 date_out_of_range; an unknown file 404 not_found. A day file holds every bookmaker
+        and market of its sport, so an account whose scope narrows historical, or whose plan names a bookmaker list,
+        is 403 files_need_whole_scope (contact OddsRelay to arrange files). THE DOWNLOAD CAP: a download is sent at a
+        capped rate, and only so many run at once for an account and in all; one more is 429 too_many_downloads with
+        Retry-After, answered at once (it never waits): retry after that many seconds.
+
+        Price**: /v2/pricing regions.uk.historical.file_per_mb (an international region: its own regions.
+        .historical.file_per_mb) tokens per started 1,000,000 bytes served (the listing's size); quote=true prices it,
+        free; a 304 is free.
+      input-schema:
+        type: object
+        properties:
+          tier:
+            type: string
+            description: closing, 60s and changes nightly; 5s and 1s where cut by arrangement.
+          sport:
+            type: string
+          file:
+            type: string
+          region:
+            type: string
+            description: |
+              uk, the archive's own region (default), or one international code. Each international code is its own archive
+              of its own venues: bookmakers, and in ca also STX (stx_ca, Ontario's betting exchange, as /v2/odds/raw serves
+              it there: its back prices under each market's key, its lay prices under _lay…
+          quote:
+            type: string
+            description: |
+              true (also 1, yes, on): price this exact request instead of serving it. 200 cost, remaining, rate_card, free,
+              every check before the price still applies; any other value is an ordinary request.
+        required:
+          - tier
+          - sport
+          - file
+  x-operations-source: https://api.oddsrelay.io/v2/openapi.json

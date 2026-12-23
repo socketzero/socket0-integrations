@@ -1,0 +1,132 @@
+vendor:
+  name: words-into-music
+  description: 'Words into Music. AI song generator. Category: productivity.'
+
+provider:
+  name: words-into-music
+  auth-type: api-key
+  description: |
+    The Words into Music API, authenticated with an API key sent as a Bearer token. Alpha: written from the vendor's
+    public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://mcp.wordsintomusic.com/v1
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API key
+        description: API key created in the Words into Music app settings. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: Authorization
+      value: Bearer ${ref.api-key}
+  docs: https://wordsintomusic.com/developers/
+  x-categories:
+    - productivity
+  x-maturity: alpha
+  scopes:
+    - id: account.read
+      title: Read account
+      description: Read-only operations on account.
+      operations:
+        - GET /account
+    - id: songs.write
+      title: Change songs
+      description: Create, change and delete operations on songs.
+      operations:
+        - POST /songs/prepare
+        - POST /songs/start
+    - id: songs.read
+      title: Read songs
+      description: Read-only operations on songs.
+      operations:
+        - GET /jobs/{jobId}
+        - GET /songs
+        - GET /songs/{id}
+  operations:
+    - id: GET /account
+      title: Check your available song credits
+      read-only: true
+      description: Requires account:read. No song credit cost.
+    - id: POST /songs/prepare
+      title: Prepare a song without spending a credit
+      read-only: false
+      description: |
+        Requires songs:create. Use a unique stable requestId per brief. Repeating identical input with that ID returns
+        the same preparation. Preparation expires after one hour. Keep this ID for timeout recovery; change the ID
+        only for a new song.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /songs/start
+      title: Generate the prepared song using one existing credit
+      read-only: false
+      description: |
+        Requires songs:create. Reserves ONE existing song credit. Repeating the same preparation returns the same job.
+        Never create a new preparation just because a response timed out. No automatic purchase. Existing account
+        generation limits apply.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /jobs/{jobId}
+      title: Check generation status
+      read-only: true
+      description: |
+        Requires songs:read. Poll at least 15 seconds apart. A ready result contains the private song link. No public
+        audio URL is exposed.
+      input-schema:
+        type: object
+        properties:
+          jobId:
+            type: string
+        required:
+          - jobId
+    - id: GET /songs
+      title: List your private song library
+      read-only: true
+      description: Requires songs:read. Newest first. Pass the returned cursor to retrieve the next page.
+      input-schema:
+        type: object
+        properties:
+          limit:
+            type: integer
+          cursor:
+            type: string
+    - id: GET /songs/{id}
+      title: Read one of your songs
+      read-only: true
+      description: Requires songs:read. Only songs owned by the API key account can be retrieved. Lyrics are opt-in.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+          includeLyrics:
+            type: boolean
+        required:
+          - id
+  x-operations-source: https://wordsintomusic.com/openapi.json
