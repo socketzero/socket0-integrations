@@ -1,0 +1,1247 @@
+vendor:
+  name: sourceforge
+  description: 'SourceForge. Category: dev-tools.'
+
+provider:
+  name: sourceforge
+  auth-type: api-key
+  description: |
+    The SourceForge REST API (Allura) for projects, trackers, wikis, discussions and blogs, authenticated with a
+    bearer token generated on the account's OAuth page. Alpha: written from the vendor's public docs, not yet
+    checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://sourceforge.net/rest
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: Bearer token
+        description: Bearer token generated at the OAuth page of your SourceForge account.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: Authorization
+      value: Bearer ${ref.api-key}
+  docs: https://sourceforge.net/api-docs/
+  x-categories:
+    - dev-tools
+  x-maturity: alpha
+  scopes:
+    - id: auth.read
+      title: Read auth
+      description: Read-only operations on auth.
+      operations:
+        - GET /auth/tools/{tool_type}
+    - id: notification.read
+      title: Read notification
+      description: Read-only operations on notification.
+      operations:
+        - GET /notification
+    - id: p.write
+      title: Change p
+      description: Create, change and delete operations on p.
+      operations:
+        - POST /p/add_project
+        - POST /p/{project}/{tracker}/{ticketNumber}/save
+        - POST /p/{project}/{tracker}/new
+        - POST /p/{project}/{tracker}/_discuss/thread/{threadId}/{slug}/reply
+        - POST /p/{project}/{tracker}/_discuss/thread/{threadId}/new
+        - POST /p/{project}/{blog}
+        - POST /p/{project}/{link}
+    - id: p.read
+      title: Read p
+      description: Read-only operations on p.
+      operations:
+        - GET /p/has_access
+        - GET /p/{project}
+        - GET /p/{project}/has_access
+        - GET /p/{project}/{scm_tool}
+        - GET /p/{project}/{wiki}
+        - GET /p/{project}/{wiki}/{title}
+        - GET /p/{project}/{wiki}/has_access
+        - GET /p/{project}/{tracker}
+        - GET /p/{project}/{tracker}/{ticketNumber}
+        - GET /p/{project}/{tracker}/search
+        - GET /p/{project}/{tracker}/_discuss/thread/{threadId}
+        - GET /p/{project}/{tracker}/_discuss/thread/{threadId}/{slug}
+        - GET /p/{project}/{tracker}/has_access
+        - GET /p/{project}/{discussion}
+        - GET /p/{project}/{discussion}/{forum}
+        - GET /p/{project}/{discussion}/{forum}/thread/{thread}
+        - GET /p/{project}/{discussion}/has_access
+        - GET /p/{project}/{blog}
+        - GET /p/{project}/{blog}/{year}/{month}/{title}
+        - GET /p/{project}/{blog}/has_access
+        - GET /p/{project}/{link}
+        - GET /p/{project}/admin/export_status
+        - GET /p/{project}/admin/installable_tools
+        - GET /p/{project}/admin/admin_options
+    - id: u.read
+      title: Read u
+      description: Read-only operations on u.
+      operations:
+        - GET /u/{username}
+        - GET /u/{username}/profile
+    - id: p-credentials.read
+      title: Read p credentials
+      description: Read keys, tokens or secrets of p. Grant with care.
+      operations:
+        - GET /p/{project}/admin/{tool}/webhooks
+        - GET /p/{project}/admin/{tool}/webhooks/{type}/{id}
+    - id: project-admin.write
+      title: Project admin write
+      description: Install tools, change project admin settings, export the project and manage webhooks. Grant with care.
+      operations:
+        - POST /p/{project}/admin/export
+        - POST /p/{project}/admin/{tool}/webhooks/{type}
+        - POST /p/{project}/admin/{tool}/webhooks/{type}/{id}
+        - DELETE /p/{project}/admin/{tool}/webhooks/{type}/{id}
+        - POST /p/{project}/admin/install_tool
+        - POST /p/{project}/admin/mount_order
+        - POST /p/{project}/admin/configure_tool_grouping
+  operations:
+    - id: GET /auth/tools/{tool_type}
+      title: List user tools
+      read-only: true
+      description: List tools (e.g. "git" repos) that the current user is associated with
+      input-schema:
+        type: object
+        properties:
+          tool_type:
+            type: string
+        required:
+          - tool_type
+    - id: GET /p/has_access
+      title: Neighborhood has_access
+      read-only: true
+      description: |
+        Endpoints** Permissions can be checked at three levels: 1. **Neighborhood:** /rest/p/has_access 2.
+        **Project:** /rest/p/project_name/has_access 3. **Tool:** /rest/p/project_name/mount_point/has_access
+
+        It is only available to users that have 'admin' permission for corresponding neighborhood/project/tool. It
+        requires user and perm parameters and will return JSON dict with result key, which contains boolean value,
+        indicating if given user has perm permission to the neighborhood/project/tool.
+
+        E.g.: **GET** /rest/p/test/wiki/has_access?user=admin1&perm=create *returns* result: true **GET**
+        /rest/p/test/wiki/has_access?user=user01&perm=create *returns* result: false
+      input-schema:
+        type: object
+        properties:
+          neighborhood:
+            type: string
+            description: |
+              SourceForge has two default neighborhoods: **“Projects”** /p and **“Users”** /u. More information can be found
+              here
+          perm:
+            type: string
+          user:
+            type: string
+            description: The username to check
+        required:
+          - neighborhood
+          - perm
+          - user
+    - id: POST /p/add_project
+      title: Add project
+      read-only: false
+      description: Add project
+      input-schema:
+        type: object
+        properties:
+          neighborhood:
+            type: string
+            description: |
+              SourceForge has two default neighborhoods: **“Projects”** /p and **“Users”** /u. More information can be found
+              here
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - neighborhood
+    - id: GET /p/{project}
+      title: Get project
+      read-only: true
+      description: Get project
+      input-schema:
+        type: object
+        properties:
+          project:
+            type: string
+            description: The Project short name.
+          neighborhood:
+            type: string
+            description: |
+              SourceForge has two default neighborhoods: **“Projects”** /p and **“Users”** /u. More information can be found
+              here
+        required:
+          - project
+          - neighborhood
+    - id: GET /p/{project}/has_access
+      title: Project has_access
+      read-only: true
+      description: |
+        Endpoints** Permissions can be checked at three levels: 1. **Neighborhood:** /rest/p/has_access 2.
+        **Project:** /rest/p/project_name/has_access 3. **Tool:** /rest/p/project_name/mount_point/has_access
+
+        It is only available to users that have 'admin' permission for corresponding neighborhood/project/tool. It
+        requires user and perm parameters and will return JSON dict with result key, which contains boolean value,
+        indicating if given user has perm permission to the neighborhood/project/tool.
+
+        E.g.: **GET** /rest/p/test/wiki/has_access?user=admin1&perm=create *returns* result: true **GET**
+        /rest/p/test/wiki/has_access?user=user01&perm=create *returns* result: false
+      input-schema:
+        type: object
+        properties:
+          project:
+            type: string
+            description: The Project short name.
+          neighborhood:
+            type: string
+            description: |
+              SourceForge has two default neighborhoods: **“Projects”** /p and **“Users”** /u. More information can be found
+              here
+          perm:
+            type: string
+          user:
+            type: string
+            description: The username to check
+        required:
+          - project
+          - neighborhood
+          - perm
+          - user
+    - id: GET /p/{project}/{scm_tool}
+      title: Project scm tool
+      read-only: true
+      description: Project scm tool
+      input-schema:
+        type: object
+        properties:
+          scm_tool:
+            type: string
+          project:
+            type: string
+            description: The Project short name.
+          neighborhood:
+            type: string
+            description: |
+              SourceForge has two default neighborhoods: **“Projects”** /p and **“Users”** /u. More information can be found
+              here
+        required:
+          - scm_tool
+          - project
+          - neighborhood
+    - id: GET /p/{project}/{wiki}
+      title: Project wiki
+      read-only: true
+      description: Project wiki
+      input-schema:
+        type: object
+        properties:
+          wiki:
+            type: string
+          project:
+            type: string
+            description: The Project short name.
+          neighborhood:
+            type: string
+            description: |
+              SourceForge has two default neighborhoods: **“Projects”** /p and **“Users”** /u. More information can be found
+              here
+        required:
+          - wiki
+          - project
+          - neighborhood
+    - id: GET /p/{project}/{wiki}/{title}
+      title: Project wiki title
+      read-only: true
+      description: returns a JSON representation of a page
+      input-schema:
+        type: object
+        properties:
+          title:
+            type: string
+          wiki:
+            type: string
+          project:
+            type: string
+            description: The Project short name.
+          neighborhood:
+            type: string
+            description: |
+              SourceForge has two default neighborhoods: **“Projects”** /p and **“Users”** /u. More information can be found
+              here
+        required:
+          - title
+          - wiki
+          - project
+          - neighborhood
+    - id: GET /p/{project}/{wiki}/has_access
+      title: Project wiki has_access
+      read-only: true
+      description: |
+        Endpoints** Permissions can be checked at three levels: 1. **Neighborhood:** /rest/p/has_access 2.
+        **Project:** /rest/p/project_name/has_access 3. **Tool:** /rest/p/project_name/mount_point/has_access
+
+        It is only available to users that have 'admin' permission for corresponding neighborhood/project/tool. It
+        requires user and perm parameters and will return JSON dict with result key, which contains boolean value,
+        indicating if given user has perm permission to the neighborhood/project/tool.
+
+        E.g.: **GET** /rest/p/test/wiki/has_access?user=admin1&perm=create *returns* result: true **GET**
+        /rest/p/test/wiki/has_access?user=user01&perm=create *returns* result: false
+      input-schema:
+        type: object
+        properties:
+          wiki:
+            type: string
+          project:
+            type: string
+            description: The Project short name.
+          neighborhood:
+            type: string
+            description: |
+              SourceForge has two default neighborhoods: **“Projects”** /p and **“Users”** /u. More information can be found
+              here
+          perm:
+            type: string
+          user:
+            type: string
+            description: The username to check
+        required:
+          - wiki
+          - project
+          - neighborhood
+          - perm
+          - user
+    - id: GET /p/{project}/{tracker}
+      title: Project tracker
+      read-only: true
+      description: Get a list of tickets
+      input-schema:
+        type: object
+        properties:
+          tracker:
+            type: string
+          project:
+            type: string
+            description: The Project short name.
+          neighborhood:
+            type: string
+            description: |
+              SourceForge has two default neighborhoods: **“Projects”** /p and **“Users”** /u. More information can be found
+              here
+          page:
+            type: integer
+            description: Skip over a number of elements by specifying a starting page
+          limit:
+            type: integer
+            description: Limit the number of elements on the response "page"
+        required:
+          - tracker
+          - project
+          - neighborhood
+    - id: GET /p/{project}/{tracker}/{ticketNumber}
+      title: Project tracker tickerNumber
+      read-only: true
+      description: Project tracker tickerNumber
+      input-schema:
+        type: object
+        properties:
+          ticketNumber:
+            type: string
+            description: Get a details of a ticket.
+          tracker:
+            type: string
+          project:
+            type: string
+            description: The Project short name.
+          neighborhood:
+            type: string
+            description: |
+              SourceForge has two default neighborhoods: **“Projects”** /p and **“Users”** /u. More information can be found
+              here
+        required:
+          - ticketNumber
+          - tracker
+          - project
+          - neighborhood
+    - id: POST /p/{project}/{tracker}/{ticketNumber}/save
+      title: Project tracker tickerNumber save
+      read-only: false
+      description: Project tracker tickerNumber save
+      input-schema:
+        type: object
+        properties:
+          ticketNumber:
+            type: string
+            description: Get a details of a ticket.
+          tracker:
+            type: string
+          project:
+            type: string
+            description: The Project short name.
+          neighborhood:
+            type: string
+            description: |
+              SourceForge has two default neighborhoods: **“Projects”** /p and **“Users”** /u. More information can be found
+              here
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - ticketNumber
+          - tracker
+          - project
+          - neighborhood
+    - id: GET /p/{project}/{tracker}/search
+      title: Project tracker search
+      read-only: true
+      description: Project tracker search
+      input-schema:
+        type: object
+        properties:
+          tracker:
+            type: string
+          project:
+            type: string
+            description: The Project short name.
+          neighborhood:
+            type: string
+            description: |
+              SourceForge has two default neighborhoods: **“Projects”** /p and **“Users”** /u. More information can be found
+              here
+          q:
+            type: string
+            description: Return search that have their q matching the given value
+          page:
+            type: integer
+            description: Skip over a number of elements by specifying a starting page
+          limit:
+            type: integer
+            description: Limit the number of elements on the response "page"
+        required:
+          - tracker
+          - project
+          - neighborhood
+          - q
+    - id: POST /p/{project}/{tracker}/new
+      title: Project tracker new
+      read-only: false
+      description: Project tracker new
+      input-schema:
+        type: object
+        properties:
+          tracker:
+            type: string
+          project:
+            type: string
+            description: The Project short name.
+          neighborhood:
+            type: string
+            description: |
+              SourceForge has two default neighborhoods: **“Projects”** /p and **“Users”** /u. More information can be found
+              here
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - tracker
+          - project
+          - neighborhood
+    - id: GET /p/{project}/{tracker}/_discuss/thread/{threadId}
+      title: Project tracker discuss thread threadId
+      read-only: true
+      description: returns summary information about a thread, including the posts in a thread
+      input-schema:
+        type: object
+        properties:
+          threadId:
+            type: string
+          tracker:
+            type: string
+          project:
+            type: string
+            description: The Project short name.
+          neighborhood:
+            type: string
+            description: |
+              SourceForge has two default neighborhoods: **“Projects”** /p and **“Users”** /u. More information can be found
+              here
+          page:
+            type: integer
+            description: Skip over a number of elements by specifying a starting page
+          limit:
+            type: integer
+            description: Limit the number of elements on the response "page"
+        required:
+          - threadId
+          - tracker
+          - project
+          - neighborhood
+    - id: GET /p/{project}/{tracker}/_discuss/thread/{threadId}/{slug}
+      title: Project tracker discuss thread threadId slug
+      read-only: true
+      description: returns detailed information about a post
+      input-schema:
+        type: object
+        properties:
+          slug:
+            type: string
+          threadId:
+            type: string
+          tracker:
+            type: string
+          project:
+            type: string
+            description: The Project short name.
+          neighborhood:
+            type: string
+            description: |
+              SourceForge has two default neighborhoods: **“Projects”** /p and **“Users”** /u. More information can be found
+              here
+        required:
+          - slug
+          - threadId
+          - tracker
+          - project
+          - neighborhood
+    - id: POST /p/{project}/{tracker}/_discuss/thread/{threadId}/{slug}/reply
+      title: Project tracker discuss thread threadId slug reply
+      read-only: false
+      description: Project tracker discuss thread threadId slug reply
+      input-schema:
+        type: object
+        properties:
+          slug:
+            type: string
+          threadId:
+            type: string
+          tracker:
+            type: string
+          project:
+            type: string
+            description: The Project short name.
+          neighborhood:
+            type: string
+            description: |
+              SourceForge has two default neighborhoods: **“Projects”** /p and **“Users”** /u. More information can be found
+              here
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - slug
+          - threadId
+          - tracker
+          - project
+          - neighborhood
+    - id: POST /p/{project}/{tracker}/_discuss/thread/{threadId}/new
+      title: Project tracker discuss thread threadId new
+      read-only: false
+      description: Project tracker discuss thread threadId new
+      input-schema:
+        type: object
+        properties:
+          threadId:
+            type: string
+          tracker:
+            type: string
+          project:
+            type: string
+            description: The Project short name.
+          neighborhood:
+            type: string
+            description: |
+              SourceForge has two default neighborhoods: **“Projects”** /p and **“Users”** /u. More information can be found
+              here
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - threadId
+          - tracker
+          - project
+          - neighborhood
+    - id: GET /p/{project}/{tracker}/has_access
+      title: Project tracker has_access
+      read-only: true
+      description: |
+        Endpoints** Permissions can be checked at three levels: 1. **Neighborhood:** /rest/p/has_access 2.
+        **Project:** /rest/p/project_name/has_access 3. **Tool:** /rest/p/project_name/mount_point/has_access
+
+        It is only available to users that have 'admin' permission for corresponding neighborhood/project/tool. It
+        requires user and perm parameters and will return JSON dict with result key, which contains boolean value,
+        indicating if given user has perm permission to the neighborhood/project/tool.
+
+        E.g.: **GET** /rest/p/test/wiki/has_access?user=admin1&perm=create *returns* result: true **GET**
+        /rest/p/test/wiki/has_access?user=user01&perm=create *returns* result: false
+      input-schema:
+        type: object
+        properties:
+          tracker:
+            type: string
+          project:
+            type: string
+            description: The Project short name.
+          neighborhood:
+            type: string
+            description: |
+              SourceForge has two default neighborhoods: **“Projects”** /p and **“Users”** /u. More information can be found
+              here
+          perm:
+            type: string
+          user:
+            type: string
+            description: The username to check
+        required:
+          - tracker
+          - project
+          - neighborhood
+          - perm
+          - user
+    - id: GET /p/{project}/{discussion}
+      title: Project discussion
+      read-only: true
+      description: Returns a list of forums, including name, description, num_topics, and last_post details
+      input-schema:
+        type: object
+        properties:
+          discussion:
+            type: string
+          project:
+            type: string
+            description: The Project short name.
+          neighborhood:
+            type: string
+            description: |
+              SourceForge has two default neighborhoods: **“Projects”** /p and **“Users”** /u. More information can be found
+              here
+          page:
+            type: integer
+            description: Skip over a number of elements by specifying a starting page
+          limit:
+            type: integer
+            description: Limit the number of elements on the response "page"
+        required:
+          - discussion
+          - project
+          - neighborhood
+    - id: GET /p/{project}/{discussion}/{forum}
+      title: Project discussion forum
+      read-only: true
+      description: |
+        returns a limited list of topics in the forum, with fields for subject, num_replies, API URL, and last_post To
+        view more than 100 threads, or 100 posts in a thread, use the pagination support of the API by adding ?page=1
+        etc. to the URL.
+      input-schema:
+        type: object
+        properties:
+          forum:
+            type: string
+          discussion:
+            type: string
+          project:
+            type: string
+            description: The Project short name.
+          neighborhood:
+            type: string
+            description: |
+              SourceForge has two default neighborhoods: **“Projects”** /p and **“Users”** /u. More information can be found
+              here
+          page:
+            type: integer
+            description: Skip over a number of elements by specifying a starting page
+          limit:
+            type: integer
+            description: Limit the number of elements on the response "page"
+        required:
+          - forum
+          - discussion
+          - project
+          - neighborhood
+    - id: GET /p/{project}/{discussion}/{forum}/thread/{thread}
+      title: Project discussion thread
+      read-only: true
+      description: |
+        returns a list of posts in the thread, with fields for author, text, and timestamp. Nested posts (i.e. a reply
+        to a post) can be determined by the slug structure. For example, "slug": "0a0b/9f00" is a reply to the post
+        with "slug": "0a0b"
+      input-schema:
+        type: object
+        properties:
+          thread:
+            type: string
+          forum:
+            type: string
+          discussion:
+            type: string
+          project:
+            type: string
+            description: The Project short name.
+          neighborhood:
+            type: string
+            description: |
+              SourceForge has two default neighborhoods: **“Projects”** /p and **“Users”** /u. More information can be found
+              here
+          page:
+            type: integer
+            description: Skip over a number of elements by specifying a starting page
+          limit:
+            type: integer
+            description: Limit the number of elements on the response "page"
+        required:
+          - thread
+          - forum
+          - discussion
+          - project
+          - neighborhood
+    - id: GET /p/{project}/{discussion}/has_access
+      title: Project discussion has_access
+      read-only: true
+      description: |
+        Endpoints** Permissions can be checked at three levels: 1. **Neighborhood:** /rest/p/has_access 2.
+        **Project:** /rest/p/project_name/has_access 3. **Tool:** /rest/p/project_name/mount_point/has_access
+
+        It is only available to users that have 'admin' permission for corresponding neighborhood/project/tool. It
+        requires user and perm parameters and will return JSON dict with result key, which contains boolean value,
+        indicating if given user has perm permission to the neighborhood/project/tool.
+
+        E.g.: **GET** /rest/p/test/wiki/has_access?user=admin1&perm=create *returns* result: true **GET**
+        /rest/p/test/wiki/has_access?user=user01&perm=create *returns* result: false
+      input-schema:
+        type: object
+        properties:
+          discussion:
+            type: string
+          project:
+            type: string
+            description: The Project short name.
+          neighborhood:
+            type: string
+            description: |
+              SourceForge has two default neighborhoods: **“Projects”** /p and **“Users”** /u. More information can be found
+              here
+          perm:
+            type: string
+          user:
+            type: string
+            description: The username to check
+        required:
+          - discussion
+          - project
+          - neighborhood
+          - perm
+          - user
+    - id: GET /p/{project}/{blog}
+      title: Project blog
+      read-only: true
+      description: Returns a list of posts, including title and API url.
+      input-schema:
+        type: object
+        properties:
+          blog:
+            type: string
+          project:
+            type: string
+            description: The Project short name.
+          neighborhood:
+            type: string
+            description: |
+              SourceForge has two default neighborhoods: **“Projects”** /p and **“Users”** /u. More information can be found
+              here
+        required:
+          - blog
+          - project
+          - neighborhood
+    - id: POST /p/{project}/{blog}
+      title: Project blog new post
+      read-only: false
+      description: Creates a new blog post.
+      input-schema:
+        type: object
+        properties:
+          blog:
+            type: string
+          project:
+            type: string
+            description: The Project short name.
+          neighborhood:
+            type: string
+            description: |
+              SourceForge has two default neighborhoods: **“Projects”** /p and **“Users”** /u. More information can be found
+              here
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - blog
+          - project
+          - neighborhood
+    - id: GET /p/{project}/{blog}/{year}/{month}/{title}
+      title: Project get blog post
+      read-only: true
+      description: Project get blog post
+      input-schema:
+        type: object
+        properties:
+          year:
+            type: number
+          month:
+            type: string
+          title:
+            type: string
+          blog:
+            type: string
+          project:
+            type: string
+            description: The Project short name.
+          neighborhood:
+            type: string
+            description: |
+              SourceForge has two default neighborhoods: **“Projects”** /p and **“Users”** /u. More information can be found
+              here
+        required:
+          - year
+          - month
+          - title
+          - blog
+          - project
+          - neighborhood
+    - id: GET /p/{project}/{blog}/has_access
+      title: Project blog has_access
+      read-only: true
+      description: |
+        Endpoints** Permissions can be checked at three levels: 1. **Neighborhood:** /rest/p/has_access 2.
+        **Project:** /rest/p/project_name/has_access 3. **Tool:** /rest/p/project_name/mount_point/has_access
+
+        It is only available to users that have 'admin' permission for corresponding neighborhood/project/tool. It
+        requires user and perm parameters and will return JSON dict with result key, which contains boolean value,
+        indicating if given user has perm permission to the neighborhood/project/tool.
+
+        E.g.: **GET** /rest/p/test/wiki/has_access?user=admin1&perm=create *returns* result: true **GET**
+        /rest/p/test/wiki/has_access?user=user01&perm=create *returns* result: false
+      input-schema:
+        type: object
+        properties:
+          blog:
+            type: string
+          project:
+            type: string
+            description: The Project short name.
+          neighborhood:
+            type: string
+            description: |
+              SourceForge has two default neighborhoods: **“Projects”** /p and **“Users”** /u. More information can be found
+              here
+          perm:
+            type: string
+          user:
+            type: string
+            description: The username to check
+        required:
+          - blog
+          - project
+          - neighborhood
+          - perm
+          - user
+    - id: GET /p/{project}/{link}
+      title: Project Link
+      read-only: true
+      description: Returns the existing url.
+      input-schema:
+        type: object
+        properties:
+          link:
+            type: string
+          project:
+            type: string
+            description: The Project short name.
+          neighborhood:
+            type: string
+            description: |
+              SourceForge has two default neighborhoods: **“Projects”** /p and **“Users”** /u. More information can be found
+              here
+        required:
+          - link
+          - project
+          - neighborhood
+    - id: POST /p/{project}/{link}
+      title: Project update link
+      read-only: false
+      description: Updates the url. *authentication required*.
+      input-schema:
+        type: object
+        properties:
+          link:
+            type: string
+          project:
+            type: string
+            description: The Project short name.
+          neighborhood:
+            type: string
+            description: |
+              SourceForge has two default neighborhoods: **“Projects”** /p and **“Users”** /u. More information can be found
+              here
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - link
+          - project
+          - neighborhood
+    - id: POST /p/{project}/admin/export
+      title: Project Admin Export
+      read-only: false
+      description: |
+        Submits an export job
+
+        Bad Request:** tools parameter not provided or is invalid **503 Service Unavailable:** an export job is
+        already running **200 OK:** job submitted. Body will be: *"status": "in progress", "filename": FILENAME*
+      input-schema:
+        type: object
+        properties:
+          project:
+            type: string
+            description: The Project short name.
+          neighborhood:
+            type: string
+            description: |
+              SourceForge has two default neighborhoods: **“Projects”** /p and **“Users”** /u. More information can be found
+              here
+        required:
+          - project
+          - neighborhood
+    - id: GET /p/{project}/admin/export_status
+      title: Project Admin Export status
+      read-only: true
+      description: 'Returns status: busy or ready'
+      input-schema:
+        type: object
+        properties:
+          project:
+            type: string
+            description: The Project short name.
+          neighborhood:
+            type: string
+            description: |
+              SourceForge has two default neighborhoods: **“Projects”** /p and **“Users”** /u. More information can be found
+              here
+        required:
+          - project
+          - neighborhood
+    - id: GET /p/{project}/admin/{tool}/webhooks
+      title: Project list webhooks
+      read-only: true
+      description: Returns the list of webhooks
+      input-schema:
+        type: object
+        properties:
+          tool:
+            type: string
+          project:
+            type: string
+            description: The Project short name.
+          neighborhood:
+            type: string
+            description: |
+              SourceForge has two default neighborhoods: **“Projects”** /p and **“Users”** /u. More information can be found
+              here
+          page:
+            type: integer
+            description: Skip over a number of elements by specifying a starting page
+          limit:
+            type: integer
+            description: Limit the number of elements on the response "page"
+        required:
+          - tool
+          - project
+          - neighborhood
+    - id: POST /p/{project}/admin/{tool}/webhooks/{type}
+      title: Project create new webhook
+      read-only: false
+      description: Create a new webhook.
+      input-schema:
+        type: object
+        properties:
+          type:
+            type: string
+            description: |
+              Allura supports one type of webhook for the moment - repo-push, triggered when a repository receives new
+              commits. It is supported for Git, Mercurial and SVN repositories.
+          tool:
+            type: string
+          project:
+            type: string
+            description: The Project short name.
+          neighborhood:
+            type: string
+            description: |
+              SourceForge has two default neighborhoods: **“Projects”** /p and **“Users”** /u. More information can be found
+              here
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - type
+          - tool
+          - project
+          - neighborhood
+    - id: GET /p/{project}/admin/{tool}/webhooks/{type}/{id}
+      title: Project get webhook
+      read-only: true
+      description: View a webhook
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Unique identifier for a webhook.
+          type:
+            type: string
+            description: |
+              Allura supports one type of webhook for the moment - repo-push, triggered when a repository receives new
+              commits. It is supported for Git, Mercurial and SVN repositories.
+          tool:
+            type: string
+          project:
+            type: string
+            description: The Project short name.
+          neighborhood:
+            type: string
+            description: |
+              SourceForge has two default neighborhoods: **“Projects”** /p and **“Users”** /u. More information can be found
+              here
+        required:
+          - id
+          - type
+          - tool
+          - project
+          - neighborhood
+    - id: POST /p/{project}/admin/{tool}/webhooks/{type}/{id}
+      title: Project update webhook
+      read-only: false
+      description: Update an existing webhook
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Unique identifier for a webhook.
+          type:
+            type: string
+            description: |
+              Allura supports one type of webhook for the moment - repo-push, triggered when a repository receives new
+              commits. It is supported for Git, Mercurial and SVN repositories.
+          tool:
+            type: string
+          project:
+            type: string
+            description: The Project short name.
+          neighborhood:
+            type: string
+            description: |
+              SourceForge has two default neighborhoods: **“Projects”** /p and **“Users”** /u. More information can be found
+              here
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+          - type
+          - tool
+          - project
+          - neighborhood
+    - id: DELETE /p/{project}/admin/{tool}/webhooks/{type}/{id}
+      title: Project delete webhook
+      read-only: false
+      description: Delete an existing webhook
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Unique identifier for a webhook.
+          type:
+            type: string
+            description: |
+              Allura supports one type of webhook for the moment - repo-push, triggered when a repository receives new
+              commits. It is supported for Git, Mercurial and SVN repositories.
+          tool:
+            type: string
+          project:
+            type: string
+            description: The Project short name.
+          neighborhood:
+            type: string
+            description: |
+              SourceForge has two default neighborhoods: **“Projects”** /p and **“Users”** /u. More information can be found
+              here
+        required:
+          - id
+          - type
+          - tool
+          - project
+          - neighborhood
+    - id: POST /p/{project}/admin/install_tool
+      title: Project Admin Install Tool
+      read-only: false
+      description: Project Admin Install Tool
+      input-schema:
+        type: object
+        properties:
+          project:
+            type: string
+            description: The Project short name.
+          neighborhood:
+            type: string
+            description: |
+              SourceForge has two default neighborhoods: **“Projects”** /p and **“Users”** /u. More information can be found
+              here
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - project
+          - neighborhood
+    - id: POST /p/{project}/admin/mount_order
+      title: Project Admin Mount Order
+      read-only: false
+      description: Project Admin Mount Order
+      input-schema:
+        type: object
+        properties:
+          project:
+            type: string
+            description: The Project short name.
+          neighborhood:
+            type: string
+            description: |
+              SourceForge has two default neighborhoods: **“Projects”** /p and **“Users”** /u. More information can be found
+              here
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - project
+          - neighborhood
+    - id: POST /p/{project}/admin/configure_tool_grouping
+      title: Project Adming Configure Tool Grouping
+      read-only: false
+      description: Project Adming Configure Tool Grouping
+      input-schema:
+        type: object
+        properties:
+          project:
+            type: string
+            description: The Project short name.
+          neighborhood:
+            type: string
+            description: |
+              SourceForge has two default neighborhoods: **“Projects”** /p and **“Users”** /u. More information can be found
+              here
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - project
+          - neighborhood
+    - id: GET /p/{project}/admin/installable_tools
+      title: Project Admin Installable Tools
+      read-only: true
+      description: Project Admin Installable Tools
+      input-schema:
+        type: object
+        properties:
+          project:
+            type: string
+            description: The Project short name.
+          neighborhood:
+            type: string
+            description: |
+              SourceForge has two default neighborhoods: **“Projects”** /p and **“Users”** /u. More information can be found
+              here
+        required:
+          - project
+          - neighborhood
+    - id: GET /p/{project}/admin/admin_options
+      title: Project Admin Options
+      read-only: true
+      description: Project Admin Options
+      input-schema:
+        type: object
+        properties:
+          project:
+            type: string
+            description: The Project short name.
+          neighborhood:
+            type: string
+            description: |
+              SourceForge has two default neighborhoods: **“Projects”** /p and **“Users”** /u. More information can be found
+              here
+          mount_point:
+            type: string
+            description: The mount point to specify which tool.
+        required:
+          - project
+          - neighborhood
+          - mount_point
+    - id: GET /u/{username}
+      title: Get Username
+      read-only: true
+      description: Get Username
+      input-schema:
+        type: object
+        properties:
+          username:
+            type: string
+        required:
+          - username
+    - id: GET /u/{username}/profile
+      title: Get profile
+      read-only: true
+      description: Get profile
+      input-schema:
+        type: object
+        properties:
+          username:
+            type: string
+        required:
+          - username
+    - id: GET /notification
+      title: Get Notification
+      read-only: true
+      description: Get Notification
+      input-schema:
+        type: object
+        properties:
+          cookie:
+            type: string
+            description: site-notification cookie value
+          url:
+            type: string
+            description: page where notification will be shown
+          tool_name:
+            type: string
+            description: tool's name for current page
+        required:
+          - cookie
+          - url
+          - tool_name
+  x-operations-source: https://sourceforge.net/api-docs/

@@ -1,0 +1,304 @@
+vendor:
+  name: simplebackups
+  description: 'SimpleBackups. Category: dev-tools.'
+
+provider:
+  name: simplebackups
+  auth-type: api-key
+  description: |
+    The SimpleBackups API, authenticated with an API token sent as a bearer token. Alpha: written from the vendor's
+    public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://my.simplebackups.io/api
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API Token
+        description: API token created in the Settings, API page of your SimpleBackups account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: Authorization
+      value: Bearer ${ref.api-key}
+  docs: https://simplebackups.com/api-docs
+  x-categories:
+    - dev-tools
+    - storage
+  x-maturity: alpha
+  scopes:
+    - id: backups.read
+      title: Read backups
+      description: Read-only operations on backups.
+      operations:
+        - GET /backup/list
+    - id: backups.write
+      title: Change backups
+      description: Create, change and delete operations on backups.
+      operations:
+        - POST /backup/create
+        - PATCH /backup/{backup_id}/update
+        - PATCH /backup/{backup_id}/pause
+        - PATCH /backup/{backup_id}/resume
+        - POST /backup/{backup_id}/delete
+        - GET /backup/{backup_id}/run
+    - id: download-credentials.read
+      title: Read download credentials
+      description: Read-only operations on download credentials.
+      operations:
+        - GET /backup/{backup_id}/download-link/{log_id}
+    - id: servers.read
+      title: Read servers
+      description: Read-only operations on servers.
+      operations:
+        - GET /server/list
+        - GET /server/{server_id}/validate-connection
+    - id: servers.write
+      title: Change servers
+      description: Create, change and delete operations on servers.
+      operations:
+        - POST /server/add
+        - PATCH /server/{server_id}/update
+        - POST /server/{server_id}/remove
+    - id: storages.read
+      title: Read storages
+      description: Read-only operations on storages.
+      operations:
+        - GET /storage/list
+    - id: stats.read
+      title: Read stats
+      description: Read-only operations on stats.
+      operations:
+        - GET /stats/activity
+        - GET /stats/resource
+        - GET /stats/report
+        - GET /stats/schedule
+    - id: teams.read
+      title: Read teams
+      description: Read-only operations on teams.
+      operations:
+        - GET /team/list
+        - GET /team/current
+  operations:
+    - id: GET /backup/list
+      title: List backups
+      read-only: true
+      description: Lists backups, optionally filtered by id, name, status, type, server or storage.
+      input-schema:
+        type: object
+        properties:
+          filters[id]:
+            type: string
+          filters[name]:
+            type: string
+          filters[status]:
+            type: string
+          filters[type]:
+            type: string
+          filters[server]:
+            type: string
+          filters[storage]:
+            type: string
+    - id: POST /backup/create
+      title: Create a backup
+      read-only: false
+      description: Creates a backup job for a server using an existing storage.
+    - id: PATCH /backup/{backup_id}/update
+      title: Update a backup
+      read-only: false
+      description: Changes the fields sent for a backup job; its type cannot change.
+      input-schema:
+        type: object
+        properties:
+          backup_id:
+            type: string
+        required:
+          - backup_id
+    - id: GET /backup/{backup_id}/run
+      title: Run a backup
+      read-only: false
+      description: Starts a backup run on demand.
+      input-schema:
+        type: object
+        properties:
+          backup_id:
+            type: string
+        required:
+          - backup_id
+    - id: PATCH /backup/{backup_id}/pause
+      title: Pause a backup
+      read-only: false
+      description: Pauses the schedule of a backup; manual runs still work.
+      input-schema:
+        type: object
+        properties:
+          backup_id:
+            type: string
+        required:
+          - backup_id
+    - id: PATCH /backup/{backup_id}/resume
+      title: Resume a backup
+      read-only: false
+      description: Resumes the schedule of a paused backup.
+      input-schema:
+        type: object
+        properties:
+          backup_id:
+            type: string
+        required:
+          - backup_id
+    - id: POST /backup/{backup_id}/delete
+      title: Delete a backup
+      read-only: false
+      description: Deletes a backup job; stored copies stay on the storage.
+      input-schema:
+        type: object
+        properties:
+          backup_id:
+            type: string
+        required:
+          - backup_id
+    - id: GET /backup/{backup_id}/download-link/{log_id}
+      title: Get a backup download link
+      read-only: true
+      description: Returns a short-lived signed link to download a backup file.
+      input-schema:
+        type: object
+        properties:
+          backup_id:
+            type: string
+          log_id:
+            type: string
+        required:
+          - backup_id
+          - log_id
+    - id: GET /server/list
+      title: List servers
+      read-only: true
+      description: Lists servers on the account.
+    - id: POST /server/add
+      title: Add a server
+      read-only: false
+      description: Adds a server to the account.
+    - id: GET /server/{server_id}/validate-connection
+      title: Validate a server connection
+      read-only: true
+      description: Checks that a server is connected and ready for backups.
+      input-schema:
+        type: object
+        properties:
+          server_id:
+            type: string
+        required:
+          - server_id
+    - id: PATCH /server/{server_id}/update
+      title: Update a server
+      read-only: false
+      description: Changes the fields sent for a server.
+      input-schema:
+        type: object
+        properties:
+          server_id:
+            type: string
+        required:
+          - server_id
+    - id: POST /server/{server_id}/remove
+      title: Remove a server
+      read-only: false
+      description: Removes a server and the service access to it.
+      input-schema:
+        type: object
+        properties:
+          server_id:
+            type: string
+        required:
+          - server_id
+    - id: GET /storage/list
+      title: List storages
+      read-only: true
+      description: Lists storage providers on the account.
+      input-schema:
+        type: object
+        properties:
+          filters[name]:
+            type: string
+          filters[status]:
+            type: string
+    - id: GET /stats/activity
+      title: List activity
+      read-only: true
+      description: Lists backup, snapshot or cloud sync jobs, newest first.
+      input-schema:
+        type: object
+        properties:
+          type:
+            type: string
+          date_from:
+            type: string
+          date_to:
+            type: string
+          resource_ids:
+            type: string
+    - id: GET /stats/resource
+      title: List resource activity
+      read-only: true
+      description: Lists resources with job activity and next scheduled jobs.
+      input-schema:
+        type: object
+        properties:
+          type:
+            type: string
+          date_from:
+            type: string
+          date_to:
+            type: string
+          resource_ids:
+            type: string
+    - id: GET /stats/report
+      title: Get an activity report
+      read-only: true
+      description: Returns run counts, success and error status, and storage usage.
+      input-schema:
+        type: object
+        properties:
+          date_from:
+            type: string
+          date_to:
+            type: string
+    - id: GET /stats/schedule
+      title: Get upcoming schedules
+      read-only: true
+      description: Returns the next scheduled dates per resource.
+      input-schema:
+        type: object
+        properties:
+          type:
+            type: string
+          resource_ids:
+            type: string
+    - id: GET /team/list
+      title: List teams
+      read-only: true
+      description: Lists teams on the account.
+    - id: GET /team/current
+      title: Get the current team
+      read-only: true
+      description: Returns the team that is active for requests.
+  x-operations-source: https://simplebackups.com/api-docs

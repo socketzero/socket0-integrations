@@ -1,0 +1,275 @@
+vendor:
+  name: spoke-phone
+  description: 'Spoke Phone. Category: communication.'
+
+provider:
+  name: spoke-phone
+  auth-type: oauth2-client-credentials
+  description: |
+    The Spoke Phone integration API, authenticated with a bearer token from the client-credentials grant. Alpha:
+    written from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://integration.spokephone.com
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      access-token:
+        type: string
+        title: Access token
+        description: Written by the authorization flow, never typed. The relay presents it on every call.
+        x-sealed: true
+        x-scope: edge
+        x-source: oauth
+      expires-at:
+        type: integer
+        title: Access token expiry
+        description: 'UNIX seconds. Not secret: the relay reads it to decide when to renew.'
+        x-sealed: false
+        x-scope: edge
+        x-source: oauth
+  filters:
+    - type: set
+      in: header
+      name: authorization
+      value: Bearer ${ref.access-token}
+  token-url: https://auth.spokephone.com/oauth/token
+  token-auth-method: client_secret_post
+  docs: https://developer.getspoke.com/
+  x-categories:
+    - communication
+  x-maturity: alpha
+  scopes:
+    - id: calls.read
+      title: Read calls
+      description: Read-only operations on call records.
+      operations:
+        - GET /calls
+        - GET /calls/{id}
+    - id: calls.write
+      title: Change calls
+      description: Delete call recordings.
+      operations:
+        - DELETE /calls/{id}/recordings/{recordingId}
+    - id: recordings-credentials.read
+      title: Read call recordings
+      description: Fetch call recordings, which may be returned as links to the audio.
+      operations:
+        - GET /calls/{id}/recordings/{recordingId}
+    - id: directory.read
+      title: Read directory
+      description: Read-only operations on the unified directory.
+      operations:
+        - GET /directory
+        - GET /directory/{entryId}
+    - id: transcripts.read
+      title: Read transcripts
+      description: Read-only operations on call transcripts.
+      operations:
+        - GET /transcripts
+        - GET /transcripts/{id}
+        - GET /transcripts/{id}/segments
+    - id: transcripts.write
+      title: Change transcripts
+      description: Delete transcripts.
+      operations:
+        - DELETE /transcripts/{id}
+    - id: conversations.write
+      title: Send messages
+      description: Send conversation messages such as SMS and group MMS.
+      operations:
+        - POST /conversationMessages
+    - id: access-control.read
+      title: Access control read
+      description: Read users, members, roles and permissions.
+      operations:
+        - GET /users
+        - GET /users/{id}
+  operations:
+    - id: GET /calls
+      title: List calls
+      read-only: true
+      description: List calls, with paging and optional filters on time range and contact number.
+      input-schema:
+        type: object
+        properties:
+          next:
+            type: string
+          limit:
+            type: integer
+          since:
+            type: string
+          before:
+            type: string
+          modified:
+            type: string
+          includeActive:
+            type: boolean
+          includeRecordingUrl:
+            type: boolean
+          sortOrder:
+            type: string
+          contactNumber:
+            type: string
+    - id: GET /calls/{id}
+      title: Get a call
+      read-only: true
+      description: Fetch one call by its identifier.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+          includeRecordingUrl:
+            type: boolean
+        required:
+          - id
+    - id: DELETE /calls/{id}/recordings/{recordingId}
+      title: Delete a call recording
+      read-only: false
+      description: Delete one recording that belongs to a call.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+          recordingId:
+            type: string
+        required:
+          - id
+          - recordingId
+    - id: GET /calls/{id}/recordings/{recordingId}
+      title: Get a call recording
+      read-only: true
+      description: Fetch one recording that belongs to a call.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+          recordingId:
+            type: string
+        required:
+          - id
+          - recordingId
+    - id: GET /directory
+      title: List directory entries
+      read-only: true
+      description: List or search the unified directory by extension, phone number or IVR key.
+      input-schema:
+        type: object
+        properties:
+          limit:
+            type: integer
+          next:
+            type: string
+          extension:
+            type: string
+          phoneNumber:
+            type: string
+          ivrKey:
+            type: string
+          includeSuspendedUsers:
+            type: boolean
+          includeHiddenCallGroups:
+            type: boolean
+        required:
+          - limit
+    - id: GET /directory/{entryId}
+      title: Get a directory entry
+      read-only: true
+      description: Fetch one entry of the unified directory.
+      input-schema:
+        type: object
+        properties:
+          entryId:
+            type: string
+        required:
+          - entryId
+    - id: GET /users
+      title: List users
+      read-only: true
+      description: List users with their availability, optionally filtered by exact email.
+      input-schema:
+        type: object
+        properties:
+          email:
+            type: string
+    - id: GET /users/{id}
+      title: Get a user
+      read-only: true
+      description: Fetch one user by identifier.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: GET /transcripts
+      title: List transcripts
+      read-only: true
+      description: List transcripts, with paging and filters on time range and source.
+      input-schema:
+        type: object
+        properties:
+          next:
+            type: string
+          limit:
+            type: integer
+          since:
+            type: string
+          before:
+            type: string
+          sourceId:
+            type: string
+          sourceContextId:
+            type: string
+    - id: GET /transcripts/{id}
+      title: Get a transcript
+      read-only: true
+      description: Fetch one transcript by identifier.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: DELETE /transcripts/{id}
+      title: Delete a transcript
+      read-only: false
+      description: Delete one transcript.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: GET /transcripts/{id}/segments
+      title: Get transcript segments
+      read-only: true
+      description: Fetch the segments of one transcript.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: POST /conversationMessages
+      title: Send a conversation message
+      read-only: false
+      description: Send an SMS or group MMS message in a conversation.
+  x-operations-source: https://developer.getspoke.com/api
