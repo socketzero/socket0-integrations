@@ -1,0 +1,268 @@
+vendor:
+  name: gov-uk-pay
+  description: 'GOV.UK Pay. Category: payment.'
+
+provider:
+  name: gov-uk-pay
+  auth-type: api-key
+  description: |
+    The GOV.UK Pay API (payments, refunds and payment events), authenticated with an API key sent as a Bearer token.
+    Alpha: written from the vendor's OpenAPI spec, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://publicapi.payments.service.gov.uk
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API Key
+        description: GOV.UK Pay API key for your service. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: Authorization
+      value: Bearer ${ref.api-key}
+  docs: https://docs.payments.service.gov.uk/api_reference/
+  x-categories:
+    - payment
+  x-maturity: alpha
+  scopes:
+    - id: card-payments.write
+      title: Change card payments
+      description: Create, change and delete operations on card payments.
+      operations:
+        - POST /v1/payments
+        - POST /v1/payments/{paymentId}/cancel
+        - POST /v1/payments/{paymentId}/capture
+    - id: card-payments.read
+      title: Read card payment events
+      description: Read-only access to the event history of a card payment.
+      operations:
+        - GET /v1/payments/{paymentId}/events
+    - id: payer-details.read
+      title: Read payments with payer details
+      description: Search and read payments; results include the payer's email, cardholder name and billing address.
+      operations:
+        - GET /v1/payments
+        - GET /v1/payments/{paymentId}
+    - id: refunding-card-payments.write
+      title: Change refunding card payments
+      description: Create, change and delete operations on refunding card payments.
+      operations:
+        - POST /v1/payments/{paymentId}/refunds
+    - id: refunding-card-payments.read
+      title: Read refunding card payments
+      description: Read-only operations on refunding card payments.
+      operations:
+        - GET /v1/payments/{paymentId}/refunds
+        - GET /v1/payments/{paymentId}/refunds/{refundId}
+        - GET /v1/refunds
+  operations:
+    - id: GET /v1/payments
+      title: Search payments
+      read-only: true
+      description: |
+        Search payments by reference, state, 'from' and 'to' date. The Authorisation token needs to be specified in
+        the 'authorization' header as 'authorization: Bearer YOUR_API_KEY_HERE'
+      input-schema:
+        type: object
+        properties:
+          reference:
+            type: string
+            description: Your payment reference to search (exact match, case insensitive)
+          email:
+            type: string
+            description: The user email used in the payment to be searched
+          state:
+            type: string
+            description: State of payments to be searched. Example=success
+          card_brand:
+            type: string
+            description: Card brand used for payment. Example=master-card
+          from_date:
+            type: string
+            description: From date of payments to be searched (this date is inclusive). Example=2015-08-13T12:35:00Z
+          to_date:
+            type: string
+            description: To date of payments to be searched (this date is exclusive). Example=2015-08-14T12:35:00Z
+          page:
+            type: string
+            description: Page number requested for the search, should be a positive integer (optional, defaults to 1)
+          display_size:
+            type: string
+            description: Number of results to be shown per page, should be a positive integer (optional, defaults to 500, max 500)
+          cardholder_name:
+            type: string
+            description: Name on card used to make payment
+          first_digits_card_number:
+            type: string
+            description: First six digits of the card used to make payment
+          last_digits_card_number:
+            type: string
+            description: Last four digits of the card used to make payment
+          from_settled_date:
+            type: string
+            description: From settled date of payment to be searched (this date is inclusive). Example=2015-08-13
+          to_settled_date:
+            type: string
+            description: To settled date of payment to be searched (this date is inclusive). Example=2015-08-14
+    - id: POST /v1/payments
+      title: Create new payment
+      read-only: false
+      description: |
+        Create a new payment for the account associated to the Authorisation token. The Authorisation token needs to
+        be specified in the 'authorization' header as 'authorization: Bearer YOUR_API_KEY_HERE'
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v1/payments/{paymentId}
+      title: Find payment by ID
+      read-only: true
+      description: |
+        Return information about the payment The Authorisation token needs to be specified in the 'authorization'
+        header as 'authorization: Bearer YOUR_API_KEY_HERE'
+      input-schema:
+        type: object
+        properties:
+          paymentId:
+            type: string
+            description: Payment identifier
+        required:
+          - paymentId
+    - id: POST /v1/payments/{paymentId}/cancel
+      title: Cancel payment
+      read-only: false
+      description: |
+        Cancel a payment based on the provided payment ID and the Authorisation token. The Authorisation token needs
+        to be specified in the 'authorization' header as 'authorization: Bearer YOUR_API_KEY_HERE'. A payment can only
+        be cancelled if it's in a state that isn't finished.
+      input-schema:
+        type: object
+        properties:
+          paymentId:
+            type: string
+            description: Payment identifier
+        required:
+          - paymentId
+    - id: POST /v1/payments/{paymentId}/capture
+      title: Capture payment
+      read-only: false
+      description: |
+        Capture a payment based on the provided payment ID and the Authorisation token. The Authorisation token needs
+        to be specified in the 'authorization' header as 'authorization: Bearer YOUR_API_KEY_HERE'. A payment can only
+        be captured if it's in 'submitted' state
+      input-schema:
+        type: object
+        properties:
+          paymentId:
+            type: string
+            description: Payment identifier
+        required:
+          - paymentId
+    - id: GET /v1/payments/{paymentId}/events
+      title: Return payment events by ID
+      read-only: true
+      description: |
+        Return payment events information about a certain payment The Authorisation token needs to be specified in the
+        'authorization' header as 'authorization: Bearer YOUR_API_KEY_HERE'
+      input-schema:
+        type: object
+        properties:
+          paymentId:
+            type: string
+            description: Payment identifier
+        required:
+          - paymentId
+    - id: GET /v1/payments/{paymentId}/refunds
+      title: Get all refunds for a payment
+      read-only: true
+      description: |
+        Return refunds for a payment. The Authorisation token needs to be specified in the 'authorization' header as
+        'authorization: Bearer YOUR_API_KEY_HERE'
+      input-schema:
+        type: object
+        properties:
+          paymentId:
+            type: string
+        required:
+          - paymentId
+    - id: POST /v1/payments/{paymentId}/refunds
+      title: Submit a refund for a payment
+      read-only: false
+      description: |
+        Return issued refund information. The Authorisation token needs to be specified in the 'authorization' header
+        as 'authorization: Bearer YOUR_API_KEY_HERE'
+      input-schema:
+        type: object
+        properties:
+          paymentId:
+            type: string
+            description: paymentId
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - paymentId
+    - id: GET /v1/payments/{paymentId}/refunds/{refundId}
+      title: Find payment refund by ID
+      read-only: true
+      description: |
+        Return payment refund information by Refund ID The Authorisation token needs to be specified in the
+        'authorization' header as 'authorization: Bearer YOUR_API_KEY_HERE'
+      input-schema:
+        type: object
+        properties:
+          paymentId:
+            type: string
+          refundId:
+            type: string
+        required:
+          - paymentId
+          - refundId
+    - id: GET /v1/refunds
+      title: Search refunds
+      read-only: true
+      description: |
+        Search refunds by 'from' and 'to' date. The Authorisation token needs to be specified in the 'authorization'
+        header as 'authorization: Bearer YOUR_API_KEY_HERE'
+      input-schema:
+        type: object
+        properties:
+          from_date:
+            type: string
+            description: From date of refunds to be searched (this date is inclusive). Example=2015-08-13T12:35:00Z
+          to_date:
+            type: string
+            description: To date of refunds to be searched (this date is exclusive). Example=2015-08-14T12:35:00Z
+          from_settled_date:
+            type: string
+            description: From settled date of refund to be searched (this date is inclusive). Example=2015-08-13
+          to_settled_date:
+            type: string
+            description: To settled date of refund to be searched (this date is inclusive). Example=2015-08-13
+          page:
+            type: string
+            description: Page number requested for the search, should be a positive integer (optional, defaults to 1)
+          display_size:
+            type: string
+            description: Number of results to be shown per page, should be a positive integer (optional, defaults to 500, max 500)
+  x-operations-source: https://api.apis.guru/v2/specs/payments.service.gov.uk/payments/1.0.3/swagger.json

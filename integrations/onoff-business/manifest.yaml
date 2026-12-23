@@ -1,0 +1,597 @@
+vendor:
+  name: onoff-business
+  description: 'Onoff Business. Category: communication.'
+
+provider:
+  name: onoff-business
+  auth-type: api-key
+  description: |
+    The Onoff Business public API, authenticated with an organization API key. Alpha: written from the vendor's
+    public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://public-apigateway.onoffapp.net
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API Key
+        description: Organization API key from the Onoff Business console. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: x-api-key
+      value: ${ref.api-key}
+  docs: https://docs.onoffbusiness.com/api/introduction
+  x-categories:
+    - communication
+  x-maturity: alpha
+  scopes:
+    - id: members-numbers-departments.write
+      title: Change members, numbers and departments
+      description: Create, change and delete operations on members, numbers and departments.
+      operations:
+        - POST /api/v1/members
+        - PUT /api/v1/members/{memberId}
+        - DELETE /api/v1/members/{memberId}
+        - DELETE /api/v1/numbers/{numberId}
+        - POST /api/v1/numbers/{phonenumber}/assign
+        - POST /api/v1/departments
+        - PUT /api/v1/departments/{departmentId}
+        - DELETE /api/v1/departments/{departmentId}
+    - id: members-numbers-departments.read
+      title: Read members, numbers and departments
+      description: Read-only operations on members, numbers and departments.
+      operations:
+        - GET /api/v1/members
+        - GET /api/v1/members/{memberId}
+        - GET /api/v1/numbers
+        - GET /api/v1/numbers/{numberId}
+        - GET /api/v1/departments
+    - id: calls.write
+      title: Change calls
+      description: Create, change and delete operations on calls.
+      operations:
+        - POST /api/v1/calls/tags
+        - PUT /api/v1/calls/tags/{tagId}
+        - DELETE /api/v1/calls/tags/{tagId}
+    - id: calls.read
+      title: Read calls
+      description: Read-only operations on calls.
+      operations:
+        - GET /api/v1/calls
+        - GET /api/v1/calls/{callId}/logs
+        - GET /api/v1/calls/tags
+        - GET /api/v1/calls/tags/{tagId}
+    - id: contacts.write
+      title: Change contacts
+      description: Create, change and delete operations on contacts.
+      operations:
+        - POST /api/v1/contacts
+        - PUT /api/v1/contacts/{contactId}
+        - DELETE /api/v1/contacts/{contactId}
+    - id: contacts.read
+      title: Read contacts
+      description: Read-only operations on contacts.
+      operations:
+        - GET /api/v1/contacts
+        - GET /api/v1/contacts/{contactId}
+    - id: sms.read
+      title: Read sms
+      description: Read-only operations on sms.
+      operations:
+        - GET /api/v1/messages
+        - GET /api/v1/threads/{threadId}/messages
+    - id: statistics.read
+      title: Read statistics
+      description: Read-only operations on statistics.
+      operations:
+        - GET /api/v1/statistics
+        - GET /api/v1/statistics/report
+    - id: call-credentials.read
+      title: Read call recording links
+      description: Fetch pre-signed download links for call recordings and voicemails.
+      operations:
+        - GET /api/v1/calls/{callId}/recording
+        - GET /api/v1/calls/{voicemailId}/voicemail
+  operations:
+    - id: GET /api/v1/members
+      title: List all members
+      read-only: true
+      description: List all members of this organization in Onoff Business
+      input-schema:
+        type: object
+        properties:
+          offset:
+            type: string
+            description: Pagination offset
+          limit:
+            type: integer
+            description: Maximum number of results to return
+    - id: POST /api/v1/members
+      title: Create a member
+      read-only: false
+      description: Create a member in Onoff Business
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /api/v1/members/{memberId}
+      title: Get a single member
+      read-only: true
+      description: Get a single member in Onoff Business
+      input-schema:
+        type: object
+        properties:
+          memberId:
+            type: string
+            description: The member ID
+        required:
+          - memberId
+    - id: PUT /api/v1/members/{memberId}
+      title: Edit a member
+      read-only: false
+      description: Edit a member in Onoff Business
+      input-schema:
+        type: object
+        properties:
+          memberId:
+            type: string
+            description: The member ID
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - memberId
+    - id: DELETE /api/v1/members/{memberId}
+      title: Delete a member
+      read-only: false
+      description: Delete a member in Onoff Business
+      input-schema:
+        type: object
+        properties:
+          memberId:
+            type: string
+            description: The member ID
+        required:
+          - memberId
+    - id: GET /api/v1/numbers
+      title: List phone numbers by status
+      read-only: true
+      description: |
+        With status available, lists free phone numbers from Onoff's number pool for the given country. These numbers
+        do not belong to your organization yet, so their id is empty: use phoneNumber to assign one to a member.
+        Listed numbers are not reserved.
+
+        With status used, lists the phone numbers that belong to the current organization.
+      input-schema:
+        type: object
+        properties:
+          status:
+            type: string
+            description: Filter by number status. Values are case-sensitive and must be lowercase.
+          memberId:
+            type: string
+            description: Filter by member ID
+          countryCode:
+            type: string
+            description: |
+              Country as an uppercase ISO 3166-1 alpha-2 code, for example FR. Required when status is available. Optional
+              filter when status is used.
+          offset:
+            type: string
+            description: Pagination offset
+          limit:
+            type: integer
+            description: Maximum number of results to return
+        required:
+          - status
+    - id: GET /api/v1/numbers/{numberId}
+      title: Get the info of the specific number
+      read-only: true
+      description: Get the details of a single phone number, including its status, assigned member and expiration date.
+      input-schema:
+        type: object
+        properties:
+          numberId:
+            type: string
+            description: The phone number, digits only
+        required:
+          - numberId
+    - id: DELETE /api/v1/numbers/{numberId}
+      title: Delete a number from the organization
+      read-only: false
+      description: Delete a number from the organization
+      input-schema:
+        type: object
+        properties:
+          numberId:
+            type: string
+            description: The phone number, digits only
+        required:
+          - numberId
+    - id: POST /api/v1/numbers/{phonenumber}/assign
+      title: Assign a number to a user
+      read-only: false
+      description: |
+        Assign a number to a user. A free licence is used if the organization has one; otherwise an additional licence
+        is purchased automatically.
+
+        Assigning is temporarily blocked after repeated number deletions: 2 or more deletions within 48 hours start a
+        15-minute cooldown, which grows with each further deletion up to 48 hours at 10 or more. During the cooldown
+        the request fails with 409 number.assignment-cooldown.
+      input-schema:
+        type: object
+        properties:
+          phonenumber:
+            type: string
+            description: The phone number in international format, digits only
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - phonenumber
+    - id: GET /api/v1/departments
+      title: List departments
+      read-only: true
+      description: Returns a paginated list of departments for the organization
+      input-schema:
+        type: object
+        properties:
+          limit:
+            type: string
+            description: Maximum number of results to return
+          offset:
+            type: string
+            description: Pagination offset
+    - id: POST /api/v1/departments
+      title: Create a department
+      read-only: false
+      description: Creates a new department in the organization with a name and emoji
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: PUT /api/v1/departments/{departmentId}
+      title: Edit a department
+      read-only: false
+      description: Updates an existing department's name and emoji
+      input-schema:
+        type: object
+        properties:
+          departmentId:
+            type: string
+            description: The department Id
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - departmentId
+    - id: DELETE /api/v1/departments/{departmentId}
+      title: Delete a department
+      read-only: false
+      description: Deletes an existing department from the organization
+      input-schema:
+        type: object
+        properties:
+          departmentId:
+            type: string
+            description: The department Id
+        required:
+          - departmentId
+    - id: GET /api/v1/contacts
+      title: List contacts of a member
+      read-only: true
+      description: Get list of contacts of a specific member. Can filter by phone or name using the search field.
+      input-schema:
+        type: object
+        properties:
+          offset:
+            type: string
+            description: Pagination offset
+          limit:
+            type: integer
+            description: Maximum number of results to return
+          memberIdRef:
+            type: string
+            description: The member ID
+          search:
+            type: string
+            description: Filter by phone number or name
+        required:
+          - memberIdRef
+    - id: POST /api/v1/contacts
+      title: Create contact
+      read-only: false
+      description: Create contact for a member. At least one phone number is required. firstName or lastName must be provided.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /api/v1/contacts/{contactId}
+      title: Get contact
+      read-only: true
+      description: Get member contact's information
+      input-schema:
+        type: object
+        properties:
+          contactId:
+            type: string
+            description: The contact ID
+          memberIdRef:
+            type: string
+            description: The member ID
+        required:
+          - contactId
+          - memberIdRef
+    - id: PUT /api/v1/contacts/{contactId}
+      title: Edit contact
+      read-only: false
+      description: Edit member's contact information. firstName or lastName must be provided.
+      input-schema:
+        type: object
+        properties:
+          contactId:
+            type: string
+            description: The contact ID
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - contactId
+    - id: DELETE /api/v1/contacts/{contactId}
+      title: Delete contact
+      read-only: false
+      description: Delete member's contact
+      input-schema:
+        type: object
+        properties:
+          contactId:
+            type: string
+            description: The contact ID
+          memberIdRef:
+            type: string
+            description: The member ID
+        required:
+          - contactId
+          - memberIdRef
+    - id: GET /api/v1/statistics
+      title: Get general statistics by dates
+      read-only: true
+      description: Get general statistics by dates
+      input-schema:
+        type: object
+        properties:
+          startDate:
+            type: string
+            description: Start date for statistics
+          endDate:
+            type: string
+            description: End date for statistics
+          timezone:
+            type: string
+            description: Timezone (default UTC)
+        required:
+          - startDate
+          - endDate
+    - id: GET /api/v1/statistics/report
+      title: Get a monthly report file of statistics
+      read-only: true
+      description: Get a monthly report file of statistics
+      input-schema:
+        type: object
+        properties:
+          month:
+            type: integer
+            description: Month (1-12). Combined with year, must be a completed past month (UTC)
+          year:
+            type: integer
+            description: Year (2025 or later, up to the current year). Combined with month, must identify a completed past month (UTC).
+          type:
+            type: string
+            description: Report type
+        required:
+          - month
+          - year
+          - type
+    - id: GET /api/v1/calls
+      title: List call logs
+      read-only: true
+      description: |
+        Get a list of call logs filtered by dates, memberId and numberId. Use GET /api/v1/calls/callId/logs to get
+        callTranscription and callEvaluation for one call.
+      input-schema:
+        type: object
+        properties:
+          offset:
+            type: string
+            description: Pagination offset
+          limit:
+            type: integer
+            description: Maximum number of results to return
+          startDate:
+            type: string
+            description: Start date for filtering call logs
+          endDate:
+            type: string
+            description: End date for filtering call logs
+          memberIdRef:
+            type: string
+            description: Filter by member ID
+          numberIdRef:
+            type: string
+            description: Filter by number ID
+        required:
+          - startDate
+          - endDate
+          - memberIdRef
+    - id: GET /api/v1/calls/{callId}/logs
+      title: Get call metadata
+      read-only: true
+      description: |
+        Get all the metadata of a call. The metadata contains notes, tags, recordings, voicemail, transcription and
+        evaluation. The response contains callTranscription when the recording of the call is ready and the
+        transcription is complete. The response contains callEvaluation when the recording of the call is ready and
+        the evaluation is complete. Before that, the response does not contain the related field. If a call has no
+        transcription or no evaluation, the response does not contain the related field.
+      input-schema:
+        type: object
+        properties:
+          callId:
+            type: string
+            description: The call ID
+        required:
+          - callId
+    - id: GET /api/v1/calls/{callId}/recording
+      title: Get call recording URL
+      read-only: true
+      description: Get a pre-signed URL to download a call recording
+      input-schema:
+        type: object
+        properties:
+          callId:
+            type: string
+            description: The call ID
+        required:
+          - callId
+    - id: GET /api/v1/calls/{voicemailId}/voicemail
+      title: Get voicemail URL
+      read-only: true
+      description: Get a pre-signed URL to download a voicemail
+      input-schema:
+        type: object
+        properties:
+          voicemailId:
+            type: string
+            description: The voicemail ID
+        required:
+          - voicemailId
+    - id: GET /api/v1/calls/tags
+      title: List call tags
+      read-only: true
+      description: |
+        Get a list of all tags associated to this organization. There is no offset/pagination needed since tags are
+        limited by plan.
+    - id: POST /api/v1/calls/tags
+      title: Create call tag
+      read-only: false
+      description: Create a new call tag for this organization.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /api/v1/calls/tags/{tagId}
+      title: Get call tag
+      read-only: true
+      description: Get a specific call tag by its ID.
+      input-schema:
+        type: object
+        properties:
+          tagId:
+            type: string
+            description: The call tag ID
+        required:
+          - tagId
+    - id: PUT /api/v1/calls/tags/{tagId}
+      title: Edit call tag
+      read-only: false
+      description: Edit an existing call tag.
+      input-schema:
+        type: object
+        properties:
+          tagId:
+            type: string
+            description: The call tag ID
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - tagId
+    - id: DELETE /api/v1/calls/tags/{tagId}
+      title: Delete call tag
+      read-only: false
+      description: Delete an existing call tag.
+      input-schema:
+        type: object
+        properties:
+          tagId:
+            type: string
+            description: The call tag ID
+        required:
+          - tagId
+    - id: GET /api/v1/messages
+      title: List SMS logs
+      read-only: true
+      description: Get a list of SMS logs filtered by dates
+      input-schema:
+        type: object
+        properties:
+          offset:
+            type: string
+            description: Pagination offset
+          limit:
+            type: integer
+            description: Maximum number of results to return
+          startDate:
+            type: string
+            description: Start date for filtering SMS logs
+          endDate:
+            type: string
+            description: End date for filtering SMS logs
+          memberIdRef:
+            type: string
+            description: The member ID
+          numberIdRef:
+            type: string
+            description: Filter by number ID
+        required:
+          - startDate
+          - endDate
+          - memberIdRef
+    - id: GET /api/v1/threads/{threadId}/messages
+      title: List SMS in a thread
+      read-only: true
+      description: Get the list of SMS associated to a single thread
+      input-schema:
+        type: object
+        properties:
+          threadId:
+            type: string
+            description: The thread ID
+          offset:
+            type: string
+            description: Pagination offset
+          limit:
+            type: integer
+            description: Maximum number of results to return
+          memberIdRef:
+            type: string
+            description: The member ID
+        required:
+          - threadId
+          - memberIdRef
+  x-operations-source: https://docs.onoffbusiness.com/api.yaml

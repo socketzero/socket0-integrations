@@ -1,0 +1,229 @@
+vendor:
+  name: npr
+  description: 'NPR (National Public Radio). Category: media and audio.'
+
+provider:
+  name: npr-listening
+  auth-type: oauth2
+  description: |
+    The NPR Listening API, signed in with an OAuth 2.0 access token.
+    Alpha: written from the vendor's OpenAPI spec, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://listening.api.npr.org
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      access-token:
+        type: string
+        title: Access token
+        description: Written by the authorization flow, never typed. The relay presents it on every call.
+        x-sealed: true
+        x-scope: edge
+        x-source: oauth
+      refresh-token:
+        type: string
+        title: Refresh token
+        description: 'Broker scope: never compiled into a bundle. Used only to renew the access token.'
+        x-sealed: true
+        x-scope: broker
+        x-source: oauth
+      expires-at:
+        type: integer
+        title: Access token expiry
+        description: 'UNIX seconds. Not secret: the relay reads it to decide when to renew.'
+        x-sealed: false
+        x-scope: edge
+        x-source: oauth
+  filters:
+    - type: set
+      in: header
+      name: authorization
+      value: Bearer ${ref.access-token}
+  authorization-url: https://authorization.api.npr.org/v2/authorize
+  token-url: https://authorization.api.npr.org/v2/token
+  token-auth-method: client_secret_post
+  docs: https://dev.npr.org/api/
+  x-categories:
+    - productivity
+  x-maturity: alpha
+  scopes:
+    - id: listening.write
+      title: Record listening
+      description: Record ratings of audio items, which also shapes future recommendations.
+      operations:
+        - POST /v2/ratings
+    - id: listening.read
+      title: Read listening catalog
+      description: Read channels, recommendations and organization content.
+      operations:
+        - GET /v2/aggregation/{aggId}/recommendations
+        - GET /v2/channels
+        - GET /v2/organizations/{orgId}/categories/{category}/recommendations
+        - GET /v2/organizations/{orgId}/recommendations
+        - GET /v2/promo/recommendations
+        - GET /v2/recommendations
+        - GET /v2/search/recommendations
+    - id: listening-history.read
+      title: Read listening history
+      description: |
+        Read the signed-in user listening history.
+        Grant with care: it holds personal data.
+      operations:
+        - GET /v2/history
+  operations:
+    - id: GET /v2/aggregation/{aggId}/recommendations
+      title: Get a set of recommendations for an aggregation independent of the user's…
+      read-only: true
+      description: |
+        This endpoint provides a list of recent audio items associated with the aggregation along with metadata about
+        the aggregation.
+      input-schema:
+        type: object
+        properties:
+          aggId:
+            type: integer
+            description: |
+              ID of an aggregation such as a program or podcast. If the specified ID is a program that publishes rundowns,
+              the latest rundown will be returned.
+          startNum:
+            type: integer
+            description: |
+              The result to start with. Allows paging through the episodes of a podcast or program, with the default,
+              startNum=0, being the most recent episode. Ignored for programs that publish a rundown.
+        required:
+          - aggId
+    - id: GET /v2/channels
+      title: Get the list of available channels
+      read-only: true
+      description: These channels allow the user to specify a focus for the content returned in the recommendations endpoint.
+      input-schema:
+        type: object
+        properties:
+          exploreOnly:
+            type: boolean
+            description: If set to true, this call will return only channels that should be shown in the client's Explore view
+    - id: GET /v2/history
+      title: Get recent ratings the logged-in user has submitted
+      read-only: true
+      description: |
+        This endpoint provides the list of recently-rated audio recommendations that the logged-in user has consumed.
+        Some rated recommendations are filtered, such as sponsorship and donation.
+    - id: GET /v2/organizations/{orgId}/categories/{category}/recommendations
+      title: Get a list of recommendations from a category of content from an organization
+      read-only: true
+      description: This endpoint provides a list of recommendations from a category of content from an organization.
+      input-schema:
+        type: object
+        properties:
+          orgId:
+            type: integer
+            description: ID of an organization, such as an NPR One station
+          category:
+            type: string
+            description: One of the three categories of content - newscast, story, or podcast
+        required:
+          - orgId
+          - category
+    - id: GET /v2/organizations/{orgId}/recommendations
+      title: Get a variety of details about an organization including various lists of…
+      read-only: true
+      description: |
+        This endpoint provides a variety of details about an organization including various lists of recent audio
+        items.
+      input-schema:
+        type: object
+        properties:
+          orgId:
+            type: integer
+            description: ID of an organization, such as an NPR One station
+        required:
+          - orgId
+    - id: GET /v2/promo/recommendations
+      title: Retrieve the most recent promo audio heard by the logged-in user
+      read-only: true
+      description: |
+        Gets the most recently played promo for which the user has neither tapped through the promo or listened to the
+        target story.
+    - id: POST /v2/ratings
+      title: Collect new ratings for media previously recommended to the logged-in user
+      read-only: false
+      description: |
+        This endpoint is the main mechanism for providing feedback from the user to NPR about the recommendations that
+        are obtained from GET /listening/v2/recommendations.
+
+        A fully-populated link to this endpoint is returned with each individual recommendation and is located in the
+        AudioItemDocument under the links'recommendations' object. The query parameters in this link should not be
+        modified. Be sure to copy and send back the entire ratings object (RatingData), as new fields may be added to
+        it in the future.
+
+        This endpoint can return a blank JSON.doc or AudioItemDocument depending on the recommend=truefalse parameter.
+        The recommend=true flag allows this endpoint to both receive ratings and send back recommendations in the same
+        call.
+      input-schema:
+        type: object
+        properties:
+          channel:
+            type: string
+            description: Determines the focus of the recommendations returned. Channel npr is recommended for most use cases.
+          recommend:
+            type: boolean
+            description: If set to false, this call will return a blank document; otherwise it will return a new recommendation object
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v2/recommendations
+      title: Get a list of media for the logged-in user from NPR's recommendation engine
+      read-only: true
+      description: |
+        This endpoint returns a list of audio recommendations. It is designed to be used for an initial list of
+        recommendations, and then POST /v2/ratings?recommend=true should be used for subsequent requests for
+        recommendations.
+
+        A fully-populated link to the ratings endpoint is returned with each individual recommendation and is located
+        in the AudioItemDocument under the links'recommendations' object. The query parameters in this link should not
+        be modified. Be sure to copy and send back the entire ratings object (RatingData), as new fields may be added
+        to it in the future.
+
+        A 500 will be returned if there are no eligible remaining recommendations.
+      input-schema:
+        type: object
+        properties:
+          channel:
+            type: string
+            description: Determines the focus of the recommendations returned. Channel npr is recommended for most use cases.
+          sharedMediaId:
+            type: string
+            description: |
+              This media was shared directly with the user; if provided, the service will add this recommendation to the top
+              of the list
+          notifiedMediaId:
+            type: string
+            description: |
+              The user received a push notification about this media; if provided, the service will add this recommendation
+              to the top of the list
+    - id: GET /v2/search/recommendations
+      title: Get a list of recent audio and aggregation items associated with search terms
+      read-only: true
+      description: |
+        In the schema shown below, SearchItemDocument is not an actual type of returned object; the object returned by
+        a search will be either an AggregationAudioItemListDocument or an AudioItemDocument.
+      input-schema:
+        type: object
+        properties:
+          searchTerms:
+            type: string
+            description: Search terms to search on; can include URL-encoded punctuation
+        required:
+          - searchTerms
+  x-operations-source: https://api.apis.guru/v2/specs/npr.org/listening/2/swagger.json

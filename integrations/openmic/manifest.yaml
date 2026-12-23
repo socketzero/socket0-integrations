@@ -1,0 +1,768 @@
+vendor:
+  name: openmic
+  description: 'OpenMic. Category: communication, marketing.'
+
+provider:
+  name: openmic
+  auth-type: api-key
+  description: |
+    The OpenMic voice AI API, authenticated with a secret API key sent as a Bearer token.
+    Alpha: written from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.openmic.ai
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: Secret API key
+        description: Secret API key (starts with omic_) from the OpenMic dashboard. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: Authorization
+      value: Bearer ${ref.api-key}
+  docs: https://docs.openmic.ai
+  x-categories:
+    - communication
+    - marketing
+  x-maturity: alpha
+  scopes:
+    - id: agents.write
+      title: Change agents
+      description: Create, change and delete operations on agents.
+      operations:
+        - POST /v2/agents
+        - PATCH /v2/agents/{uid}
+        - DELETE /v2/agents/{uid}
+    - id: agents.read
+      title: Read agents
+      description: Read-only operations on agents.
+      operations:
+        - GET /v2/agents
+        - GET /v2/agents/{uid}
+    - id: auth.read
+      title: Read auth
+      description: Read-only operations on auth.
+      operations:
+        - GET /v2/whoami
+    - id: calls.write
+      title: Change calls
+      description: Create, change and delete operations on calls.
+      operations:
+        - POST /v2/create-phone-call
+    - id: calls.read
+      title: Read calls
+      description: Read-only operations on calls.
+      operations:
+        - GET /v2/call/{id}
+        - GET /v2/calls
+    - id: campaigns.write
+      title: Change campaigns
+      description: Create, change and delete operations on campaigns.
+      operations:
+        - POST /v2/campaigns
+        - PATCH /v2/campaigns/{campaign_id}
+        - DELETE /v2/campaigns/{campaign_id}
+    - id: campaigns.read
+      title: Read campaigns
+      description: Read-only operations on campaigns.
+      operations:
+        - GET /v2/campaigns
+        - GET /v2/campaigns/{campaign_id}
+    - id: contact-lists.write
+      title: Change contact lists
+      description: Create, change and delete operations on contact lists.
+      operations:
+        - POST /v2/contact-lists
+        - PATCH /v2/contact-lists/{contact_list_id}
+        - DELETE /v2/contact-lists/{contact_list_id}
+        - POST /v2/contact-lists/{contact_list_id}/contacts
+        - DELETE /v2/contact-lists/{contact_list_id}/contacts
+        - POST /v2/contact-lists/{contact_list_id}/contacts/bulk
+        - PATCH /v2/contact-lists/{contact_list_id}/contacts/{contact_id}
+    - id: contact-lists.read
+      title: Read contact lists
+      description: Read-only operations on contact lists.
+      operations:
+        - GET /v2/contact-lists
+        - GET /v2/contact-lists/{contact_list_id}
+        - GET /v2/contact-lists/{contact_list_id}/contacts
+    - id: phone-numbers.write
+      title: Change phone numbers
+      description: Create, change and delete operations on phone numbers.
+      operations:
+        - POST /v2/phone-numbers/link-agent
+        - POST /v2/phone-numbers/unlink-agent
+    - id: phone-numbers.read
+      title: Read phone numbers
+      description: Read-only operations on phone numbers.
+      operations:
+        - GET /v2/phone-numbers
+        - GET /v2/phone-numbers/{phone_number_id}
+    - id: sms.write
+      title: Change sms
+      description: Create, change and delete operations on sms.
+      operations:
+        - POST /v2/send-sms
+    - id: sms.read
+      title: Read sms
+      description: Read-only operations on sms.
+      operations:
+        - GET /v2/sms-logs
+        - GET /v2/sms-logs/{sms_log_id}
+    - id: tools.write
+      title: Change tools
+      description: Create, change and delete operations on tools.
+      operations:
+        - POST /v2/agents/{agent_uid}/tools
+        - PATCH /v2/agents/{agent_uid}/tools/{tool_id}
+        - DELETE /v2/agents/{agent_uid}/tools/{tool_id}
+    - id: tools.read
+      title: Read tools
+      description: Read-only operations on tools.
+      operations:
+        - GET /v2/agents/{agent_uid}/tools
+        - GET /v2/agents/{agent_uid}/tools/{tool_id}
+    - id: usage.read
+      title: Read usage
+      description: Read-only operations on usage.
+      operations:
+        - GET /v2/usage
+    - id: voices.read
+      title: Read voices
+      description: Read-only operations on voices.
+      operations:
+        - GET /v2/voices
+        - GET /v2/voices/{voice_id}
+  operations:
+    - id: GET /v2/whoami
+      title: Get current user info
+      read-only: true
+      description: Returns the name and email of the account associated with the API key.
+    - id: GET /v2/agents
+      title: List agents
+      read-only: true
+      description: Returns a cursor-paginated list of agents belonging to your organization. Results are ordered newest-first.
+      input-schema:
+        type: object
+        properties:
+          page_size:
+            type: integer
+            description: Number of records per page (default 50, max 100).
+          cursor:
+            type: string
+            description: Opaque pagination cursor returned by the previous response.
+          name:
+            type: string
+            description: Case-insensitive partial match on the agent name.
+          created_after:
+            type: string
+            description: Filter records created on or after this ISO 8601 timestamp.
+          created_before:
+            type: string
+            description: Filter records created on or before this ISO 8601 timestamp.
+    - id: POST /v2/agents
+      title: Create an agent
+      read-only: false
+      description: |
+        Creates a new voice AI agent.
+
+        Note:** first_message and auto_first_message are mutually exclusive. Providing both returns a 400 error.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v2/agents/{uid}
+      title: Get an agent
+      read-only: true
+      description: Returns the full details of a single agent.
+      input-schema:
+        type: object
+        properties:
+          uid:
+            type: string
+            description: The agent UID.
+        required:
+          - uid
+    - id: PATCH /v2/agents/{uid}
+      title: Update an agent
+      read-only: false
+      description: |
+        Partially updates an agent. Only the fields you include are modified.
+
+        Set knowledge_base_id to null to detach the current knowledge base.
+      input-schema:
+        type: object
+        properties:
+          uid:
+            type: string
+            description: The agent UID.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - uid
+    - id: DELETE /v2/agents/{uid}
+      title: Delete an agent
+      read-only: false
+      description: |
+        Permanently deletes an agent.
+
+        Returns 409 Conflict if the agent is currently linked to a phone number or campaign.
+      input-schema:
+        type: object
+        properties:
+          uid:
+            type: string
+            description: The agent UID.
+        required:
+          - uid
+    - id: POST /v2/create-phone-call
+      title: Create an outbound phone call
+      read-only: false
+      description: |
+        Initiates a new outbound phone call from a number registered in your organization.
+
+        Rate limit:** 5 requests per minute.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v2/call/{id}
+      title: Get a call
+      read-only: true
+      description: Returns details and current status of a single call by its CUID.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: CUID of the call.
+        required:
+          - id
+    - id: GET /v2/calls
+      title: List calls
+      read-only: true
+      description: Returns a cursor-paginated list of calls, newest first.
+      input-schema:
+        type: object
+        properties:
+          page_size:
+            type: integer
+            description: Number of records per page (default 50, max 100).
+          cursor:
+            type: string
+            description: Opaque pagination cursor returned by the previous response.
+          customer_id:
+            type: string
+          from_number:
+            type: string
+          to_number:
+            type: string
+          agent_uid:
+            type: string
+          from_date:
+            type: string
+            description: Filter calls on or after this ISO 8601 timestamp.
+          to_date:
+            type: string
+            description: Filter calls on or before this ISO 8601 timestamp.
+          call_status:
+            type: string
+          call_type:
+            type: string
+    - id: GET /v2/phone-numbers
+      title: List phone numbers
+      read-only: true
+      description: Returns a cursor-paginated list of phone numbers in your organization.
+      input-schema:
+        type: object
+        properties:
+          page_size:
+            type: integer
+            description: Number of records per page (default 50, max 100).
+          cursor:
+            type: string
+            description: Opaque pagination cursor returned by the previous response.
+          phone_number:
+            type: string
+            description: Filter by phone number (partial match).
+          name:
+            type: string
+            description: Filter by name (partial match).
+    - id: GET /v2/phone-numbers/{phone_number_id}
+      title: Get a phone number
+      read-only: true
+      description: Returns details for a single phone number including linked agents.
+      input-schema:
+        type: object
+        properties:
+          phone_number_id:
+            type: string
+        required:
+          - phone_number_id
+    - id: POST /v2/phone-numbers/link-agent
+      title: Link an agent to a phone number
+      read-only: false
+      description: |
+        Associates an agent with a phone number for the given direction.
+
+        Direction Effect ------------------- inbound Agent handles incoming calls on this number outbound Agent is
+        used as the default for outbound calls from this number both Both directions
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /v2/phone-numbers/unlink-agent
+      title: Unlink an agent from a phone number
+      read-only: false
+      description: Removes the agent association from a phone number for the given direction.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v2/agents/{agent_uid}/tools
+      title: List tools for an agent
+      read-only: true
+      description: Returns a cursor-paginated list of tools attached to the agent.
+      input-schema:
+        type: object
+        properties:
+          agent_uid:
+            type: string
+            description: The agent UID.
+          page_size:
+            type: integer
+            description: Number of records per page (default 50, max 100).
+          cursor:
+            type: string
+            description: Opaque pagination cursor returned by the previous response.
+          type:
+            type: string
+          created_after:
+            type: string
+            description: Filter records created on or after this ISO 8601 timestamp.
+          created_before:
+            type: string
+            description: Filter records created on or before this ISO 8601 timestamp.
+        required:
+          - agent_uid
+    - id: POST /v2/agents/{agent_uid}/tools
+      title: Create a tool for an agent
+      read-only: false
+      description: |
+        Adds a new tool to the agent's toolset.
+
+        When type is api_request, the url field is **required**.
+      input-schema:
+        type: object
+        properties:
+          agent_uid:
+            type: string
+            description: The agent UID.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - agent_uid
+    - id: GET /v2/agents/{agent_uid}/tools/{tool_id}
+      title: Get a tool
+      read-only: true
+      description: Returns details for a single tool.
+      input-schema:
+        type: object
+        properties:
+          agent_uid:
+            type: string
+          tool_id:
+            type: integer
+            description: Numeric tool ID.
+        required:
+          - agent_uid
+          - tool_id
+    - id: PATCH /v2/agents/{agent_uid}/tools/{tool_id}
+      title: Update a tool
+      read-only: false
+      description: Partially updates a tool. Only the fields you include are modified.
+      input-schema:
+        type: object
+        properties:
+          agent_uid:
+            type: string
+          tool_id:
+            type: integer
+            description: Numeric tool ID.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - agent_uid
+          - tool_id
+    - id: DELETE /v2/agents/{agent_uid}/tools/{tool_id}
+      title: Delete a tool
+      read-only: false
+      description: Permanently removes a tool from the agent.
+      input-schema:
+        type: object
+        properties:
+          agent_uid:
+            type: string
+          tool_id:
+            type: integer
+            description: Numeric tool ID.
+        required:
+          - agent_uid
+          - tool_id
+    - id: GET /v2/contact-lists
+      title: List contact lists
+      read-only: true
+      description: List contact lists
+      input-schema:
+        type: object
+        properties:
+          page_size:
+            type: integer
+            description: Number of records per page (default 50, max 100).
+          cursor:
+            type: string
+            description: Opaque pagination cursor returned by the previous response.
+          created_after:
+            type: string
+            description: Filter records created on or after this ISO 8601 timestamp.
+          created_before:
+            type: string
+            description: Filter records created on or before this ISO 8601 timestamp.
+    - id: POST /v2/contact-lists
+      title: Create a contact list
+      read-only: false
+      description: Create a contact list
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v2/contact-lists/{contact_list_id}
+      title: Get a contact list
+      read-only: true
+      description: Get a contact list
+      input-schema:
+        type: object
+        properties:
+          contact_list_id:
+            type: integer
+        required:
+          - contact_list_id
+    - id: PATCH /v2/contact-lists/{contact_list_id}
+      title: Update a contact list
+      read-only: false
+      description: Update a contact list
+      input-schema:
+        type: object
+        properties:
+          contact_list_id:
+            type: integer
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - contact_list_id
+    - id: DELETE /v2/contact-lists/{contact_list_id}
+      title: Delete a contact list
+      read-only: false
+      description: Delete a contact list
+      input-schema:
+        type: object
+        properties:
+          contact_list_id:
+            type: integer
+        required:
+          - contact_list_id
+    - id: GET /v2/contact-lists/{contact_list_id}/contacts
+      title: List contacts in a list
+      read-only: true
+      description: List contacts in a list
+      input-schema:
+        type: object
+        properties:
+          contact_list_id:
+            type: integer
+          page_size:
+            type: integer
+            description: Number of records per page (default 50, max 100).
+          cursor:
+            type: string
+            description: Opaque pagination cursor returned by the previous response.
+        required:
+          - contact_list_id
+    - id: POST /v2/contact-lists/{contact_list_id}/contacts
+      title: Add a contact
+      read-only: false
+      description: Adds a single contact to the list.
+      input-schema:
+        type: object
+        properties:
+          contact_list_id:
+            type: integer
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - contact_list_id
+    - id: DELETE /v2/contact-lists/{contact_list_id}/contacts
+      title: Delete contacts from a list
+      read-only: false
+      description: Bulk-deletes contacts by their IDs. Accepts up to 1 000 IDs per request.
+      input-schema:
+        type: object
+        properties:
+          contact_list_id:
+            type: integer
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - contact_list_id
+    - id: POST /v2/contact-lists/{contact_list_id}/contacts/bulk
+      title: Bulk add contacts
+      read-only: false
+      description: Adds up to 1 000 contacts to the list in a single request.
+      input-schema:
+        type: object
+        properties:
+          contact_list_id:
+            type: integer
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - contact_list_id
+    - id: PATCH /v2/contact-lists/{contact_list_id}/contacts/{contact_id}
+      title: Update a contact
+      read-only: false
+      description: Partially updates a single contact.
+      input-schema:
+        type: object
+        properties:
+          contact_list_id:
+            type: integer
+          contact_id:
+            type: integer
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - contact_list_id
+          - contact_id
+    - id: GET /v2/campaigns
+      title: List campaigns
+      read-only: true
+      description: Returns a cursor-paginated list of campaigns, newest first.
+      input-schema:
+        type: object
+        properties:
+          page_size:
+            type: integer
+            description: Number of records per page (default 50, max 100).
+          cursor:
+            type: string
+            description: Opaque pagination cursor returned by the previous response.
+          status:
+            type: string
+          created_after:
+            type: string
+            description: Filter records created on or after this ISO 8601 timestamp.
+          created_before:
+            type: string
+            description: Filter records created on or before this ISO 8601 timestamp.
+    - id: POST /v2/campaigns
+      title: Create a campaign
+      read-only: false
+      description: |
+        Creates a new outbound dialing campaign.
+
+        The campaign will begin dialing contacts within the time_start–time_end window on the specified days. If
+        timezone is omitted the organization's default timezone is used.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v2/campaigns/{campaign_id}
+      title: Get a campaign
+      read-only: true
+      description: Get a campaign
+      input-schema:
+        type: object
+        properties:
+          campaign_id:
+            type: integer
+        required:
+          - campaign_id
+    - id: PATCH /v2/campaigns/{campaign_id}
+      title: Update a campaign
+      read-only: false
+      description: Partially updates a campaign. Only the fields you include are modified.
+      input-schema:
+        type: object
+        properties:
+          campaign_id:
+            type: integer
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - campaign_id
+    - id: DELETE /v2/campaigns/{campaign_id}
+      title: Delete a campaign
+      read-only: false
+      description: Delete a campaign
+      input-schema:
+        type: object
+        properties:
+          campaign_id:
+            type: integer
+        required:
+          - campaign_id
+    - id: GET /v2/voices
+      title: List voices
+      read-only: true
+      description: |
+        Returns a cursor-paginated catalogue of available voices. Use the voice field from a voice record when
+        creating or updating an agent.
+      input-schema:
+        type: object
+        properties:
+          page_size:
+            type: integer
+            description: Number of records per page (default 50, max 100).
+          cursor:
+            type: string
+            description: Opaque pagination cursor returned by the previous response.
+          search:
+            type: string
+            description: Full-text search on voice name.
+          gender:
+            type: string
+          provider:
+            type: string
+          language:
+            type: string
+          accent:
+            type: string
+          sort_by:
+            type: string
+          sort_order:
+            type: string
+    - id: GET /v2/voices/{voice_id}
+      title: Get a voice
+      read-only: true
+      description: Returns details for a single voice by its numeric ID.
+      input-schema:
+        type: object
+        properties:
+          voice_id:
+            type: integer
+        required:
+          - voice_id
+    - id: POST /v2/send-sms
+      title: Send SMS
+      read-only: false
+      description: Send an SMS message to a phone number. Messages are queued for delivery.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v2/sms-logs
+      title: List SMS logs
+      read-only: true
+      description: |
+        Returns a cursor-paginated list of SMS log entries for your organization, newest first. Entries contain
+        delivery metadata (direction, phone numbers, timestamps) — message bodies are not stored.
+      input-schema:
+        type: object
+        properties:
+          page_size:
+            type: integer
+            description: Number of records per page (default 50, max 100).
+          cursor:
+            type: string
+            description: Opaque pagination cursor returned by the previous response.
+          direction:
+            type: string
+            description: Filter by message direction.
+          from_number:
+            type: string
+            description: Filter by sender phone number (partial match).
+          to_number:
+            type: string
+            description: Filter by recipient phone number (partial match).
+          from_date:
+            type: string
+            description: Filter messages logged on or after this ISO 8601 timestamp.
+          to_date:
+            type: string
+            description: Filter messages logged on or before this ISO 8601 timestamp.
+    - id: GET /v2/sms-logs/{sms_log_id}
+      title: Get an SMS log
+      read-only: true
+      description: |
+        Returns a single SMS log entry enriched with message details fetched live from the SMS provider: message body,
+        delivery status, sent/delivered timestamps, and failure reason. If provider details are unavailable, the entry
+        is returned with status: "unknown" and null detail fields.
+      input-schema:
+        type: object
+        properties:
+          sms_log_id:
+            type: integer
+            description: SMS log entry ID from the list endpoint.
+        required:
+          - sms_log_id
+    - id: GET /v2/usage
+      title: Get usage
+      read-only: true
+      description: |
+        Returns call-minutes and sent-SMS usage for your organization, grouped by day, week, or month (UTC buckets;
+        weekly buckets start on Monday). When from_date is omitted, the range defaults to the last 30 days for day, 12
+        weeks for week, and 12 months for month.
+      input-schema:
+        type: object
+        properties:
+          group_by:
+            type: string
+            description: Bucket granularity for the breakdown.
+          from_date:
+            type: string
+            description: Start of the range (inclusive, ISO 8601).
+          to_date:
+            type: string
+            description: End of the range (exclusive, ISO 8601). Defaults to now.
+  x-operations-source: https://docs.openmic.ai/OpenMic-v2.json
