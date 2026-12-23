@@ -1,0 +1,212 @@
+vendor:
+  name: kindo
+  description: 'Kindo. Category: dev-tools.'
+
+provider:
+  name: kindo
+  auth-type: api-key
+  description: |
+    The Kindo API, authenticated with a personal API key sent as a bearer token. Alpha: written from the vendor's
+    public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.kindo.ai
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API key
+        description: Personal API key from the Kindo Terminal settings. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: Authorization
+      value: Bearer ${ref.api-key}
+  docs: https://docs.kindo.ai
+  x-categories:
+    - dev-tools
+  x-maturity: alpha
+  scopes:
+    - id: models.read
+      title: Read models
+      description: Read-only operations on models.
+      operations:
+        - GET /v1/models
+    - id: integration-credentials.read
+      title: Read integrations
+      description: Read-only operations on integration connections.
+      operations:
+        - GET /v1/integrations/connections
+        - GET /v1/integrations/organization-connections
+    - id: integrations.write
+      title: Change integrations
+      description: Change the preferred connection of an integration.
+      operations:
+        - POST /v1/integrations/connections/{integration_id}/default
+    - id: agents.write
+      title: Create agents and restart runs
+      description: Create agents and restart agent runs.
+      operations:
+        - POST /v1/agents/create
+        - POST /v1/runs/{runId}/restart
+    - id: runs.read
+      title: Read agent runs
+      description: Read-only operations on agent runs.
+      operations:
+        - GET /v1/runs/{runId}
+        - GET /v1/runs/{runId}/evals
+    - id: conversations.read
+      title: Read conversations
+      description: Read-only operations on conversations.
+      operations:
+        - GET /v1/conversations/{conversation_id}/items
+        - GET /v1/conversations/{conversation_id}/items/{item_id}
+  operations:
+    - id: GET /v1/models
+      title: List models
+      read-only: true
+      description: List the model identifiers that can be used in chat, responses, messages and agent calls.
+    - id: GET /v1/integrations/connections
+      title: List integration connections
+      read-only: true
+      description: List every integration connection the caller can see, including shared group connections.
+    - id: GET /v1/integrations/organization-connections
+      title: List organization integration connections
+      read-only: true
+      description: Return the organization-wide inventory of integration connections. Needs an organization admin key.
+      input-schema:
+        type: object
+        properties:
+          limit:
+            type: integer
+            description: Page size from 1 to 100. The default is 20.
+          cursor:
+            type: string
+            description: Cursor from a previous page.
+          integration_id:
+            type: string
+            description: Only connections of this integration.
+          owner_user_id:
+            type: string
+            description: Only connections owned by this user.
+          user_group_id:
+            type: string
+            description: Only connections shared with this user group.
+    - id: POST /v1/integrations/connections/{integration_id}/default
+      title: Set the default connection of an integration
+      read-only: false
+      description: Mark one connection as the preferred default for the given integration.
+      input-schema:
+        type: object
+        properties:
+          integration_id:
+            type: string
+          connection_id:
+            type: string
+            description: The connection to prefer.
+        required:
+          - integration_id
+          - connection_id
+    - id: POST /v1/agents/create
+      title: Create an agent
+      read-only: false
+      description: Create an agent from a JSON agent definition and return its identifier.
+      input-schema:
+        type: object
+        properties:
+          displayName:
+            type: string
+            description: Name shown for the agent.
+          description:
+            type: string
+            description: What the agent does.
+          systemPrompt:
+            type: string
+            description: System prompt of the agent.
+          modelId:
+            type: string
+            description: Model identifier from the models list.
+    - id: POST /v1/runs/{runId}/restart
+      title: Restart a run
+      read-only: false
+      description: Start a new run from the original inputs of an earlier run.
+      input-schema:
+        type: object
+        properties:
+          runId:
+            type: string
+        required:
+          - runId
+    - id: GET /v1/runs/{runId}
+      title: Get a run
+      read-only: true
+      description: Return the status, result and conversation identifier of an agent run.
+      input-schema:
+        type: object
+        properties:
+          runId:
+            type: string
+        required:
+          - runId
+    - id: GET /v1/runs/{runId}/evals
+      title: Get run evaluations
+      read-only: true
+      description: Return the combined evaluation result and the per-step verdicts of a run.
+      input-schema:
+        type: object
+        properties:
+          runId:
+            type: string
+        required:
+          - runId
+    - id: GET /v1/conversations/{conversation_id}/items
+      title: List conversation items
+      read-only: true
+      description: List the items of a conversation in the order they were added.
+      input-schema:
+        type: object
+        properties:
+          conversation_id:
+            type: string
+          limit:
+            type: integer
+            description: Page size from 1 to 100. The default is 20.
+          order:
+            type: string
+            description: Sort order, asc or desc. The default is desc.
+          after:
+            type: string
+            description: Cursor, the last identifier of the previous page.
+        required:
+          - conversation_id
+    - id: GET /v1/conversations/{conversation_id}/items/{item_id}
+      title: Get a conversation item
+      read-only: true
+      description: Fetch one item of a conversation.
+      input-schema:
+        type: object
+        properties:
+          conversation_id:
+            type: string
+          item_id:
+            type: string
+        required:
+          - conversation_id
+          - item_id
+  x-operations-source: https://docs.kindo.ai/apis/control-plane/

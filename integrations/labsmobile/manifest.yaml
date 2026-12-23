@@ -1,0 +1,147 @@
+vendor:
+  name: labsmobile
+  description: 'LabsMobile. Category: communication.'
+
+provider:
+  name: labsmobile
+  auth-type: basic
+  description: |
+    The LabsMobile SMS JSON API for sending messages, checking credit balance, reading prices and managing scheduled
+    sends, authenticated with the account username and an API token as HTTP basic authentication. Alpha: written from
+    the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - username
+      - password
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.labsmobile.com/json
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      username:
+        type: string
+        title: Username
+        description: The LabsMobile account username. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+      password:
+        type: string
+        title: API token
+        description: The API token generated in the API settings of the account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 2
+  docs: https://www.labsmobile.com/en/sms-api/api-versions/http-rest-post-json
+  x-categories:
+    - communication
+    - marketing
+  x-maturity: alpha
+  scopes:
+    - id: account.read
+      title: Read account
+      description: Read-only operations on credit balance and prices.
+      operations:
+        - GET /balance
+        - POST /prices
+    - id: sms.write
+      title: Send and manage SMS
+      description: Send SMS messages and cancel or release scheduled sends.
+      operations:
+        - POST /send
+        - POST /scheduled
+  operations:
+    - id: GET /balance
+      title: Get credit balance
+      read-only: true
+      description: Return the credits available in the account.
+    - id: POST /prices
+      title: Get SMS prices
+      read-only: true
+      description: Return the price in credits per country. Uses POST but changes nothing.
+      input-schema:
+        type: object
+        properties:
+          countries:
+            type: array
+            description: ISO country codes. Leave out for all countries.
+            items:
+              type: string
+          format:
+            type: string
+            description: Response format, JSON (default), XML or CSV.
+    - id: POST /send
+      title: Send SMS messages
+      read-only: false
+      description: Send one or many SMS messages now or at a scheduled time.
+      input-schema:
+        type: object
+        properties:
+          recipient:
+            type: array
+            description: Recipients, each an object with an msisdn in E.164 format.
+            items:
+              type: object
+              properties:
+                msisdn:
+                  type: string
+              required:
+                - msisdn
+          message:
+            type: string
+            description: Message text.
+          scheduled:
+            type: string
+            description: Send time as YYYY-MM-DD HH:MM:SS in GMT.
+          tpoa:
+            type: string
+            description: Sender ID, up to 11 alphanumeric characters or 16 digits.
+          subid:
+            type: string
+            description: Request identifier, up to 20 characters.
+          label:
+            type: string
+            description: Free-text tag, up to 255 characters.
+          test:
+            type: integer
+            description: Set to 1 to simulate the send without delivery or charge.
+          ackurl:
+            type: string
+            description: URL that receives delivery and error notifications.
+          long:
+            type: integer
+            description: Set to 1 to allow concatenated messages over 160 characters.
+          ucs2:
+            type: integer
+            description: Set to 1 to allow Unicode characters.
+        required:
+          - recipient
+          - message
+    - id: POST /scheduled
+      title: Cancel or release scheduled sends
+      read-only: false
+      description: Cancel pending scheduled messages, or send them at once.
+      input-schema:
+        type: object
+        properties:
+          subid:
+            type: string
+            description: Identifier of the scheduled request, or * for all pending sends.
+          cmd:
+            type: string
+            description: Either cancel or send.
+        required:
+          - subid
+          - cmd
+  x-operations-source: https://www.labsmobile.com/en/sms-api/api-versions/http-rest-post-json

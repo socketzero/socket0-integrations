@@ -1,0 +1,367 @@
+vendor:
+  name: modeck
+  description: 'MoDeck. Category: design.'
+
+provider:
+  name: modeck
+  auth-type: api-key
+  description: |
+    The MoDeck API for template decks, edits, renders and media, authenticated with an API key.
+    Alpha: written from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.modeck.io
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API key
+        description: API key for your MoDeck account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: Authorization
+      value: Bearer ${ref.api-key}
+  docs: https://www.modeck.io/docs
+  x-categories:
+    - design
+  x-maturity: alpha
+  scopes:
+    - id: decks.read
+      title: Read decks
+      description: Read-only operations on decks and templates.
+      operations:
+        - GET /listdecks
+        - GET /getdeck
+        - GET /getmogrt
+        - GET /getshowcaseclips
+    - id: decks.write
+      title: Change decks
+      description: Create, change and delete operations on decks.
+      operations:
+        - POST /updatelogic
+    - id: edits.read
+      title: Read edits and renders
+      description: Read-only operations on edits and renders.
+      operations:
+        - POST /listedits
+        - GET /listrenders
+        - GET /renderstatus
+        - GET /batchstatus
+        - GET /batchfiles
+    - id: edits.write
+      title: Change edits and renders
+      description: Create, change and delete operations on edits and renders.
+      operations:
+        - POST /render
+        - POST /preview
+        - POST /deleteedits
+    - id: media.read
+      title: Read media
+      description: Read-only operations on media.
+      operations:
+        - GET /listmedia
+    - id: media.write
+      title: Change media
+      description: Create, change and delete operations on media.
+      operations:
+        - POST /uploadmedia
+        - POST /deletemedia
+  operations:
+    - id: GET /listdecks
+      title: List decks
+      read-only: true
+      description: List the template decks the API key can access.
+    - id: GET /getdeck
+      title: Get a deck
+      read-only: true
+      description: Return the details of one deck.
+      input-schema:
+        type: object
+        properties:
+          deck:
+            type: string
+            description: Deck identifier.
+        required:
+          - deck
+    - id: GET /getmogrt
+      title: Get a template
+      read-only: true
+      description: Return one template (MOGRT) of a deck by name or subfolder path.
+      input-schema:
+        type: object
+        properties:
+          deck:
+            type: string
+            description: Deck identifier.
+          mogrt:
+            type: string
+            description: Template name or subfolder path.
+        required:
+          - deck
+          - mogrt
+    - id: GET /getshowcaseclips
+      title: Get showcase clips
+      read-only: true
+      description: Return the showcase clips of a deck, optionally for one template.
+      input-schema:
+        type: object
+        properties:
+          deck:
+            type: string
+            description: Deck identifier.
+          mogrt:
+            type: string
+            description: Template name.
+        required:
+          - deck
+    - id: POST /listedits
+      title: List edits
+      read-only: true
+      description: List the saved edits of a deck, paged.
+      input-schema:
+        type: object
+        properties:
+          deck:
+            type: string
+            description: Deck identifier.
+          offset:
+            type: integer
+          limit:
+            type: integer
+            description: Page size, at most 100.
+        required:
+          - deck
+    - id: GET /listrenders
+      title: List renders
+      read-only: true
+      description: List the renders of a deck, optionally for one edit.
+      input-schema:
+        type: object
+        properties:
+          deck:
+            type: string
+            description: Deck identifier.
+          editName:
+            type: string
+            description: Edit name.
+          editId:
+            type: string
+            description: Edit identifier.
+        required:
+          - deck
+    - id: GET /renderstatus
+      title: Get render status
+      read-only: true
+      description: Return the state of a render for one edit.
+      input-schema:
+        type: object
+        properties:
+          editId:
+            type: string
+            description: Edit identifier.
+        required:
+          - editId
+    - id: GET /batchstatus
+      title: Get batch status
+      read-only: true
+      description: Return the state of a batch render request.
+      input-schema:
+        type: object
+        properties:
+          deckID:
+            type: string
+            description: Deck identifier.
+          editID:
+            type: string
+            description: Edit identifier.
+          requestId:
+            type: string
+            description: Batch request identifier.
+          offset:
+            type: integer
+        required:
+          - deckID
+          - editID
+          - requestId
+    - id: GET /batchfiles
+      title: Get batch files
+      read-only: true
+      description: Return the output file of one item in a batch render.
+      input-schema:
+        type: object
+        properties:
+          deckID:
+            type: string
+            description: Deck identifier.
+          editID:
+            type: string
+            description: Edit identifier.
+          requestId:
+            type: string
+            description: Batch request identifier.
+          index:
+            type: integer
+            description: Zero-based item index.
+        required:
+          - deckID
+          - editID
+          - requestId
+    - id: GET /listmedia
+      title: List media
+      read-only: true
+      description: List the media files uploaded to the account.
+      input-schema:
+        type: object
+        properties:
+          userEmail:
+            type: string
+            description: Optional user to list media for.
+    - id: POST /render
+      title: Render an edit
+      read-only: false
+      description: Queue a render of a deck edit from one or more templates with chosen options.
+      input-schema:
+        type: object
+        properties:
+          deck:
+            type: string
+            description: Deck identifier.
+          name:
+            type: string
+            description: Name of the edit.
+          editId:
+            type: string
+            description: Existing edit identifier to re-render.
+          waitForRender:
+            type: boolean
+          mogrtSeq:
+            type: array
+            description: Templates to render, each with name, options and duration.
+            items:
+              type: object
+          globalOptions:
+            type: object
+            description: Options applied to all templates.
+        required:
+          - deck
+          - name
+    - id: POST /preview
+      title: Preview a template
+      read-only: false
+      description: Request a preview frame of a template with chosen options.
+      input-schema:
+        type: object
+        properties:
+          deck:
+            type: string
+            description: Deck identifier.
+          size:
+            type: string
+            description: Preview size.
+          frame:
+            type: integer
+          mogrt:
+            type: object
+            description: Template name and options.
+        required:
+          - deck
+          - mogrt
+    - id: POST /deleteedits
+      title: Delete edits
+      read-only: false
+      description: Delete edits of a deck by identifier or older than a given edit; supports a dry run.
+      input-schema:
+        type: object
+        properties:
+          deck:
+            type: string
+            description: Deck identifier.
+          olderThanEditId:
+            type: string
+            description: Delete edits older than this edit.
+          editIds:
+            type: array
+            items:
+              type: string
+          dryRun:
+            type: boolean
+        required:
+          - deck
+    - id: POST /uploadmedia
+      title: Upload media
+      read-only: false
+      description: Register a media file upload for a deck.
+      input-schema:
+        type: object
+        properties:
+          deck:
+            type: string
+            description: Deck identifier.
+          filename:
+            type: string
+            description: File name.
+          filetype:
+            type: string
+            description: File type.
+          userEmail:
+            type: string
+            description: Optional owner of the file.
+        required:
+          - deck
+          - filename
+          - filetype
+    - id: POST /deletemedia
+      title: Delete media
+      read-only: false
+      description: Delete a media file from a deck.
+      input-schema:
+        type: object
+        properties:
+          deck:
+            type: string
+            description: Deck identifier.
+          filename:
+            type: string
+            description: File name.
+          userEmail:
+            type: string
+            description: Optional owner of the file.
+        required:
+          - deck
+          - filename
+    - id: POST /updatelogic
+      title: Update deck logic
+      read-only: false
+      description: Change the global options logic of a deck.
+      input-schema:
+        type: object
+        properties:
+          deck:
+            type: string
+            description: Deck identifier.
+          globalOptions:
+            type: array
+            description: Options, each with name, type, value and menucontent.
+            items:
+              type: object
+        required:
+          - deck
+          - globalOptions
+  x-operations-source: https://www.modeck.io/docs
