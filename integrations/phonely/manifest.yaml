@@ -1,0 +1,845 @@
+vendor:
+  name: phonely
+  description: 'Phonely. Category: communication.'
+
+provider:
+  name: phonely
+  auth-type: api-key
+  description: |
+    The Phonely voice agent API v1, authenticated with an organization API key sent as a bearer token.
+    Alpha: written from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.us.phonely.ai/v1
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API Key
+        description: API key for your Phonely account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: Authorization
+      value: Bearer ${ref.api-key}
+  docs: https://docs.phonely.ai/api-reference/v1/overview
+  x-categories:
+    - communication
+  x-maturity: alpha
+  scopes:
+    - id: agents.write
+      title: Change agents
+      description: Create, change and delete operations on agents.
+      operations:
+        - POST /agents
+        - PATCH /agents/{id}
+        - PATCH /agents/{id}/blocked-numbers
+        - PATCH /agents/{id}/call-analysis
+        - POST /agents/{id}/duplicate
+        - PATCH /agents/{id}/guidelines
+        - PATCH /agents/{id}/settings
+        - PATCH /agents/{id}/voice
+    - id: agents.read
+      title: Read agents
+      description: Read-only operations on agents.
+      operations:
+        - GET /agents
+        - GET /agents/{id}
+        - GET /agents/{id}/blocked-numbers
+        - GET /agents/{id}/call-analysis
+        - GET /agents/{id}/guidelines
+        - GET /agents/{id}/organization
+        - GET /agents/{id}/settings
+        - GET /agents/{id}/voice
+    - id: calls.write
+      title: Change calls
+      description: Create, change and delete operations on calls.
+      operations:
+        - PATCH /calls/{id}
+    - id: calls.read
+      title: Read calls
+      description: Read-only operations on calls.
+      operations:
+        - GET /calls
+        - GET /calls/counts
+        - GET /calls/{id}
+        - GET /calls/{id}/conversation
+        - GET /calls/{id}/organization
+        - GET /calls/{id}/recording
+        - GET /calls/{id}/transcript
+    - id: knowledge-sources.write
+      title: Change knowledge sources
+      description: Create, change and delete operations on knowledge sources.
+      operations:
+        - POST /agents/{id}/knowledge-sources
+        - POST /agents/{id}/knowledge-sources/files
+        - PATCH /knowledge-sources/{id}
+        - DELETE /knowledge-sources/{id}
+    - id: knowledge-sources.read
+      title: Read knowledge sources
+      description: Read-only operations on knowledge sources.
+      operations:
+        - GET /agents/{id}/knowledge-sources
+        - GET /knowledge-sources/{id}
+        - GET /knowledge-sources/{id}/download
+    - id: organizations.read
+      title: Read organizations
+      description: Read-only operations on organizations.
+      operations:
+        - GET /organizations
+        - GET /organizations/{id}
+        - GET /organizations/{id}/usage
+    - id: voices.read
+      title: Read voices
+      description: Read-only operations on voices.
+      operations:
+        - GET /voices
+        - GET /voices/{id}
+  operations:
+    - id: GET /agents
+      title: List agents
+      read-only: true
+      description: The organization's agents, ordered by name, then id.
+      input-schema:
+        type: object
+        properties:
+          limit:
+            type: integer
+            description: Agents per page, 1 to 100.
+          cursor:
+            type: string
+            description: next_cursor from the previous page.
+    - id: POST /agents
+      title: Create an agent
+      read-only: false
+      description: |
+        Create an agent. It starts with one flow that holds only its greeting. Add flows with POST
+        /v1/agents/id/flows, or build and change them with Ask AI (POST /v1/agents/id/assistant-sessions); give it a
+        phone number in the web app.
+
+        A 403 agent_limit_reached means the organization's plan has no room for another agent.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /agents/{id}
+      title: Get an agent
+      read-only: true
+      description: One agent.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The agent's ID.
+        required:
+          - id
+    - id: PATCH /agents/{id}
+      title: Update an agent
+      read-only: false
+      description: Rename an agent. Answers with the updated agent.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The agent's ID.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: GET /agents/{id}/blocked-numbers
+      title: Get an agent's blocked numbers
+      read-only: true
+      description: The phone numbers an agent refuses calls from.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The agent's ID.
+        required:
+          - id
+    - id: PATCH /agents/{id}/blocked-numbers
+      title: Update an agent's blocked numbers
+      read-only: false
+      description: |
+        Block and unblock phone numbers in one request.
+
+        Only the numbers sent change, so no If-Match is needed, and sending the same request again changes nothing.
+        Answers with all of the agent's blocked numbers. Applies from the next call.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The agent's ID.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: GET /agents/{id}/call-analysis
+      title: Get an agent's call analysis
+      read-only: true
+      description: What is worked out from an agent's calls after they end.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The agent's ID.
+        required:
+          - id
+    - id: PATCH /agents/{id}/call-analysis
+      title: Update an agent's call analysis
+      read-only: false
+      description: |
+        Change what is worked out from an agent's calls after they end.
+
+        Only the parts sent change. analytics_fields and opportunities are replaced whole, so a request with either
+        needs If-Match. Answers with the agent's whole call analysis. Applies to calls that end after the change.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The agent's ID.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: POST /agents/{id}/duplicate
+      title: Duplicate an agent
+      read-only: false
+      description: |
+        Copy an agent, with its flows and knowledge, into this organization. The agent can be in any organization
+        where you can change agents, this one included.
+
+        Takes no request body. The copy is named (Copy). A 403 agent_limit_reached means this organization's plan has
+        no room for another agent.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The agent to copy.
+        required:
+          - id
+    - id: GET /agents/{id}/guidelines
+      title: Get an agent's guidelines
+      read-only: true
+      description: An agent's guideline sections and response style.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The agent's ID.
+        required:
+          - id
+    - id: PATCH /agents/{id}/guidelines
+      title: Update an agent's guidelines
+      read-only: false
+      description: |
+        Change an agent's guidelines and response style.
+
+        Only the fields sent change. sections replaces all of the agent's sections, so a request with it needs If-
+        Match, and a section left out is deleted. Answers with the agent's guidelines. Applies from the next call.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The agent's ID.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: GET /agents/{id}/knowledge-sources
+      title: List an agent's knowledge sources
+      read-only: true
+      description: |
+        An agent's documents, files and website pages, ordered by name, then id.
+
+        A source that's turned off is listed with is_active false.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The agent's ID.
+          limit:
+            type: integer
+            description: Knowledge sources per page, 1 to 100.
+          cursor:
+            type: string
+            description: next_cursor from the previous page.
+        required:
+          - id
+    - id: POST /agents/{id}/knowledge-sources
+      title: Add a knowledge document
+      read-only: false
+      description: Add a text document to an agent's knowledge. The agent uses it from its next call.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The agent's ID.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: POST /agents/{id}/knowledge-sources/files
+      title: Upload a knowledge file
+      read-only: false
+      description: 'Upload a file to an agent''s knowledge: one PDF, DOCX, TXT or CSV file, up to 25 MiB.'
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The agent's ID.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: GET /agents/{id}/organization
+      title: Get an agent's organization
+      read-only: true
+      description: |
+        The organization an agent belongs to, found from the agent's ID alone, such as the ID in a link to the agent
+        in the web app.
+
+        It's found only in an organization you can act in, and only for an agent there that GET /v1/agents/id wouldn't
+        answer with a 404; anything else is a 404, the same answer as an agent that doesn't exist.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The agent's ID.
+        required:
+          - id
+    - id: GET /agents/{id}/settings
+      title: Get an agent's settings
+      read-only: true
+      description: |
+        An agent's call, compliance and advanced settings.
+
+        A setting nobody has changed shows the value calls use.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The agent's ID.
+        required:
+          - id
+    - id: PATCH /agents/{id}/settings
+      title: Update an agent's settings
+      read-only: false
+      description: |
+        Change an agent's settings.
+
+        Only the fields sent change, and null resets a field to its default. Answers with all of the agent's settings.
+        Applies from the next call.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The agent's ID.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: GET /agents/{id}/voice
+      title: Get an agent's voice
+      read-only: true
+      description: |
+        How an agent sounds and what it listens for.
+
+        A setting nobody has changed shows the value calls use.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The agent's ID.
+        required:
+          - id
+    - id: PATCH /agents/{id}/voice
+      title: Update an agent's voice
+      read-only: false
+      description: |
+        Change how an agent sounds and what it listens for.
+
+        Only the fields sent change. A list (languages, pronunciations, transcription_keywords) is replaced whole, so
+        a request with one needs If-Match. Answers with the agent's whole voice. Applies from the next call.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The agent's ID.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: GET /calls
+      title: List calls
+      read-only: true
+      description: |
+        One agent's calls, newest first.
+
+        Pages follow started_at, newest first, then id; calls without a start time come last. Filters combine with
+        AND, and the values of a repeated filter combine with OR. A page that matches too much to read in time answers
+        503 query_timeout: narrow the filters, such as a shorter time range for transcript_contains, rather than
+        retrying it as sent.
+      input-schema:
+        type: object
+        properties:
+          limit:
+            type: integer
+            description: Calls per page, 1 to 500.
+          cursor:
+            type: string
+            description: next_cursor from the previous page.
+          agent_id:
+            type: string
+            description: The agent whose calls to read.
+          status:
+            type: string
+            description: |
+              Only calls in these statuses; repeat for several. Defaults to completed, ended, in_progress and
+              in_warm_transfer.
+          type:
+            type: string
+            description: Only calls of these types, as a call's type reports them; repeat for several.
+          started_from:
+            type: string
+            description: Only calls that started at or after this time (ISO 8601 with a timezone).
+          started_before:
+            type: string
+            description: Only calls that started before this time (ISO 8601 with a timezone).
+          ended_reason:
+            type: string
+            description: Only calls that ended for these reasons, as a call's ended_reason reports them; repeat for several.
+          sentiment:
+            type: string
+            description: Only calls with these sentiments, as a call's sentiment reports them; repeat for several.
+          outcome:
+            type: string
+            description: Only calls with these outcomes, exactly as a call's outcome reports them; repeat for several.
+          customer_phone_number:
+            type: string
+            description: |
+              Only calls with this customer, exactly as a call's customer_phone_number reports it, such as +14155550123.
+              Encode the + as %2B in the URL, or it arrives as a space.
+          customer_phone_number_contains:
+            type: string
+            description: Only calls whose customer_phone_number contains this text, such as 5550123. Not with customer_phone_number.
+          transcript_contains:
+            type: string
+            description: |
+              Only calls where the agent or the customer said this text, ignoring case. Needs started_from, at most 31 days
+              before started_before (or now).
+          analytics_field:
+            type: string
+            description: |
+              Only calls whose analytics fields hold these options, each as : from the agent's GET /v1/agents/id/call-
+              analysis. Options of one field combine with OR, different fields with AND. Repeat for several, at most 200.
+          topics:
+            type: string
+            description: Only calls with any of these topics, as calls report them in topics. Repeat for several, at most 200.
+          experiment_id:
+            type: string
+            description: Only calls that took part in this A/B experiment, on any arm, as a call's experiment_ids reports it.
+          campaign_id:
+            type: string
+            description: Only calls placed by this campaign.
+          min_duration_seconds:
+            type: string
+            description: |
+              Only calls that lasted at least this long. Like max_duration_seconds, it matches only calls with a duration
+              (duration_seconds not null).
+          max_duration_seconds:
+            type: string
+            description: |
+              Only calls that lasted at most this long. Like min_duration_seconds, it matches only calls with a duration
+              (duration_seconds not null).
+        required:
+          - agent_id
+    - id: GET /calls/counts
+      title: Count calls
+      read-only: true
+      description: |
+        How many of the organization's calls match, or one agent's: in all, and by status, type, ended reason,
+        sentiment, outcome and agent.
+
+        Takes the filters of GET /v1/calls, with agent_id optional, and counts every call that list would page
+        through. Each breakdown lists the values some matching call holds, most calls first: every one for one agent,
+        the 50 with the most for the organization. A call with no value for one, such as no sentiment yet, is in
+        total_count but in none of that breakdown's entries. To match the web app's Performance page, set status to
+        completed and ended, and type to every type but web_call. One agent's counts with only status set can be up to
+        12 minutes old. Counts that can't be read in time answer 503 query_timeout: narrow the filters, such as a
+        shorter time range.
+      input-schema:
+        type: object
+        properties:
+          agent_id:
+            type: string
+            description: |
+              Only this agent's calls. Without it, the calls of every agent in the organization, deleted ones included,
+              which needs started_from, at most 31 days before started_before (or now).
+          status:
+            type: string
+            description: |
+              Only calls in these statuses; repeat for several. Defaults to completed, ended, in_progress and
+              in_warm_transfer.
+          type:
+            type: string
+            description: Only calls of these types, as a call's type reports them; repeat for several.
+          started_from:
+            type: string
+            description: Only calls that started at or after this time (ISO 8601 with a timezone).
+          started_before:
+            type: string
+            description: Only calls that started before this time (ISO 8601 with a timezone).
+          ended_reason:
+            type: string
+            description: Only calls that ended for these reasons, as a call's ended_reason reports them; repeat for several.
+          sentiment:
+            type: string
+            description: Only calls with these sentiments, as a call's sentiment reports them; repeat for several.
+          outcome:
+            type: string
+            description: Only calls with these outcomes, exactly as a call's outcome reports them; repeat for several.
+          customer_phone_number:
+            type: string
+            description: |
+              Only calls with this customer, exactly as a call's customer_phone_number reports it, such as +14155550123.
+              Encode the + as %2B in the URL, or it arrives as a space.
+          customer_phone_number_contains:
+            type: string
+            description: Only calls whose customer_phone_number contains this text, such as 5550123. Not with customer_phone_number.
+          transcript_contains:
+            type: string
+            description: |
+              Only calls where the agent or the customer said this text, ignoring case. Needs started_from, at most 31 days
+              before started_before (or now).
+          analytics_field:
+            type: string
+            description: |
+              Only calls whose analytics fields hold these options, each as : from the agent's GET /v1/agents/id/call-
+              analysis. Options of one field combine with OR, different fields with AND. Repeat for several, at most 200.
+          topics:
+            type: string
+            description: Only calls with any of these topics, as calls report them in topics. Repeat for several, at most 200.
+          experiment_id:
+            type: string
+            description: Only calls that took part in this A/B experiment, on any arm, as a call's experiment_ids reports it.
+          campaign_id:
+            type: string
+            description: Only calls placed by this campaign.
+          min_duration_seconds:
+            type: string
+            description: |
+              Only calls that lasted at least this long. Like max_duration_seconds, it matches only calls with a duration
+              (duration_seconds not null).
+          max_duration_seconds:
+            type: string
+            description: |
+              Only calls that lasted at most this long. Like min_duration_seconds, it matches only calls with a duration
+              (duration_seconds not null).
+    - id: GET /calls/{id}
+      title: Get a call
+      read-only: true
+      description: |
+        One call, with its call analysis. The transcript and recording have their own endpoints.
+
+        A call can be read in any status the list's status filter accepts, including queued and failed, which the list
+        leaves out by default.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The call's ID.
+        required:
+          - id
+    - id: PATCH /calls/{id}
+      title: Set a call's outcome
+      read-only: false
+      description: |
+        Set a call's post-call outcome: what happened, a number for it, and data to attach.
+
+        Send only the fields to change: null clears one, and custom_metadata replaces the whole object. A new
+        custom_outcome is added to the agent's list of post-call outcomes. Answers with the updated call.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The call's ID.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: GET /calls/{id}/conversation
+      title: Get a call's conversation
+      read-only: true
+      description: |
+        What the agent and the customer said, turn by turn: the usual way to read a call.
+
+        How the call ended and its outcome are on the call (GET /v1/calls/id); every step the agent took is in its
+        transcript (GET /v1/calls/id/transcript). A call in progress has the turns so far.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The call's ID.
+        required:
+          - id
+    - id: GET /calls/{id}/organization
+      title: Get a call's organization
+      read-only: true
+      description: |
+        The organization a call belongs to, found from the call's ID alone, such as the ID in a link to the call in
+        the web app.
+
+        It's found only in an organization you can act in, and only for a call there that GET /v1/calls/id wouldn't
+        answer with a 404; anything else is a 404, the same answer as a call that doesn't exist.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The call's ID.
+        required:
+          - id
+    - id: GET /calls/{id}/recording
+      title: Get a call's recording
+      read-only: true
+      description: |
+        A link to the call's recording, valid for 10 minutes.
+
+        Each request returns a new link, so request one when you need the file. A call with no recording yet answers
+        404.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The call's ID.
+        required:
+          - id
+    - id: GET /calls/{id}/transcript
+      title: Get a call's transcript
+      read-only: true
+      description: |
+        Everything that happened on a call, step by step: the turns the agent and the customer spoke, the flows it
+        entered and the blocks it chose, the variables it stored, the knowledge it retrieved, the actions the flow
+        ran, and events on the line such as transfers. The call's conversation (GET /v1/calls/id/conversation) holds
+        only what was said.
+
+        Each entry sets the one object its type names. A call in progress has a partial transcript.
+
+        Actions include recorded details for API requests, code, transfers, texts, emails, and more. Request details
+        may contain template placeholders. Credentials Phonely recognizes are replaced with ***: by their name (such
+        as api_key or password) or their format (such as a Stripe or OpenAI key). This is best effort: a secret under
+        a name and in a format that don't say so can show, so keep credentials in a block's headers: every header
+        value except plain ones such as Content-Type is always masked.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The call's ID.
+        required:
+          - id
+    - id: GET /knowledge-sources/{id}
+      title: Get a knowledge source
+      read-only: true
+      description: |
+        One knowledge source, with the text the agent uses.
+
+        A source that's turned off has is_active false.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The knowledge source's ID.
+        required:
+          - id
+    - id: PATCH /knowledge-sources/{id}
+      title: Update a knowledge source
+      read-only: false
+      description: |
+        Change a knowledge source's name, its text, or whether calls use it.
+
+        A file's name and content can't be changed.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The knowledge source's ID.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: DELETE /knowledge-sources/{id}
+      title: Delete a knowledge source
+      read-only: false
+      description: Delete a knowledge source.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The knowledge source's ID.
+        required:
+          - id
+    - id: GET /knowledge-sources/{id}/download
+      title: Get a knowledge source's download link
+      read-only: true
+      description: |
+        A link to download an uploaded file, valid for 10 minutes.
+
+        Documents and website pages have no file, so they answer 404.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The knowledge source's ID.
+        required:
+          - id
+    - id: GET /organizations
+      title: List organizations
+      read-only: true
+      description: 'The organizations the caller belongs to: a person''s memberships, or an API key''s own organization.'
+      input-schema:
+        type: object
+        properties:
+          limit:
+            type: integer
+            description: Organizations per page, 1 to 100.
+          cursor:
+            type: string
+            description: next_cursor from the previous page.
+    - id: GET /organizations/{id}
+      title: Get an organization
+      read-only: true
+      description: One organization.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The organization's ID.
+        required:
+          - id
+    - id: GET /organizations/{id}/usage
+      title: List an organization's usage
+      read-only: true
+      description: |
+        The organization's usage in a time range, one line item per kind of usage.
+
+        The range is either occurred_from and occurred_before, or a billing_period: the billing cycle the web app
+        shows, such as the previous one. The item's period_start_at and period_end_at give the range used. The
+        quantities are usage, not charges: included allowances, overage and prices aren't applied.
+
+        Without group_by, the list holds one item: the organization's total, or the agent's with agent_id. With
+        group_by=agent_id, it holds one item per agent that used anything in the range, ordered by agent_id and paged;
+        their line items add up to the total. Line items cover the kinds of usage type lists, and more kinds can be
+        added.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The organization's ID.
+          occurred_from:
+            type: string
+            description: Usage at or after this time (ISO 8601 with a timezone). Required without billing_period.
+          occurred_before:
+            type: string
+            description: |
+              Usage before this time (ISO 8601 with a timezone). At most 366 days after occurred_from. Required without
+              billing_period.
+          billing_period:
+            type: string
+            description: A billing cycle as the web app shows it, in place of occurred_from and occurred_before.
+          group_by:
+            type: string
+            description: agent_id returns one item per agent instead of the total.
+          agent_id:
+            type: string
+            description: Only this agent's usage. A deleted agent's usage stays readable.
+          limit:
+            type: integer
+            description: Items per page, 1 to 100.
+          cursor:
+            type: string
+            description: next_cursor from the previous page.
+        required:
+          - id
+    - id: GET /voices
+      title: List voices
+      read-only: true
+      description: Public voices and your organization's own voices, ordered by name, then id.
+      input-schema:
+        type: object
+        properties:
+          limit:
+            type: integer
+            description: Voices per page, 1 to 100.
+          cursor:
+            type: string
+            description: next_cursor from the previous voice page.
+    - id: GET /voices/{id}
+      title: Get a voice
+      read-only: true
+      description: 'One voice: a public one or your organization''s own.'
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The Phonely voice ID, not a provider TTS ID.
+        required:
+          - id
+  x-operations-source: https://docs.phonely.ai/api-reference/v1/openapi.json

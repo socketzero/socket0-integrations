@@ -1,0 +1,318 @@
+vendor:
+  name: moorcheh
+  description: 'Moorcheh. Category: search.'
+
+provider:
+  name: moorcheh
+  auth-type: api-key
+  description: |
+    The Moorcheh cloud API, authenticated with an API key. Alpha: written from the vendor's public docs,
+    not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.moorcheh.ai/v1
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API key
+        description: API key from the Moorcheh console. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: x-api-key
+      value: ${ref.api-key}
+  docs: https://docs.moorcheh.ai/api-reference/introduction
+  x-categories:
+    - search
+    - dev-tools
+  x-maturity: alpha
+  scopes:
+    - id: namespaces.read
+      title: Read namespaces
+      description: Read-only operations on namespaces and their data.
+      operations:
+        - GET /namespaces
+        - GET /namespaces/{namespace_name}/documents/fetch-text-data
+        - GET /namespaces/{namespace_name}/list-files
+    - id: query.write
+      title: Run queries
+      description: Search and answer calls. They use POST but do not change stored data.
+      operations:
+        - POST /search
+        - POST /answer
+        - POST /namespaces/{namespace_name}/documents/get
+    - id: data.write
+      title: Change data
+      description: Create, change and delete namespaces, documents, vectors and files.
+      operations:
+        - POST /namespaces
+        - DELETE /namespaces/{namespace_name}
+        - POST /namespaces/{namespace_name}/documents
+        - POST /namespaces/{namespace_name}/vectors
+        - POST /namespaces/{namespace_name}/documents/delete
+        - POST /namespaces/{namespace_name}/vectors/delete
+        - POST /namespaces/{namespace_name}/upload-url
+        - DELETE /namespaces/{namespace_name}/delete-file
+  operations:
+    - id: GET /namespaces
+      title: List namespaces
+      read-only: true
+      description: List the namespaces that belong to the account.
+    - id: POST /namespaces
+      title: Create a namespace
+      read-only: false
+      description: Create a text or vector namespace to hold data.
+      input-schema:
+        type: object
+        properties:
+          namespace_name:
+            type: string
+            description: 'Unique name: letters, numbers, hyphens, underscores.'
+          type:
+            type: string
+            enum:
+              - text
+              - vector
+          vector_dimension:
+            type: integer
+            description: Vector size, needed for vector namespaces only.
+        required:
+          - namespace_name
+          - type
+    - id: DELETE /namespaces/{namespace_name}
+      title: Delete a namespace
+      read-only: false
+      description: Delete a namespace and its data.
+      input-schema:
+        type: object
+        properties:
+          namespace_name:
+            type: string
+            description: Name of the namespace.
+        required:
+          - namespace_name
+    - id: POST /search
+      title: Search namespaces
+      read-only: false
+      description: Run a semantic search over one or more namespaces of the same type.
+      input-schema:
+        type: object
+        properties:
+          query:
+            description: Search text, or a vector for vector namespaces.
+          namespaces:
+            type: array
+            items:
+              type: string
+          top_k:
+            type: integer
+          kiosk_mode:
+            type: boolean
+          threshold:
+            type: number
+        required:
+          - query
+          - namespaces
+    - id: POST /answer
+      title: Generate an answer
+      read-only: false
+      description: Generate an AI answer grounded in the data of a namespace.
+      input-schema:
+        type: object
+        properties:
+          query:
+            type: string
+          namespace:
+            type: string
+          top_k:
+            type: integer
+          threshold:
+            type: number
+          temperature:
+            type: number
+          type:
+            type: string
+          ai_model:
+            type: string
+          kiosk_mode:
+            type: boolean
+          chat_history:
+            type: array
+            items:
+              type: object
+          header_prompt:
+            type: string
+          footer_prompt:
+            type: string
+          structured_response:
+            type: object
+        required:
+          - query
+          - namespace
+    - id: POST /namespaces/{namespace_name}/documents
+      title: Upload text documents
+      read-only: false
+      description: Add text documents to a text namespace.
+      input-schema:
+        type: object
+        properties:
+          namespace_name:
+            type: string
+            description: Name of the namespace.
+          documents:
+            type: array
+            items:
+              type: object
+            description: Objects with id, text and optional flat metadata.
+        required:
+          - namespace_name
+          - documents
+    - id: POST /namespaces/{namespace_name}/vectors
+      title: Upload vectors
+      read-only: false
+      description: Add vectors to a vector namespace.
+      input-schema:
+        type: object
+        properties:
+          namespace_name:
+            type: string
+            description: Name of the namespace.
+          vectors:
+            type: array
+            items:
+              type: object
+            description: Objects with id, vector and optional text and metadata.
+        required:
+          - namespace_name
+          - vectors
+    - id: POST /namespaces/{namespace_name}/documents/get
+      title: Get documents by ID
+      read-only: false
+      description: Fetch up to 100 documents by their IDs. Uses POST but only reads.
+      input-schema:
+        type: object
+        properties:
+          namespace_name:
+            type: string
+            description: Name of the namespace.
+          ids:
+            type: array
+            items:
+              type: string
+        required:
+          - namespace_name
+          - ids
+    - id: GET /namespaces/{namespace_name}/documents/fetch-text-data
+      title: Fetch text data
+      read-only: true
+      description: Page through the text items of a text namespace.
+      input-schema:
+        type: object
+        properties:
+          namespace_name:
+            type: string
+            description: Name of the namespace.
+          limit:
+            type: integer
+          next_token:
+            type: string
+        required:
+          - namespace_name
+    - id: POST /namespaces/{namespace_name}/documents/delete
+      title: Delete documents
+      read-only: false
+      description: Delete documents by ID, up to 1000 per call.
+      input-schema:
+        type: object
+        properties:
+          namespace_name:
+            type: string
+            description: Name of the namespace.
+          ids:
+            type: array
+            items:
+              type: string
+        required:
+          - namespace_name
+          - ids
+    - id: POST /namespaces/{namespace_name}/vectors/delete
+      title: Delete vectors
+      read-only: false
+      description: Delete vectors by ID, up to 1000 per call.
+      input-schema:
+        type: object
+        properties:
+          namespace_name:
+            type: string
+            description: Name of the namespace.
+          ids:
+            type: array
+            items:
+              type: string
+        required:
+          - namespace_name
+          - ids
+    - id: GET /namespaces/{namespace_name}/list-files
+      title: List files
+      read-only: true
+      description: List the files uploaded to a text namespace.
+      input-schema:
+        type: object
+        properties:
+          namespace_name:
+            type: string
+            description: Name of the namespace.
+        required:
+          - namespace_name
+    - id: POST /namespaces/{namespace_name}/upload-url
+      title: Get a file upload address
+      read-only: false
+      description: Get an upload address for a file to add to a text namespace.
+      input-schema:
+        type: object
+        properties:
+          namespace_name:
+            type: string
+            description: Name of the namespace.
+          file_name:
+            type: string
+            description: Target file name with extension.
+        required:
+          - namespace_name
+          - file_name
+    - id: DELETE /namespaces/{namespace_name}/delete-file
+      title: Delete files
+      read-only: false
+      description: Delete one or more files from a namespace.
+      input-schema:
+        type: object
+        properties:
+          namespace_name:
+            type: string
+            description: Name of the namespace.
+          file_name:
+            type: string
+          file_names:
+            type: array
+            items:
+              type: string
+        required:
+          - namespace_name
+  x-operations-source: https://docs.moorcheh.ai/llms.txt

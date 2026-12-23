@@ -1,0 +1,284 @@
+vendor:
+  name: jvzoo
+  description: 'JVZoo. Category: e-commerce.'
+
+provider:
+  name: jvzoo
+  auth-type: basic
+  description: |
+    The JVZoo REST API v3.0 for transactions, subscriptions and affiliate commissions, authenticated with an API key
+    sent as HTTP basic authentication. Alpha: written from the vendor's public docs, not yet checked against the live
+    API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - username
+      - password
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.jvzoo.com/v3.0
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      username:
+        type: string
+        title: API key
+        description: The API key of your JVZoo application, used as the basic-auth user name. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+      password:
+        type: string
+        title: Password
+        description: Enter the single letter x, as the JVZoo docs require. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 2
+  docs: https://api.jvzoo.com/
+  x-categories:
+    - e-commerce
+  x-maturity: alpha
+  scopes:
+    - id: affiliate-commission.write
+      title: Change affiliate commission
+      description: Create, change and delete operations on affiliate commission.
+      operations:
+        - PATCH /products/{product_id}/affiliates/{affiliate_id}/commission
+    - id: affiliate-commission.read
+      title: Read affiliate commission
+      description: Read-only operations on affiliate commission.
+      operations:
+        - GET /products/{product_id}/affiliates/{affiliate_id}/commission
+    - id: subscriptions.write
+      title: Change subscriptions
+      description: Create, change and delete operations on subscriptions.
+      operations:
+        - POST /subscriptions/{subscription_id}/freeze
+        - POST /subscriptions/{subscription_id}/unfreeze
+    - id: transactions.write
+      title: Change transactions
+      description: Create, change and delete operations on transactions.
+      operations:
+        - POST /transactions/{transaction_id}/refund
+    - id: transactions.read
+      title: Read transactions
+      description: Read-only operations on transactions.
+      operations:
+        - GET /transactions
+        - GET /transactions/{transaction_id}
+  operations:
+    - id: GET /transactions
+      title: List Transactions
+      read-only: true
+      description: |
+        Returns a paginated list of transactions for the authenticated vendor within the specified date range.
+
+        Pagination:** Use page_size and page_index to paginate through results. Check meta.pagination.has_more to
+        determine if additional pages exist.
+
+        Date filtering:** Transactions are included if their sale date OR refund date falls within the specified
+        range. This ensures that a transaction refunded in January will appear in a January query even if the original
+        sale was in December.
+      input-schema:
+        type: object
+        properties:
+          start_date:
+            type: string
+            description: Start date in ISO 8601 format (e.g., 2025-01-01).
+          end_date:
+            type: string
+            description: End date in ISO 8601 format (e.g., 2025-01-31). Must be greater than or equal to start_date.
+          page_size:
+            type: integer
+            description: Number of results per page. Default 50, max 200.
+          page_index:
+            type: integer
+            description: Zero-based page index.
+        required:
+          - start_date
+          - end_date
+    - id: GET /transactions/{transaction_id}
+      title: Retrieve Transaction Details
+      read-only: true
+      description: |
+        Returns the full details for a single transaction. The authenticated user must be the vendor (seller) for the
+        requested transaction.
+      input-schema:
+        type: object
+        properties:
+          transaction_id:
+            type: string
+            description: The payKey identifier for the transaction.
+        required:
+          - transaction_id
+    - id: POST /transactions/{transaction_id}/refund
+      title: Refund a Transaction
+      read-only: false
+      description: |
+        Refunds one transaction in full. The authenticated user must be the vendor (seller) for the transaction.
+
+        This replaces GET /v2.0/transaction/refund/payKey, which no longer refunds anything: it answers HTTP 405 (code
+        4050) with a message pointing here.
+
+        Only API keys created on or after December 15, 2026 at 3:00 PM US Eastern time can refund.** Creating a key
+        needs identity verification (KYC) from that date, and older keys may predate it. An older key receives 403 and
+        nothing is refunded: create a new key under My Account Integrations My Applications, which shows when each key
+        was created and whether it can refund.
+
+        Built to be safe to automate.** If you connect this endpoint to an AI agent or other automation:
+
+        Only full refunds of a single transaction are supported. There is no bulk refund and no partial amount. -
+        Repeating a request for a transaction that is already refunded returns status: "already_refunded" and does
+        **not** refund again, so a retry after a timeout is safe. If that request has cancel_subscription: true, the
+        subscription is still canceled (the daily limit does not apply, since no money moves), and
+        subscription_canceled says whether this request canceled it. - fully_refunded is false when the vendor's
+        payment was refunded but other payouts of the sale were not. meta.status.detail then says where to finish the
+        refund. Repeating the request does not complete it. - Two requests for the same transaction at the same moment
+        cannot both refund it; the second receives 409 with meta.status.detail "A refund for this transaction is
+        already in progress." Retry it once the first has finished. - Each API key has a daily limit on refunds. It
+        counts every attempt that reached the payment processor in the last 24 hours, including ones that were
+        declined, ones whose result could not be confirmed, and earlier requests still in progress. Once it is reached
+        the endpoint returns 429 until those attempts are more than 24 hours old. Refunds can still be made on…
+      input-schema:
+        type: object
+        properties:
+          transaction_id:
+            type: string
+            description: The payKey identifier for the transaction.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - transaction_id
+    - id: POST /subscriptions/{subscription_id}/freeze
+      title: Freeze a Subscription
+      read-only: false
+      description: |
+        Stops future rebills of an active subscription. The authenticated user must be the vendor (seller) of the
+        subscription's product. No request body. Only a real POST is accepted.
+
+        A frozen subscription keeps its place: it is not canceled, the customer is not charged while it is frozen, and
+        it can be resumed with the unfreeze endpoint. Billing periods that pass while a subscription is frozen are
+        skipped, not billed later.
+
+        Freezing a subscription that is already frozen succeeds with changed: false. A canceled or completed
+        subscription cannot be frozen (409).
+
+        A charge already under way is not stopped.** If JVZoo's billing run has already started charging the
+        subscription when the freeze arrives, that one charge can still complete. A freeze made on or just before the
+        next payment date should be followed by a check of the subscription's transactions.
+
+        A customer updating their card does not end a freeze made here; only unfreezing does.
+
+        No IPN notification is sent when a subscription is frozen or unfrozen.
+      input-schema:
+        type: object
+        properties:
+          subscription_id:
+            type: string
+            description: The preKey identifier for the subscription. This is the prekey value sent in IPN notifications.
+        required:
+          - subscription_id
+    - id: POST /subscriptions/{subscription_id}/unfreeze
+      title: Unfreeze a Subscription
+      read-only: false
+      description: |
+        Makes a frozen subscription active again, so it is billed on JVZoo's next billing run once its next payment
+        date has passed. The authenticated user must be the vendor (seller) of the subscription's product. No request
+        body. Only a real POST is accepted.
+
+        Unfreezing leads to a charge on the customer's payment method.** This request charges nothing itself, but if
+        the subscription's next payment date is today or in the past, the customer is billed on the next billing run.
+        A subscription that was frozen after repeated failed payments has used up its billing retries for the period:
+        the next billing run may cancel it instead of billing it.
+
+        Unfreezing a subscription that is already active succeeds with changed: false. A canceled or completed
+        subscription cannot be unfrozen (409).
+
+        A subscription that JVZoo froze (because the customer opened a dispute, or by a JVZoo administrator) cannot be
+        unfrozen through the API (409). Contact JVZoo support for those. A subscription whose customer asked to cancel
+        after it was frozen cannot be unfrozen either (409).
+      input-schema:
+        type: object
+        properties:
+          subscription_id:
+            type: string
+            description: The preKey identifier for the subscription. This is the prekey value sent in IPN notifications.
+        required:
+          - subscription_id
+    - id: GET /products/{product_id}/affiliates/{affiliate_id}/commission
+      title: Read an Affiliate's Commission
+      read-only: true
+      description: |
+        Returns the commission one affiliate earns on one of your products: the affiliate's own values (null means the
+        product's default), the product's defaults, and whether a CPA applies.
+      input-schema:
+        type: object
+        properties:
+          product_id:
+            type: integer
+            description: One of your products.
+          affiliate_id:
+            type: integer
+            description: The affiliate's user id. The user must already be an affiliate of the product.
+        required:
+          - product_id
+          - affiliate_id
+    - id: PATCH /products/{product_id}/affiliates/{affiliate_id}/commission
+      title: Change an Affiliate's Commission
+      read-only: false
+      description: |
+        Changes the commission one affiliate earns on one of your products. Send a JSON object with any of commission,
+        first_payment_commission and trial_commission: a whole percentage from 0 to 100, or null to use the product's
+        default. A field left out is not changed, and nothing else about the affiliate changes (approval status, sales
+        page, payout method). Only a real PATCH is accepted.
+
+        The change applies to sales and subscriptions that start after it.** A subscription keeps the commission it
+        was signed up with, so its rebills are not affected.
+
+        first_payment_commission and trial_commission apply only to recurring products (400 otherwise). On a recurring
+        product, commission sets the rate of every payment after the first, and first_payment_commission the first
+        payment.
+
+        CPA.** On a Processing Services first payment through a funnel where a CPA covers the affiliate, JVZoo pays
+        the CPA amount, or nothing, instead of this percentage; cpa_active says when that applies. As on the website,
+        the commission cannot be changed while the affiliate has an active CPA on a funnel where the product is an
+        upsell or order bump (409).
+
+        A 409 can come while cpa_active is false: the website's rule (used for the 409) counts a CPA the vendor
+        switched on before JVZoo enabled it, while cpa_active reports only a CPA JVZoo pays.
+
+        Flat-fee products.** When the product pays affiliates a flat amount (product_defaults.flat_commission is set),
+        JVZoo pays that flat amount whatever the percentage: a commission from 1 to 100 changes nothing, and 0 removes
+        the flat amount, so the affiliate is paid nothing.
+
+        Values are whole percentages. A value saved on the JVZoo website with a fraction (33.5) is reported as the
+        whole number JVZoo pays (33).
+
+        A JVZoo account as the affiliate cannot be changed (403). Sending values that are already stored succeeds with
+        changed: false.
+      input-schema:
+        type: object
+        properties:
+          product_id:
+            type: integer
+            description: One of your products.
+          affiliate_id:
+            type: integer
+            description: The affiliate's user id. The user must already be an affiliate of the product.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - product_id
+          - affiliate_id
+  x-operations-source: https://api.jvzoo.com/docs/versions/v3.0.yaml

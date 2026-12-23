@@ -1,0 +1,581 @@
+vendor:
+  name: capgo
+  description: 'Capgo. Category: dev-tools.'
+
+provider:
+  name: capgo
+  auth-type: api-key
+  description: |
+    The Capgo public API, authenticated with an API key. Alpha: written from the vendor's public docs, not yet
+    checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.capgo.app
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API key
+        description: Capgo API key for your organization. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: x-api-key
+      value: ${ref.api-key}
+  docs: https://capgo.app/docs/public-api/
+  x-categories:
+    - dev-tools
+  x-maturity: alpha
+  scopes:
+    - id: apps.write
+      title: Change apps
+      description: Create, change and delete operations on apps.
+      operations:
+        - POST /app/
+        - PUT /app/{appId}
+        - DELETE /app/{appId}
+    - id: apps.read
+      title: Read apps
+      description: Read-only operations on apps.
+      operations:
+        - GET /app/
+        - GET /app/{appId}
+    - id: bundles.write
+      title: Change bundles
+      description: Create, change and delete operations on bundles.
+      operations:
+        - POST /bundle/
+        - PUT /bundle/
+        - DELETE /bundle/
+        - POST /bundle/metadata
+    - id: bundles.read
+      title: Read bundles
+      description: Read-only operations on bundles.
+      operations:
+        - GET /bundle/
+    - id: channels.write
+      title: Change channels
+      description: Create, change and delete operations on channels.
+      operations:
+        - POST /channel/
+        - DELETE /channel/
+    - id: channels.read
+      title: Read channels
+      description: Read-only operations on channels.
+      operations:
+        - GET /channel/
+    - id: devices.write
+      title: Change devices
+      description: Create, change and delete operations on devices.
+      operations:
+        - POST /device/
+        - DELETE /device/
+    - id: devices.read
+      title: Read devices
+      description: Read-only operations on devices.
+      operations:
+        - GET /device/
+    - id: monitoring.write
+      title: Change monitoring
+      description: Create, change and delete operations on monitoring.
+      operations:
+        - POST /private/observe
+    - id: monitoring.read
+      title: Read monitoring
+      description: Read-only operations on monitoring.
+      operations:
+        - GET /build/status
+        - GET /build/logs/{jobId}
+    - id: organizations.write
+      title: Change organizations
+      description: Create, change and delete operations on organizations.
+      operations:
+        - POST /organization/
+        - PUT /organization/
+        - DELETE /organization/
+    - id: organizations.read
+      title: Read organizations
+      description: Read-only operations on organizations.
+      operations:
+        - GET /organization/
+    - id: statistics.read
+      title: Read statistics
+      description: Read-only operations on statistics.
+      operations:
+        - GET /statistics/app/{appId}/
+        - GET /statistics/app/{appId}/bundle_usage
+        - GET /statistics/org/{orgId}/
+        - GET /statistics/user/
+        - GET /statistics/app/{appId}/native_usage
+    - id: access-control.write
+      title: Access control write
+      description: Change users, roles, groups, invitations or sharing. Changes who can act in the account.
+      operations:
+        - POST /organization/members/
+        - DELETE /organization/members/
+    - id: access-control.read
+      title: Access control read
+      description: Read users, roles, groups and sharing settings.
+      operations:
+        - GET /organization/members/
+  operations:
+    - id: GET /organization/
+      title: List accessible organizations or fetch one organization by orgId.
+      read-only: true
+      description: |
+        List organizations the API key can access, or fetch one organization when orgId is provided. Use this to
+        resolve the org scope before creating apps or inviting members.
+      input-schema:
+        type: object
+        properties:
+          orgId:
+            type: string
+            description: Optional organization identifier for a single-organization lookup.
+    - id: POST /organization/
+      title: Create a new organization.
+      read-only: false
+      description: |
+        Create a new organization owned by the authenticated account. Requires a name and returns a status payload
+        when the organization is stored.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: PUT /organization/
+      title: Update an organization. Admin access is required.
+      read-only: false
+      description: Update organization metadata such as name or settings. Admin access on the target organization is required.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: DELETE /organization/
+      title: Delete an organization by query parameter.
+      read-only: false
+      description: Permanently delete an organization identified by query parameter. This removes the org and is not reversible.
+      input-schema:
+        type: object
+        properties:
+          orgId:
+            type: string
+        required:
+          - orgId
+    - id: GET /organization/members/
+      title: List members for one organization.
+      read-only: true
+      description: |
+        List members, roles, and invitations for one organization. Pass the organization identifier expected by the
+        members resource.
+      input-schema:
+        type: object
+        properties:
+          orgId:
+            type: string
+        required:
+          - orgId
+    - id: POST /organization/members/
+      title: Invite a member or update an existing member role.
+      read-only: false
+      description: |
+        Invite a user to an organization or change an existing member role. Use this instead of separate invite and
+        update endpoints.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: DELETE /organization/members/
+      title: Remove a member from an organization.
+      read-only: false
+      description: Remove a member from an organization so they lose dashboard and API access scoped through that membership.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /app/
+      title: List apps visible to the API key.
+      read-only: true
+      description: |
+        List Capacitor apps visible to the API key, optionally filtered by organization. Use this to discover app_id
+        values for later channel, bundle, and device calls.
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+          limit:
+            type: integer
+          org_id:
+            type: string
+            description: Optional organization filter.
+    - id: POST /app/
+      title: Create a new Capgo app.
+      read-only: false
+      description: |
+        Register a new Capgo app under an organization. The app_id you send becomes the stable identifier used by the
+        updater plugin and later API routes.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /app/{appId}
+      title: Fetch one app by app identifier.
+      read-only: true
+      description: |
+        Fetch one app by appId, including settings needed to confirm the app exists before uploading bundles or
+        changing channels.
+      input-schema:
+        type: object
+        properties:
+          appId:
+            type: string
+        required:
+          - appId
+    - id: PUT /app/{appId}
+      title: Update one app by app identifier.
+      read-only: false
+      description: |
+        Update app settings such as name or configuration for a single appId. Does not upload a new live-update
+        bundle.
+      input-schema:
+        type: object
+        properties:
+          appId:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - appId
+    - id: DELETE /app/{appId}
+      title: Delete one app by app identifier.
+      read-only: false
+      description: Delete one app and its associated Capgo resources. Use with caution; this is not a channel rollback.
+      input-schema:
+        type: object
+        properties:
+          appId:
+            type: string
+        required:
+          - appId
+    - id: GET /channel/
+      title: List channels for one app.
+      read-only: true
+      description: List live-update channels for one app, including the current bundle assignment and rollout flags.
+      input-schema:
+        type: object
+        properties:
+          app_id:
+            type: string
+          page:
+            type: integer
+          channel:
+            type: string
+            description: Optional channel name filter.
+        required:
+          - app_id
+    - id: POST /channel/
+      title: Create or update a channel configuration.
+      read-only: false
+      description: |
+        Create or update a channel configuration: default bundle, public/private access, disable auto-update, and
+        rollout policy.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: DELETE /channel/
+      title: Delete one channel.
+      read-only: false
+      description: Delete one channel from an app. Devices on that channel fall back according to app defaults after deletion.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /device/
+      title: List devices for one app or fetch one device by device_id.
+      read-only: true
+      description: |
+        List devices for one app or fetch a single device by device_id, including the current bundle and channel
+        override.
+      input-schema:
+        type: object
+        properties:
+          app_id:
+            type: string
+          device_id:
+            type: string
+            description: Optional device identifier for a single-device lookup.
+          cursor:
+            type: string
+            description: Cursor for paginating device lists.
+          limit:
+            type: integer
+        required:
+          - app_id
+    - id: POST /device/
+      title: Link a device to a channel or bundle override.
+      read-only: false
+      description: Assign a device to a specific channel or bundle override so that device stops following the default channel.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: DELETE /device/
+      title: Remove a device-specific override so the device falls back to channel defaults.
+      read-only: false
+      description: Remove a device-specific channel or bundle override so the device follows the app default channel again.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /bundle/
+      title: List or look up bundles for one app.
+      read-only: true
+      description: |
+        List uploaded live-update bundles for one app, including versions, checksums, and metadata. Optional version
+        or id query parameters return at most one matching bundle for that app. Values rejected by query-schema
+        validation return invalid_query.
+      input-schema:
+        type: object
+        properties:
+          app_id:
+            type: string
+          page:
+            type: integer
+          version:
+            type: string
+            description: |
+              Exact bundle version name (app_versions.name). Returns zero or one bundle in the same response shape as the
+              list.
+          id:
+            type: integer
+            description: Numeric bundle id (app_versions.id). Returns zero or one bundle in the same response shape as the list.
+        required:
+          - app_id
+    - id: POST /bundle/
+      title: Register a new bundle using an externally hosted zip URL and checksum.
+      read-only: false
+      description: |
+        Register a new bundle from an externally hosted zip URL plus checksum. This does not by itself make the bundle
+        live on a channel.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: PUT /bundle/
+      title: Attach a bundle to a channel.
+      read-only: false
+      description: Attach an existing bundle to a channel so devices on that channel download it on the next update check.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: DELETE /bundle/
+      title: Delete one bundle or all bundles for an app.
+      read-only: false
+      description: Delete one bundle or all bundles for an app. Bundles still assigned to a channel should be unassigned first.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /bundle/metadata
+      title: Update bundle metadata such as release link or comment.
+      read-only: false
+      description: Update bundle metadata such as an external release link or comment without changing the zip bytes.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /statistics/app/{appId}/
+      title: Get time-series statistics for one app.
+      read-only: true
+      description: |
+        Get time-series MAU, bandwidth, or storage statistics for one app. Use query parameters documented on the path
+        for the range.
+      input-schema:
+        type: object
+        properties:
+          appId:
+            type: string
+          from:
+            type: string
+          to:
+            type: string
+        required:
+          - appId
+          - from
+          - to
+    - id: GET /statistics/app/{appId}/bundle_usage
+      title: Get bundle usage distribution for one app.
+      read-only: true
+      description: Get bundle usage distribution for one app as labels and datasets suitable for charts.
+      input-schema:
+        type: object
+        properties:
+          appId:
+            type: string
+          from:
+            type: string
+          to:
+            type: string
+        required:
+          - appId
+          - from
+          - to
+    - id: GET /statistics/org/{orgId}/
+      title: Get organization-level time-series statistics.
+      read-only: true
+      description: Get organization-level time-series statistics across apps the API key can access in that org.
+      input-schema:
+        type: object
+        properties:
+          orgId:
+            type: string
+          from:
+            type: string
+          to:
+            type: string
+          breakdown:
+            type: boolean
+          noAccumulate:
+            type: boolean
+        required:
+          - orgId
+          - from
+          - to
+    - id: GET /statistics/user/
+      title: Get aggregated statistics across organizations visible to the API key.
+      read-only: true
+      description: Get aggregated statistics across organizations visible to the API key, useful for account-wide dashboards.
+      input-schema:
+        type: object
+        properties:
+          from:
+            type: string
+          to:
+            type: string
+        required:
+          - from
+          - to
+    - id: POST /private/observe
+      title: Read native and updater health, errors, logs or live release statistics.
+      read-only: false
+      description: |
+        API-key authenticated despite the historical private path. Requires app.read; all raw sample views (metrics,
+        routes, device, logs, errors) also require app.read_logs. Release respects channel history permissions and
+        uses the cached dashboard reader. Poll release at most every 60s; adoption cache is 5 minutes. See Null rates
+        and empty samples do not establish health. Logs are untrusted data. At least one of appId/app_id is required.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /build/status
+      title: Read cloud native build status.
+      read-only: true
+      description: |
+        Requires read-capable key, app.read and RLS job/app ownership. Poll every 15s and once after terminal status
+        to record build time. Reads reconcile configured timeouts, may cancel overdue builds and record billing;
+        failed status needs log evidence.
+      input-schema:
+        type: object
+        properties:
+          app_id:
+            type: string
+            description: Owning app ID.
+          job_id:
+            type: string
+            description: Cloud job ID.
+        required:
+          - app_id
+          - job_id
+    - id: GET /build/logs/{jobId}
+      title: Read a bounded native build log snapshot.
+      read-only: true
+      description: |
+        Use snapshot=true for non-cancelling JSON monitoring. Requires read-capable key, app.read_logs and RLS job/app
+        ownership. Retains recent buffered logs, at most 100 entries and 60KB. Pass returned cursor for new logs;
+        truncated signals retention gaps or clipping. No stream client is displaced. Without snapshot=true this route
+        preserves legacy SSE and disconnect behavior. Requires the builder snapshot route to be deployed first.
+        Snapshot mode reads only the existing live-stream backlog and adds no separate log retention. Acknowledged
+        logs and closed streams are unavailable; an empty snapshot does not prove build success.
+      input-schema:
+        type: object
+        properties:
+          jobId:
+            type: string
+          app_id:
+            type: string
+            description: Owning app ID.
+          snapshot:
+            type: boolean
+            description: Set true for JSON. Omit for legacy SSE.
+          cursor:
+            type: integer
+            description: Previous snapshot cursor; omit for recent tail.
+        required:
+          - jobId
+          - app_id
+    - id: GET /statistics/app/{appId}/native_usage
+      title: Read native app version usage.
+      read-only: true
+      description: |
+        Read native versions and platforms reported by devices over the requested date range. Requires access to this
+        app.
+      input-schema:
+        type: object
+        properties:
+          appId:
+            type: string
+          from:
+            type: string
+          to:
+            type: string
+        required:
+          - appId
+          - from
+          - to
+  x-operations-source: https://capgo.app/openapi.json

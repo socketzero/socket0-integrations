@@ -1,0 +1,274 @@
+vendor:
+  name: rkvst
+  description: 'RKVST (now DataTrails). Category: dev-tools.'
+
+provider:
+  name: rkvst
+  auth-type: oauth2-client-credentials
+  description: |
+    The RKVST (DataTrails) REST API for assets, events and locations, authenticated with an OAuth 2.0 access token
+    from the client-credentials grant of an app registration. Alpha: written from the vendor's public docs, not yet
+    checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://app.datatrails.ai/archivist
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      access-token:
+        type: string
+        title: Access token
+        description: Written by the authorization flow, never typed. The relay presents it on every call.
+        x-sealed: true
+        x-scope: edge
+        x-source: oauth
+      expires-at:
+        type: integer
+        title: Access token expiry
+        description: 'UNIX seconds. Not secret: the relay reads it to decide when to renew.'
+        x-sealed: false
+        x-scope: edge
+        x-source: oauth
+  filters:
+    - type: set
+      in: header
+      name: authorization
+      value: Bearer ${ref.access-token}
+  token-url: https://app.datatrails.ai/archivist/iam/v1/appidp/token
+  token-auth-method: client_secret_post
+  docs: https://docs.datatrails.ai/developers/api-reference/
+  x-categories:
+    - dev-tools
+  x-maturity: alpha
+  scopes:
+    - id: assets.read
+      title: Read assets
+      description: Read-only operations on assets and their events.
+      operations:
+        - GET /v2/assets
+        - GET /v2/assets/{uuid}
+        - GET /v2/assets/{uuid}/events
+        - GET /v2/assets/{uuid}/events/{event_uuid}
+    - id: assets.write
+      title: Change assets
+      description: Create assets and record events on them.
+      operations:
+        - POST /v2/assets
+        - POST /v2/assets/{uuid}/events
+    - id: events.read
+      title: Read events
+      description: Read-only operations on events.
+      operations:
+        - GET /v1/events/{uuid}
+        - POST /v1/events/search
+    - id: events.write
+      title: Change events
+      description: Create events.
+      operations:
+        - POST /v1/events
+    - id: locations.read
+      title: Read locations
+      description: Read-only operations on locations.
+      operations:
+        - GET /v2/locations
+        - GET /v2/locations/{uuid}
+    - id: locations.write
+      title: Change locations
+      description: Create, change and delete locations.
+      operations:
+        - POST /v2/locations
+        - PATCH /v2/locations/{uuid}
+        - DELETE /v2/locations/{uuid}
+  operations:
+    - id: GET /v2/assets
+      title: List assets
+      read-only: true
+      description: List the assets of the tenancy, optionally filtered by attributes.
+      input-schema:
+        type: object
+        properties:
+          page_size:
+            type: integer
+          page_token:
+            type: string
+    - id: GET /v2/assets/{uuid}
+      title: Get an asset
+      read-only: true
+      description: Get one asset, optionally as it was at an earlier time.
+      input-schema:
+        type: object
+        properties:
+          uuid:
+            type: string
+          at_time:
+            type: string
+        required:
+          - uuid
+    - id: GET /v2/assets/{uuid}/events
+      title: List events of an asset
+      read-only: true
+      description: List the events recorded for one asset.
+      input-schema:
+        type: object
+        properties:
+          uuid:
+            type: string
+          page_size:
+            type: integer
+        required:
+          - uuid
+    - id: GET /v2/assets/{uuid}/events/{event_uuid}
+      title: Get an event of an asset
+      read-only: true
+      description: Get one event recorded for an asset.
+      input-schema:
+        type: object
+        properties:
+          uuid:
+            type: string
+          event_uuid:
+            type: string
+        required:
+          - uuid
+          - event_uuid
+    - id: POST /v2/assets
+      title: Create an asset
+      read-only: false
+      description: Create an asset with its attributes and behaviours.
+      input-schema:
+        type: object
+        properties:
+          attributes:
+            type: object
+          behaviours:
+            type: array
+            items:
+              type: string
+          public:
+            type: boolean
+    - id: POST /v2/assets/{uuid}/events
+      title: Create an event on an asset
+      read-only: false
+      description: Record an event on an asset, for example to change its attributes.
+      input-schema:
+        type: object
+        properties:
+          uuid:
+            type: string
+          operation:
+            type: string
+          behaviour:
+            type: string
+          asset_attributes:
+            type: object
+          event_attributes:
+            type: object
+        required:
+          - uuid
+    - id: GET /v1/events/{uuid}
+      title: Get an event
+      read-only: true
+      description: Get one event by its identity.
+      input-schema:
+        type: object
+        properties:
+          uuid:
+            type: string
+        required:
+          - uuid
+    - id: POST /v1/events/search
+      title: Search events
+      read-only: true
+      description: Search events with a filter expression. A read-only call that uses POST to carry the filter.
+      input-schema:
+        type: object
+        properties:
+          filter:
+            type: string
+          top:
+            type: integer
+          skip:
+            type: integer
+    - id: POST /v1/events
+      title: Create an event
+      read-only: false
+      description: Create an event with attributes, optionally attached to trails.
+      input-schema:
+        type: object
+        properties:
+          attributes:
+            type: object
+          trails:
+            type: array
+            items:
+              type: string
+    - id: GET /v2/locations
+      title: List locations
+      read-only: true
+      description: List locations, optionally filtered by display name.
+      input-schema:
+        type: object
+        properties:
+          display_name:
+            type: string
+    - id: GET /v2/locations/{uuid}
+      title: Get a location
+      read-only: true
+      description: Get one location.
+      input-schema:
+        type: object
+        properties:
+          uuid:
+            type: string
+        required:
+          - uuid
+    - id: POST /v2/locations
+      title: Create a location
+      read-only: false
+      description: Create a location with a name, description and coordinates.
+      input-schema:
+        type: object
+        properties:
+          display_name:
+            type: string
+          description:
+            type: string
+          latitude:
+            type: number
+          longitude:
+            type: number
+          attributes:
+            type: object
+    - id: PATCH /v2/locations/{uuid}
+      title: Update a location
+      read-only: false
+      description: Change fields of a location.
+      input-schema:
+        type: object
+        properties:
+          uuid:
+            type: string
+        required:
+          - uuid
+    - id: DELETE /v2/locations/{uuid}
+      title: Delete a location
+      read-only: false
+      description: Delete one location.
+      input-schema:
+        type: object
+        properties:
+          uuid:
+            type: string
+        required:
+          - uuid
+  x-operations-source: https://docs.datatrails.ai/developers/api-reference/

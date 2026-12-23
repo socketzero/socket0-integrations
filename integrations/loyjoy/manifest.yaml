@@ -1,0 +1,598 @@
+vendor:
+  name: loyjoy
+  description: 'LoyJoy. Category: marketing, e-commerce.'
+
+provider:
+  name: loyjoy
+  auth-type: api-key
+  description: |
+    The LoyJoy REST API for processes, catalogs, products and variables, authenticated with a bearer token. Alpha:
+    written from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://app-stable.loyjoy.com/api
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: Bearer token
+        description: API bearer token for your LoyJoy account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: Authorization
+      value: Bearer ${ref.api-key}
+  docs: https://docs.loyjoy.com/de/api/
+  x-categories:
+    - marketing
+    - e-commerce
+  x-maturity: alpha
+  scopes:
+    - id: api.write
+      title: Change api
+      description: Create, change and delete operations on api.
+      operations:
+        - DELETE /articles/{id}
+        - POST /articles
+        - DELETE /catalogs/{id}
+        - POST /catalogs
+        - POST /chunks/search
+        - POST /completions/{id}
+        - POST /participation_winners
+        - POST /processes/start/{id}
+        - DELETE /products/{id}
+        - POST /products
+        - DELETE /products
+        - POST /products/upsert
+        - POST /products/upsert_by_reference_id
+        - DELETE /sources/{id}
+        - POST /sources
+        - DELETE /sources
+        - POST /sources/upload
+        - DELETE /sources/upload
+        - POST /variables
+        - POST /web_notifications
+    - id: api.read
+      title: Read api
+      description: Read-only operations on api.
+      operations:
+        - GET /articles/{id}
+        - GET /articles
+        - GET /catalogs/{id}
+        - GET /catalogs
+        - GET /catalogs/xml/{id}
+        - GET /chunks/search
+        - GET /participation_winners/by_giveaway
+        - GET /processes/{id}
+        - GET /processes
+        - GET /processes/xml/{id}
+        - GET /products/{id}
+        - GET /products
+        - GET /sources/{id}
+        - GET /sources
+        - GET /sources/upload
+        - GET /views/{id}
+        - GET /views
+        - GET /views/xml/{id}
+    - id: api-credentials.read
+      title: Read api credentials
+      description: Read keys, tokens or secrets of api. Grant with care.
+      operations:
+        - GET /variables
+        - GET /variables/by_bpmn_process
+        - GET /variables/data/{id}
+  operations:
+    - id: GET /articles/{id}
+      title: Get an article
+      read-only: true
+      description: Returns an article of a knowledge catalog of the tenant.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Id of the article
+          catalog_id:
+            type: string
+            description: Id of the catalog containing the article
+        required:
+          - id
+          - catalog_id
+    - id: DELETE /articles/{id}
+      title: Delete an article
+      read-only: false
+      description: |
+        Deletes an article from a knowledge catalog of the tenant. Writes are limited to one article per second and
+        catalog; throttle the client, otherwise the API responds with status 500.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Id of the article
+          catalog_id:
+            type: string
+            description: Id of the catalog containing the article
+        required:
+          - id
+          - catalog_id
+    - id: GET /articles
+      title: List all articles of a catalog
+      read-only: true
+      description: Returns all articles of a knowledge catalog of the tenant.
+      input-schema:
+        type: object
+        properties:
+          catalog_id:
+            type: string
+            description: Id of the catalog
+        required:
+          - catalog_id
+    - id: POST /articles
+      title: Post an article
+      read-only: false
+      description: |
+        Creates an article in a knowledge catalog of the tenant. text, title and jump_title are maps from locale (e.g.
+        de, de-x-formal, en) to string; text and title must contain at least one entry. id must be omitted and is
+        generated, updated_at is set by the server. Writes are limited to one article per second and catalog; throttle
+        the client, otherwise the API responds with status 500.
+      input-schema:
+        type: object
+        properties:
+          catalog_id:
+            type: string
+            description: Id of the catalog
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - catalog_id
+    - id: GET /catalogs/{id}
+      title: Get a catalog
+      read-only: true
+      description: |
+        Returns the metadata of a knowledge catalog of the tenant. The articles of the catalog are listed via GET
+        /api/articles?catalog_id=id.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Id of the catalog
+        required:
+          - id
+    - id: DELETE /catalogs/{id}
+      title: Delete a catalog
+      read-only: false
+      description: Deletes a knowledge catalog of the tenant including all of its articles.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Id of the catalog
+        required:
+          - id
+    - id: GET /catalogs
+      title: List all catalogs
+      read-only: true
+      description: Returns the metadata (id, name, updated_at) of all knowledge catalogs of the tenant.
+    - id: POST /catalogs
+      title: Post a catalog
+      read-only: false
+      description: |
+        Creates a new, empty knowledge catalog in the tenant. Only name is read from the body; id must be omitted and
+        is generated, updated_at is set by the server.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /catalogs/xml/{id}
+      title: Get a catalog as XML
+      read-only: true
+      description: |
+        Returns the XML representation of a knowledge catalog of the tenant including its articles. The XML schema may
+        change with further development and does not constitute an API.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Id of the catalog
+        required:
+          - id
+    - id: GET /chunks/search
+      title: Search chunks
+      read-only: true
+      description: |
+        Searches the knowledge chunks of the tenant for the given query and returns up to 100 chunks. Only chunks in
+        the root folder are searched; use POST to include further folders.
+      input-schema:
+        type: object
+        properties:
+          query:
+            type: string
+            description: Search query, must not be blank
+        required:
+          - query
+    - id: POST /chunks/search
+      title: Search chunks with options
+      read-only: false
+      description: |
+        Searches the knowledge chunks of the tenant for query and returns up to max_chunks chunks (1 to 100, default
+        100). Chunks in the root folder are always searched, chunks in subfolders only if listed in folders. For
+        sources configured to be included unchunked, all chunks of the source are returned, so the result may exceed
+        max_chunks.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /completions/{id}
+      title: Create a completion
+      read-only: false
+      description: |
+        Sends text as a user message to the published (production) version of the process (agent) in a new, single-use
+        conversation and returns the generated answer text. locale defaults to de; if the agent generates no answer,
+        text is No response generated.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Id of the process (agent)
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: POST /participation_winners
+      title: Create participation winners
+      read-only: false
+      description: |
+        Draws winners at random from the participations of a giveaway in a published process (agent) of the tenant.
+        Participants who already won the giveaway are excluded, and fewer winners than amount (default 1) are returned
+        if there are not enough participations.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /participation_winners/by_giveaway
+      title: List participation winners of a giveaway
+      read-only: true
+      description: Returns all participation winners of a giveaway in the tenant.
+      input-schema:
+        type: object
+        properties:
+          giveaway_id:
+            type: string
+            description: Id of the giveaway
+        required:
+          - giveaway_id
+    - id: GET /processes/{id}
+      title: Get a process
+      read-only: true
+      description: |
+        Returns id and name of a process (agent) of the tenant. The latest saved (staging) version of the process is
+        read, so the process does not need to be published.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Id of the process (agent)
+        required:
+          - id
+    - id: GET /processes
+      title: List all processes
+      read-only: true
+      description: Returns all processes (agents) of the tenant with id, name, folder and state.
+    - id: POST /processes/start/{id}
+      title: Start a process
+      read-only: false
+      description: |
+        Starts the published version of a process (agent) of the tenant with the given variables and returns the
+        resulting variables. Execution halts as soon as the process expects user input, e.g. at a Proceed module.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Id of the process (agent)
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: GET /processes/xml/{id}
+      title: Get a process as XML
+      read-only: true
+      description: |
+        Returns the BPMN XML of the published version of a process (agent) of the tenant. The XML schema may change
+        with further development and does not constitute an API.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Id of the process (agent)
+        required:
+          - id
+    - id: GET /products/{id}
+      title: Get a product
+      read-only: true
+      description: Returns a product of the tenant as JSON object.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Id of the product
+        required:
+          - id
+    - id: DELETE /products/{id}
+      title: Delete a product
+      read-only: false
+      description: Deletes a product of the tenant.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Id of the product
+        required:
+          - id
+    - id: GET /products
+      title: List all products
+      read-only: true
+      description: Returns all products of the tenant.
+    - id: POST /products
+      title: Post a product
+      read-only: false
+      description: |
+        Creates a product in the tenant. title and locale are required strings and id must be absent, as the id is
+        generated.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: DELETE /products
+      title: Delete all products
+      read-only: false
+      description: Deletes all products of the tenant.
+    - id: POST /products/upsert
+      title: Upsert a product
+      read-only: false
+      description: |
+        Updates the product of the tenant with the given id, replacing all its fields, or creates a new product if id
+        is absent. title and locale are required strings.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /products/upsert_by_reference_id
+      title: Upsert a product by reference id
+      read-only: false
+      description: |
+        Updates all products of the tenant with the given reference_id, replacing all their fields, or creates a new
+        product if none matches. reference_id, title and locale are required strings.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /sources/{id}
+      title: Get a source
+      read-only: true
+      description: Returns a knowledge source of the tenant.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Id of the source
+        required:
+          - id
+    - id: DELETE /sources/{id}
+      title: Delete a source
+      read-only: false
+      description: Deletes a knowledge source of the tenant including its indexed chunks.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Id of the source
+        required:
+          - id
+    - id: GET /sources
+      title: List all sources
+      read-only: true
+      description: Returns all knowledge sources of the tenant, of every kind (URL and upload).
+    - id: POST /sources
+      title: Post a source
+      read-only: false
+      description: |
+        Creates a knowledge source of the tenant from a publicly available URL, which is fetched and indexed
+        synchronously. url and type are required; type must be one of CSV, DOCX, HTML, MD, PDF, PPTX, TXT, XLSX or
+        ZIP. id must be absent and kind must not be UPLOAD; files are uploaded via POST /api/sources/upload instead.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: DELETE /sources
+      title: Delete all sources
+      read-only: false
+      description: |
+        Deletes all knowledge sources of the tenant including their indexed chunks. Each source takes approximately
+        500 ms to delete, so the request may time out for many sources while the deletion continues in the background.
+    - id: GET /sources/upload
+      title: List all uploaded sources
+      read-only: true
+      description: |
+        Returns all knowledge sources of kind UPLOAD of the tenant, i.e. all uploaded files. Sources of other kinds
+        such as URL are excluded.
+    - id: POST /sources/upload
+      title: Upload a source file
+      read-only: false
+      description: |
+        Uploads a file as knowledge source of kind UPLOAD into the tenant and indexes it synchronously. The source
+        type is derived from the content type of the file part: text/csv, application/vnd.openxmlformats-
+        officedocument.wordprocessingml.document, text/html, text/markdown, application/pdf,
+        application/vnd.openxmlformats-officedocument.presentationml.presentation, text/plain, application/xml or
+        application/vnd.openxmlformats-officedocument.spreadsheetml.sheet. ZIP files are not supported; files are
+        effectively limited to 32 MB by the request size limit of the hosting infrastructure.
+      input-schema:
+        type: object
+        properties:
+          folder:
+            type: string
+            description: Optional folder to put the source into (URL encoded)
+          url:
+            type: string
+            description: Optional URL referenced when the source is displayed in the chat (URL encoded)
+          body:
+            type: object
+            description: The JSON request body.
+    - id: DELETE /sources/upload
+      title: Delete all uploaded sources
+      read-only: false
+      description: |
+        Deletes all knowledge sources of kind UPLOAD of the tenant, i.e. all uploaded files, including their indexed
+        chunks. Sources of other kinds such as URL are kept.
+    - id: GET /variables
+      title: List all variables
+      read-only: true
+      description: |
+        Returns all process variables of the tenant, optionally filtered by creation time. The variables API is
+        disabled by default and has to be enabled for the tenant by LoyJoy support.
+      input-schema:
+        type: object
+        properties:
+          created_at_min:
+            type: integer
+            description: Only variables created strictly after this time, as Unix timestamp in milliseconds
+          created_at_max:
+            type: integer
+            description: Only variables created strictly before this time, as Unix timestamp in milliseconds
+    - id: POST /variables
+      title: Create a variable
+      read-only: false
+      description: |
+        Creates a process variable in the tenant. Required fields are key, value, scope (customer or process),
+        bpmn_process_id, process_instance_id, device_id and expires_at (Unix timestamp in milliseconds); id must not
+        be set. Unlike the variable list endpoints, this endpoint is available regardless of whether the variables API
+        is enabled for the tenant.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /variables/by_bpmn_process
+      title: List variables of a process
+      read-only: true
+      description: |
+        Returns all process variables of a process (agent) of the tenant, optionally filtered by creation time. The
+        variables API is disabled by default and has to be enabled for the tenant by LoyJoy support.
+      input-schema:
+        type: object
+        properties:
+          bpmn_process_id:
+            type: string
+            description: Id of the process (agent)
+          created_at_min:
+            type: integer
+            description: Only variables created strictly after this time, as Unix timestamp in milliseconds
+          created_at_max:
+            type: integer
+            description: Only variables created strictly before this time, as Unix timestamp in milliseconds
+        required:
+          - bpmn_process_id
+    - id: GET /variables/data/{id}
+      title: Get variable data
+      read-only: true
+      description: |
+        Returns the file content stored for a process variable of the tenant, e.g. a file uploaded in a questionnaire.
+        The response content type is guessed from the file content. Unlike the variable list endpoints, this endpoint
+        is available regardless of whether the variables API is enabled for the tenant.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Id of the variable
+        required:
+          - id
+    - id: GET /views/{id}
+      title: Get a home view
+      read-only: true
+      description: Returns id and name of a home view of the tenant.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Id of the home view
+        required:
+          - id
+    - id: GET /views
+      title: List all home views
+      read-only: true
+      description: Returns id and name of all home views of the tenant.
+    - id: GET /views/xml/{id}
+      title: Get a home view as XML
+      read-only: true
+      description: |
+        Returns the XML of a home view of the tenant. The XML schema may change with further development and does not
+        constitute an API.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Id of the home view
+        required:
+          - id
+    - id: POST /web_notifications
+      title: Create a web notification
+      read-only: false
+      description: |
+        Creates a web notification in the tenant, which is shown on the home view of the given device if the home view
+        contains a notifications widget. Required fields are device_id, due_at and expires_at (Unix timestamps in
+        milliseconds); id must not be set.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+  x-operations-source: https://app-stable.loyjoy.com/api/openapi.json

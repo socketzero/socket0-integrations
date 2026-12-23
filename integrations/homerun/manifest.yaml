@@ -1,0 +1,415 @@
+vendor:
+  name: homerun
+  description: 'Homerun. Category: ats.'
+
+provider:
+  name: homerun
+  auth-type: api-key
+  description: |
+    The Homerun public API v2 for recruiting, authenticated with a secret API key sent as a Bearer token.
+    Alpha: written from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.homerun.co/v2
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API key
+        description: Secret API key created on the Integrations page of your Homerun account.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: Authorization
+      value: Bearer ${ref.api-key}
+  docs: https://developers.homerun.co/
+  x-categories:
+    - ats
+    - hr
+  x-maturity: alpha
+  scopes:
+    - id: account.read
+      title: Read connection status
+      description: Read-only check of the API connection.
+      operations:
+        - GET /ping
+    - id: vacancies.read
+      title: Read vacancies
+      description: Read-only operations on vacancies and their questions.
+      operations:
+        - GET /vacancies
+        - GET /vacancies/{vacancy_id}
+        - GET /vacancies/{vacancy_id}/questions
+    - id: job-applications.read
+      title: Read job applications
+      description: Read-only operations on job applications.
+      operations:
+        - GET /job-applications
+        - GET /job-applications/{job_application_id}
+        - GET /disqualification-reasons
+    - id: job-applications.write
+      title: Change job applications
+      description: Create, change and delete job applications, answers and disqualifications.
+      operations:
+        - POST /job-applications
+        - PATCH /job-applications/{job_application_id}
+        - DELETE /job-applications/{job_application_id}
+        - PUT /job-applications/{job_application_id}/disqualification
+        - DELETE /job-applications/{job_application_id}/disqualification
+        - POST /job-applications/{job_application_id}/answers
+    - id: job-application-notes.read
+      title: Read application notes
+      description: Read-only operations on application notes.
+      operations:
+        - GET /job-applications/{job_application_id}/notes
+    - id: job-application-notes.write
+      title: Change application notes
+      description: Create, change and delete application notes.
+      operations:
+        - POST /job-applications/{job_application_id}/notes
+        - PATCH /job-applications/{job_application_id}/notes/{note_id}
+        - DELETE /job-applications/{job_application_id}/notes/{note_id}
+    - id: job-application-emails.write
+      title: Send applicant emails
+      description: Send the confirmation email to an applicant.
+      operations:
+        - POST /job-applications/{job_application_id}/confirmation-email
+    - id: tags.read
+      title: Read tags
+      description: Read-only operations on tags and applications' tags.
+      operations:
+        - GET /tags
+        - GET /job-applications/{job_application_id}/tags
+    - id: tags.write
+      title: Change tags
+      description: Create, rename and delete tags, and tag or untag applications.
+      operations:
+        - POST /tags
+        - PATCH /tags/{tag_id}
+        - DELETE /tags/{tag_id}
+        - POST /job-applications/{job_application_id}/tags
+        - DELETE /job-applications/{job_application_id}/tags/{tag_id}
+  operations:
+    - id: GET /ping
+      title: Test authentication
+      read-only: true
+      description: Check that the API key is accepted.
+    - id: GET /vacancies
+      title: List vacancies
+      read-only: true
+      description: List the vacancies of the company, optionally filtered by status.
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+          perPage:
+            type: integer
+          filter[status]:
+            type: string
+    - id: GET /vacancies/{vacancy_id}
+      title: Get a vacancy
+      read-only: true
+      description: Get one vacancy by its id.
+      input-schema:
+        type: object
+        properties:
+          vacancy_id:
+            type: string
+        required:
+          - vacancy_id
+    - id: GET /vacancies/{vacancy_id}/questions
+      title: List vacancy questions
+      read-only: true
+      description: List the application-form questions of a vacancy.
+      input-schema:
+        type: object
+        properties:
+          vacancy_id:
+            type: string
+        required:
+          - vacancy_id
+    - id: GET /job-applications
+      title: List job applications
+      read-only: true
+      description: List job applications, filtered by vacancy, stage, hire date or disqualification.
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+          perPage:
+            type: integer
+          filter[vacancy_id]:
+            type: string
+          filter[stage]:
+            type: string
+          filter[hired_after]:
+            type: string
+          filter[disqualified]:
+            type: boolean
+    - id: GET /job-applications/{job_application_id}
+      title: Get a job application
+      read-only: true
+      description: Get one job application by its id.
+      input-schema:
+        type: object
+        properties:
+          job_application_id:
+            type: string
+        required:
+          - job_application_id
+    - id: POST /job-applications
+      title: Create a job application
+      read-only: false
+      description: Create a job application. First name, last name and email are required.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: PATCH /job-applications/{job_application_id}
+      title: Update a job application
+      read-only: false
+      description: Change fields of a job application, such as its stage or vacancy.
+      input-schema:
+        type: object
+        properties:
+          job_application_id:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - job_application_id
+    - id: DELETE /job-applications/{job_application_id}
+      title: Delete a job application
+      read-only: false
+      description: Delete a job application.
+      input-schema:
+        type: object
+        properties:
+          job_application_id:
+            type: string
+        required:
+          - job_application_id
+    - id: GET /job-applications/{job_application_id}/notes
+      title: List application notes
+      read-only: true
+      description: List the notes on a job application.
+      input-schema:
+        type: object
+        properties:
+          job_application_id:
+            type: string
+        required:
+          - job_application_id
+    - id: POST /job-applications/{job_application_id}/notes
+      title: Add an application note
+      read-only: false
+      description: Add a note to a job application.
+      input-schema:
+        type: object
+        properties:
+          job_application_id:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - job_application_id
+    - id: PATCH /job-applications/{job_application_id}/notes/{note_id}
+      title: Update an application note
+      read-only: false
+      description: Change a note on a job application.
+      input-schema:
+        type: object
+        properties:
+          job_application_id:
+            type: string
+          note_id:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - job_application_id
+          - note_id
+    - id: DELETE /job-applications/{job_application_id}/notes/{note_id}
+      title: Delete an application note
+      read-only: false
+      description: Delete a note from a job application.
+      input-schema:
+        type: object
+        properties:
+          job_application_id:
+            type: string
+          note_id:
+            type: string
+        required:
+          - job_application_id
+          - note_id
+    - id: POST /job-applications/{job_application_id}/confirmation-email
+      title: Send the confirmation email
+      read-only: false
+      description: Send the confirmation email to the applicant. Works once per application.
+      input-schema:
+        type: object
+        properties:
+          job_application_id:
+            type: string
+        required:
+          - job_application_id
+    - id: PUT /job-applications/{job_application_id}/disqualification
+      title: Disqualify an applicant
+      read-only: false
+      description: Disqualify a candidate with a reason, optionally sending an email.
+      input-schema:
+        type: object
+        properties:
+          job_application_id:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - job_application_id
+    - id: DELETE /job-applications/{job_application_id}/disqualification
+      title: Requalify an applicant
+      read-only: false
+      description: Remove the disqualification of a candidate.
+      input-schema:
+        type: object
+        properties:
+          job_application_id:
+            type: string
+        required:
+          - job_application_id
+    - id: GET /disqualification-reasons
+      title: List disqualification reasons
+      read-only: true
+      description: List the reasons that can be used to disqualify a candidate.
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+          perPage:
+            type: integer
+    - id: POST /job-applications/{job_application_id}/answers
+      title: Submit application answers
+      read-only: false
+      description: Add answers to application-form questions, keyed by question id.
+      input-schema:
+        type: object
+        properties:
+          job_application_id:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - job_application_id
+    - id: GET /tags
+      title: List tags
+      read-only: true
+      description: List the tags of the company.
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+          perPage:
+            type: integer
+    - id: POST /tags
+      title: Create a tag
+      read-only: false
+      description: Create a tag with a unique name.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: PATCH /tags/{tag_id}
+      title: Rename a tag
+      read-only: false
+      description: Change the name of a tag.
+      input-schema:
+        type: object
+        properties:
+          tag_id:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - tag_id
+    - id: DELETE /tags/{tag_id}
+      title: Delete a tag
+      read-only: false
+      description: Delete a tag and remove it from all candidates.
+      input-schema:
+        type: object
+        properties:
+          tag_id:
+            type: string
+        required:
+          - tag_id
+    - id: GET /job-applications/{job_application_id}/tags
+      title: List application tags
+      read-only: true
+      description: List the tags set on a job application.
+      input-schema:
+        type: object
+        properties:
+          job_application_id:
+            type: string
+        required:
+          - job_application_id
+    - id: POST /job-applications/{job_application_id}/tags
+      title: Tag a job application
+      read-only: false
+      description: Add a tag to a job application.
+      input-schema:
+        type: object
+        properties:
+          job_application_id:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - job_application_id
+    - id: DELETE /job-applications/{job_application_id}/tags/{tag_id}
+      title: Untag a job application
+      read-only: false
+      description: Remove a tag from a job application.
+      input-schema:
+        type: object
+        properties:
+          job_application_id:
+            type: string
+          tag_id:
+            type: string
+        required:
+          - job_application_id
+          - tag_id
+  x-operations-source: https://developers.homerun.co/
