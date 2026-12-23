@@ -1,0 +1,275 @@
+vendor:
+  name: apimage
+  description: 'APImage. Category: design, marketing.'
+
+provider:
+  name: apimage
+  auth-type: api-key
+  description: |
+    The APImage API for AI image and video generation, authenticated with an API key sent as a bearer token. Alpha:
+    written from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://app.apimage.org/api/v1
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API Key
+        description: API key of your APImage workspace. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: Authorization
+      value: Bearer ${ref.api-key}
+  docs: https://apimage.org/docs/api-reference
+  x-categories:
+    - design
+    - marketing
+  x-maturity: alpha
+  scopes:
+    - id: account.read
+      title: Read usage and generations
+      description: Read-only operations on credit usage and past generations.
+      operations:
+        - GET /usage
+        - GET /generations
+    - id: brand-assets.read
+      title: Read brand assets
+      description: Read-only operations on brand assets.
+      operations:
+        - GET /brand-assets
+    - id: brand-assets.write
+      title: Change brand assets
+      description: Create, change and delete operations on brand assets.
+      operations:
+        - POST /brand-assets
+        - PATCH /brand-assets
+        - DELETE /brand-assets
+    - id: media.write
+      title: Generate and edit media
+      description: Generate or edit images and videos. These calls consume credits.
+      operations:
+        - POST /image-studio
+        - POST /ai-image-generate
+        - POST /ai-video-generate
+        - POST /ai-remove-background
+        - POST /ai-replace-background
+        - POST /ai-image-to-text
+  operations:
+    - id: GET /usage
+      title: Get usage
+      read-only: true
+      description: Return credit balance, quota and plan. Free, and useful to check that a key works.
+    - id: GET /generations
+      title: List generations
+      read-only: true
+      description: List image or video generations, or fetch one by id.
+      input-schema:
+        type: object
+        properties:
+          type:
+            type: string
+            enum:
+              - image
+              - video
+          id:
+            type: string
+          status:
+            type: string
+            enum:
+              - pending
+              - processing
+              - completed
+              - failed
+          limit:
+            type: integer
+          offset:
+            type: integer
+        required:
+          - type
+    - id: GET /brand-assets
+      title: List brand assets
+      read-only: true
+      description: List brand assets of one type.
+      input-schema:
+        type: object
+        properties:
+          type:
+            type: string
+            enum:
+              - character
+              - product
+              - background
+              - color_preset
+          category:
+            type: string
+          limit:
+            type: integer
+          offset:
+            type: integer
+        required:
+          - type
+    - id: POST /brand-assets
+      title: Create a brand asset
+      read-only: false
+      description: Create a brand asset of the given type.
+      input-schema:
+        type: object
+        properties:
+          type:
+            type: string
+          name:
+            type: string
+          image_url:
+            type: string
+          category:
+            type: string
+        required:
+          - type
+          - name
+    - id: PATCH /brand-assets
+      title: Update a brand asset
+      read-only: false
+      description: Change fields of an existing brand asset.
+      input-schema:
+        type: object
+        properties:
+          type:
+            type: string
+          id:
+            type: string
+          name:
+            type: string
+          image_url:
+            type: string
+          category:
+            type: string
+        required:
+          - type
+          - id
+    - id: DELETE /brand-assets
+      title: Delete a brand asset
+      read-only: false
+      description: Delete a brand asset. Type and id go in the query string.
+      input-schema:
+        type: object
+        properties:
+          type:
+            type: string
+          id:
+            type: string
+        required:
+          - type
+          - id
+    - id: POST /image-studio
+      title: Run Image Studio
+      read-only: false
+      description: Generate or edit an image, enhance a prompt, or check a generation, chosen by the action field.
+      input-schema:
+        type: object
+        properties:
+          action:
+            type: string
+            enum:
+              - generate
+              - edit
+              - enhance_prompt
+              - check_status
+          prompt:
+            type: string
+          model:
+            type: string
+          source_image:
+            type: string
+          generation_id:
+            type: string
+    - id: POST /ai-image-generate
+      title: Generate images
+      read-only: false
+      description: Generate one to four images from a prompt.
+      input-schema:
+        type: object
+        properties:
+          prompt:
+            type: string
+          model:
+            type: string
+          num_images:
+            type: integer
+          aspect_ratio:
+            type: string
+    - id: POST /ai-video-generate
+      title: Generate a video
+      read-only: false
+      description: Generate a video from text, an image or a video, or run lip sync.
+      input-schema:
+        type: object
+        properties:
+          mode:
+            type: string
+          model:
+            type: string
+          prompt:
+            type: string
+          duration:
+            type: integer
+          input_image_url:
+            type: string
+    - id: POST /ai-remove-background
+      title: Remove an image background
+      read-only: false
+      description: Remove the background of an image given by address or base64 data.
+      input-schema:
+        type: object
+        properties:
+          image_url:
+            type: string
+          output_format:
+            type: string
+            enum:
+              - png
+              - webp
+    - id: POST /ai-replace-background
+      title: Replace an image background
+      read-only: false
+      description: Replace the background of an image using a prompt or a background image.
+      input-schema:
+        type: object
+        properties:
+          image_url:
+            type: string
+          background_prompt:
+            type: string
+          background_image_url:
+            type: string
+    - id: POST /ai-image-to-text
+      title: Describe an image
+      read-only: false
+      description: Produce a text description of an image.
+      input-schema:
+        type: object
+        properties:
+          url:
+            type: string
+          prompt:
+            type: string
+        required:
+          - url
+  x-operations-source: https://apimage.org/docs/api-reference

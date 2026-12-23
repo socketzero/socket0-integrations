@@ -1,0 +1,769 @@
+vendor:
+  name: api2convert
+  description: API2Convert, an online file conversion service with a public REST API.
+
+provider:
+  name: api2convert
+  auth-type: api-key
+  description: |
+    The API2Convert API, authenticated with an API key. Alpha: written from the vendor's public docs, not yet
+    checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.api2convert.com/v2
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API key
+        description: API key from your API2Convert account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: x-api2convert-api-key
+      value: ${ref.api-key}
+  docs: https://www.api2convert.com/documentation
+  x-categories:
+    - productivity
+  x-maturity: alpha
+  scopes:
+    - id: ai-marks.read
+      title: Read ai marks
+      description: Read-only operations on ai marks.
+      operations:
+        - GET /jobs/{job_id}/ai-marks/signed-result
+        - GET /ai-marks/certificate
+    - id: contracts.read
+      title: Read contracts
+      description: Read-only operations on contracts.
+      operations:
+        - GET /contracts
+    - id: conversion.write
+      title: Change conversion
+      description: Create, change and delete operations on conversion.
+      operations:
+        - POST /jobs/{job_id}/conversions
+        - PATCH /jobs/{job_id}/conversions/{conversion_id}
+        - DELETE /jobs/{job_id}/conversions/{conversion_id}
+    - id: conversion.read
+      title: Read conversion
+      description: Read-only operations on conversion.
+      operations:
+        - GET /jobs/{job_id}/conversions
+        - GET /jobs/{job_id}/conversions/{conversion_id}
+    - id: information.read
+      title: Read information
+      description: Read-only operations on information.
+      operations:
+        - GET /statuses
+        - GET /conversions
+    - id: input.write
+      title: Change input
+      description: Create, change and delete operations on input.
+      operations:
+        - POST /jobs/{job_id}/input
+        - PATCH /jobs/{job_id}/input
+        - PATCH /jobs/{job_id}/input/{file_id}
+        - DELETE /jobs/{job_id}/input/{file_id}
+    - id: input.read
+      title: Read input
+      description: Read-only operations on input.
+      operations:
+        - GET /jobs/{job_id}/input
+        - GET /jobs/{job_id}/input/{file_id}
+    - id: jobs.write
+      title: Change jobs
+      description: Create, change and delete operations on jobs.
+      operations:
+        - POST /jobs
+        - PATCH /jobs/{job_id}
+        - DELETE /jobs/{job_id}
+        - POST /jobs/{job_id}/cancel
+    - id: jobs.read
+      title: Read jobs
+      description: Read-only operations on jobs.
+      operations:
+        - GET /jobs
+        - GET /jobs/{job_id}
+        - GET /jobs/{job_id}/threads
+        - GET /jobs/{job_id}/history
+    - id: output.write
+      title: Change output
+      description: Create, change and delete operations on output.
+      operations:
+        - PATCH /jobs/{job_id}/output
+        - PATCH /jobs/{job_id}/output/{file_id}
+        - DELETE /jobs/{job_id}/output/{file_id}
+    - id: output.read
+      title: Read output
+      description: Read-only operations on output.
+      operations:
+        - GET /jobs/{job_id}/output
+        - GET /jobs/{job_id}/output/{file_id}
+    - id: presets.write
+      title: Change presets
+      description: Create, change and delete operations on presets.
+      operations:
+        - POST /presets
+        - PATCH /presets/{preset_id}
+        - DELETE /presets/{preset_id}
+    - id: presets.read
+      title: Read presets
+      description: Read-only operations on presets.
+      operations:
+        - GET /presets
+        - GET /presets/{preset_id}
+    - id: statistics.read
+      title: Read statistics
+      description: Read-only operations on statistics.
+      operations:
+        - GET /stats/day/{day}/{filter}
+        - GET /stats/month/{month}/{filter}
+        - GET /stats/year/{year}/{filter}
+    - id: webhooks.write
+      title: Change webhooks
+      description: Create, change and delete operations on webhooks.
+      operations:
+        - DELETE /webhooks/{webhook_id}
+    - id: webhooks-credentials.read
+      title: Read webhooks credentials
+      description: Read keys, tokens or secrets of webhooks. Grant with care.
+      operations:
+        - GET /webhooks
+        - GET /webhooks/{webhook_id}
+    - id: webhook-signing-credentials.read
+      title: Webhook signing credentials read
+      description: Read webhook signing keys. Grant with care.
+      operations:
+        - GET /webhook-signing-keys
+        - GET /webhook-signing-endpoint
+  operations:
+    - id: GET /jobs
+      title: List of jobs active for the current user identified by the key.
+      read-only: true
+      description: |
+        It will return the list of jobs for the given user. In order to get the jobs a key or token must be provided:
+        - If the user key is provided all jobs for the current will be return. - If one token is provided it will
+        return the job assigned to that token if any.
+
+        The request is paginated with an amount of 50 elements per page in any case.
+      input-schema:
+        type: object
+        properties:
+          status:
+            type: string
+            description: Filter the status of the job.
+          page:
+            type: integer
+            description: Pagination for list of elements.
+    - id: POST /jobs
+      title: Creates a new Job with the user key.
+      read-only: false
+      description: Creates a new Job with the user key.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /jobs/{job_id}
+      title: Get information about a Job
+      read-only: true
+      description: Get information about a Job
+      input-schema:
+        type: object
+        properties:
+          job_id:
+            type: string
+            description: ID of job that needs to be fetched
+        required:
+          - job_id
+    - id: PATCH /jobs/{job_id}
+      title: Modifies the job identified by the id, allows to start a created job.
+      read-only: false
+      description: Modifies the job identified by the id, allows to start a created job.
+      input-schema:
+        type: object
+        properties:
+          job_id:
+            type: string
+            description: ID of job that needs to be fetched
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - job_id
+    - id: DELETE /jobs/{job_id}
+      title: Removes a job. A job that is still downloading or converting is canceled first.
+      read-only: false
+      description: |
+        Removes the job, its inputs and its outputs. A job that is still queued, downloading or converting is canceled
+        first, as POST /jobs/job_id/cancel does, so that its conversion stops. To stop a job and still read it
+        afterwards, cancel it instead.
+      input-schema:
+        type: object
+        properties:
+          job_id:
+            type: string
+            description: ID of job that needs to be fetched
+        required:
+          - job_id
+    - id: POST /jobs/{job_id}/cancel
+      title: Cancels a job that has not finished yet, and stops its conversion.
+      read-only: false
+      description: |
+        Stops the job within a few seconds, also while it converts. Most AI conversions stop on the graphics card too;
+        a few that cannot be interrupted there finish, and their result is not delivered. The job's status becomes
+        canceled and it delivers nothing more - the results and the info of conversions that had already ended are
+        taken off it, while a file already sent to your own storage (output_target) stays there. It is not billed and
+        it does not count as a failed conversion. A job that has not started yet is canceled the same way. The call
+        takes no body. Canceling a job that is already canceled answers 200 again; a job that has already ended
+        (completed, failed or invalid), or that is saving its output to your storage, can not be canceled any more
+        (409). The job stays readable with GET /jobs/job_id until it expires.
+      input-schema:
+        type: object
+        properties:
+          job_id:
+            type: string
+            description: ID of job that needs to be fetched
+        required:
+          - job_id
+    - id: GET /jobs/{job_id}/conversions
+      title: Get list of conversions defined for the current job.
+      read-only: true
+      description: Get list of conversions defined for the current job.
+      input-schema:
+        type: object
+        properties:
+          job_id:
+            type: string
+            description: ID of job that needs to be fetched
+        required:
+          - job_id
+    - id: POST /jobs/{job_id}/conversions
+      title: Adds a new conversion to the given job.
+      read-only: false
+      description: Adds a new conversion to the given job.
+      input-schema:
+        type: object
+        properties:
+          job_id:
+            type: string
+            description: ID of job that needs to be fetched
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - job_id
+    - id: GET /jobs/{job_id}/conversions/{conversion_id}
+      title: Get list of conversions defined for the current job.
+      read-only: true
+      description: Get list of conversions defined for the current job.
+      input-schema:
+        type: object
+        properties:
+          job_id:
+            type: string
+            description: ID of job that needs to be fetched
+          conversion_id:
+            type: string
+            description: Identifier for the job conversion.
+        required:
+          - job_id
+          - conversion_id
+    - id: PATCH /jobs/{job_id}/conversions/{conversion_id}
+      title: Modifies the conversion identified by the id
+      read-only: false
+      description: Modifies the conversion identified by the id
+      input-schema:
+        type: object
+        properties:
+          job_id:
+            type: string
+            description: ID of job that needs to be fetched
+          conversion_id:
+            type: string
+            description: Identifier for the job conversion.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - job_id
+          - conversion_id
+    - id: DELETE /jobs/{job_id}/conversions/{conversion_id}
+      title: Removes the conversion for a job.
+      read-only: false
+      description: Removes the conversion for a job.
+      input-schema:
+        type: object
+        properties:
+          job_id:
+            type: string
+            description: ID of job that needs to be fetched
+          conversion_id:
+            type: string
+            description: Identifier for the job conversion.
+        required:
+          - job_id
+          - conversion_id
+    - id: GET /jobs/{job_id}/input
+      title: Get list of binary source files for the conversion.hhh
+      read-only: true
+      description: Description of the get for the inputs of a specific job.
+      input-schema:
+        type: object
+        properties:
+          job_id:
+            type: string
+            description: ID of job that needs to be fetched
+        required:
+          - job_id
+    - id: POST /jobs/{job_id}/input
+      title: Creates a new input for the current job.
+      read-only: false
+      description: Creates a new input for the current job.
+      input-schema:
+        type: object
+        properties:
+          job_id:
+            type: string
+            description: ID of job that needs to be fetched
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - job_id
+    - id: PATCH /jobs/{job_id}/input
+      title: Modifies all the inputs identified by job id.
+      read-only: false
+      description: Modifies all the inputs identified by job id.
+      input-schema:
+        type: object
+        properties:
+          job_id:
+            type: string
+            description: ID of job that needs to be fetched
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - job_id
+    - id: GET /jobs/{job_id}/input/{file_id}
+      title: Get info on a specific job input
+      read-only: true
+      description: Get info on a specific job input
+      input-schema:
+        type: object
+        properties:
+          job_id:
+            type: string
+            description: ID of job that needs to be fetched
+          file_id:
+            type: string
+            description: Id of the file to download
+        required:
+          - job_id
+          - file_id
+    - id: PATCH /jobs/{job_id}/input/{file_id}
+      title: Modifies the input identified by the id. Only the decrypt_password credentials…
+      read-only: false
+      description: Modifies the input identified by the id. Only the decrypt_password credentials can be modified.
+      input-schema:
+        type: object
+        properties:
+          job_id:
+            type: string
+            description: ID of job that needs to be fetched
+          file_id:
+            type: string
+            description: Id of the file to download
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - job_id
+          - file_id
+    - id: DELETE /jobs/{job_id}/input/{file_id}
+      title: Removes the input for a job.
+      read-only: false
+      description: Removes the input for a job.
+      input-schema:
+        type: object
+        properties:
+          job_id:
+            type: string
+            description: ID of job that needs to be fetched
+          file_id:
+            type: string
+            description: Id of the file to download
+        required:
+          - job_id
+          - file_id
+    - id: GET /jobs/{job_id}/output
+      title: Get list of converted.
+      read-only: true
+      description: Get list of converted.
+      input-schema:
+        type: object
+        properties:
+          conversion_id:
+            type: string
+          input_id:
+            type: string
+          job_id:
+            type: string
+            description: ID of job that needs to be fetched
+        required:
+          - job_id
+    - id: PATCH /jobs/{job_id}/output
+      title: Modifies all the outputs identified by job id.
+      read-only: false
+      description: Modifies all the outputs identified by job id.
+      input-schema:
+        type: object
+        properties:
+          job_id:
+            type: string
+            description: ID of job that needs to be fetched
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - job_id
+    - id: GET /jobs/{job_id}/output/{file_id}
+      title: Get information about an output file source.
+      read-only: true
+      description: Get information about an output file source.
+      input-schema:
+        type: object
+        properties:
+          job_id:
+            type: string
+            description: ID of job that needs to be fetched
+          file_id:
+            type: string
+            description: Id of the file to download
+        required:
+          - job_id
+          - file_id
+    - id: PATCH /jobs/{job_id}/output/{file_id}
+      title: Modifies the output identified by the id.
+      read-only: false
+      description: Modifies the output identified by the id.
+      input-schema:
+        type: object
+        properties:
+          job_id:
+            type: string
+            description: ID of job that needs to be fetched
+          file_id:
+            type: string
+            description: Id of the file to download
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - job_id
+          - file_id
+    - id: DELETE /jobs/{job_id}/output/{file_id}
+      title: Deletes a file from the output.
+      read-only: false
+      description: Deletes a file from the output.
+      input-schema:
+        type: object
+        properties:
+          job_id:
+            type: string
+            description: ID of job that needs to be fetched
+          file_id:
+            type: string
+            description: Id of the file to download
+        required:
+          - job_id
+          - file_id
+    - id: GET /jobs/{job_id}/threads
+      title: Get list of threads defined for the current job.
+      read-only: true
+      description: Get list of threads defined for the current job.
+      input-schema:
+        type: object
+        properties:
+          job_id:
+            type: string
+            description: ID of job that needs to be fetched
+        required:
+          - job_id
+    - id: GET /jobs/{job_id}/history
+      title: Get the change history for the current job.
+      read-only: true
+      description: Get the change history for the current job.
+      input-schema:
+        type: object
+        properties:
+          job_id:
+            type: string
+            description: ID of job that needs to be fetched
+        required:
+          - job_id
+    - id: GET /jobs/{job_id}/ai-marks/signed-result
+      title: The result of an AI-mark check, signed by us.
+      read-only: true
+      description: |
+        An AI-mark check is a job with an operation/check-ai-marks conversion: it is free and checks whether an image,
+        an audio file or a video carries the marks of our AI tools. Its result is the output (a JSON file) and the
+        job's info element of each input: - verdict: ai_generated (the file carries the hidden watermark of our AI
+        tools, rests_on = watermark), no_marks_found (none of our marks was found; this does not prove that a person
+        made it), signature_broken (the file carries a digital signature that no longer matches its content: it was
+        changed after it was signed) or not_checkable (not an image, audio file or video we can read); - message: the
+        verdict in plain words; - rests_on, media_type, signature (present, intact), watermark (present); - label
+        (present): a JSON file carries the field "ai_generated": true that our AI text tools write into what they
+        make. Such a file is not_checkable (our hidden watermark is only put into images, audio files and videos) and
+        the label is only reported: anyone can add or remove it. Not part of the signed result, missing in older
+        results; - file_sha256: the SHA-256 of the checked file; checked_at: when it was checked (UTC). The checked
+        files are deleted as soon as a job that only checks files for AI marks ends. A job that also converts its
+        files keeps them as for any other job (see delete_after_use), since its other conversions may still need them.
+
+        This endpoint answers that result signed by us, to keep as a proof of the check: a JWS (RFC 7515) in compact
+        serialization (Content-Type: application/jose), algorithm ES256, whose x5c header holds the certificate chain
+        (check it against GET /ai-marks/certificate and the fingerprint of our root certificate published on our
+        security pages). Its payload holds job_id, check (the address of the check), checked_at, signed_at and results
+        (one per file: input_id, file_sha256, verdict, message, rests_on, media_type, signature, watermark).
+
+        An API key can check 20 files per hour for free; past…
+      input-schema:
+        type: object
+        properties:
+          job_id:
+            type: string
+            description: ID of job that needs to be fetched
+        required:
+          - job_id
+    - id: GET /ai-marks/certificate
+      title: The certificate chain the results of the AI-mark checks are signed with.
+      read-only: true
+      description: |
+        Free and open to anyone, without an API key. Compare root_sha256 with the fingerprint of our root certificate
+        published on our security pages.
+    - id: GET /statuses
+      title: Get a list of the valid statuses.
+      read-only: true
+      description: |
+        The endpoint provide a list of all available status that the Job may have during the process as a description
+        of the status.
+    - id: GET /conversions
+      title: Get a list of the valid conversions.
+      read-only: true
+      description: |
+        Gets a list of the valid conversions that can be made with the API. For each conversion is also shown the
+        available options for that specific type of conversion.
+
+        This conversions can be added to a Job through the specific endpoint or in the information given to create the
+        new Job.
+      input-schema:
+        type: object
+        properties:
+          category:
+            type: string
+            description: Category for the conversion.
+          target:
+            type: string
+            description: Target for for the conversion.
+          page:
+            type: integer
+            description: Pagination for list of elements.
+    - id: GET /contracts
+      title: Get information on active contracts
+      read-only: true
+      description: The endpoint provides information about the active contracts
+    - id: GET /presets
+      title: Get a list of available presets
+      read-only: true
+      description: Get a list of all presets available for the current API Key (public and private)
+      input-schema:
+        type: object
+        properties:
+          category:
+            type: string
+            description: Category for the conversion.
+          target:
+            type: string
+            description: Target for for the conversion.
+          filter:
+            type: string
+            description: Comma separated list of phrases to search for in the preset name
+    - id: POST /presets
+      title: Creates a new preset.
+      read-only: false
+      description: Creates a new preset.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /presets/{preset_id}
+      title: Get info on a specific preset, only works for personal presets
+      read-only: true
+      description: Get info on a specific preset, only works for personal presets
+      input-schema:
+        type: object
+        properties:
+          preset_id:
+            type: string
+            description: ID of preset that needs to be fetched
+        required:
+          - preset_id
+    - id: PATCH /presets/{preset_id}
+      title: Modifies the preset identified by the id.
+      read-only: false
+      description: Modifies the preset identified by the id.
+      input-schema:
+        type: object
+        properties:
+          preset_id:
+            type: string
+            description: ID of preset that needs to be fetched
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - preset_id
+    - id: DELETE /presets/{preset_id}
+      title: Removes the given preset.
+      read-only: false
+      description: Removes the given preset.
+      input-schema:
+        type: object
+        properties:
+          preset_id:
+            type: string
+            description: ID of preset that needs to be fetched
+        required:
+          - preset_id
+    - id: GET /webhooks
+      title: List of the webhooks of the API key.
+      read-only: true
+      description: |
+        Returns every webhook of the API key, active or disabled. The signing secret is never shown again.
+
+        A webhook can be disabled automatically when its receiver answers 410 Gone, or after 10 deliveries in a row
+        failed for good (refused by the receiver with a 4xx status, or still failing after all the retries). active is
+        then false, disabled_reason is gone or too_many_failures and disabled_at tells when. A disabled webhook
+        receives nothing: delete it and create a new one.
+    - id: GET /webhooks/{webhook_id}
+      title: Get a webhook of the API key.
+      read-only: true
+      description: Get a webhook of the API key.
+      input-schema:
+        type: object
+        properties:
+          webhook_id:
+            type: string
+            description: ID of the webhook.
+        required:
+          - webhook_id
+    - id: DELETE /webhooks/{webhook_id}
+      title: Deletes a webhook of the API key. Deliveries already on their way are still…
+      read-only: false
+      description: Deletes a webhook of the API key. Deliveries already on their way are still sent.
+      input-schema:
+        type: object
+        properties:
+          webhook_id:
+            type: string
+            description: ID of the webhook.
+        required:
+          - webhook_id
+    - id: GET /webhook-signing-keys
+      title: The public keys the job callbacks are signed with.
+      read-only: true
+      description: |
+        Free and open to anyone, without an API key. Every job callback (the callback of a job) is signed following
+        Standard Webhooks ( scheme v2a (Ed25519), so the receiver can check that the callback comes from us and that
+        its body was not changed. Verify it with these keys and the endpoint ID of your account (GET /webhook-signing-
+        endpoint).
+
+        The keys are the same for every account, newest first. When we change our key, the new one is listed here
+        first and, for a while, every callback carries one signature per key: the callback is valid when one of them
+        matches one of the keys. Cache this answer for at most one hour, and fetch it again once when no cached key
+        matches a callback.
+    - id: GET /webhook-signing-endpoint
+      title: The endpoint ID of the account and the public keys, to verify the signed job…
+      read-only: true
+      description: |
+        Each callback carries three headers: - webhook-id: the id of the callback (msg_ + 32 hexadecimal characters),
+        the same on every retry of that callback: use it to ignore a callback received twice. - webhook-timestamp:
+        when this attempt was signed, in Unix seconds. Refuse a callback older than a few minutes (the official
+        libraries allow 5 minutes). - webhook-signature: v2a, followed by the base64 of the Ed25519 signature of the
+        SHA-256 hash of endpoint_id.webhook-id.webhook-timestamp.body (the raw request body), one per public key in
+        use, separated by a space: the callback is valid when one of them matches one of the public keys.
+
+        The endpoint ID belongs to the account: every API key of the account gets the same one, and it never changes.
+        It is not sent with the callbacks, which is what stops a callback for another account from verifying at yours.
+        The official libraries of Standard Webhooks (PHP, Python, JavaScript/TypeScript, Java, Go, Ruby, Rust, C)
+        verify all of this with the endpoint ID and the public keys as they are.
+    - id: GET /stats/day/{day}/{filter}
+      title: Get the statistics data for a specific day
+      read-only: true
+      description: The endpoint provides the statistics data for a specific day
+      input-schema:
+        type: object
+        properties:
+          day:
+            type: string
+            description: It must be in the format yyyy-mm-dd
+          filter:
+            type: string
+            description: Allows to filter the statistics data for all or a single API key
+        required:
+          - day
+          - filter
+    - id: GET /stats/month/{month}/{filter}
+      title: Get the statistics data for a specific month
+      read-only: true
+      description: The endpoint provides the statistics data for a specific month
+      input-schema:
+        type: object
+        properties:
+          month:
+            type: string
+            description: It must be in the format yyyy-mm
+          filter:
+            type: string
+            description: Allows to filter the statistics data for all or a single API key
+        required:
+          - month
+          - filter
+    - id: GET /stats/year/{year}/{filter}
+      title: Get the statistics data for a specific year
+      read-only: true
+      description: The endpoint provides the statistics data for a specific year
+      input-schema:
+        type: object
+        properties:
+          year:
+            type: string
+            description: It must be in the format yyyy
+          filter:
+            type: string
+            description: Allows to filter the statistics data for all or a single API key
+        required:
+          - year
+          - filter
+  x-operations-source: https://www.api2convert.com/assets/dist/openapi/api2convert.openapi.json?v=6524994b4d53de7d
