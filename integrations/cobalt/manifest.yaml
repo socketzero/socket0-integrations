@@ -1,0 +1,465 @@
+vendor:
+  name: cobalt
+  description: 'Cobalt. Category: dev-tools.'
+
+provider:
+  name: cobalt
+  auth-type: api-key
+  description: |
+    The Cobalt pentest platform API, authenticated with a personal API token and an organization token.
+    Alpha: written from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-token
+      - org-token
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.us.cobalt.io
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-token:
+        type: string
+        title: Personal API token
+        description: Personal API token from your Cobalt account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+      org-token:
+        type: string
+        title: Organization token
+        description: Organization token returned by the organizations call. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 2
+  filters:
+    - type: set
+      in: header
+      name: Authorization
+      value: Bearer ${ref.api-token}
+    - type: set
+      in: header
+      name: X-Org-Token
+      value: ${ref.org-token}
+    - type: set
+      in: header
+      name: Accept
+      value: application/vnd.cobalt.v2+json
+  docs: https://docs.cobalt.io/cobalt-api
+  x-categories:
+    - dev-tools
+  x-maturity: alpha
+  scopes:
+    - id: catalog.read
+      title: Read Cobalt data
+      description: Read-only operations on assets, pentests, findings, engagements and credits.
+      operations:
+        - GET /orgs
+        - GET /assets
+        - GET /assets/{asset_id}
+        - GET /pentests
+        - GET /pentests/{pentest_id}
+        - GET /pentests/{pentest_id}/report
+        - GET /findings
+        - GET /findings/{finding_id}
+        - GET /findings/{finding_id}/possible_states
+        - GET /engagements
+        - GET /engagements/{engagement_id}
+        - GET /engagement_findings
+        - GET /engagement_findings/{engagement_finding_id}
+        - GET /attack_surface/stats
+        - GET /balance
+        - GET /contracts
+        - GET /credit-transactions
+        - GET /dast/targets
+        - GET /dast/targets/{target_id}
+    - id: catalog.write
+      title: Change Cobalt data
+      description: Create, change and delete operations on assets, pentests and findings.
+      operations:
+        - POST /assets
+        - PUT /assets/{asset_id}
+        - DELETE /assets/{asset_id}
+        - POST /pentests/{pentest_id}/duplicate
+        - POST /pentests
+        - DELETE /pentests/{pentest_id}
+        - PATCH /findings/{finding_id}
+        - PATCH /engagement_findings/{engagement_finding_id}
+  operations:
+    - id: GET /orgs
+      title: List organizations
+      read-only: true
+      description: List the organizations the token holder belongs to.
+      input-schema:
+        type: object
+        properties:
+          cursor:
+            type: string
+            description: Pagination cursor.
+          limit:
+            type: integer
+            description: Page size.
+    - id: GET /assets
+      title: List assets
+      read-only: true
+      description: List assets, optionally filtered by type.
+      input-schema:
+        type: object
+        properties:
+          cursor:
+            type: string
+            description: Pagination cursor.
+          limit:
+            type: integer
+            description: Page size.
+          asset_type:
+            type: string
+          sort:
+            type: string
+    - id: GET /assets/{asset_id}
+      title: Get an asset
+      read-only: true
+      description: Fetch one asset by id.
+      input-schema:
+        type: object
+        properties:
+          asset_id:
+            type: string
+        required:
+          - asset_id
+    - id: POST /assets
+      title: Create an asset
+      read-only: false
+      description: Create an asset to be tested.
+      input-schema:
+        type: object
+        properties:
+          title:
+            type: string
+          asset_type:
+            type: string
+          description:
+            type: string
+          tags:
+            type: array
+            items:
+              type: string
+        required:
+          - title
+          - asset_type
+    - id: PUT /assets/{asset_id}
+      title: Update an asset
+      read-only: false
+      description: Replace the fields of an asset.
+      input-schema:
+        type: object
+        properties:
+          asset_id:
+            type: string
+          title:
+            type: string
+          asset_type:
+            type: string
+          description:
+            type: string
+          tags:
+            type: array
+            items:
+              type: string
+        required:
+          - asset_id
+          - title
+          - asset_type
+    - id: DELETE /assets/{asset_id}
+      title: Delete an asset
+      read-only: false
+      description: Delete an asset together with its tags.
+      input-schema:
+        type: object
+        properties:
+          asset_id:
+            type: string
+        required:
+          - asset_id
+    - id: GET /pentests
+      title: List pentests
+      read-only: true
+      description: List pentests with optional state, asset and date filters.
+      input-schema:
+        type: object
+        properties:
+          cursor:
+            type: string
+            description: Pagination cursor.
+          limit:
+            type: integer
+            description: Page size.
+          asset:
+            type: string
+          sort:
+            type: string
+          state:
+            type: string
+          testing_type:
+            type: string
+          start_date_lte:
+            type: string
+          start_date_gte:
+            type: string
+          end_date_lte:
+            type: string
+          end_date_gte:
+            type: string
+    - id: GET /pentests/{pentest_id}
+      title: Get a pentest
+      read-only: true
+      description: Fetch one pentest by id.
+      input-schema:
+        type: object
+        properties:
+          pentest_id:
+            type: string
+        required:
+          - pentest_id
+    - id: GET /pentests/{pentest_id}/report
+      title: Get a pentest report
+      read-only: true
+      description: Fetch the report of a live, remediation or closed pentest.
+      input-schema:
+        type: object
+        properties:
+          pentest_id:
+            type: string
+        required:
+          - pentest_id
+    - id: POST /pentests/{pentest_id}/duplicate
+      title: Duplicate a pentest
+      read-only: false
+      description: Copy a pentest into a new draft.
+      input-schema:
+        type: object
+        properties:
+          pentest_id:
+            type: string
+        required:
+          - pentest_id
+    - id: POST /pentests
+      title: Create a pentest
+      read-only: false
+      description: Create a pentest for an asset.
+      input-schema:
+        type: object
+        properties:
+          asset_id:
+            type: string
+          title:
+            type: string
+          description:
+            type: string
+          technology_stack:
+            type: string
+          instructions:
+            type: string
+          testing_type:
+            type: string
+        required:
+          - asset_id
+          - title
+          - description
+          - technology_stack
+    - id: DELETE /pentests/{pentest_id}
+      title: Delete a pentest
+      read-only: false
+      description: Delete a pentest that is still in draft or review.
+      input-schema:
+        type: object
+        properties:
+          pentest_id:
+            type: string
+        required:
+          - pentest_id
+    - id: GET /findings
+      title: List findings
+      read-only: true
+      description: List findings with optional pentest, asset, state and severity filters.
+      input-schema:
+        type: object
+        properties:
+          cursor:
+            type: string
+            description: Pagination cursor.
+          limit:
+            type: integer
+            description: Page size.
+          pentest:
+            type: string
+          asset:
+            type: string
+          state:
+            type: string
+          severity:
+            type: string
+          sort:
+            type: string
+          created_at_lte:
+            type: string
+          created_at_gte:
+            type: string
+          updated_at_lte:
+            type: string
+          updated_at_gte:
+            type: string
+    - id: GET /findings/{finding_id}
+      title: Get a finding
+      read-only: true
+      description: Fetch one finding by id.
+      input-schema:
+        type: object
+        properties:
+          finding_id:
+            type: string
+        required:
+          - finding_id
+    - id: GET /findings/{finding_id}/possible_states
+      title: List possible finding states
+      read-only: true
+      description: List the states a finding may move to.
+      input-schema:
+        type: object
+        properties:
+          finding_id:
+            type: string
+        required:
+          - finding_id
+    - id: PATCH /findings/{finding_id}
+      title: Change a finding state
+      read-only: false
+      description: Move a finding to a new state.
+      input-schema:
+        type: object
+        properties:
+          finding_id:
+            type: string
+          state:
+            type: string
+        required:
+          - finding_id
+          - state
+    - id: GET /engagements
+      title: List engagements
+      read-only: true
+      description: List engagements.
+      input-schema:
+        type: object
+        properties:
+          cursor:
+            type: string
+          sort:
+            type: string
+    - id: GET /engagements/{engagement_id}
+      title: Get an engagement
+      read-only: true
+      description: Fetch one engagement by id.
+      input-schema:
+        type: object
+        properties:
+          engagement_id:
+            type: string
+        required:
+          - engagement_id
+    - id: GET /engagement_findings
+      title: List engagement findings
+      read-only: true
+      description: List findings that belong to engagements.
+      input-schema:
+        type: object
+        properties:
+          cursor:
+            type: string
+          sort:
+            type: string
+    - id: GET /engagement_findings/{engagement_finding_id}
+      title: Get an engagement finding
+      read-only: true
+      description: Fetch one engagement finding.
+      input-schema:
+        type: object
+        properties:
+          engagement_finding_id:
+            type: string
+        required:
+          - engagement_finding_id
+    - id: PATCH /engagement_findings/{engagement_finding_id}
+      title: Change an engagement finding state
+      read-only: false
+      description: Move an engagement finding to a new state.
+      input-schema:
+        type: object
+        properties:
+          engagement_finding_id:
+            type: string
+          state:
+            type: string
+        required:
+          - engagement_finding_id
+          - state
+    - id: GET /attack_surface/stats
+      title: Get attack surface stats
+      read-only: true
+      description: Fetch attack surface statistics.
+    - id: GET /balance
+      title: Get credit balance
+      read-only: true
+      description: Fetch the credit balance.
+    - id: GET /contracts
+      title: List contracts
+      read-only: true
+      description: List credit contracts.
+    - id: GET /credit-transactions
+      title: List credit transactions
+      read-only: true
+      description: List credit transactions.
+      input-schema:
+        type: object
+        properties:
+          cursor:
+            type: string
+            description: Pagination cursor.
+          limit:
+            type: integer
+            description: Page size.
+    - id: GET /dast/targets
+      title: List DAST targets
+      read-only: true
+      description: List DAST targets.
+      input-schema:
+        type: object
+        properties:
+          cursor:
+            type: string
+            description: Pagination cursor.
+          limit:
+            type: integer
+            description: Page size.
+    - id: GET /dast/targets/{target_id}
+      title: Get a DAST target
+      read-only: true
+      description: Fetch one DAST target.
+      input-schema:
+        type: object
+        properties:
+          target_id:
+            type: string
+        required:
+          - target_id
+  x-operations-source: https://cobalt-public-api.netlify.app/v2
