@@ -1,0 +1,366 @@
+vendor:
+  name: documentpro
+  description: 'DocumentPro. Category: productivity.'
+
+provider:
+  name: documentpro
+  auth-type: api-key
+  description: |
+    The DocumentPro API for document data extraction, authenticated with an API key. Alpha: written from the
+    vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.documentpro.ai
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API Key
+        description: API key from your DocumentPro account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: x-api-key
+      value: ${ref.api-key}
+  docs: https://docs.documentpro.ai/docs/getting-started/quick-start
+  x-categories:
+    - productivity
+  x-maturity: alpha
+  scopes:
+    - id: classify.write
+      title: Change classify
+      description: Create, change and delete operations on classify.
+      operations:
+        - POST /v1/classify
+        - POST /v1/classifiers
+        - PUT /v1/classifiers/{classifier_id}
+        - DELETE /v1/classifiers/{classifier_id}
+        - POST /v1/classifiers/{classifier_id}/classify
+    - id: classify.read
+      title: Read classify
+      description: Read-only operations on classify.
+      operations:
+        - GET /v1/classifiers
+        - GET /v1/classifiers/{classifier_id}
+    - id: documents.write
+      title: Change documents
+      description: Create, change and delete operations on documents.
+      operations:
+        - POST /v1/documents
+    - id: documents.read
+      title: Read documents
+      description: Read-only operations on documents.
+      operations:
+        - GET /v1/documents
+        - GET /v1/documents/upload_url
+        - GET /v1/documents/{document_id}
+    - id: extract.write
+      title: Change extract
+      description: Create, change and delete operations on extract.
+      operations:
+        - DELETE /files
+        - GET /v1/documents/{document_id}/run_parser
+    - id: extract.read
+      title: Read extract
+      description: Read-only operations on extract.
+      operations:
+        - GET /files
+    - id: workflows.write
+      title: Change workflows
+      description: Create, change and delete operations on workflows.
+      operations:
+        - POST /v1/templates
+        - PUT /v1/templates/{template_id}
+        - DELETE /v1/templates/{template_id}
+    - id: workflows.read
+      title: Read workflows
+      description: Read-only operations on workflows.
+      operations:
+        - GET /v1/templates
+        - GET /v1/templates/{template_id}
+  operations:
+    - id: GET /v1/documents
+      title: List documents
+      read-only: true
+      description: List documents
+      input-schema:
+        type: object
+        properties:
+          limit:
+            type: integer
+            description: Number of documents to return.
+          document_id:
+            type: string
+            description: Filter by a specific document ID.
+          created_at:
+            type: string
+            description: Filter by creation date.
+          search_term:
+            type: string
+            description: Search documents by name or content.
+    - id: POST /v1/documents
+      title: Upload a document
+      read-only: false
+      description: |
+        Uploads a document up to 6MB via multipart/form-data. For files over 6MB, first request a pre-signed URL from
+        GET /v1/documents/upload_url, PUT the file there, then confirm the upload by calling this same endpoint with
+        application/json and the document_id from that step.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v1/documents/upload_url
+      title: Get a pre-signed upload URL (files over 6MB)
+      read-only: true
+      description: Get a pre-signed upload URL (files over 6MB)
+      input-schema:
+        type: object
+        properties:
+          file_name:
+            type: string
+        required:
+          - file_name
+    - id: GET /v1/documents/{document_id}
+      title: Get a document
+      read-only: true
+      description: Get a document
+      input-schema:
+        type: object
+        properties:
+          document_id:
+            type: string
+        required:
+          - document_id
+    - id: GET /v1/documents/{document_id}/run_parser
+      title: Run a Workflow against a document
+      read-only: false
+      description: |
+        Asynchronous. Returns immediately with a request_id; poll GET /files with that ID until request_status is
+        completed, failed, or exception.
+      input-schema:
+        type: object
+        properties:
+          document_id:
+            type: string
+          template_id:
+            type: string
+            description: The Workflow to run.
+          use_ocr:
+            type: boolean
+            description: Required true if query_model is gpt-3.5-turbo, or if using any OCR-related parameter below.
+          query_model:
+            type: string
+          detect_layout:
+            type: boolean
+            description: Requires use_ocr=true.
+          detect_tables:
+            type: boolean
+            description: Requires use_ocr=true.
+          page_ranges:
+            type: string
+          chunk_by_pages:
+            type: integer
+            description: 'Segmentation method 1: pages per segment.'
+          rolling_window:
+            type: integer
+            description: 'Segmentation method 2: window size.'
+          start_regex:
+            type: string
+            description: Segmentation method 3. Requires use_ocr=true.
+          end_regex:
+            type: string
+            description: Segmentation method 3. Requires use_ocr=true.
+          split_regex:
+            type: string
+            description: Segmentation method 4. Requires use_ocr=true.
+          use_all_matches:
+            type: boolean
+            description: Use all regex matches instead of just the first. Requires use_ocr=true.
+        required:
+          - document_id
+          - template_id
+    - id: GET /files
+      title: Poll an extraction job's result
+      read-only: true
+      description: Poll an extraction job's result
+      input-schema:
+        type: object
+        properties:
+          request_id:
+            type: string
+        required:
+          - request_id
+    - id: DELETE /files
+      title: Delete an extraction job's result
+      read-only: false
+      description: Irreversible. Deletes a parsing job and its associated result data.
+      input-schema:
+        type: object
+        properties:
+          request_id:
+            type: string
+        required:
+          - request_id
+    - id: GET /v1/templates
+      title: List Workflows
+      read-only: true
+      description: List Workflows
+      input-schema:
+        type: object
+        properties:
+          pagination_key:
+            type: string
+            description: template_id returned as pagination_key from a previous call.
+    - id: POST /v1/templates
+      title: Create a Workflow
+      read-only: false
+      description: Create a Workflow
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v1/templates/{template_id}
+      title: Get a Workflow
+      read-only: true
+      description: Get a Workflow
+      input-schema:
+        type: object
+        properties:
+          template_id:
+            type: string
+        required:
+          - template_id
+    - id: PUT /v1/templates/{template_id}
+      title: Update a Workflow
+      read-only: false
+      description: Only fields included in the request body are updated; omitted fields keep their current value.
+      input-schema:
+        type: object
+        properties:
+          template_id:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - template_id
+    - id: DELETE /v1/templates/{template_id}
+      title: Delete a Workflow
+      read-only: false
+      description: |
+        Irreversible. Documents previously processed by this Workflow are not deleted; they're just no longer linked
+        to it.
+      input-schema:
+        type: object
+        properties:
+          template_id:
+            type: string
+        required:
+          - template_id
+    - id: POST /v1/classify
+      title: Classify a document inline
+      read-only: false
+      description: |
+        Classifies a document into one of the categories provided in the request body. No saved Classifier required.
+        The document must already be uploaded and OCR-processed (see Run Extract) before it can be classified.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v1/classifiers
+      title: List Classifiers
+      read-only: true
+      description: List Classifiers
+      input-schema:
+        type: object
+        properties:
+          pagination_key:
+            type: string
+            description: classifier_id of the last item from a previous response.
+    - id: POST /v1/classifiers
+      title: Create a Classifier
+      read-only: false
+      description: |
+        A Classifier is a reusable, named set of categories. Create once, then run it against many documents with POST
+        /v1/classifiers/classifier_id/classify.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v1/classifiers/{classifier_id}
+      title: Get a Classifier
+      read-only: true
+      description: Get a Classifier
+      input-schema:
+        type: object
+        properties:
+          classifier_id:
+            type: string
+        required:
+          - classifier_id
+    - id: PUT /v1/classifiers/{classifier_id}
+      title: Update a Classifier
+      read-only: false
+      description: Only fields included in the request body are updated.
+      input-schema:
+        type: object
+        properties:
+          classifier_id:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - classifier_id
+    - id: DELETE /v1/classifiers/{classifier_id}
+      title: Delete a Classifier
+      read-only: false
+      description: Irreversible. Future calls to Run Classification with this classifier_id return 404.
+      input-schema:
+        type: object
+        properties:
+          classifier_id:
+            type: string
+        required:
+          - classifier_id
+    - id: POST /v1/classifiers/{classifier_id}/classify
+      title: Run a saved Classifier against a document
+      read-only: false
+      description: |
+        Recommended for automation pipelines that reuse the same label set. The document must already be uploaded and
+        OCR-processed.
+      input-schema:
+        type: object
+        properties:
+          classifier_id:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - classifier_id
+  x-operations-source: https://docs.documentpro.ai/openapi.json
