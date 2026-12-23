@@ -1,0 +1,471 @@
+vendor:
+  name: changenow
+  description: 'ChangeNOW. Category: payment.'
+
+provider:
+  name: changenow
+  auth-type: api-key
+  description: |
+    The ChangeNOW v2 crypto exchange API for currencies, estimates, exchange transactions and private transfers,
+    authenticated with a partner API key. Alpha: written from the vendor's public docs, not yet checked against
+    the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.changenow.io/v2
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API key
+        description: API key for your ChangeNOW account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: x-changenow-api-key
+      value: ${ref.api-key}
+  docs: https://documenter.getpostman.com/view/8180765/SVfTPnM8
+  x-categories:
+    - payment
+  x-maturity: alpha
+  scopes:
+    - id: exchange.read
+      title: Read exchange
+      description: Read-only operations on exchange.
+      operations:
+        - GET /exchange/currencies
+        - GET /exchange/min-amount
+        - GET /exchange/available-pairs
+        - GET /exchange/range
+        - GET /exchange/estimated-amount
+        - GET /exchange/network-fee
+        - GET /exchange/by-id
+        - GET /exchange/actions
+        - GET /exchanges
+    - id: exchange.write
+      title: Change exchange
+      description: Create and change operations on exchange.
+      operations:
+        - POST /exchange
+        - POST /exchange/continue
+        - POST /exchange/refund
+    - id: markets.read
+      title: Read markets
+      description: Read-only operations on markets.
+      operations:
+        - GET /markets/estimate
+    - id: private-transfers.read
+      title: Read private transfers
+      description: Read-only operations on private transfers.
+      operations:
+        - GET /private-transfer/estimated-amount
+    - id: private-transfers.write
+      title: Change private transfers
+      description: Create and change operations on private transfers.
+      operations:
+        - POST /private-transfer
+    - id: validation.read
+      title: Read validation
+      description: Read-only operations on validation.
+      operations:
+        - GET /validate/address
+  operations:
+    - id: GET /exchange/currencies
+      title: List currencies
+      read-only: true
+      description: List the currencies the exchange supports, optionally filtered by flow or availability.
+      input-schema:
+        type: object
+        properties:
+          active:
+            type: boolean
+          flow:
+            type: string
+            description: 'Flow type: standard or fixed-rate.'
+          buy:
+            type: boolean
+          sell:
+            type: boolean
+    - id: GET /exchange/min-amount
+      title: Get minimal exchange amount
+      read-only: true
+      description: Get the smallest amount that can be exchanged for a pair.
+      input-schema:
+        type: object
+        properties:
+          fromCurrency:
+            type: string
+            description: Ticker of the currency to send.
+          toCurrency:
+            type: string
+            description: Ticker of the currency to receive.
+          fromNetwork:
+            type: string
+            description: Network of the currency to send.
+          toNetwork:
+            type: string
+            description: Network of the currency to receive.
+          flow:
+            type: string
+            description: 'Flow type: standard or fixed-rate.'
+        required:
+          - fromCurrency
+          - toCurrency
+    - id: GET /exchange/available-pairs
+      title: List available pairs
+      read-only: true
+      description: List the currency pairs available for exchange, optionally filtered.
+      input-schema:
+        type: object
+        properties:
+          fromCurrency:
+            type: string
+            description: Ticker of the currency to send.
+          toCurrency:
+            type: string
+            description: Ticker of the currency to receive.
+          fromNetwork:
+            type: string
+            description: Network of the currency to send.
+          toNetwork:
+            type: string
+            description: Network of the currency to receive.
+          flow:
+            type: string
+            description: 'Flow type: standard or fixed-rate.'
+    - id: GET /exchange/range
+      title: Get exchange range
+      read-only: true
+      description: Get the minimum and maximum amounts allowed for a pair.
+      input-schema:
+        type: object
+        properties:
+          fromCurrency:
+            type: string
+            description: Ticker of the currency to send.
+          toCurrency:
+            type: string
+            description: Ticker of the currency to receive.
+          fromNetwork:
+            type: string
+            description: Network of the currency to send.
+          toNetwork:
+            type: string
+            description: Network of the currency to receive.
+          flow:
+            type: string
+            description: 'Flow type: standard or fixed-rate.'
+        required:
+          - fromCurrency
+          - toCurrency
+    - id: GET /exchange/estimated-amount
+      title: Estimate exchange amount
+      read-only: true
+      description: Estimate how much of the target currency an exchange would return.
+      input-schema:
+        type: object
+        properties:
+          fromCurrency:
+            type: string
+            description: Ticker of the currency to send.
+          toCurrency:
+            type: string
+            description: Ticker of the currency to receive.
+          fromAmount:
+            type: number
+          toAmount:
+            type: number
+          fromNetwork:
+            type: string
+            description: Network of the currency to send.
+          toNetwork:
+            type: string
+            description: Network of the currency to receive.
+          flow:
+            type: string
+            description: 'Flow type: standard or fixed-rate.'
+          type:
+            type: string
+            description: 'Direction of the estimate: direct or reverse.'
+          useRateId:
+            type: string
+            description: Set to true to get a rate id for a fixed-rate exchange.
+        required:
+          - fromCurrency
+          - toCurrency
+    - id: GET /exchange/network-fee
+      title: Estimate network fee
+      read-only: true
+      description: Estimate the network fee of an exchange, optionally converted to another currency.
+      input-schema:
+        type: object
+        properties:
+          fromCurrency:
+            type: string
+            description: Ticker of the currency to send.
+          toCurrency:
+            type: string
+            description: Ticker of the currency to receive.
+          fromNetwork:
+            type: string
+            description: Network of the currency to send.
+          toNetwork:
+            type: string
+            description: Network of the currency to receive.
+          fromAmount:
+            type: number
+          convertedCurrency:
+            type: string
+            description: Currency to convert the fee into.
+          convertedNetwork:
+            type: string
+            description: Network of the conversion currency.
+        required:
+          - fromCurrency
+          - toCurrency
+          - fromNetwork
+          - toNetwork
+          - fromAmount
+          - convertedCurrency
+          - convertedNetwork
+    - id: GET /exchange/by-id
+      title: Get an exchange transaction
+      read-only: true
+      description: Get the status and details of an exchange transaction by its id.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Transaction id.
+        required:
+          - id
+    - id: GET /exchange/actions
+      title: Get available exchange actions
+      read-only: true
+      description: List the actions, such as continue or refund, currently available for an exchange.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Transaction id.
+        required:
+          - id
+    - id: GET /exchanges
+      title: List exchange transactions
+      read-only: true
+      description: List the exchange transactions made through the partner account, with paging and filters.
+      input-schema:
+        type: object
+        properties:
+          limit:
+            type: integer
+          offset:
+            type: integer
+          sortDirection:
+            type: string
+            description: Sort direction.
+          sortField:
+            type: string
+            description: Field to sort by.
+          dateField:
+            type: string
+            description: Date field used for the date filters.
+          statuses:
+            type: string
+            description: Comma-separated transaction statuses to include.
+    - id: GET /markets/estimate
+      title: Estimate fiat and crypto market amount
+      read-only: true
+      description: Estimate an amount between fiat and crypto currencies from market data.
+      input-schema:
+        type: object
+        properties:
+          fromCurrency:
+            type: string
+            description: Ticker of the currency to send.
+          toCurrency:
+            type: string
+            description: Ticker of the currency to receive.
+          fromAmount:
+            type: number
+          toAmount:
+            type: number
+          type:
+            type: string
+            description: Direction of the estimate.
+        required:
+          - fromCurrency
+          - toCurrency
+    - id: GET /validate/address
+      title: Validate an address
+      read-only: true
+      description: Check whether a wallet address is valid for a currency.
+      input-schema:
+        type: object
+        properties:
+          currency:
+            type: string
+            description: Currency ticker.
+          address:
+            type: string
+            description: Wallet address to check.
+        required:
+          - currency
+          - address
+    - id: GET /private-transfer/estimated-amount
+      title: Estimate a private transfer
+      read-only: true
+      description: Estimate the amount needed for a private transfer.
+      input-schema:
+        type: object
+        properties:
+          currency:
+            type: string
+            description: Currency ticker.
+          network:
+            type: string
+            description: Currency network.
+          toAmount:
+            type: number
+          userId:
+            type: string
+            description: Identifier of the user making the transfer.
+        required:
+          - currency
+          - network
+          - toAmount
+    - id: POST /exchange
+      title: Create an exchange transaction
+      read-only: false
+      description: Create a standard or fixed-rate exchange transaction between two currencies.
+      input-schema:
+        type: object
+        properties:
+          fromCurrency:
+            type: string
+            description: Ticker of the currency to send.
+          toCurrency:
+            type: string
+            description: Ticker of the currency to receive.
+          fromNetwork:
+            type: string
+            description: Network of the currency to send.
+          toNetwork:
+            type: string
+            description: Network of the currency to receive.
+          fromAmount:
+            type: number
+          toAmount:
+            type: number
+          address:
+            type: string
+            description: Wallet address that receives the result.
+          extraId:
+            type: string
+            description: Memo or tag of the receiving address.
+          refundAddress:
+            type: string
+            description: Address for refunds.
+          refundExtraId:
+            type: string
+            description: Memo or tag of the refund address.
+          userId:
+            type: string
+            description: Partner user identifier.
+          payload:
+            type: object
+            description: Extra partner fields.
+          contactEmail:
+            type: string
+            description: Contact address for the transaction.
+          flow:
+            type: string
+            description: 'Flow type: standard or fixed-rate.'
+          type:
+            type: string
+            description: 'Direction of the amount: direct or reverse.'
+          rateId:
+            type: string
+            description: Rate id from an estimate, for fixed-rate flow.
+        required:
+          - fromCurrency
+          - toCurrency
+          - address
+    - id: POST /exchange/continue
+      title: Continue an exchange
+      read-only: false
+      description: Continue an exchange that waits for a user decision.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Transaction id.
+          action:
+            type: string
+            description: Action to take.
+        required:
+          - id
+          - action
+    - id: POST /exchange/refund
+      title: Refund an exchange
+      read-only: false
+      description: Ask for a refund of an exchange that supports it.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Transaction id.
+          address:
+            type: string
+            description: Address that receives the refund.
+          extraId:
+            type: string
+            description: Memo or tag of the refund address.
+        required:
+          - id
+          - address
+    - id: POST /private-transfer
+      title: Create a private transfer
+      read-only: false
+      description: Create a private transfer in a supported currency.
+      input-schema:
+        type: object
+        properties:
+          currency:
+            type: string
+            description: Currency ticker.
+          network:
+            type: string
+            description: Currency network.
+          toAmount:
+            type: number
+          address:
+            type: string
+            description: Receiving wallet address.
+          userId:
+            type: string
+            description: Identifier of the user making the transfer.
+        required:
+          - currency
+          - network
+          - address
+  x-operations-source: https://documenter.getpostman.com/view/8180765/SVfTPnM8
