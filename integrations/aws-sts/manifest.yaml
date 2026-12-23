@@ -1,0 +1,91 @@
+vendor:
+  name: aws
+  description: Amazon Web Services.
+
+provider:
+  name: aws-sts
+  auth-type: aws-sigv4
+  description: |
+    AWS Security Token Service at its global endpoint, signed at the edge with AWS Signature Version 4 and the static
+    access keys of an IAM user. The canary of aws-sigv4: it holds only GetCallerIdentity, which needs no IAM
+    permission. Alpha: written from the AWS documentation, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - access-key-id
+      - secret-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The global STS endpoint, which signs for us-east-1. Fixed by the catalog, not by the tenant.
+        const: https://sts.amazonaws.com
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      access-key-id:
+        type: string
+        title: Access key ID
+        description: The access key ID of the IAM user. Sealed, because it names the account and the user.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+      secret-key:
+        type: string
+        title: Secret access key
+        description: The secret access key of the IAM user. Sealed. The edge signs with it and never sends it.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 2
+  filters:
+    - type: aws-sigv4
+      service: sts
+      region: us-east-1
+      access-key-id: ${ref.access-key-id}
+      secret-key: ${ref.secret-key}
+  docs: https://docs.aws.amazon.com/STS/latest/APIReference/welcome.html
+  x-categories:
+    - iam
+  x-maturity: alpha
+  scopes:
+    - id: caller-identity.read
+      title: Read the caller identity
+      description: |
+        Calls GetCallerIdentity: the account, the user ID and the ARN of the IAM user whose keys sign the call.
+
+        The relay matches the method and the path only, and every STS action is `POST /`. So this scope does not
+        stop another STS action. The IAM policy of the user is the limit: give the user no IAM policy, because
+        GetCallerIdentity needs none.
+      operations:
+        - POST /
+  operations:
+    - id: POST /
+      title: Get the caller identity
+      read-only: true
+      description: |
+        Returns the AWS account ID, the user ID and the ARN of the IAM user whose keys sign the call. Send the form
+        body `Action=GetCallerIdentity&Version=2011-06-15` with `Content-Type: application/x-www-form-urlencoded`.
+        The answer is XML.
+      documentation: |
+        GetCallerIdentity needs no IAM permission, and an explicit deny cannot stop it. It changes nothing.
+
+        Only GetCallerIdentity is in this catalog entry. Other STS actions, such as AssumeRole, are held until a scope
+        can read the `Action` of the call.
+      input-schema:
+        type: object
+        required:
+          - Action
+          - Version
+        properties:
+          Action:
+            type: string
+            const: GetCallerIdentity
+          Version:
+            type: string
+            const: '2011-06-15'

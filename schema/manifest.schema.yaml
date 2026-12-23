@@ -38,6 +38,35 @@ allOf:
         version:
           required:
             - token-url
+  - description: |
+      An aws-sigv4 provider signs each call at the edge with one aws-sigv4 filter and the two sealed keys it names
+      (socketzero/solution adr/0055). It has no OAuth addresses. manifest_tools.aws_sigv4_rules checks the rest.
+    if:
+      properties:
+        provider:
+          properties:
+            auth-type:
+              const: aws-sigv4
+    then:
+      properties:
+        version:
+          required:
+            - filters
+          properties:
+            authorization-url: false
+            token-url: false
+            token-auth-method: false
+            authorize-params: false
+            default-scopes: false
+            filters:
+              contains:
+                properties:
+                  type:
+                    const: aws-sigv4
+                required:
+                  - type
+              minContains: 1
+              maxContains: 1
 properties:
   vendor:
     description: Whose API this is. Several providers may share one vendor.
@@ -69,6 +98,7 @@ properties:
           - basic
           - oauth2
           - oauth2-client-credentials
+          - aws-sigv4
       description:
         type: string
         minLength: 1
@@ -156,6 +186,14 @@ properties:
         minItems: 1
         items:
           type: object
+          if:
+            properties:
+              type:
+                const: aws-sigv4
+            required:
+              - type
+          then:
+            $ref: '#/$defs/aws-sigv4-filter'
       response-headers:
         type: array
         minItems: 1
@@ -212,6 +250,34 @@ properties:
         type: object
         minProperties: 1
 $defs:
+  aws-sigv4-filter:
+    description: |
+      Signs the call with AWS Signature Version 4 (adr/0055). service is a literal. region is a literal region code of
+      the aws partition or exactly ${ref.region}. Each key is exactly one ${ref.<field>} to a sealed field.
+    type: object
+    additionalProperties: false
+    required:
+      - type
+      - service
+      - region
+      - access-key-id
+      - secret-key
+    properties:
+      type:
+        const: aws-sigv4
+      service:
+        type: string
+        pattern: ^[a-z0-9-]+$
+        maxLength: 255
+      region:
+        type: string
+        pattern: ^([a-z]{2}-[a-z]+-[0-9]{1,2}|\$\{ref\.region\})$
+      access-key-id:
+        type: string
+        pattern: ^\$\{ref\.[a-z0-9]+(-[a-z0-9]+)*\}$
+      secret-key:
+        type: string
+        pattern: ^\$\{ref\.[a-z0-9]+(-[a-z0-9]+)*\}$
   slug:
     type: string
     pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
