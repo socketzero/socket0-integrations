@@ -1,0 +1,475 @@
+vendor:
+  name: aryn
+  description: 'Aryn. Category: dev-tools.'
+
+provider:
+  name: aryn
+  auth-type: api-key
+  description: |
+    The Aryn API, authenticated with an API key sent as a bearer token.
+    Alpha: written from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.aryn.ai
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API Key
+        description: Aryn API key. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: authorization
+      value: Bearer ${ref.api-key}
+  docs: https://docs.aryn.ai/api-reference/introduction
+  x-categories:
+    - dev-tools
+    - search
+  x-maturity: alpha
+  scopes:
+    - id: doc-set.write
+      title: Change doc set
+      description: Create, change and delete operations on doc set.
+      operations:
+        - POST /v1/storage/docsets
+        - PATCH /v1/storage/docsets/{docset_id}
+        - DELETE /v1/storage/docsets/{docset_id}
+        - POST /v1/storage/docsets/{docset_id}/clone
+        - POST /v1/storage/docsets/{docset_id}/readonly/{value}
+    - id: doc-set.read
+      title: Read doc set
+      description: Read-only operations on doc set.
+      operations:
+        - GET /v1/storage/docsets
+        - GET /v1/storage/docsets/{docset_id}
+    - id: document.write
+      title: Change document
+      description: Create, change and delete operations on document.
+      operations:
+        - POST /v1/storage/docsets/{docset_id}/docs
+        - POST /v1/async/submit/storage/docsets/{docset_id}/docs
+        - POST /v1/async/cancel/{task_id}
+        - DELETE /v1/storage/docsets/{docset_id}/docs/{doc_id}
+        - PATCH /v1/storage/docsets/{docset_id}/docs/{doc_id}/properties
+    - id: document.read
+      title: Read document
+      description: Read-only operations on document.
+      operations:
+        - GET /v1/storage/docsets/{docset_id}/docs
+        - GET /v1/async/result/{task_id}
+        - GET /v1/async/list
+        - GET /v1/storage/docsets/{docset_id}/docs/{doc_id}
+        - GET /v1/storage/docsets/{docset_id}/docs/{doc_id}/binary
+    - id: query.write
+      title: Change query
+      description: Create, change and delete operations on query.
+      operations:
+        - POST /v1/query/plan
+        - PATCH /v1/query/plan
+        - POST /v1/query
+        - POST /v1/query/search/{docset_id}
+    - id: transform.write
+      title: Change transform
+      description: Create, change and delete operations on transform.
+      operations:
+        - POST /v1/jobs/extract-properties
+        - POST /v1/jobs/delete-properties
+  operations:
+    - id: GET /v1/storage/docsets/{docset_id}/docs
+      title: List Docs
+      read-only: true
+      description: |
+        List documents in a DocSet with pagination.
+
+        Args: docset_id: The ID of the DocSet next_token: Token for the next page of results page_size: Number of
+        items per page (default 100) filter_dict: JSON string containing filter parameters
+
+        Returns: ListDocumentMetadata: Paginated list of document metadata in the DocSet
+      input-schema:
+        type: object
+        properties:
+          docset_id:
+            type: string
+          comparator:
+            type: string
+          filter_dict:
+            type: string
+          page_size:
+            type: integer
+          page_token:
+            type: string
+        required:
+          - docset_id
+    - id: POST /v1/storage/docsets/{docset_id}/docs
+      title: Add Doc
+      read-only: false
+      description: |
+        Add a single document to the Aryn platform.
+
+        This API calls DocParse to partition the document, and automatically extracts any properties registered as
+        part of the DocSet schema. This method can take some time, so callers should consider invoking it via the
+        async endpoint.
+      input-schema:
+        type: object
+        properties:
+          docset_id:
+            type: string
+            description: The unique identifier of the docset to which to add the doc.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - docset_id
+    - id: POST /v1/async/submit/storage/docsets/{docset_id}/docs
+      title: Submit Document for Async Add Doc
+      read-only: false
+      description: Submit Document for Async Add Doc
+      input-schema:
+        type: object
+        properties:
+          docset_id:
+            type: string
+            description: The unique identifier of the docset to which to add the doc.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - docset_id
+    - id: GET /v1/async/result/{task_id}
+      title: Get Async Task Status
+      read-only: true
+      description: Get Async Task Status
+      input-schema:
+        type: object
+        properties:
+          task_id:
+            type: string
+          path_filter:
+            type: string
+        required:
+          - task_id
+          - path_filter
+    - id: POST /v1/async/cancel/{task_id}
+      title: Cancel Async Task for Add Doc
+      read-only: false
+      description: Cancel Async Task for Add Doc
+      input-schema:
+        type: object
+        properties:
+          task_id:
+            type: string
+          path_filter:
+            type: string
+        required:
+          - task_id
+          - path_filter
+    - id: GET /v1/async/list
+      title: List Async Tasks for Add Doc
+      read-only: true
+      description: List Async Tasks for Add Doc
+      input-schema:
+        type: object
+        properties:
+          path_filter:
+            type: string
+        required:
+          - path_filter
+    - id: GET /v1/storage/docsets/{docset_id}/docs/{doc_id}
+      title: Get Doc
+      read-only: true
+      description: |
+        Get a document from a DocSet.
+
+        Args: docset_id: The ID of the DocSet doc_id: The ID of the document
+
+        Returns: Document: Document data including elements, embeddings, metadata, and binary data
+      input-schema:
+        type: object
+        properties:
+          docset_id:
+            type: string
+          doc_id:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - docset_id
+          - doc_id
+    - id: DELETE /v1/storage/docsets/{docset_id}/docs/{doc_id}
+      title: Delete Doc
+      read-only: false
+      description: |
+        Remove a document from a DocSet and delete the file.
+
+        Args: docset_id: The ID of the DocSet doc_id: The ID of the document to remove
+      input-schema:
+        type: object
+        properties:
+          docset_id:
+            type: string
+          doc_id:
+            type: string
+        required:
+          - docset_id
+          - doc_id
+    - id: PATCH /v1/storage/docsets/{docset_id}/docs/{doc_id}/properties
+      title: Update Doc Properties
+      read-only: false
+      description: |
+        Updates the properties of an individual document in place. This call can be used to replace one or more
+        properties with a new value. The update syntax is based on JSON Patch, though we currently support only the
+        replace operation.
+      input-schema:
+        type: object
+        properties:
+          docset_id:
+            type: string
+            description: The id of the DocSet containing the document to update.
+          doc_id:
+            type: string
+            description: The id of the document to update.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - docset_id
+          - doc_id
+    - id: GET /v1/storage/docsets/{docset_id}/docs/{doc_id}/binary
+      title: Get Doc Binary
+      read-only: true
+      description: |
+        Get binary original source file with range request support.
+
+        Args: docset_id: The ID of the DocSet doc_id: The ID of the document
+
+        Returns: the content
+      input-schema:
+        type: object
+        properties:
+          docset_id:
+            type: string
+          doc_id:
+            type: string
+        required:
+          - docset_id
+          - doc_id
+    - id: GET /v1/storage/docsets
+      title: List Docsets
+      read-only: true
+      description: |
+        List all DocSets in the system.
+
+        Returns: listDocSetMetadata: A list of DocSet metadata objects
+
+        Note: Will be paginated in v2
+      input-schema:
+        type: object
+        properties:
+          page_size:
+            type: integer
+          page_token:
+            type: string
+          name_eq:
+            type: string
+    - id: POST /v1/storage/docsets
+      title: Create Docset
+      read-only: false
+      description: |
+        Create a new DocSet.
+
+        Args: name (str): The name for the new DocSet
+
+        Returns: DocSetMetadata: Metadata of the newly created DocSet
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v1/storage/docsets/{docset_id}
+      title: Get Docset
+      read-only: true
+      description: |
+        Get metadata for a specific DocSet.
+
+        Args: docset_id (str): The unique identifier of the DocSet
+
+        Returns: DocSetMetadata: Metadata object containing DocSet information
+      input-schema:
+        type: object
+        properties:
+          docset_id:
+            type: string
+            description: The unique identifier of the DocSet.
+        required:
+          - docset_id
+    - id: PATCH /v1/storage/docsets/{docset_id}
+      title: Update Docset
+      read-only: false
+      description: |
+        Updates the metadata associated with a docset.
+
+        Currently, this will replace any field that is set (non-None) in the update. In v2 we will add support for
+        proper update masks a la AIP-134.
+
+        At present, the prompts and query_schema fields will be completely replaced -- there is not currently a
+        mechanism to update a subfield.
+      input-schema:
+        type: object
+        properties:
+          docset_id:
+            type: string
+            description: The unique identifier of the DocSet.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - docset_id
+    - id: DELETE /v1/storage/docsets/{docset_id}
+      title: Delete Docset
+      read-only: false
+      description: |
+        Delete a specific DocSet.
+
+        Args: docset_id (str): The unique identifier of the DocSet
+
+        Returns: DocSetMetadata: Metadata object containing DocSet information
+      input-schema:
+        type: object
+        properties:
+          docset_id:
+            type: string
+            description: The unique identifier of the DocSet.
+        required:
+          - docset_id
+    - id: POST /v1/storage/docsets/{docset_id}/clone
+      title: Clone Docset
+      read-only: false
+      description: Clone Docset
+      input-schema:
+        type: object
+        properties:
+          docset_id:
+            type: string
+            description: The unique identifier of the DocSet.
+        required:
+          - docset_id
+    - id: POST /v1/storage/docsets/{docset_id}/readonly/{value}
+      title: Set Readonly Docset
+      read-only: false
+      description: Sets the read-only status of the DocSet.
+      input-schema:
+        type: object
+        properties:
+          docset_id:
+            type: string
+            description: The unique identifier of the DocSet.
+          value:
+            type: string
+        required:
+          - docset_id
+          - value
+    - id: POST /v1/query/plan
+      title: Generate Plan
+      read-only: false
+      description: Generate a query plan for the given query, but do not run it.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: PATCH /v1/query/plan
+      title: Edit Plan
+      read-only: false
+      description: Take an existing plan and user feedback to rewrite it.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /v1/query
+      title: Run Query
+      read-only: false
+      description: |
+        Run the given query.
+
+        If the stream parameter is set to true, the result will be streamed back to the client as a series of SSE
+        events. Otherwise, the result will be returned as a QueryResult object.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /v1/jobs/extract-properties
+      title: Extract Properties
+      read-only: false
+      description: Extract properties given in the schema from the DocSet.
+      input-schema:
+        type: object
+        properties:
+          docset_id:
+            type: string
+            description: The ID of the DocSet to extract properties from
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - docset_id
+    - id: POST /v1/jobs/delete-properties
+      title: Delete Properties
+      read-only: false
+      description: Delete properties given in the schema from the DocSet.
+      input-schema:
+        type: object
+        properties:
+          docset_id:
+            type: string
+            description: The ID of the DocSet to delete properties from
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - docset_id
+    - id: POST /v1/query/search/{docset_id}
+      title: Search
+      read-only: false
+      description: Run a search query.
+      input-schema:
+        type: object
+        properties:
+          docset_id:
+            type: string
+            description: The ID of the docset to query.
+          page_size:
+            type: integer
+            description: The number of results to return per page.
+          page_token:
+            type: string
+            description: Reserved for future use. A pagination token to retrieve the next page of results.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - docset_id
+  x-operations-source: https://raw.githubusercontent.com/aryn-ai/docs/main/api-reference/endpoint/platform/openapi.json

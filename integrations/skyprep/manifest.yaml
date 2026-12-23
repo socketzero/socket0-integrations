@@ -1,0 +1,317 @@
+vendor:
+  name: skyprep
+  description: 'SkyPrep, a learning management system. Category: hr.'
+
+provider:
+  name: skyprep
+  auth-type: api-key
+  description: |
+    The SkyPrep admin API, signed in with an API key and the account domain, both sent as headers.
+    Alpha: written from the vendor public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+      - account-domain
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.skyprep.io/admin/api
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API key
+        description: API key of your SkyPrep account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+      account-domain:
+        type: string
+        title: Account domain
+        description: Your SkyPrep domain without https://, for example `example.skyprepapp.com`. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 2
+  filters:
+    - type: set
+      in: header
+      name: X-SkyPrep-API-Key
+      value: ${ref.api-key}
+    - type: set
+      in: header
+      name: X-SkyPrep-Acct-Key
+      value: ${ref.account-domain}
+  docs: https://skyprep.com/api/
+  x-categories:
+    - hr
+  x-maturity: alpha
+  scopes:
+    - id: learning.read
+      title: Read learning data
+      description: Read-only operations on users, courses, groups and learning paths.
+      operations:
+        - GET /test_connection
+        - GET /get_users
+        - GET /get_user
+        - GET /get_user_courses
+        - GET /get_user_course_status
+        - GET /get_courses
+        - GET /get_course
+        - GET /get_user_groups
+        - GET /get_user_group
+        - GET /get_user_group_enrollments_for_user
+        - GET /get_learning_paths
+        - GET /get_learning_path
+    - id: learning.write
+      title: Change learning data
+      description: Create, change and delete users and enrollments.
+      operations:
+        - POST /enroll_user_in_course
+        - POST /remove_user_from_course
+        - POST /enroll_user_in_user_group
+    - id: access-control.write
+      title: Access control write
+      description: Change users, roles, groups, invitations or sharing. Changes who can act in the account.
+      operations:
+        - POST /create_user
+        - POST /update_user
+        - POST /destroy_user
+    - id: access-control.read
+      title: Access control read
+      description: Read users, roles, groups and sharing settings.
+      operations:
+        - GET /get_user_roles
+  operations:
+    - id: GET /test_connection
+      title: Test the connection
+      read-only: true
+      description: Check that the API key and account domain are accepted.
+    - id: GET /get_users
+      title: List users
+      read-only: true
+      description: List users, with paging and filters on email and name.
+      input-schema:
+        type: object
+        properties:
+          limit:
+            type: integer
+          offset:
+            type: integer
+          page:
+            type: integer
+          email:
+            type: string
+          first_name:
+            type: string
+          last_name:
+            type: string
+          include_groups:
+            type: boolean
+          include_learning_paths:
+            type: boolean
+    - id: GET /get_user
+      title: Get a user
+      read-only: true
+      description: Return one user by id or email.
+      input-schema:
+        type: object
+        properties:
+          user_id:
+            type: string
+          user_email:
+            type: string
+    - id: GET /get_user_courses
+      title: List courses of a user
+      read-only: true
+      description: List the courses a user is enrolled in.
+      input-schema:
+        type: object
+        properties:
+          user_email:
+            type: string
+        required:
+          - user_email
+    - id: GET /get_user_course_status
+      title: Get course status of a user
+      read-only: true
+      description: Return how far a user has got in one course.
+      input-schema:
+        type: object
+        properties:
+          user_id:
+            type: string
+          user_email:
+            type: string
+          course_id:
+            type: string
+        required:
+          - course_id
+    - id: GET /get_courses
+      title: List courses
+      read-only: true
+      description: List the courses of the account.
+    - id: GET /get_course
+      title: Get a course
+      read-only: true
+      description: Return one course by id.
+      input-schema:
+        type: object
+        properties:
+          course_id:
+            type: string
+        required:
+          - course_id
+    - id: GET /get_user_groups
+      title: List user groups
+      read-only: true
+      description: List the user groups of the account.
+    - id: GET /get_user_group
+      title: Get a user group
+      read-only: true
+      description: Return one user group by id.
+      input-schema:
+        type: object
+        properties:
+          user_group_id:
+            type: string
+        required:
+          - user_group_id
+    - id: GET /get_user_group_enrollments_for_user
+      title: List group enrollments of a user
+      read-only: true
+      description: List the user groups a user belongs to.
+      input-schema:
+        type: object
+        properties:
+          user_id:
+            type: string
+          user_email:
+            type: string
+    - id: GET /get_learning_paths
+      title: List learning paths
+      read-only: true
+      description: List the learning paths of the account.
+    - id: GET /get_learning_path
+      title: Get a learning path
+      read-only: true
+      description: Return one learning path by id.
+      input-schema:
+        type: object
+        properties:
+          learning_path_id:
+            type: string
+        required:
+          - learning_path_id
+    - id: GET /get_user_roles
+      title: List user roles
+      read-only: true
+      description: List the roles that can be given to power users.
+    - id: POST /create_user
+      title: Create a user
+      read-only: false
+      description: Create a user with an email and optional profile fields.
+      input-schema:
+        type: object
+        properties:
+          email:
+            type: string
+          first_name:
+            type: string
+          last_name:
+            type: string
+          password:
+            type: string
+          role:
+            type: string
+          send_login_information:
+            type: boolean
+        required:
+          - email
+    - id: POST /update_user
+      title: Update a user
+      read-only: false
+      description: Change the profile fields of a user.
+      input-schema:
+        type: object
+        properties:
+          user_email:
+            type: string
+          first_name:
+            type: string
+          last_name:
+            type: string
+          role:
+            type: string
+        required:
+          - user_email
+    - id: POST /destroy_user
+      title: Delete a user
+      read-only: false
+      description: Delete a user.
+      input-schema:
+        type: object
+        properties:
+          user_email:
+            type: string
+        required:
+          - user_email
+    - id: POST /enroll_user_in_course
+      title: Enroll a user in a course
+      read-only: false
+      description: Enroll a user in a course, with an optional expiry date.
+      input-schema:
+        type: object
+        properties:
+          user_id:
+            type: string
+          user_email:
+            type: string
+          course_id:
+            type: string
+          course_enrollment_expiration_date:
+            type: string
+        required:
+          - course_id
+    - id: POST /remove_user_from_course
+      title: Remove a user from a course
+      read-only: false
+      description: Remove the enrollment of a user in a course.
+      input-schema:
+        type: object
+        properties:
+          user_id:
+            type: string
+          user_email:
+            type: string
+          course_id:
+            type: string
+        required:
+          - course_id
+    - id: POST /enroll_user_in_user_group
+      title: Add a user to a user group
+      read-only: false
+      description: Add a user to a user group, with an optional expiry date.
+      input-schema:
+        type: object
+        properties:
+          user_id:
+            type: string
+          user_email:
+            type: string
+          user_group_id:
+            type: string
+          user_group_enrollment_expiration_date:
+            type: string
+        required:
+          - user_group_id
+  x-operations-source: https://skyprep.com/api/

@@ -1,0 +1,147 @@
+vendor:
+  name: robolly
+  description: Robolly. Generates images, PDFs and videos from templates. Category design.
+
+provider:
+  name: robolly
+  auth-type: api-key
+  description: |
+    The Robolly API for template-based image, PDF and video generation, authenticated with an API key sent as a
+    Bearer token. Alpha: written from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.robolly.com
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API key
+        description: API key from your Robolly account.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: Authorization
+      value: Bearer ${ref.api-key}
+  docs: https://robolly.com/docs/api-reference/
+  x-categories:
+    - design
+    - marketing
+  x-maturity: alpha
+  scopes:
+    - id: templates.read
+      title: Read templates
+      description: Read-only operations on templates and fonts.
+      operations:
+        - GET /v1/templates
+        - GET /v1/templates-gallery
+        - GET /v1/templates/{templateId}/accepted-modifications
+        - GET /v1/fonts
+    - id: renders.read
+      title: Read renders
+      description: Read-only operations on past renders.
+      operations:
+        - GET /v1/renders
+    - id: renders.write
+      title: Create renders
+      description: Queue new renders, which use render credits.
+      operations:
+        - POST /v1/video/render
+  operations:
+    - id: GET /v1/templates
+      title: List templates
+      read-only: true
+      description: Lists the templates in your Robolly account.
+    - id: GET /v1/templates-gallery
+      title: List gallery templates
+      read-only: true
+      description: Lists the ready-made templates offered in the Robolly gallery.
+    - id: GET /v1/templates/{templateId}/accepted-modifications
+      title: Get accepted modifications of a template
+      read-only: true
+      description: |
+        Returns the modification keys a template accepts, per element, with value types and ranges. Use it before a
+        render to find element names.
+      input-schema:
+        type: object
+        properties:
+          templateId:
+            type: string
+        required:
+          - templateId
+    - id: GET /v1/fonts
+      title: List fonts
+      read-only: true
+      description: Lists the uploaded fonts and the Google Fonts available for templates.
+      input-schema:
+        type: object
+        properties:
+          type:
+            type: string
+            description: Use `custom` for uploaded fonts or `google` for Google Fonts. Omit for both.
+    - id: GET /v1/renders
+      title: List renders
+      read-only: true
+      description: Lists past renders, newest first, in pages of up to 30 items.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Return only the render with this ID.
+          paginationCursorNext:
+            type: string
+            description: Cursor for the next page, the last object ID of the previous page.
+          filterTemplateIds:
+            type: string
+            description: Return only renders of these template IDs.
+          filterMovieIds:
+            type: string
+            description: Return only renders of these movie IDs.
+          cacheHash:
+            type: string
+            description: Return only renders with this cache hash.
+    - id: POST /v1/video/render
+      title: Queue a video render
+      read-only: false
+      description: |
+        Queues a video render from a timeline of template clips, with optional audio tracks, frame rate and a
+        webhook address that is called once when the render is done.
+      input-schema:
+        type: object
+        properties:
+          timeline:
+            type: array
+            description: One entry per clip, each with `templateId`, `duration` in ms and optional `modifications`.
+            items:
+              type: object
+          audio:
+            type: array
+            description: Optional audio entries, each with an MP3 `src` and optional `in`, `out` and `volume`.
+            items:
+              type: object
+          fps:
+            type: number
+            description: Frame rate, one of 24, 30, 50 or 60.
+          movieId:
+            type: string
+          webhookUrl:
+            type: string
+        required:
+          - timeline
+  x-operations-source: https://robolly.com/docs/api-reference/video

@@ -1,0 +1,264 @@
+vendor:
+  name: wayfront
+  description: 'Wayfront. Category: productivity.'
+
+provider:
+  name: wayfront
+  auth-type: api-key
+  description: |
+    The Wayfront Client API, authenticated with a client token sent as a bearer token. Alpha: written from the
+    vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - subdomain
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: |
+          The address of your own Wayfront workspace, for example `https://your-workspace.wayfront.com/api`. Only that
+          domain is accepted.
+        pattern: ^https://[a-z0-9-]+\.wayfront\.com/api$
+        x-scope: edge
+        x-sealed: false
+        x-source: user
+        x-order: 0
+      subdomain:
+        type: string
+        title: Workspace subdomain
+        description: The subdomain of your Wayfront workspace.
+        pattern: ^[a-z0-9-]{1,63}$
+        x-sealed: false
+        x-scope: edge
+        x-source: user
+        x-order: 1
+      api-key:
+        type: string
+        title: Client token
+        description: Client token created under API tokens in your portal profile. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 2
+  filters:
+    - type: set
+      in: header
+      name: Authorization
+      value: Bearer ${ref.api-key}
+  docs: https://wayfront.com/docs/client-api
+  x-categories:
+    - productivity
+    - ticketing
+  x-maturity: alpha
+  scopes:
+    - id: deliverables.write
+      title: Change deliverables
+      description: Create, change and delete operations on deliverables.
+      operations:
+        - POST /client/v1/deliverables/{deliverable}/reviews
+    - id: deliverables.read
+      title: Read deliverables
+      description: Read-only operations on deliverables.
+      operations:
+        - GET /client/v1/deliverables
+    - id: order-intake-forms.write
+      title: Change order intake forms
+      description: Create, change and delete operations on order intake forms.
+      operations:
+        - PATCH /client/v1/orders/{number}/intake-forms/{form}
+    - id: order-intake-forms.read
+      title: Read order intake forms
+      description: Read-only operations on order intake forms.
+      operations:
+        - GET /client/v1/orders/{number}/intake-forms
+    - id: orders.write
+      title: Change orders
+      description: Create, change and delete operations on orders.
+      operations:
+        - POST /client/v1/orders
+        - PATCH /client/v1/orders/{number}/priority
+    - id: orders.read
+      title: Read orders
+      description: Read-only operations on orders.
+      operations:
+        - GET /client/v1/orders
+        - GET /client/v1/orders/{number}
+        - GET /client/v1/orders/{number}/messages
+    - id: services.read
+      title: Read services
+      description: Read-only operations on services.
+      operations:
+        - GET /client/v1/services
+    - id: subscriptions.read
+      title: Read subscriptions
+      description: Read-only operations on subscriptions.
+      operations:
+        - GET /client/v1/subscriptions
+        - GET /client/v1/subscriptions/{number}/services/{subscriptionService}/intake-form
+  operations:
+    - id: GET /client/v1/deliverables
+      title: List deliverables
+      read-only: true
+      description: See the files and links that have been delivered.
+      input-schema:
+        type: object
+        properties:
+          order_number:
+            type: string
+            description: Show only deliverables for this order.
+          page:
+            type: integer
+    - id: POST /client/v1/deliverables/{deliverable}/reviews
+      title: Create a deliverable review
+      read-only: false
+      description: 'Approve a file or link, or ask for changes. Choose a deliverable with can_review: true.'
+      input-schema:
+        type: object
+        properties:
+          deliverable:
+            type: string
+            description: The ID from List deliverables.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - deliverable
+    - id: GET /client/v1/orders/{number}/intake-forms
+      title: List intake forms
+      read-only: true
+      description: See pending forms, their fields, and any answers saved in the portal.
+      input-schema:
+        type: object
+        properties:
+          number:
+            type: string
+            description: The order number from List orders.
+        required:
+          - number
+    - id: PATCH /client/v1/orders/{number}/intake-forms/{form}
+      title: Submit intake form
+      read-only: false
+      description: |
+        Send the answers in one call. Answers already saved for the form are kept. If the form needs a browser step,
+        your answers are saved as a draft and portal_url opens the form to finish it.
+      input-schema:
+        type: object
+        properties:
+          number:
+            type: string
+            description: The order number from List orders.
+          form:
+            type: integer
+            description: The ID from List intake forms.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - number
+          - form
+    - id: GET /client/v1/services
+      title: List services
+      read-only: true
+      description: See available services.
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+    - id: GET /client/v1/subscriptions
+      title: List subscriptions
+      read-only: true
+      description: See which services are included in each subscription and how many requests are left.
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+    - id: GET /client/v1/subscriptions/{number}/services/{subscriptionService}/intake-form
+      title: Retrieve intake form
+      read-only: true
+      description: See which fields to fill in when you create an order for this service.
+      input-schema:
+        type: object
+        properties:
+          number:
+            type: string
+            description: The subscription number from List subscriptions.
+          subscriptionService:
+            type: integer
+            description: The included service ID from List subscriptions.
+        required:
+          - number
+          - subscriptionService
+    - id: GET /client/v1/orders
+      title: List orders
+      read-only: true
+      description: Find orders you can access, newest first.
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+          queue:
+            type: integer
+            description: Set to 1 to see active orders in priority order.
+    - id: POST /client/v1/orders
+      title: Create an order
+      read-only: false
+      description: |
+        Create the order and submit its intake form in one call. If the call times out, check whether the order was
+        created before trying again.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /client/v1/orders/{number}
+      title: Retrieve an order
+      read-only: true
+      description: Check an order’s status. Use List intake forms to see what still needs to be filled in.
+      input-schema:
+        type: object
+        properties:
+          number:
+            type: string
+            description: The order number returned by List orders.
+        required:
+          - number
+    - id: GET /client/v1/orders/{number}/messages
+      title: List messages
+      read-only: true
+      description: Read messages shared with you on this order.
+      input-schema:
+        type: object
+        properties:
+          number:
+            type: string
+            description: The order number returned by List orders.
+          page:
+            type: integer
+        required:
+          - number
+    - id: PATCH /client/v1/orders/{number}/priority
+      title: Update order priority
+      read-only: false
+      description: Move an active order up or down the queue.
+      input-schema:
+        type: object
+        properties:
+          number:
+            type: string
+            description: The order number returned by List orders.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - number
+  x-operations-source: https://portal.wayfront.com/client-api.yaml

@@ -1,0 +1,425 @@
+vendor:
+  name: agentset
+  description: 'Agentset. Category: dev-tools.'
+
+provider:
+  name: agentset
+  auth-type: api-key
+  description: |
+    The Agentset REST API for namespaces, document ingestion and search, authenticated with an API key sent as a
+    Bearer token. Alpha: written from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.agentset.ai
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API Key
+        description: API key for your Agentset account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: Authorization
+      value: Bearer ${ref.api-key}
+  docs: https://docs.agentset.ai/api-reference/introduction
+  x-categories:
+    - dev-tools
+    - search
+  x-maturity: alpha
+  scopes:
+    - id: documents.write
+      title: Change documents
+      description: Create, change and delete operations on documents.
+      operations:
+        - DELETE /v1/namespace/{namespaceId}/documents/{documentId}
+    - id: documents.read
+      title: Read documents
+      description: Read-only operations on documents.
+      operations:
+        - GET /v1/namespace/{namespaceId}/documents
+        - GET /v1/namespace/{namespaceId}/documents/{documentId}
+    - id: hosting.write
+      title: Change hosting
+      description: Create, change and delete operations on hosting.
+      operations:
+        - POST /v1/namespace/{namespaceId}/hosting
+        - PATCH /v1/namespace/{namespaceId}/hosting
+        - DELETE /v1/namespace/{namespaceId}/hosting
+    - id: hosting.read
+      title: Read hosting
+      description: Read-only operations on hosting.
+      operations:
+        - GET /v1/namespace/{namespaceId}/hosting
+    - id: ingest-jobs.write
+      title: Change ingest jobs
+      description: Create, change and delete operations on ingest jobs.
+      operations:
+        - POST /v1/namespace/{namespaceId}/ingest-jobs
+        - DELETE /v1/namespace/{namespaceId}/ingest-jobs/{jobId}
+        - POST /v1/namespace/{namespaceId}/ingest-jobs/{jobId}/re-ingest
+    - id: ingest-jobs.read
+      title: Read ingest jobs
+      description: Read-only operations on ingest jobs.
+      operations:
+        - GET /v1/namespace/{namespaceId}/ingest-jobs
+        - GET /v1/namespace/{namespaceId}/ingest-jobs/{jobId}
+    - id: namespaces.write
+      title: Change namespaces
+      description: Create, change and delete operations on namespaces.
+      operations:
+        - POST /v1/namespace
+        - PATCH /v1/namespace/{namespaceId}
+        - DELETE /v1/namespace/{namespaceId}
+        - POST /v1/namespace/{namespaceId}/warm-up
+    - id: namespaces.read
+      title: Read namespaces
+      description: Read-only operations on namespaces.
+      operations:
+        - GET /v1/namespace
+        - GET /v1/namespace/{namespaceId}
+    - id: search.write
+      title: Change search
+      description: Create, change and delete operations on search.
+      operations:
+        - POST /v1/namespace/{namespaceId}/search
+    - id: uploads.write
+      title: Change uploads
+      description: Create, change and delete operations on uploads.
+      operations:
+        - POST /v1/namespace/{namespaceId}/uploads
+        - POST /v1/namespace/{namespaceId}/uploads/batch
+  operations:
+    - id: GET /v1/namespace
+      title: Retrieve a list of namespaces
+      read-only: true
+      description: Retrieve a list of namespaces for the authenticated organization.
+    - id: POST /v1/namespace
+      title: Create a namespace.
+      read-only: false
+      description: Create a namespace for the authenticated organization.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v1/namespace/{namespaceId}
+      title: Retrieve a namespace
+      read-only: true
+      description: Retrieve the info for a namespace.
+      input-schema:
+        type: object
+        properties:
+          namespaceId:
+            type: string
+            description: The id of the namespace (prefixed with ns_)
+        required:
+          - namespaceId
+    - id: PATCH /v1/namespace/{namespaceId}
+      title: Update a namespace.
+      read-only: false
+      description: Update a namespace for the authenticated organization. If there is no change, return it as it is.
+      input-schema:
+        type: object
+        properties:
+          namespaceId:
+            type: string
+            description: The id of the namespace (prefixed with ns_)
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - namespaceId
+    - id: DELETE /v1/namespace/{namespaceId}
+      title: Delete a namespace.
+      read-only: false
+      description: |
+        Delete a namespace for the authenticated organization. This will delete all the data associated with the
+        namespace.
+      input-schema:
+        type: object
+        properties:
+          namespaceId:
+            type: string
+            description: The id of the namespace (prefixed with ns_)
+        required:
+          - namespaceId
+    - id: GET /v1/namespace/{namespaceId}/ingest-jobs
+      title: Retrieve a list of ingest jobs
+      read-only: true
+      description: Retrieve a paginated list of ingest jobs for the authenticated organization.
+      input-schema:
+        type: object
+        properties:
+          statuses:
+            type: array
+            items:
+              type: string
+          orderBy:
+            type: string
+          order:
+            type: string
+          cursor:
+            type: string
+          cursorDirection:
+            type: string
+          perPage:
+            type: number
+          namespaceId:
+            type: string
+            description: The id of the namespace (prefixed with ns_)
+        required:
+          - namespaceId
+    - id: POST /v1/namespace/{namespaceId}/ingest-jobs
+      title: Create an ingest job
+      read-only: false
+      description: |
+        Create an ingest job for the authenticated organization. You can control how documents are parsed and chunked
+        using the optional config object (for example, chunk size, overlap, language, and advanced OCR/LLM options).
+      input-schema:
+        type: object
+        properties:
+          namespaceId:
+            type: string
+            description: The id of the namespace (prefixed with ns_)
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - namespaceId
+    - id: GET /v1/namespace/{namespaceId}/ingest-jobs/{jobId}
+      title: Retrieve an ingest job
+      read-only: true
+      description: Retrieve the info for an ingest job.
+      input-schema:
+        type: object
+        properties:
+          namespaceId:
+            type: string
+            description: The id of the namespace (prefixed with ns_)
+          jobId:
+            type: string
+            description: The id of the job (prefixed with job_)
+        required:
+          - namespaceId
+          - jobId
+    - id: DELETE /v1/namespace/{namespaceId}/ingest-jobs/{jobId}
+      title: Delete an ingest job
+      read-only: false
+      description: Delete an ingest job for the authenticated organization.
+      input-schema:
+        type: object
+        properties:
+          namespaceId:
+            type: string
+            description: The id of the namespace (prefixed with ns_)
+          jobId:
+            type: string
+            description: The id of the job (prefixed with job_)
+        required:
+          - namespaceId
+          - jobId
+    - id: POST /v1/namespace/{namespaceId}/ingest-jobs/{jobId}/re-ingest
+      title: Re-ingest a job
+      read-only: false
+      description: Re-ingest a job for the authenticated organization.
+      input-schema:
+        type: object
+        properties:
+          namespaceId:
+            type: string
+            description: The id of the namespace (prefixed with ns_)
+          jobId:
+            type: string
+            description: The id of the job (prefixed with job_)
+        required:
+          - namespaceId
+          - jobId
+    - id: GET /v1/namespace/{namespaceId}/documents
+      title: Retrieve a list of documents
+      read-only: true
+      description: Retrieve a paginated list of documents for the authenticated organization.
+      input-schema:
+        type: object
+        properties:
+          statuses:
+            type: array
+            items:
+              type: string
+          orderBy:
+            type: string
+          order:
+            type: string
+          ingestJobId:
+            type: string
+          cursor:
+            type: string
+          cursorDirection:
+            type: string
+          perPage:
+            type: number
+          namespaceId:
+            type: string
+            description: The id of the namespace (prefixed with ns_)
+        required:
+          - namespaceId
+    - id: GET /v1/namespace/{namespaceId}/documents/{documentId}
+      title: Retrieve a document
+      read-only: true
+      description: Retrieve the info for a document.
+      input-schema:
+        type: object
+        properties:
+          namespaceId:
+            type: string
+            description: The id of the namespace (prefixed with ns_)
+          documentId:
+            type: string
+            description: The id of the document (prefixed with doc_)
+        required:
+          - namespaceId
+          - documentId
+    - id: DELETE /v1/namespace/{namespaceId}/documents/{documentId}
+      title: Delete a document
+      read-only: false
+      description: Delete a document for the authenticated organization.
+      input-schema:
+        type: object
+        properties:
+          namespaceId:
+            type: string
+            description: The id of the namespace (prefixed with ns_)
+          documentId:
+            type: string
+            description: The id of the document (prefixed with doc_)
+        required:
+          - namespaceId
+          - documentId
+    - id: POST /v1/namespace/{namespaceId}/search
+      title: Search a namespace
+      read-only: false
+      description: Search a namespace for a query.
+      input-schema:
+        type: object
+        properties:
+          namespaceId:
+            type: string
+            description: The id of the namespace (prefixed with ns_)
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - namespaceId
+    - id: POST /v1/namespace/{namespaceId}/uploads
+      title: Create presigned URL for file upload
+      read-only: false
+      description: Generate a presigned URL for uploading a single file to the specified namespace.
+      input-schema:
+        type: object
+        properties:
+          namespaceId:
+            type: string
+            description: The id of the namespace (prefixed with ns_)
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - namespaceId
+    - id: POST /v1/namespace/{namespaceId}/uploads/batch
+      title: Create presigned URLs for batch file upload
+      read-only: false
+      description: Generate presigned URLs for uploading multiple files to the specified namespace.
+      input-schema:
+        type: object
+        properties:
+          namespaceId:
+            type: string
+            description: The id of the namespace (prefixed with ns_)
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - namespaceId
+    - id: GET /v1/namespace/{namespaceId}/hosting
+      title: Retrieve hosting configuration
+      read-only: true
+      description: Retrieve the hosting configuration for a namespace.
+      input-schema:
+        type: object
+        properties:
+          namespaceId:
+            type: string
+            description: The id of the namespace (prefixed with ns_)
+        required:
+          - namespaceId
+    - id: POST /v1/namespace/{namespaceId}/hosting
+      title: Enable hosting
+      read-only: false
+      description: Enable hosting for a namespace.
+      input-schema:
+        type: object
+        properties:
+          namespaceId:
+            type: string
+            description: The id of the namespace (prefixed with ns_)
+        required:
+          - namespaceId
+    - id: PATCH /v1/namespace/{namespaceId}/hosting
+      title: Update hosting configuration
+      read-only: false
+      description: Update the hosting configuration for a namespace. If there is no change, return it as it is.
+      input-schema:
+        type: object
+        properties:
+          namespaceId:
+            type: string
+            description: The id of the namespace (prefixed with ns_)
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - namespaceId
+    - id: DELETE /v1/namespace/{namespaceId}/hosting
+      title: Delete hosting configuration
+      read-only: false
+      description: Delete the hosting configuration for a namespace.
+      input-schema:
+        type: object
+        properties:
+          namespaceId:
+            type: string
+            description: The id of the namespace (prefixed with ns_)
+        required:
+          - namespaceId
+    - id: POST /v1/namespace/{namespaceId}/warm-up
+      title: Warm cache for a namespace
+      read-only: false
+      description: |
+        Pre-loads the namespace into the vector store's cache for faster query performance. Not all vector stores
+        support this operation. Currently only Turbopuffer supports this operation.
+      input-schema:
+        type: object
+        properties:
+          namespaceId:
+            type: string
+            description: The id of the namespace (prefixed with ns_)
+        required:
+          - namespaceId
+  x-operations-source: https://docs.agentset.ai/openapi.json
