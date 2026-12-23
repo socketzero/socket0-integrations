@@ -1,0 +1,235 @@
+vendor:
+  name: telesign
+  description: 'Telesign. Category: communication.'
+
+provider:
+  name: telesign
+  auth-type: basic
+  description: |
+    The Telesign API, authenticated with a Customer ID and API key sent as HTTP basic authentication. Alpha: written
+    from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - username
+      - password
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://rest-ww.telesign.com
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      username:
+        type: string
+        title: Customer ID
+        description: Customer ID of your Telesign account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+      password:
+        type: string
+        title: API key
+        description: API key of your Telesign account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 2
+  docs: https://developer.telesign.com/enterprise/reference
+  x-categories:
+    - communication
+  x-maturity: alpha
+  scopes:
+    - id: messaging.read
+      title: Read messaging status
+      description: Read-only operations on message and verification status.
+      operations:
+        - GET /v1/messaging/{reference_id}
+        - GET /v1/verify/{reference_id}
+    - id: messaging.write
+      title: Send messages and verification codes
+      description: Send SMS messages and SMS or voice verification codes. Sending can cost money.
+      operations:
+        - POST /v1/messaging
+        - POST /v1/verify/sms
+        - POST /v1/verify/call
+    - id: phoneid.write
+      title: Look up phone numbers
+      description: Submit a phone number to get identity and risk data about it. Each lookup can cost money.
+      operations:
+        - POST /v1/phoneid
+  operations:
+    - id: GET /v1/messaging/{reference_id}
+      title: Get SMS status
+      read-only: true
+      description: Returns the status of an SMS transaction that you sent earlier, found by its reference ID.
+      input-schema:
+        type: object
+        properties:
+          reference_id:
+            type: string
+            description: The unique ID of the SMS transaction.
+        required:
+          - reference_id
+    - id: GET /v1/verify/{reference_id}
+      title: Get verification status
+      read-only: true
+      description: |
+        Returns the status of a verification transaction. When Telesign made the code, pass the code the user typed to
+        check it.
+      input-schema:
+        type: object
+        properties:
+          reference_id:
+            type: string
+            description: The reference ID of the verification transaction.
+          verify_code:
+            type: string
+            description: The code the end user entered.
+        required:
+          - reference_id
+    - id: POST /v1/messaging
+      title: Send an SMS message
+      read-only: false
+      description: Sends a text message to one phone number.
+      input-schema:
+        type: object
+        properties:
+          phone_number:
+            type: string
+            description: The recipient number with country code, digits only.
+          message:
+            type: string
+            description: The message text, up to 1600 characters.
+          message_type:
+            type: string
+            enum:
+              - OTP
+              - ARN
+              - MKT
+            description: OTP for codes, ARN for alerts and notifications, MKT for marketing.
+          account_lifecycle_event:
+            type: string
+            enum:
+              - create
+              - sign-in
+              - transact
+              - update
+              - delete
+          sender_id:
+            type: string
+            description: A sender ID that Telesign has allow-listed for you, up to 20 characters.
+          external_id:
+            type: string
+            description: Your own transaction ID, returned in the response.
+          originating_ip:
+            type: string
+            description: The IP address of the end user.
+          callback_url:
+            type: string
+            description: Delivery report address for this request only.
+        required:
+          - phone_number
+          - message
+          - message_type
+    - id: POST /v1/verify/sms
+      title: Send an SMS verification code
+      read-only: false
+      description: Sends a one-time code by text message to a phone number so the user can prove they own it.
+      input-schema:
+        type: object
+        properties:
+          phone_number:
+            type: string
+            description: The recipient number with country code, digits only.
+          ucid:
+            type: string
+            description: Use case code, such as ATCK, PWRT, THEF or OTHR.
+          originating_ip:
+            type: string
+            description: The IP address of the end user.
+          language:
+            type: string
+            description: Language code of a predefined message template.
+          verify_code:
+            type: string
+            description: Your own code of 3 to 7 digits. Telesign makes one when you leave it out.
+          template:
+            type: string
+            description: Custom message text. Use the `$$CODE$$` placeholder where the code goes.
+          sender_id:
+            type: string
+            description: A sender ID that Telesign has allow-listed for you.
+          callback_url:
+            type: string
+            description: Delivery report address for this request only.
+        required:
+          - phone_number
+    - id: POST /v1/verify/call
+      title: Send a voice verification code
+      read-only: false
+      description: Places a phone call that reads a one-time code to the user.
+      input-schema:
+        type: object
+        properties:
+          phone_number:
+            type: string
+            description: The recipient number with country code, digits only.
+          ucid:
+            type: string
+            description: Use case code, such as ATCK, PWRT, THEF or OTHR.
+          originating_ip:
+            type: string
+            description: The IP address of the end user.
+          language:
+            type: string
+            description: Template language code. The default is en-US.
+          verify_code:
+            type: string
+            description: Your own code of 3 to 5 digits.
+          tts_message:
+            type: string
+            description: Custom spoken text that must contain the `$$CODE$$` placeholder.
+          caller_id:
+            type: string
+            description: A phone number bought from Telesign, shown as the caller ID.
+          callback_url:
+            type: string
+            description: Delivery report address for this request only.
+        required:
+          - phone_number
+    - id: POST /v1/phoneid
+      title: Look up a phone number
+      read-only: false
+      description: |
+        Returns identity and risk data for a phone number, such as carrier, line type and the add-ons that you ask for.
+      input-schema:
+        type: object
+        properties:
+          phone_number:
+            type: string
+            description: The number with country code, digits only.
+          account_lifecycle_event:
+            type: string
+            enum:
+              - create
+              - sign-in
+              - transact
+              - update
+              - delete
+          external_id:
+            type: string
+            description: Your own transaction ID, returned in the response.
+          originating_ip:
+            type: string
+            description: The IP address of the end user.
+        required:
+          - phone_number
+  x-operations-source: https://developer.telesign.com/enterprise/reference
