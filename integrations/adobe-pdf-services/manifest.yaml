@@ -1,0 +1,486 @@
+vendor:
+  name: adobe
+  description: 'Adobe PDF Services. Category: productivity.'
+
+provider:
+  name: adobe-pdf-services
+  auth-type: oauth2-client-credentials
+  description: |
+    The Adobe PDF Services API, authenticated with an OAuth 2.0 access token from the client-credentials grant.
+    Alpha: written from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - client-id
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://pdf-services.adobe.io
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      client-id:
+        type: string
+        title: Client id
+        description: Client id (API key) of your Adobe developer credential. Sent as the x-api-key header.
+        pattern: ^[A-Za-z0-9._~-]+$
+        x-sealed: false
+        x-scope: edge
+        x-source: user
+        x-order: 1
+      access-token:
+        type: string
+        title: Access token
+        description: Written by the authorization flow, never typed. The relay presents it on every call.
+        x-sealed: true
+        x-scope: edge
+        x-source: oauth
+      expires-at:
+        type: integer
+        title: Access token expiry
+        description: 'UNIX seconds. Not secret: the relay reads it to decide when to renew.'
+        x-sealed: false
+        x-scope: edge
+        x-source: oauth
+  filters:
+    - type: set
+      in: header
+      name: authorization
+      value: Bearer ${ref.access-token}
+    - type: set
+      in: header
+      name: x-api-key
+      value: ${ref.client-id}
+  token-url: https://pdf-services.adobe.io/token
+  token-auth-method: client_secret_post
+  docs: https://developer.adobe.com/document-services/docs/overview/pdf-services-api/
+  x-categories:
+    - productivity
+  x-maturity: alpha
+  scopes:
+    - id: assets.read
+      title: Read asset metadata
+      description: Read-only operations on asset metadata.
+      operations:
+        - GET /assets/{assetId}/metadata
+    - id: assets.write
+      title: Change assets
+      description: Create upload links for and delete stored assets.
+      operations:
+        - POST /assets
+        - DELETE /assets/{assetId}
+    - id: assets-credentials.read
+      title: Read asset download links
+      description: Read pre-signed download links, which act as bearer links.
+      operations:
+        - GET /assets/{assetId}
+    - id: jobs-credentials.read
+      title: Read job results
+      description: Read job status; results carry pre-signed download links.
+      operations:
+        - GET /operation/pdftomarkdown/{jobID}/status
+        - GET /operation/extractpdf/{jobID}/status
+        - GET /operation/htmltopdf/{jobID}/status
+        - GET /operation/combinepdf/{jobID}/status
+        - GET /operation/compresspdf/{jobID}/status
+        - GET /operation/exportpdf/{jobID}/status
+        - GET /operation/pdftoimages/{jobID}/status
+        - GET /operation/linearizepdf/{jobID}/status
+        - GET /operation/ocr/{jobID}/status
+        - GET /operation/pagemanipulation/{jobID}/status
+        - GET /operation/pdfproperties/{jobID}/status
+        - GET /operation/protectpdf/{jobID}/status
+        - GET /operation/splitpdf/{jobID}/status
+        - GET /operation/electronicseal/{jobID}/status
+        - GET /operation/autotag/{jobID}/status
+        - GET /operation/accessibilitychecker/{jobID}/status
+        - GET /operation/addwatermark/{jobID}/status
+        - GET /operation/getformdata/{jobID}/status
+        - GET /operation/setformdata/{jobID}/status
+    - id: operations.write
+      title: Run operations
+      description: Start document processing jobs.
+      operations:
+        - POST /operation/pdftomarkdown
+        - POST /operation/extractpdf
+        - POST /operation/createpdf
+        - GET /operation/createpdf/{jobID}/status
+        - POST /operation/htmltopdf
+        - POST /operation/combinepdf
+        - POST /operation/compresspdf
+        - POST /operation/exportpdf
+        - POST /operation/pdftoimages
+        - POST /operation/linearizepdf
+        - POST /operation/ocr
+        - POST /operation/pagemanipulation
+        - POST /operation/pdfproperties
+        - POST /operation/protectpdf
+        - POST /operation/removeprotection
+        - GET /operation/removeprotection/{jobID}/status
+        - POST /operation/splitpdf
+        - POST /operation/electronicseal
+        - POST /operation/autotag
+        - POST /operation/accessibilitychecker
+        - POST /operation/addwatermark
+        - POST /operation/getformdata
+        - POST /operation/setformdata
+  operations:
+    - id: POST /assets
+      title: Create an upload link
+      read-only: false
+      description: Creates a pre-signed upload address for an input file.
+    - id: DELETE /assets/{assetId}
+      title: Delete an asset
+      read-only: false
+      description: Deletes an uploaded or generated asset from storage.
+      input-schema:
+        type: object
+        properties:
+          assetId:
+            type: string
+        required:
+          - assetId
+    - id: GET /assets/{assetId}
+      title: Get a download link
+      read-only: true
+      description: Returns a pre-signed download address for an asset.
+      input-schema:
+        type: object
+        properties:
+          assetId:
+            type: string
+        required:
+          - assetId
+    - id: GET /assets/{assetId}/metadata
+      title: Get asset metadata
+      read-only: true
+      description: Returns the metadata of a stored asset.
+      input-schema:
+        type: object
+        properties:
+          assetId:
+            type: string
+        required:
+          - assetId
+    - id: POST /operation/pdftomarkdown
+      title: Convert a PDF to Markdown
+      read-only: false
+      description: Extracts the text, tables and figures of a PDF as Markdown.
+    - id: GET /operation/pdftomarkdown/{jobID}/status
+      title: 'Get status of: convert a pdf to markdown'
+      read-only: true
+      description: Polls the job that was started for this operation and returns its state and result links.
+      input-schema:
+        type: object
+        properties:
+          jobID:
+            type: string
+        required:
+          - jobID
+    - id: POST /operation/extractpdf
+      title: Extract PDF content
+      read-only: false
+      description: Extracts text, tables and figures of a PDF into structured JSON.
+    - id: GET /operation/extractpdf/{jobID}/status
+      title: 'Get status of: extract pdf content'
+      read-only: true
+      description: Polls the job that was started for this operation and returns its state and result links.
+      input-schema:
+        type: object
+        properties:
+          jobID:
+            type: string
+        required:
+          - jobID
+    - id: POST /operation/createpdf
+      title: Create a PDF from another file
+      read-only: false
+      description: Converts a supported non-PDF document into a PDF.
+    - id: GET /operation/createpdf/{jobID}/status
+      title: 'Get status of: create a pdf from another file'
+      read-only: false
+      description: Polls the job that was started for this operation and returns its state and result links.
+      input-schema:
+        type: object
+        properties:
+          jobID:
+            type: string
+        required:
+          - jobID
+    - id: POST /operation/htmltopdf
+      title: Convert HTML to PDF
+      read-only: false
+      description: Renders HTML content into a PDF file.
+    - id: GET /operation/htmltopdf/{jobID}/status
+      title: 'Get status of: convert html to pdf'
+      read-only: true
+      description: Polls the job that was started for this operation and returns its state and result links.
+      input-schema:
+        type: object
+        properties:
+          jobID:
+            type: string
+        required:
+          - jobID
+    - id: POST /operation/combinepdf
+      title: Combine PDFs
+      read-only: false
+      description: Merges several PDF files into one.
+    - id: GET /operation/combinepdf/{jobID}/status
+      title: 'Get status of: combine pdfs'
+      read-only: true
+      description: Polls the job that was started for this operation and returns its state and result links.
+      input-schema:
+        type: object
+        properties:
+          jobID:
+            type: string
+        required:
+          - jobID
+    - id: POST /operation/compresspdf
+      title: Compress a PDF
+      read-only: false
+      description: Produces a smaller version of a PDF file.
+    - id: GET /operation/compresspdf/{jobID}/status
+      title: 'Get status of: compress a pdf'
+      read-only: true
+      description: Polls the job that was started for this operation and returns its state and result links.
+      input-schema:
+        type: object
+        properties:
+          jobID:
+            type: string
+        required:
+          - jobID
+    - id: POST /operation/exportpdf
+      title: Export a PDF to another format
+      read-only: false
+      description: Converts a PDF into one of the supported output formats.
+    - id: GET /operation/exportpdf/{jobID}/status
+      title: 'Get status of: export a pdf to another format'
+      read-only: true
+      description: Polls the job that was started for this operation and returns its state and result links.
+      input-schema:
+        type: object
+        properties:
+          jobID:
+            type: string
+        required:
+          - jobID
+    - id: POST /operation/pdftoimages
+      title: Convert a PDF to images
+      read-only: false
+      description: Renders the pages of a PDF as image files.
+    - id: GET /operation/pdftoimages/{jobID}/status
+      title: 'Get status of: convert a pdf to images'
+      read-only: true
+      description: Polls the job that was started for this operation and returns its state and result links.
+      input-schema:
+        type: object
+        properties:
+          jobID:
+            type: string
+        required:
+          - jobID
+    - id: POST /operation/linearizepdf
+      title: Linearize a PDF
+      read-only: false
+      description: Optimizes a PDF for fast viewing on the web.
+    - id: GET /operation/linearizepdf/{jobID}/status
+      title: 'Get status of: linearize a pdf'
+      read-only: true
+      description: Polls the job that was started for this operation and returns its state and result links.
+      input-schema:
+        type: object
+        properties:
+          jobID:
+            type: string
+        required:
+          - jobID
+    - id: POST /operation/ocr
+      title: Run OCR on a PDF
+      read-only: false
+      description: Makes the text of a scanned PDF searchable, for a chosen language and type.
+    - id: GET /operation/ocr/{jobID}/status
+      title: 'Get status of: run ocr on a pdf'
+      read-only: true
+      description: Polls the job that was started for this operation and returns its state and result links.
+      input-schema:
+        type: object
+        properties:
+          jobID:
+            type: string
+        required:
+          - jobID
+    - id: POST /operation/pagemanipulation
+      title: Rotate or delete PDF pages
+      read-only: false
+      description: Rotates or removes selected pages of a PDF.
+    - id: GET /operation/pagemanipulation/{jobID}/status
+      title: 'Get status of: rotate or delete pdf pages'
+      read-only: true
+      description: Polls the job that was started for this operation and returns its state and result links.
+      input-schema:
+        type: object
+        properties:
+          jobID:
+            type: string
+        required:
+          - jobID
+    - id: POST /operation/pdfproperties
+      title: Read PDF properties
+      read-only: false
+      description: Reports basic facts about a PDF document.
+    - id: GET /operation/pdfproperties/{jobID}/status
+      title: 'Get status of: read pdf properties'
+      read-only: true
+      description: Polls the job that was started for this operation and returns its state and result links.
+      input-schema:
+        type: object
+        properties:
+          jobID:
+            type: string
+        required:
+          - jobID
+    - id: POST /operation/protectpdf
+      title: Protect a PDF
+      read-only: false
+      description: Adds a password and permission limits to a PDF.
+    - id: GET /operation/protectpdf/{jobID}/status
+      title: 'Get status of: protect a pdf'
+      read-only: true
+      description: Polls the job that was started for this operation and returns its state and result links.
+      input-schema:
+        type: object
+        properties:
+          jobID:
+            type: string
+        required:
+          - jobID
+    - id: POST /operation/removeprotection
+      title: Remove PDF protection
+      read-only: false
+      description: Removes the password protection of a PDF.
+    - id: GET /operation/removeprotection/{jobID}/status
+      title: 'Get status of: remove pdf protection'
+      read-only: false
+      description: Polls the job that was started for this operation and returns its state and result links.
+      input-schema:
+        type: object
+        properties:
+          jobID:
+            type: string
+        required:
+          - jobID
+    - id: POST /operation/splitpdf
+      title: Split a PDF
+      read-only: false
+      description: Cuts a PDF into several PDF files.
+    - id: GET /operation/splitpdf/{jobID}/status
+      title: 'Get status of: split a pdf'
+      read-only: true
+      description: Polls the job that was started for this operation and returns its state and result links.
+      input-schema:
+        type: object
+        properties:
+          jobID:
+            type: string
+        required:
+          - jobID
+    - id: POST /operation/electronicseal
+      title: Apply an electronic seal
+      read-only: false
+      description: Applies an electronic seal to a PDF.
+    - id: GET /operation/electronicseal/{jobID}/status
+      title: 'Get status of: apply an electronic seal'
+      read-only: true
+      description: Polls the job that was started for this operation and returns its state and result links.
+      input-schema:
+        type: object
+        properties:
+          jobID:
+            type: string
+        required:
+          - jobID
+    - id: POST /operation/autotag
+      title: Auto-tag a PDF for accessibility
+      read-only: false
+      description: Adds accessibility tags to a PDF automatically.
+    - id: GET /operation/autotag/{jobID}/status
+      title: 'Get status of: auto-tag a pdf for accessibility'
+      read-only: true
+      description: Polls the job that was started for this operation and returns its state and result links.
+      input-schema:
+        type: object
+        properties:
+          jobID:
+            type: string
+        required:
+          - jobID
+    - id: POST /operation/accessibilitychecker
+      title: Check PDF accessibility
+      read-only: false
+      description: Checks a PDF for accessibility problems.
+    - id: GET /operation/accessibilitychecker/{jobID}/status
+      title: 'Get status of: check pdf accessibility'
+      read-only: true
+      description: Polls the job that was started for this operation and returns its state and result links.
+      input-schema:
+        type: object
+        properties:
+          jobID:
+            type: string
+        required:
+          - jobID
+    - id: POST /operation/addwatermark
+      title: Add a watermark to a PDF
+      read-only: false
+      description: Stamps a watermark on the pages of a PDF.
+    - id: GET /operation/addwatermark/{jobID}/status
+      title: 'Get status of: add a watermark to a pdf'
+      read-only: true
+      description: Polls the job that was started for this operation and returns its state and result links.
+      input-schema:
+        type: object
+        properties:
+          jobID:
+            type: string
+        required:
+          - jobID
+    - id: POST /operation/getformdata
+      title: Export PDF form data
+      read-only: false
+      description: Reads the field values of a PDF form.
+    - id: GET /operation/getformdata/{jobID}/status
+      title: 'Get status of: export pdf form data'
+      read-only: true
+      description: Polls the job that was started for this operation and returns its state and result links.
+      input-schema:
+        type: object
+        properties:
+          jobID:
+            type: string
+        required:
+          - jobID
+    - id: POST /operation/setformdata
+      title: Import PDF form data
+      read-only: false
+      description: Fills the fields of a PDF form with supplied values.
+    - id: GET /operation/setformdata/{jobID}/status
+      title: 'Get status of: import pdf form data'
+      read-only: true
+      description: Polls the job that was started for this operation and returns its state and result links.
+      input-schema:
+        type: object
+        properties:
+          jobID:
+            type: string
+        required:
+          - jobID
+  x-operations-source: https://raw.githubusercontent.com/AdobeDocs/pdfservices-api-documentation/main/static/openapi.json
