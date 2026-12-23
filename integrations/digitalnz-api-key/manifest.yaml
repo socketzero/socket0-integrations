@@ -1,0 +1,277 @@
+vendor:
+  name: digitalnz
+  description: 'DigitalNZ. Category: search.'
+
+provider:
+  name: digitalnz-api-key
+  auth-type: api-key
+  description: |
+    The DigitalNZ Records API, authenticated with an API key sent as the api_key query parameter. Alpha: written from
+    the vendor's OpenAPI spec, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.digitalnz.org
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API Key
+        description: API key for your DigitalNZ account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: query
+      name: api_key
+      value: ${ref.api-key}
+  docs: https://digitalnz.org/developers
+  x-categories:
+    - search
+  x-maturity: alpha
+  scopes:
+    - id: api-calls.read
+      title: Read records
+      description: Search and view DigitalNZ records.
+      operations:
+        - GET /records.{format}
+        - GET /records/{record_id}.{format}
+        - GET /records/{record_id}/more_like_this.{format}
+  operations:
+    - id: GET /records.{format}
+      title: Run queries against DigitalNZ metadata search service.
+      read-only: true
+      description: This is the main search endpoint allowing queries against the records database.
+      input-schema:
+        type: object
+        properties:
+          format:
+            type: string
+            description: |
+              Note - There is a small difference with some field names in the response between JSON and XML. When a field
+              name has more than one word, JSON format will separate the words with an underscore, eg. "content_partner",
+              whereas XML uses a hyphenated naming convention, eg. "content-partner".
+          text:
+            type: string
+            description: |
+              This field enables queries based on one or more search terms and provides the functionality of the main search
+              box on digitalnz.org. Search terms can be combined with boolean operators (AND, OR). A minus sign excludes
+              certain terms, eg. "-horse". An asterisk (*) acts as a wildcard, eg. "ted*".…
+          and[category][]:
+            type: string
+            description: These are the same categories that are used across the tabs in digitalnz.org
+          and[content_partner][]:
+            type: string
+            description: |
+              Allows filtering for records from a particular Content Partner. Examples: "Ministry for Culture and Heritage"
+              "Trove" "V.C. Browne & Son"
+
+              Tip* - To see a list of Content Partners available for filtering use the *facets* parameter, eg.
+              *"&facets=content_partner"*.
+          and[primary_collection][]:
+            type: string
+            description: |
+              Allows filtering for records from a particular *primary_collection*. Examples: "Puke Ariki" "NZHistory"
+              "TAPUHI"
+
+              Tip* - To see a list of Primary_Collections available for filtering use the *facets* parameter, eg.
+              *"&facets=primary_collection"*.
+          and[collection][]:
+            type: string
+            description: |
+              Allows filtering for records from a particular Collection. Collections can be thought of as sub-collections or
+              groupings under Primary_Collections. Examples: "Music 101" "Mollusks" "Wairarapa Daily Times"
+
+              Tip* - To see a list of Collections available for filtering use the *facets* parameter…
+          and[usage][]:
+            type: string
+          and[subject][]:
+            type: string
+            description: 'Examples: "Cats" "Weddings" "climb*"'
+          and[dc_type][]:
+            type: string
+            description: 'Examples: "Conference item" "Magazines"'
+          and[format][]:
+            type: string
+            description: 'Examples: "Photolithographs" "Glass*"'
+          and[placename][]:
+            type: string
+            description: |
+              This field can be used for text-based location search. For a more advanced coordinate-based search, see the
+              "geo_bbox" field below. Examples: "Scott Base" "Wainuiomata" "castle*"
+          and[creator][]:
+            type: string
+            description: 'Examples: "Revelle Jackson" "Nicholas Chevalier" "Rita Angus"'
+          and[title][]:
+            type: string
+            description: 'Examples: "Pukeko" "Club" "Break*""'
+          and[date]:
+            type: string
+            description: |
+              This field can be useful for querying and sorting (see the 'sort' param further down). But it should be noted
+              that, as with some other fields, **not all records have date metadata associated**. There is good coverage of
+              date metadata within certain collections, but there are plenty with no date…
+          and[year]:
+            type: string
+            description: |
+              This field allows searching specifically by year. The metadata is derived from the same date information that
+              is searchable and returned in the date field. It is possible to search across a range using syntax the
+              following syntax start year TO end year. Example: "1893" "1982 TO 1987"
+          and[decade]:
+            type: string
+            description: |
+              This field allows searching specifically by decade. The metadata is derived from the same date information
+              that is searchable and returned in the date field. Example: "1850" "1990"
+          and[century]:
+            type: string
+            description: |
+              This field allows searching specifically by century. The metadata is derived from the same date information
+              that is searchable and returned in the date field. Example: "1900" "2000"
+          and[is_commercial_use]:
+            type: boolean
+            description: |
+              Some DigitalNZ partners offer their metadata for use in commercial applications. This content can be
+              identified through the *is_commercial_use* flag. Only API results where the *is_commercial_use* field set to
+              True can be used for commercial purposes. Check out the terms of use for more information.
+          and[has_large_thumbnail_url]:
+            type: string
+            description: |
+              Filters results to only those records that have an image available in the *large_thumbnail_url* field.
+              **Note:** There is an issue with this field where, in order to get results, it needs to be specified with "Y"
+              or not specified at all.
+          and[has_lat_lng]:
+            type: boolean
+            description: |
+              Filters results to only those records that have latitude and longitude coordinates present in the metadata.
+
+              Tip* - To see the location metadata you'll need to specifically request that field using the *fields*
+              parameter - *"&fields=verbose,locations"* as it is not part of the default, or verbose…
+          geo_bbox:
+            type: string
+            description: |
+              A geographic bounding box scoping a search to a geographic region. Order of latitude-longitude coordinates is
+              north, west, south, east. For example, filtering the Wellington region would be *"&geo_bbox=-41,174,-42,175"*
+          fields:
+            type: string
+            description: |
+              Comma-separated whitelist of fields to be returned. The syntax *"&fields=verbose"* can be used to return the
+              bulk of the fields, or you can customise which fields you are interested in, eg.
+              *"&fields=id,title,subject,collection,landing_url,locations"*.
+          sort:
+            type: string
+            description: |
+              Used to control the order of the results in conjunction with the *direction* field. - *syndication_date* - is
+              the creation date of the record within DigitalNZ, ie. when DigitalNZ first harvested the record. - *date* - is
+              the date metadata (if present) associated with the record.
+
+              To sort the…
+          direction:
+            type: string
+            description: |
+              Used in conjunction with *sort* to order the results - *asc* - Ascending, oldest first. - *desc* - Descending,
+              newest first.
+          page:
+            type: integer
+            description: Specify which page of results to return.
+          per_page:
+            type: integer
+            description: The number of records to return per page of search results.
+          facets:
+            type: array
+            items:
+              type: string
+            description: |
+              Shows a breakdown of record counts for the specified facets based on the current result set. In the DigitalNZ
+              search interface these facets are used to list the values filterable for each field. A comma-separated list
+              will return multiple facets in one call.
+          facets_page:
+            type: integer
+            description: |
+              This value specifies which page of facet results to return. Allowing pagination through large lists of facet
+              values.
+          facets_per_page:
+            type: integer
+            description: The number of facets to return per page of facet results.
+          exclude_filters_from_facets:
+            type: boolean
+            description: |
+              This field can be used when filtering into some facets, to maintain the context of the wider facet values. A
+              common use case is to allow the results of a search to be filtered down into a specific category (eg Audio),
+              while still showing the other possible filter options as facet counts (eg.…
+        required:
+          - format
+    - id: GET /records/{record_id}.{format}
+      title: View metadata associated with a single record.
+      read-only: true
+      description: If you know its record_id you can use this endpoint to view all metadata associated with that specific record.
+      input-schema:
+        type: object
+        properties:
+          record_id:
+            type: integer
+            description: Every record has a unique, persistent *record_id*.
+          format:
+            type: string
+            description: |
+              Note - There is a small difference with some field names in the response between JSON and XML. When a field
+              name has more than one word, JSON format will separate the words with an underscore, eg. "content_partner",
+              whereas XML uses a hyphenated naming convention, eg. "content-partner".
+          fields:
+            type: string
+            description: |
+              Comma-separated whitelist of fields to be returned. The syntax *"&fields=verbose"* can be used to return the
+              bulk of the fields, or you can customise which fields you are interested in, eg.
+              *"&fields=id,title,subject,collection,landing_url,locations"*.
+        required:
+          - record_id
+          - format
+    - id: GET /records/{record_id}/more_like_this.{format}
+      title: The "More Like This" call returns similar records to the specified ID.
+      read-only: true
+      description: This feature returns a set of search results that are similar (ie have similar metadata) to a specific record.
+      input-schema:
+        type: object
+        properties:
+          record_id:
+            type: integer
+            description: Every record has a unique, persistent *record_id*.
+          format:
+            type: string
+            description: |
+              Note - There is a small difference with some field names in the response between JSON and XML. When a field
+              name has more than one word, JSON format will separate the words with an underscore, eg. "content_partner",
+              whereas XML uses a hyphenated naming convention, eg. "content-partner".
+          fields:
+            type: string
+            description: |
+              Comma-separated whitelist of fields to be returned. The syntax *"&fields=verbose"* can be used to return the
+              bulk of the fields, or you can customise which fields you are interested in, eg.
+              *"&fields=id,title,subject,collection,landing_url,locations"*.
+          mlt_fields:
+            type: string
+            description: |
+              Comma-separated list of fields used to evaluate relatedness. Available fields to compare are *title* and
+              *subject*, eg *&mlt_fields=title,subject* or *&mlt_fields=title*.
+          filtering:
+            type: string
+            description: |
+              More Like This (MLT) queries can be filtered in the same ways as regular searches, using the same syntax
+              outined in the GET /records call above. This enables things like scoping the related records to only return
+              Images eg *&andcategory=Images*, or to only show related records from a specific…
+        required:
+          - record_id
+          - format
+  x-operations-source: https://api.apis.guru/v2/specs/digitalnz.org/3/openapi.json

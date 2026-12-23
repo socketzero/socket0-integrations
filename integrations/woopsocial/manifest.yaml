@@ -1,0 +1,663 @@
+vendor:
+  name: woopsocial
+  description: 'WoopSocial. Social media post scheduling. Category: social.'
+
+provider:
+  name: woopsocial
+  auth-type: api-key
+  description: |
+    The WoopSocial API, authenticated with an API key sent as a Bearer token. Alpha: written from the vendor's public
+    docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.woopsocial.com/v1
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API key
+        description: API key created in the WoopSocial app under API access. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: Authorization
+      value: Bearer ${ref.api-key}
+  docs: https://docs.woopsocial.com/api-reference/overview
+  x-categories:
+    - social
+    - marketing
+  x-maturity: alpha
+  scopes:
+    - id: feedback.write
+      title: Change feedback
+      description: Create, change and delete operations on feedback.
+      operations:
+        - POST /feedback
+    - id: health.read
+      title: Read health
+      description: Read-only operations on health.
+      operations:
+        - GET /health
+    - id: me.read
+      title: Read me
+      description: Read-only operations on me.
+      operations:
+        - GET /me
+    - id: media.write
+      title: Change media
+      description: Create, change and delete operations on media.
+      operations:
+        - POST /media
+        - POST /media/imports
+        - DELETE /media/{mediaId}
+        - POST /media/upload-sessions
+        - POST /media/upload-sessions/{uploadSessionId}/complete
+    - id: media.read
+      title: Read media
+      description: Read-only operations on media.
+      operations:
+        - GET /media
+        - GET /media/upload-sessions/{uploadSessionId}
+    - id: posts.write
+      title: Change posts
+      description: Create, change and delete operations on posts.
+      operations:
+        - POST /posts
+        - POST /posts/validate
+        - DELETE /posts/{postId}
+        - PATCH /social-account-posts/{socialAccountPostId}
+        - DELETE /social-account-posts/{socialAccountPostId}
+    - id: posts.read
+      title: Read posts
+      description: Read-only operations on posts.
+      operations:
+        - GET /posts/{postId}
+        - GET /social-account-posts
+        - GET /social-account-posts/analytics
+    - id: projects.write
+      title: Change projects
+      description: Create, change and delete operations on projects.
+      operations:
+        - POST /projects
+        - DELETE /projects/{projectId}
+    - id: projects.read
+      title: Read projects
+      description: Read-only operations on projects.
+      operations:
+        - GET /projects
+    - id: social-accounts.write
+      title: Change social accounts
+      description: Create, change and delete operations on social accounts.
+      operations:
+        - POST /social-accounts/authorization-url
+        - DELETE /social-accounts/{socialAccountId}
+    - id: social-accounts.read
+      title: Read social accounts
+      description: Read-only operations on social accounts.
+      operations:
+        - GET /social-accounts
+        - GET /social-accounts/{socialAccountId}/platform-inputs
+        - GET /social-accounts/{socialAccountId}/analytics
+    - id: webhooks.write
+      title: Change webhooks
+      description: Create, change and delete operations on webhooks.
+      operations:
+        - POST /webhooks
+        - DELETE /webhooks/{webhookId}
+    - id: webhooks-credentials.read
+      title: Read webhooks credentials
+      description: Read keys, tokens or secrets of webhooks. Grant with care.
+      operations:
+        - GET /webhooks
+  operations:
+    - id: POST /posts
+      title: Create post
+      read-only: false
+      description: |
+        Creates a (parent) post with one or more social account (child) posts.
+
+        All referenced social accounts must belong to the same project.
+
+        The request is validated atomically. If any social account fails validation, the post is not created.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /posts/validate
+      title: Validate post
+      read-only: false
+      description: |
+        Validates a post without creating one.
+
+        This endpoint applies the same validation rules as POST /posts, including social account resolution, platform-
+        specific validation, and media validation for referenced media library items.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /posts/{postId}
+      title: Get post
+      read-only: true
+      description: |
+        Returns one post with its social account posts inline: one per target social account, each with its own
+        deliveryStatus.
+
+        Use it after creating a post to see whether each target was published.
+      input-schema:
+        type: object
+        properties:
+          postId:
+            type: string
+            description: The id that Create post returned. Social account posts carry it as postId.
+        required:
+          - postId
+    - id: DELETE /posts/{postId}
+      title: Delete post
+      read-only: false
+      description: |
+        Deletes one scheduled post by post ID.
+
+        A post can only be deleted when all of its social account deliveries are still NOT_STARTED.
+      input-schema:
+        type: object
+        properties:
+          postId:
+            type: string
+            description: The id that Create post returned. Social account posts carry it as postId.
+        required:
+          - postId
+    - id: GET /social-account-posts
+      title: List social account posts
+      read-only: true
+      description: |
+        Returns standalone social account posts for the API key's organization.
+
+        Each item includes the content, schedule, delivery status and latest stored analytics for a given social
+        account target.
+      input-schema:
+        type: object
+        properties:
+          projectId:
+            type: array
+            items:
+              type: string
+            description: Only return items in these projects. Use project ids from List projects.
+          socialAccountId:
+            type: array
+            items:
+              type: string
+            description: Only return items for these social accounts. Use social account ids from List social accounts.
+          postId:
+            type: array
+            items:
+              type: string
+            description: |
+              Only return the social account posts of these posts. Use the id that Create post returned, which social
+              account posts carry as postId.
+          platform:
+            type: array
+            items:
+              type: string
+            description: Only return items on these social platforms.
+          deliveryStatus:
+            type: array
+            items:
+              type: string
+            description: Only return items in these delivery statuses.
+          limit:
+            type: integer
+            description: Number of items to return.
+          cursor:
+            type: string
+            description: Opaque cursor for the next page of results.
+    - id: GET /social-account-posts/analytics
+      title: List social account post analytics
+      read-only: true
+      description: |
+        Returns the organization's social account posts published in a range of UTC days, each with its latest stored
+        metrics. Posts are ordered by sortBy, highest first, or newest first when sortBy is omitted.
+
+        Metrics are lifetime totals since publishing, as of metricsCollectedAt. They are collected about once a day,
+        and reading them does not refresh them.
+
+        What views counts by platform: - INSTAGRAM, FACEBOOK, THREADS: times the post was shown, repeats included. -
+        TIKTOK, YOUTUBE: video plays. - PINTEREST: video views. Image Pins have none. - LINKEDIN_PAGES reports
+        impressions and uniqueImpressions instead.
+      input-schema:
+        type: object
+        properties:
+          startDate:
+            type: string
+            description: First UTC day of the publish range, inclusive.
+          endDate:
+            type: string
+            description: Last UTC day of the publish range, inclusive. The range can span at most 366 days.
+          sortBy:
+            type: string
+            description: Metric to order the posts by, highest first. Posts without it come last.
+          projectId:
+            type: array
+            items:
+              type: string
+            description: Only return items in these projects. Use project ids from List projects.
+          socialAccountId:
+            type: array
+            items:
+              type: string
+            description: Only return items for these social accounts. Use social account ids from List social accounts.
+          platform:
+            type: array
+            items:
+              type: string
+            description: Only return items on these social platforms.
+          limit:
+            type: integer
+            description: Number of items to return.
+          cursor:
+            type: string
+            description: Opaque cursor for the next page of results.
+        required:
+          - startDate
+          - endDate
+    - id: PATCH /social-account-posts/{socialAccountPostId}
+      title: Update social account post
+      read-only: false
+      description: |
+        Updates the content or schedule of one social account post.
+
+        Only a social account post whose deliveryStatus is NOT_STARTED can be updated. Its ID stays the same.
+
+        Each field you send replaces that whole field. Fields you omit stay unchanged. The result is validated with
+        the same rules as POST /posts.
+
+        The parent post's content and schedule don't change. They are only defaults: each social account post
+        publishes its own content on its own schedule.
+      input-schema:
+        type: object
+        properties:
+          socialAccountPostId:
+            type: string
+            description: |
+              The socialAccountPostId of a social account post, from List social account posts or from the
+              socialAccountPosts of Get post.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - socialAccountPostId
+    - id: DELETE /social-account-posts/{socialAccountPostId}
+      title: Delete social account post
+      read-only: false
+      description: Deletes one social account post by ID.
+      input-schema:
+        type: object
+        properties:
+          socialAccountPostId:
+            type: string
+            description: |
+              The socialAccountPostId of a social account post, from List social account posts or from the
+              socialAccountPosts of Get post.
+        required:
+          - socialAccountPostId
+    - id: GET /projects
+      title: List projects
+      read-only: true
+      description: |
+        Returns projects that belong to the same organization as the API key. A project corresponds to a "Business
+        Profile" in the UI.
+    - id: POST /projects
+      title: Create project
+      read-only: false
+      description: |
+        Creates a project in the API key's organization.
+
+        Use projects to isolate social accounts, media, and posts for a specific user, client, or brand in your
+        application.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: DELETE /projects/{projectId}
+      title: Delete project
+      read-only: false
+      description: |
+        Permanently deletes one project and its related data, including connected social accounts, OAuth grants, media
+        references, and posts.
+      input-schema:
+        type: object
+        properties:
+          projectId:
+            type: string
+            description: The id of a project from List projects.
+        required:
+          - projectId
+    - id: POST /social-accounts/authorization-url
+      title: Generate OAuth URL
+      read-only: false
+      description: |
+        Generates a browser authorization URL for connecting a new social account to a project.
+
+        This endpoint is useful for multi-user integrations where your application lets your own users, clients, or
+        brands connect their social accounts to WoopSocial without giving them access to your WoopSocial account.
+
+        A common flow is: 1. Create or select a WoopSocial project for your user, client, or brand. 2. Call this
+        endpoint from your backend with that projectId, the target platform, and a redirectUrl in your application. 3.
+        Open the returned url in your user's browser. 4. After OAuth completes, WoopSocial redirects the browser back
+        to redirectUrl with result query parameters. 5. Use projectId and socialAccountIds from the redirect, or call
+        GET /social-accounts?projectId=..., to store or confirm the connected account in your application.
+
+        When redirectUrl is provided, the browser is redirected back to that URL after the OAuth callback is handled.
+
+        For Facebook, WoopSocial shows a page-selection screen after authorization because Facebook may return more
+        pages than the user appeared to select in the Facebook dialog in cases where the user has authorized with
+        WoopSocial previously. The selected pages are connected to the single projectId from this request, then
+        WoopSocial redirects back to redirectUrl when one was provided.
+
+        When redirectUrl is provided, WoopSocial appends these query parameters on success: - status=success -
+        projectId: the project identifier from the request - platform: the connected social platform -
+        socialAccountIds: comma-separated connected social account identifiers. This may contain one or more IDs
+        depending on the platform OAuth flow.
+
+        When redirectUrl is provided, WoopSocial appends these query parameters on failure: - status=error -
+        projectId: the project identifier from the request - platform: the requested social platform - error: an OAuth
+        callback error code
+
+        If the OAuth callback state is missing or expired, WoopSocial cannot safely determine the…
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /social-accounts
+      title: List social accounts
+      read-only: true
+      description: |
+        Returns social accounts that can currently be used for publishing.
+
+        When projectId is provided, only social accounts usable within that project are returned.
+      input-schema:
+        type: object
+        properties:
+          projectId:
+            type: string
+            description: Only return items in this project. Use the id of a project from List projects. Omit to include every project.
+    - id: DELETE /social-accounts/{socialAccountId}
+      title: Delete social account
+      read-only: false
+      description: |
+        Deletes one social account connection by ID.
+
+        This removes the associated OAuth grant, including stored access and refresh tokens, so the account no longer
+        counts toward the organization's active connected-account allowance.
+      input-schema:
+        type: object
+        properties:
+          socialAccountId:
+            type: string
+            description: The id of a social account from List social accounts.
+        required:
+          - socialAccountId
+    - id: GET /social-accounts/{socialAccountId}/platform-inputs
+      title: Get platform-specific input options
+      read-only: true
+      description: |
+        Returns platform-specific input options for a connected social account.
+
+        Use this endpoint to discover valid values for flattened post-target fields such as pinterestBoardId and
+        privacyLevel.
+      input-schema:
+        type: object
+        properties:
+          socialAccountId:
+            type: string
+            description: The id of a social account from List social accounts.
+        required:
+          - socialAccountId
+    - id: GET /social-accounts/{socialAccountId}/analytics
+      title: Get social account analytics
+      read-only: true
+      description: |
+        Returns account-level metrics of one social account over a range of UTC days: its follower count and the
+        views, engagements and other activity across all of its content. Per-post metrics are in each social account
+        post's metrics.
+
+        Each point covers one UTC day. Metrics are collected about once a day, so the latest day or two may be
+        missing. Reading analytics does not refresh them.
+
+        Metrics by platform: - FACEBOOK: followers, views, engagements. - INSTAGRAM: followers, views, engagements,
+        likes, comments, shares, saves. - LINKEDIN_PAGES: followers, impressions, engagements, likes, comments,
+        shares, clicks. - PINTEREST: followers, impressions, engagements, saves, clicks, views (video views). -
+        YOUTUBE: followers (subscribers), views, likes, comments, shares. - TIKTOK: followers, views, likes, comments,
+        shares. Only accounts connected through the TikTok for Business app collect them. - THREADS: followers, likes,
+        comments (replies), shares (reposts and quotes), clicks. Followers start on the day the account is first
+        collected, since Threads reports no follower history. - Other platforms have no account analytics and return
+        empty metrics.
+      input-schema:
+        type: object
+        properties:
+          socialAccountId:
+            type: string
+            description: The id of a social account from List social accounts.
+          startDate:
+            type: string
+            description: First UTC day of the range, inclusive.
+          endDate:
+            type: string
+            description: Last UTC day of the range, inclusive. The range can span at most 366 days.
+        required:
+          - socialAccountId
+          - startDate
+          - endDate
+    - id: GET /media
+      title: List media
+      read-only: true
+      description: |
+        Returns media library items that belong to the API key's organization.
+
+        When projectId is provided, only media in that project is returned.
+      input-schema:
+        type: object
+        properties:
+          projectId:
+            type: string
+            description: Only return items in this project. Use the id of a project from List projects. Omit to include every project.
+          mediaId:
+            type: array
+            items:
+              type: string
+            description: Only return these media items. Use media ids, or the mediaId of a completed upload session.
+          limit:
+            type: integer
+            description: Number of items to return.
+          cursor:
+            type: string
+            description: Opaque cursor for the next page of results.
+    - id: POST /media
+      title: Upload media
+      read-only: false
+      description: |
+        Uploads a media file in a single request and creates a media item.
+
+        The server determines the media MIME type from the uploaded file. Send a multipart/form-data request with the
+        file in the file field.
+
+        Example:
+
+        bash curl -X POST ' -H 'Authorization: Bearer YOUR_API_KEY' -F 'file=@/path/to/image.jpg'
+
+        Use this endpoint for straightforward uploads up to 100 MB.
+
+        For larger files, or when you need presigned part URLs, use the upload session flow under /media/upload-
+        sessions.
+      input-schema:
+        type: object
+        properties:
+          projectId:
+            type: string
+            description: Project that will own the uploaded media.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - projectId
+    - id: POST /media/imports
+      title: Import media from URL
+      read-only: false
+      description: |
+        Downloads the file at url and creates a media item from it.
+
+        The URL must serve the file to a plain GET request, without credentials. A presigned URL works. The server
+        determines the media MIME type from the file. Maximum size is 5 GB.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: DELETE /media/{mediaId}
+      title: Delete media
+      read-only: false
+      description: |
+        Deletes one media item and its stored files.
+
+        Don't delete media that a post still waiting to publish uses.
+      input-schema:
+        type: object
+        properties:
+          mediaId:
+            type: string
+            description: The id of a media item from List media, or the mediaId of a completed upload session.
+        required:
+          - mediaId
+    - id: POST /media/upload-sessions
+      title: Start media upload session
+      read-only: false
+      description: |
+        This endpoint can be used to upload both smaller and larger files (up to 5GB) in a chunked manner. Calling
+        this creates an upload session and returns presigned URLs for uploading the file in parts.
+
+        Upload the file in partCount parts, using the matching partsn.uploadUrl for each part number.
+
+        Every part except the last must be exactly partSizeInBytes bytes. The last part may be smaller. After all
+        parts have been uploaded, call /media/upload-sessions/uploadSessionId/complete to finalize the upload and
+        create the media item.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /media/upload-sessions/{uploadSessionId}
+      title: Get media upload session status
+      read-only: true
+      description: |
+        Returns the current status of a media upload session.
+
+        INITIATED: parts can still be uploaded; the session hasn't been completed yet. - UPLOADED: all parts arrived
+        and the media item is being created. If it stays here, complete the session again. - READY: the media item
+        exists; use its mediaId in posts. - FAILED: the upload can't be used; failureCode and failureMessage say why.
+        - ABORTED: the session can't be used anymore. Start a new one.
+      input-schema:
+        type: object
+        properties:
+          uploadSessionId:
+            type: string
+            description: The uploadSessionId that Start media upload session returned.
+        required:
+          - uploadSessionId
+    - id: POST /media/upload-sessions/{uploadSessionId}/complete
+      title: Complete media upload session
+      read-only: false
+      description: Call this to finalize the upload started by calling /media/upload-sessions.
+      input-schema:
+        type: object
+        properties:
+          uploadSessionId:
+            type: string
+            description: The uploadSessionId that Start media upload session returned.
+        required:
+          - uploadSessionId
+    - id: GET /webhooks
+      title: List webhook endpoints
+      read-only: true
+      description: Returns all registered webhook endpoints for the organization. The signingSecret field is omitted.
+    - id: POST /webhooks
+      title: Register webhook endpoint
+      read-only: false
+      description: |
+        Registers a URL to receive webhook events for the specified event types.
+
+        The response includes a signingSecret (base64-encoded, 32 bytes) that is returned **once only**. Use it to
+        verify the X-Woop-Signature header on incoming webhook payloads.
+
+        Signature format:** t= ,v1= **Signed payload:** .
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: DELETE /webhooks/{webhookId}
+      title: Delete webhook endpoint
+      read-only: false
+      description: |
+        Deletes one webhook endpoint, so its URL stops receiving events.
+
+        To receive events again, register the URL anew. The new endpoint gets a new signingSecret.
+      input-schema:
+        type: object
+        properties:
+          webhookId:
+            type: string
+            description: The id of a webhook endpoint from List webhook endpoints.
+        required:
+          - webhookId
+    - id: POST /feedback
+      title: Send feedback
+      read-only: false
+      description: |
+        Sends a short note about WoopSocial to the WoopSocial team. The note is stored and emailed to the team.
+
+        Each organization can send a limited number of notes per day.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /health
+      title: Health check
+      read-only: true
+      description: Returns a minimal response proving the WoopSocial API is reachable.
+    - id: GET /me
+      title: Get current user
+      read-only: true
+      description: |
+        Returns the email of the WoopSocial user this connection acts as: the user who approved the OAuth connection,
+        or who created the API key.
+
+        Use it to tell which WoopSocial account a connection is signed in with.
+  x-operations-source: https://docs.woopsocial.com/openapi.yaml

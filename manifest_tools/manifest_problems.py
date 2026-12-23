@@ -5,10 +5,12 @@ from pathlib import Path
 import yaml
 
 from manifest_tools.canonical_yaml import canonical
+from manifest_tools.client_assertion_rules import client_assertion_problems
 from manifest_tools.host_rules import host_problems
 from manifest_tools.markdown_text import all_text_problems
 from manifest_tools.operation_kind_rules import operation_kind_problems
 from manifest_tools.reference_rules import reference_problems
+from manifest_tools.repo_only_rules import repo_only_problems
 from manifest_tools.schema_check import schema_problems
 from manifest_tools.scope_rules import scope_problems
 from manifest_tools.tree_style import tree_style_problems
@@ -33,6 +35,7 @@ def manifest_problems(path: Path) -> list[str]:
     problems += vendor_problems(manifest)
     problems += host_problems(manifest) + reference_problems(manifest) + scope_problems(manifest)
     problems += operation_kind_problems(manifest) + all_text_problems(manifest)
+    problems += repo_only_problems(manifest) + client_assertion_problems(manifest)
     if canonical(manifest) != text:
         problems.append("not in the canonical format; run: python -m manifest_tools.format")
     return problems

@@ -1,0 +1,266 @@
+vendor:
+  name: oxapay
+  description: 'OxaPay crypto payment gateway. Category: payment.'
+
+provider:
+  name: oxapay
+  auth-type: api-key
+  description: |
+    The OxaPay merchant API, authenticated with a merchant API key. Payout and swap calls use other keys and are
+    not included. Alpha: written from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.oxapay.com/v1
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API Key
+        description: Merchant API key from the OxaPay merchant service. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: merchant_api_key
+      value: ${ref.api-key}
+  docs: https://docs.oxapay.com/
+  x-categories:
+    - payment
+  x-maturity: alpha
+  scopes:
+    - id: payments.write
+      title: Change payments
+      description: Create invoices and white-label payments and manage static addresses.
+      operations:
+        - POST /payment/invoice
+        - POST /payment/white-label
+        - POST /payment/static-address
+        - POST /payment/static-address/revoke
+    - id: payments.read
+      title: Read payments
+      description: Read-only operations on payments and static addresses.
+      operations:
+        - GET /payment/static-address
+        - GET /payment/{track_id}
+        - GET /payment
+        - GET /payment/stats
+        - GET /payment/accepted-currencies
+    - id: reference.read
+      title: Read reference data
+      description: Read-only operations on prices, currencies, networks and system status.
+      operations:
+        - GET /common/prices
+        - GET /common/currencies
+        - GET /common/fiats
+        - GET /common/networks
+        - GET /common/monitor
+  operations:
+    - id: POST /payment/invoice
+      title: Create an invoice
+      read-only: false
+      description: Create a crypto payment invoice and get a payment link.
+      input-schema:
+        type: object
+        properties:
+          amount:
+            type: number
+          currency:
+            type: string
+          lifetime:
+            type: integer
+          callback_url:
+            type: string
+          return_url:
+            type: string
+          order_id:
+            type: string
+          description:
+            type: string
+          to_currency:
+            type: string
+          fee_paid_by_payer:
+            type: integer
+          sandbox:
+            type: boolean
+        required:
+          - amount
+    - id: POST /payment/white-label
+      title: Create a white-label payment
+      read-only: false
+      description: Create payment details to show in your own checkout page.
+      input-schema:
+        type: object
+        properties:
+          amount:
+            type: number
+          pay_currency:
+            type: string
+          currency:
+            type: string
+          network:
+            type: string
+          lifetime:
+            type: integer
+          callback_url:
+            type: string
+          order_id:
+            type: string
+          description:
+            type: string
+        required:
+          - amount
+          - pay_currency
+    - id: POST /payment/static-address
+      title: Create a static address
+      read-only: false
+      description: Create a static deposit address bound to a tracking id.
+      input-schema:
+        type: object
+        properties:
+          network:
+            type: string
+          to_currency:
+            type: string
+          callback_url:
+            type: string
+          order_id:
+            type: string
+          description:
+            type: string
+        required:
+          - network
+    - id: POST /payment/static-address/revoke
+      title: Revoke a static address
+      read-only: false
+      description: Revoke one static deposit address.
+      input-schema:
+        type: object
+        properties:
+          address:
+            type: string
+        required:
+          - address
+    - id: GET /payment/static-address
+      title: List static addresses
+      read-only: true
+      description: List static deposit addresses with optional filters.
+      input-schema:
+        type: object
+        properties:
+          track_id:
+            type: string
+          network:
+            type: string
+          currency:
+            type: string
+          address:
+            type: string
+          order_id:
+            type: string
+          email:
+            type: string
+          page:
+            type: integer
+          size:
+            type: integer
+    - id: GET /payment/{track_id}
+      title: Get payment information
+      read-only: true
+      description: Return details of one payment by its tracking id.
+      input-schema:
+        type: object
+        properties:
+          track_id:
+            type: string
+        required:
+          - track_id
+    - id: GET /payment
+      title: List payments
+      read-only: true
+      description: List payments with optional filters and paging.
+      input-schema:
+        type: object
+        properties:
+          track_id:
+            type: string
+          type:
+            type: string
+          status:
+            type: string
+          pay_currency:
+            type: string
+          currency:
+            type: string
+          network:
+            type: string
+          address:
+            type: string
+          from_date:
+            type: string
+          to_date:
+            type: string
+          sort_by:
+            type: string
+          sort_type:
+            type: string
+          page:
+            type: integer
+          size:
+            type: integer
+    - id: GET /payment/stats
+      title: Get payment statistics
+      read-only: true
+      description: Return aggregate payment statistics for a period.
+      input-schema:
+        type: object
+        properties:
+          type:
+            type: string
+          network:
+            type: string
+          pay_currency:
+            type: string
+          from_date:
+            type: string
+          to_date:
+            type: string
+    - id: GET /payment/accepted-currencies
+      title: List accepted currencies
+      read-only: true
+      description: List the currencies the merchant account accepts.
+    - id: GET /common/prices
+      title: List prices
+      read-only: true
+      description: List current prices of supported currencies.
+    - id: GET /common/currencies
+      title: List supported currencies
+      read-only: true
+      description: List supported crypto currencies.
+    - id: GET /common/fiats
+      title: List supported fiat currencies
+      read-only: true
+      description: List supported fiat currencies.
+    - id: GET /common/networks
+      title: List supported networks
+      read-only: true
+      description: List supported blockchain networks.
+    - id: GET /common/monitor
+      title: Get system status
+      read-only: true
+      description: Return the status of the OxaPay system.
+  x-operations-source: https://docs.oxapay.com/llms-full.txt

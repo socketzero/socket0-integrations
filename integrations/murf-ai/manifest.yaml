@@ -1,0 +1,355 @@
+vendor:
+  name: murf-ai
+  description: 'Murf AI. Category: productivity.'
+
+provider:
+  name: murf-ai
+  auth-type: api-key
+  description: |
+    The Murf AI speech API, authenticated with an API key. Alpha: written from the vendor's public docs, not yet
+    checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.murf.ai
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API Key
+        description: API key from your Murf AI account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: api-key
+      value: ${ref.api-key}
+  docs: https://murf.ai/api/docs
+  x-categories:
+    - video
+    - productivity
+  x-maturity: alpha
+  scopes:
+    - id: jobs.write
+      title: Change jobs
+      description: Create, change and delete operations on jobs.
+      operations:
+        - POST /v1/murfdub/jobs/create
+        - POST /v1/murfdub/jobs/create-with-project-id
+    - id: jobs.read
+      title: Read jobs
+      description: Read-only operations on jobs.
+      operations:
+        - GET /v1/murfdub/jobs/{job_id}/status
+    - id: languages.read
+      title: Read languages
+      description: Read-only operations on languages.
+      operations:
+        - GET /v1/murfdub/list-destination-languages
+        - GET /v1/murfdub/list-source-languages
+    - id: projects.write
+      title: Change projects
+      description: Create, change and delete operations on projects.
+      operations:
+        - POST /v1/murfdub/projects/create
+        - PUT /v1/murfdub/projects/{project_id}/update
+    - id: projects.read
+      title: Read projects
+      description: Read-only operations on projects.
+      operations:
+        - GET /v1/murfdub/projects/list
+    - id: speech-to-text.write
+      title: Change speech to text
+      description: Create, change and delete operations on speech to text.
+      operations:
+        - POST /v1/transcription/speech-to-text
+    - id: speech-to-text.read
+      title: Read speech to text
+      description: Read-only operations on speech to text.
+      operations:
+        - GET /v1/transcription/speech-to-text/transcripts/{transcription_id}
+    - id: text.write
+      title: Change text
+      description: Create, change and delete operations on text.
+      operations:
+        - POST /v1/text/translate
+    - id: text-to-speech.write
+      title: Change text to speech
+      description: Create, change and delete operations on text to speech.
+      operations:
+        - POST /v1/speech/stream
+        - POST /v1/speech/generate
+    - id: text-to-speech.read
+      title: Read text to speech
+      description: Read-only operations on text to speech.
+      operations:
+        - GET /v1/speech/voices
+    - id: voice-changer.write
+      title: Change voice changer
+      description: Create, change and delete operations on voice changer.
+      operations:
+        - POST /v1/voice-changer/convert
+    - id: voice-cloning.write
+      title: Change voice cloning
+      description: Create, change and delete operations on voice cloning.
+      operations:
+        - POST /v1/speech/voices/create
+        - DELETE /v1/speech/voices/cloned/{voiceId}
+    - id: voice-cloning.read
+      title: Read voice cloning
+      description: Read-only operations on voice cloning.
+      operations:
+        - GET /v1/speech/voice-clone-creation-status/{requestId}
+        - GET /v1/speech/voices/cloned
+  operations:
+    - id: POST /v1/speech/stream
+      title: Stream Speech
+      read-only: false
+      description: |
+        Synthesize speech with ultra-low latency over a streaming connection. Choose the Base URL from the URL
+        dropdown (Global URL or a pinned Region)
+
+        Note**: Global URL auto-routes to the nearest region. Region URL Default Concurrency (Free / Pay as you go)
+        ------------------------- ---------------------------------------------- -------------------- Global (Routes
+        to the nearest server) Region specific concurrency US-East 5 / 10 India 5 / 10 US-West Custom Canada Custom
+        South Korea Custom UAE Custom Japan Custom Australia Custom EU (Central) Custom UK Custom South America (São
+        Paulo) Custom
+
+        Enterprise-only regions return 403 with Access denied. Contact sales. for Free and Pay as you go keys. To
+        request access or a higher limit, contact us. See Rate Limits & Concurrency.
+
+        Falcon 2.1 also runs in your own infrastructure; see On-premise deployment. To pin processing to one region,
+        see Data residency.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /v1/speech/generate
+      title: Synthesize Speech
+      read-only: false
+      description: |
+        Returns a url to the generated audio file along with other associated properties. Enterprise plans can set
+        encodedAsBase64 to true to receive the audio inline with no object storage or retention; see Enterprise.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /v1/transcription/speech-to-text
+      title: Transcribe a file
+      read-only: false
+      description: |
+        Upload one audio file and transcribe it with Finch. Send finch_indic_1.0 to and finch_global_1.0 to Returns
+        200 with the transcript, or 202 when webhook is true. Set diarize to true to label speakers; see Speaker
+        diarization. See File transcription for webhooks and polling. For live audio, see Streaming. Finch also runs
+        in your own AWS account as a SageMaker endpoint; see Finch on AWS Marketplace. With zero retention, the
+        uploaded audio is kept only while the file is processed and is deleted within 24 hours; see Zero data
+        retention.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v1/transcription/speech-to-text/transcripts/{transcription_id}
+      title: Get a transcription
+      read-only: true
+      description: |
+        Poll a file transcription. Call the same host that accepted the upload. Only the API key that submitted the
+        job can read it. Another key, including another key in the same account, returns 404. A missing key returns
+        401. The result is kept for 24 hours after the job finishes. Poll every few seconds at most, or every 10 to 30
+        seconds for a long file.
+      input-schema:
+        type: object
+        properties:
+          transcription_id:
+            type: string
+            description: The transcription_id returned by the upload.
+        required:
+          - transcription_id
+    - id: GET /v1/speech/voices
+      title: List Voices
+      read-only: true
+      description: |
+        Returns a list of available voices for respective models or endpoints. Pass model=falcon-2.1 for Falcon 2.1
+        (streaming) voices, or model=gen3 for Gen 3 (synthesis) voices.
+      input-schema:
+        type: object
+        properties:
+          model:
+            type: string
+            description: |
+              Use falcon-2.1 for Falcon 2.1 (streaming) voices, or gen3 for Gen 3 (synthesis) voices. Valid values:
+              falcon-2.1, gen3
+        required:
+          - model
+    - id: POST /v1/speech/voices/create
+      title: Create Voice Clone
+      read-only: false
+      description: |
+        Create a zero-shot cloned voice from a multipart audio upload (tag, audio, and consentAudio) or a JSON body
+        with publicly reachable URLs (tag, audioUrl, and consentAudioUrl). The consent recording is the speaker
+        reading: "This is my own voice, and I consent to Murf using this recording to create an AI clone of my voice."
+        It is required unless consent verification has been waived for the workspace. Pass an optional displayName to
+        name the cloned voice; when it is omitted or empty the tag value is used as the display name. Returns a
+        requestId (along with responseCode / responseMessage). Poll GET /v1/speech/voice-clone-creation-
+        status/requestId until status is COMPLETED or FAILED. A consent statement that does not match, a different
+        speaker, a verification error, a voice sample outside 10 seconds to 2 minutes, or a sample rate below 24 kHz
+        is reported as FAILED on that poll.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v1/speech/voice-clone-creation-status/{requestId}
+      title: Voice Clone Creation Status
+      read-only: true
+      description: |
+        Poll after POST /v1/speech/voices/create until status is COMPLETED or FAILED. When COMPLETED, the response
+        includes voiceId (prefix cln_). When FAILED, branch on errorCode. errorMessage is human-readable and may be
+        reworded, so do not parse it. Status records are kept for 3 days.
+      input-schema:
+        type: object
+        properties:
+          requestId:
+            type: string
+            description: Id returned by POST /v1/speech/voices/create. Use it to poll until status is COMPLETED or FAILED.
+        required:
+          - requestId
+    - id: GET /v1/speech/voices/cloned
+      title: List Cloned Voices
+      read-only: true
+      description: |
+        Returns synthesis-ready cloned voices for your workspace. Each item includes voiceId (prefix cln_),
+        displayName, tag, and createdAt. These voices are supported on Falcon streaming only (model: falcon-2.1).
+    - id: DELETE /v1/speech/voices/cloned/{voiceId}
+      title: Delete Cloned Voice
+      read-only: false
+      description: Permanently deletes a cloned voice from your workspace.
+      input-schema:
+        type: object
+        properties:
+          voiceId:
+            type: string
+            description: Cloned voice id returned when creation status is COMPLETED (prefix cln_).
+        required:
+          - voiceId
+    - id: POST /v1/voice-changer/convert
+      title: Voice Changer
+      read-only: false
+      description: |
+        Returns a url to the generated audio file along with other associated properties. The file is available for 24
+        hours.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /v1/text/translate
+      title: Translate
+      read-only: false
+      description: Translate
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v1/murfdub/list-destination-languages
+      title: List Destination Languages
+      read-only: true
+      description: List Destination Languages
+    - id: GET /v1/murfdub/list-source-languages
+      title: List Source Languages
+      read-only: true
+      description: List Source Languages
+    - id: POST /v1/murfdub/jobs/create
+      title: Create
+      read-only: false
+      description: |
+        Creates an API-only dub. The dubbed files expire after 72 hours and cannot be edited in the Murf Dub UI. Use
+        the Dub API key, not the Text to Speech API key.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /v1/murfdub/jobs/create-with-project-id
+      title: Create With Project Id
+      read-only: false
+      description: Create With Project Id
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v1/murfdub/jobs/{job_id}/status
+      title: Get Status
+      read-only: true
+      description: Get Status
+      input-schema:
+        type: object
+        properties:
+          job_id:
+            type: string
+        required:
+          - job_id
+    - id: POST /v1/murfdub/projects/create
+      title: Create
+      read-only: false
+      description: Create
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v1/murfdub/projects/list
+      title: List
+      read-only: true
+      description: List
+      input-schema:
+        type: object
+        properties:
+          limit:
+            type: integer
+            description: Number of Projects in response
+          next:
+            type: string
+            description: Next Page Iterator
+    - id: PUT /v1/murfdub/projects/{project_id}/update
+      title: Update
+      read-only: false
+      description: Update
+      input-schema:
+        type: object
+        properties:
+          project_id:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - project_id
+  x-operations-source: https://murf.ai/api/docs/openapi.json

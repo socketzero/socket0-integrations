@@ -1,0 +1,522 @@
+vendor:
+  name: voicedrop
+  description: 'VoiceDrop. Category: marketing.'
+
+provider:
+  name: voicedrop
+  auth-type: api-key
+  description: |
+    The VoiceDrop ringless voicemail API, authenticated with an API key. Alpha: written from the
+    vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.voicedrop.ai/v1
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API Key
+        description: API key of your VoiceDrop account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: auth-key
+      value: ${ref.api-key}
+  docs: https://developers.voicedrop.ai/
+  x-categories:
+    - marketing
+    - communication
+  x-maturity: alpha
+  scopes:
+    - id: account.read
+      title: Read account and reports
+      description: Read-only operations on account and reports.
+      operations:
+        - GET /profile
+        - GET /usage
+    - id: campaigns.read
+      title: Read campaigns
+      description: Read-only operations on campaigns.
+      operations:
+        - GET /campaigns
+        - GET /campaigns/{campaign_id}
+        - GET /campaigns/{campaign_id}/reports
+    - id: campaigns.write
+      title: Change campaigns
+      description: Create, change and delete operations on campaigns.
+      operations:
+        - POST /campaigns
+        - PATCH /campaigns/{campaign_id}
+        - DELETE /campaigns/{campaign_id}
+        - POST /campaigns/{campaign_id}/duplicate
+        - POST /campaigns/{campaign_id}/prospects
+        - DELETE /campaigns/{campaign_id}/prospects
+    - id: voice-clones.read
+      title: Read voice clones
+      description: Read-only operations on voice clones.
+      operations:
+        - GET /voice-clones
+    - id: voice-clones.write
+      title: Change voice clones
+      description: Create, change and delete operations on voice clones.
+      operations:
+        - POST /voice-clone
+        - POST /voice-clone/preview
+        - DELETE /voice-clone/{voice_clone_id}
+    - id: voicemail.read
+      title: Read ringless voicemails
+      description: Read-only operations on ringless voicemails.
+      operations:
+        - GET /ringless_voicemail
+        - GET /ringless_voicemail/history
+    - id: voicemail.write
+      title: Change ringless voicemails
+      description: Create, change and delete operations on ringless voicemails.
+      operations:
+        - POST /ringless_voicemail
+    - id: sms.write
+      title: Change SMS
+      description: Create, change and delete operations on SMS.
+      operations:
+        - POST /sms/send
+        - POST /sms/contacts
+        - POST /sms/contacts/assign
+        - POST /sms/contacts/unassign
+        - POST /sms/customer-status
+    - id: numbers.read
+      title: Read phone numbers
+      description: Read-only operations on phone numbers.
+      operations:
+        - GET /sender-numbers
+        - GET /sender-numbers/owned-numbers/available
+        - GET /sender-numbers/owned-numbers/logs
+    - id: numbers.write
+      title: Change phone numbers
+      description: Create, change and delete operations on phone numbers.
+      operations:
+        - POST /sender-numbers/owned-numbers/purchase
+        - POST /sender-numbers/owned-numbers/forwarding-profile
+        - POST /sender-numbers/verify
+        - POST /phone-validations
+        - POST /add-to-dnc-list
+  operations:
+    - id: GET /profile
+      title: Get user profile
+      read-only: true
+      description: Return the profile of the account that owns the API key.
+    - id: GET /usage
+      title: Get usage report
+      read-only: true
+      description: Return usage figures for a date range.
+      input-schema:
+        type: object
+        properties:
+          start_date:
+            type: string
+          end_date:
+            type: string
+    - id: GET /campaigns
+      title: List campaigns
+      read-only: true
+      description: List campaigns, optionally filtered by status, with paging.
+      input-schema:
+        type: object
+        properties:
+          status:
+            type: string
+          page:
+            type: integer
+          limit:
+            type: integer
+    - id: POST /campaigns
+      title: Create a campaign
+      read-only: false
+      description: Create a voicemail campaign with a script or recording, schedule and personalization variables.
+      input-schema:
+        type: object
+        properties:
+          name:
+            type: string
+          campaign_type:
+            type: string
+          description:
+            type: string
+          script:
+            type: string
+          voice_clone_id:
+            type: string
+          recording_url:
+            type: string
+        required:
+          - name
+    - id: GET /campaigns/{campaign_id}
+      title: Get a campaign
+      read-only: true
+      description: Fetch one campaign, including its contacts count.
+      input-schema:
+        type: object
+        properties:
+          campaign_id:
+            type: string
+        required:
+          - campaign_id
+    - id: PATCH /campaigns/{campaign_id}
+      title: Set campaign status
+      read-only: false
+      description: Change the status of a campaign, for example to active.
+      input-schema:
+        type: object
+        properties:
+          campaign_id:
+            type: string
+          status:
+            type: string
+        required:
+          - campaign_id
+          - status
+    - id: DELETE /campaigns/{campaign_id}
+      title: Delete a campaign
+      read-only: false
+      description: Delete a campaign.
+      input-schema:
+        type: object
+        properties:
+          campaign_id:
+            type: string
+        required:
+          - campaign_id
+    - id: POST /campaigns/{campaign_id}/duplicate
+      title: Duplicate a campaign
+      read-only: false
+      description: Copy a campaign, optionally with its prospects and a new schedule.
+      input-schema:
+        type: object
+        properties:
+          campaign_id:
+            type: string
+          name:
+            type: string
+          include_prospects:
+            type: boolean
+        required:
+          - campaign_id
+    - id: POST /campaigns/{campaign_id}/prospects
+      title: Add a prospect to a campaign
+      read-only: false
+      description: Add a recipient phone number with personalization variables to a campaign.
+      input-schema:
+        type: object
+        properties:
+          campaign_id:
+            type: string
+          prospect_phone:
+            type: string
+          personalization_variables:
+            type: object
+        required:
+          - campaign_id
+          - prospect_phone
+    - id: DELETE /campaigns/{campaign_id}/prospects
+      title: Remove prospects from a campaign
+      read-only: false
+      description: Remove a list of phone numbers from a campaign.
+      input-schema:
+        type: object
+        properties:
+          campaign_id:
+            type: string
+          prospect_phones:
+            type: array
+            items:
+              type: string
+        required:
+          - campaign_id
+          - prospect_phones
+    - id: GET /campaigns/{campaign_id}/reports
+      title: Export delivered voicemails
+      read-only: true
+      description: Export the report of delivered voicemails for a campaign.
+      input-schema:
+        type: object
+        properties:
+          campaign_id:
+            type: string
+        required:
+          - campaign_id
+    - id: GET /voice-clones
+      title: List voice clones
+      read-only: true
+      description: List the voice clones of the account.
+    - id: POST /voice-clone
+      title: Create a voice clone
+      read-only: false
+      description: Create a voice clone from a recording address.
+      input-schema:
+        type: object
+        properties:
+          display_name:
+            type: string
+          recording_url:
+            type: string
+        required:
+          - display_name
+          - recording_url
+    - id: POST /voice-clone/preview
+      title: Preview a voice clone
+      read-only: false
+      description: Generate a sample of a script in a voice clone.
+      input-schema:
+        type: object
+        properties:
+          voice_clone_id:
+            type: string
+          script:
+            type: string
+        required:
+          - voice_clone_id
+          - script
+    - id: DELETE /voice-clone/{voice_clone_id}
+      title: Delete a voice clone
+      read-only: false
+      description: Delete a voice clone.
+      input-schema:
+        type: object
+        properties:
+          voice_clone_id:
+            type: string
+        required:
+          - voice_clone_id
+    - id: POST /ringless_voicemail
+      title: Send a ringless voicemail
+      read-only: false
+      description: Send one voicemail, from an AI voice script or a static recording, to a phone number.
+      input-schema:
+        type: object
+        properties:
+          to:
+            type: string
+          from:
+            type: string
+          voice_clone_id:
+            type: string
+          script:
+            type: string
+          recording_url:
+            type: string
+          validate_recipient_phone:
+            type: boolean
+          send_status_to_webhook:
+            type: string
+        required:
+          - to
+          - from
+    - id: GET /ringless_voicemail
+      title: Check voicemail status
+      read-only: true
+      description: Return the latest delivery result between a sender and a recipient number.
+      input-schema:
+        type: object
+        properties:
+          from:
+            type: string
+          to:
+            type: string
+        required:
+          - from
+          - to
+    - id: GET /ringless_voicemail/history
+      title: Get voicemail history
+      read-only: true
+      description: List sent voicemails in a time range.
+      input-schema:
+        type: object
+        properties:
+          start_time:
+            type: string
+          end_time:
+            type: string
+          limit:
+            type: integer
+    - id: POST /sms/send
+      title: Send an SMS
+      read-only: false
+      description: Send a text message to a phone number.
+      input-schema:
+        type: object
+        properties:
+          to:
+            type: string
+          text:
+            type: string
+        required:
+          - to
+          - text
+    - id: POST /sms/contacts
+      title: Upsert an SMS contact
+      read-only: false
+      description: Create or update an SMS contact with attributes.
+      input-schema:
+        type: object
+        properties:
+          phone_number:
+            type: string
+          display_name:
+            type: string
+          attributes:
+            type: object
+        required:
+          - phone_number
+    - id: POST /sms/contacts/assign
+      title: Assign a conversation
+      read-only: false
+      description: Assign an SMS conversation to an agent.
+      input-schema:
+        type: object
+        properties:
+          phone_number:
+            type: string
+          agent_email:
+            type: string
+        required:
+          - phone_number
+          - agent_email
+    - id: POST /sms/contacts/unassign
+      title: Unassign a conversation
+      read-only: false
+      description: Remove the agent assignment from an SMS conversation.
+      input-schema:
+        type: object
+        properties:
+          phone_number:
+            type: string
+        required:
+          - phone_number
+    - id: POST /sms/customer-status
+      title: Set customer status
+      read-only: false
+      description: Mark or unmark a phone number as a customer.
+      input-schema:
+        type: object
+        properties:
+          phone_number:
+            type: string
+          action:
+            type: string
+        required:
+          - phone_number
+          - action
+    - id: GET /sender-numbers
+      title: List sender numbers
+      read-only: true
+      description: List verified sender numbers.
+    - id: GET /sender-numbers/owned-numbers/available
+      title: List available numbers
+      read-only: true
+      description: List phone numbers available to buy.
+      input-schema:
+        type: object
+        properties:
+          quantity:
+            type: integer
+          area_code:
+            type: string
+    - id: GET /sender-numbers/owned-numbers/logs
+      title: Get owned number call logs
+      read-only: true
+      description: Return call logs of an owned number in a date range.
+      input-schema:
+        type: object
+        properties:
+          number:
+            type: string
+          start_date:
+            type: string
+          end_date:
+            type: string
+          limit:
+            type: integer
+    - id: POST /sender-numbers/owned-numbers/purchase
+      title: Purchase numbers
+      read-only: false
+      description: Buy phone numbers and set where calls are forwarded.
+      input-schema:
+        type: object
+        properties:
+          numbers:
+            type: array
+            items:
+              type: integer
+          redirect_to:
+            type: string
+        required:
+          - numbers
+    - id: POST /sender-numbers/owned-numbers/forwarding-profile
+      title: Set call forwarding
+      read-only: false
+      description: Set the forwarding destination of an owned number.
+      input-schema:
+        type: object
+        properties:
+          redirect_to:
+            type: string
+          purchased_number:
+            type: string
+        required:
+          - redirect_to
+          - purchased_number
+    - id: POST /sender-numbers/verify
+      title: Verify a sender number
+      read-only: false
+      description: Start verification of a sender number by call or SMS, or submit the received code.
+      input-schema:
+        type: object
+        properties:
+          phone_number:
+            type: string
+          method:
+            type: string
+          code:
+            type: string
+        required:
+          - phone_number
+    - id: POST /phone-validations
+      title: Validate phone numbers
+      read-only: false
+      description: Check recipient phone numbers and return carrier details.
+      input-schema:
+        type: object
+        properties:
+          prospect_phone_numbers:
+            type: array
+            items:
+              type: string
+        required:
+          - prospect_phone_numbers
+    - id: POST /add-to-dnc-list
+      title: Add a number to the DNC list
+      read-only: false
+      description: Add a phone number to the do-not-call list.
+      input-schema:
+        type: object
+        properties:
+          phone:
+            type: string
+        required:
+          - phone
+  x-operations-source: https://developers.voicedrop.ai/

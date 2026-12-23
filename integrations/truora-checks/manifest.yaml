@@ -1,0 +1,521 @@
+vendor:
+  name: truora
+  description: 'Truora. Category: iam.'
+
+provider:
+  name: truora-checks
+  auth-type: api-key
+  description: |
+    The Truora Checks API, authenticated with an API key.
+    Alpha: written from the vendor's OpenAPI spec, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.truora.com
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API Key
+        description: Credential for your account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: Truora-API-Key
+      value: ${ref.api-key}
+  docs: https://docs.truora.com
+  x-categories:
+    - iam
+  x-maturity: alpha
+  scopes:
+    - id: behavior.write
+      title: Change behavior
+      description: Create, change and delete operations on behavior.
+      operations:
+        - POST /v1/behavior
+    - id: checks.write
+      title: Change checks
+      description: Create, change and delete operations on checks.
+      operations:
+        - POST /v1/checks
+    - id: checks.read
+      title: Read checks
+      description: Read-only operations on checks. Returns personal identity data of people. Grant with care.
+      operations:
+        - GET /v1/checks
+        - GET /v1/checks/health
+        - GET /v1/checks/{check_id}
+        - GET /v1/checks/{check_id}/details
+    - id: continuous.write
+      title: Change continuous
+      description: Create, change and delete operations on continuous.
+      operations:
+        - POST /v1/continuous-checks
+        - PUT /v1/continuous-checks/{continuous_check_id}
+    - id: continuous.read
+      title: Read continuous
+      description: Read-only operations on continuous.
+      operations:
+        - GET /v1/continuous-checks
+        - GET /v1/continuous-checks/{continuous_check_id}
+        - GET /v1/continuous-checks/{continuous_check_id}/history
+    - id: custom-type.write
+      title: Change custom type
+      description: Create, change and delete operations on custom type.
+      operations:
+        - POST /v1/config
+        - PUT /v1/config
+        - DELETE /v1/config
+    - id: custom-type.read
+      title: Read custom type
+      description: Read-only operations on custom type.
+      operations:
+        - GET /v1/config
+    - id: hooks.write
+      title: Change hooks
+      description: Create, change and delete operations on hooks.
+      operations:
+        - DELETE /v1/hooks/{hook_id}
+    - id: hooks.read
+      title: Read hooks
+      description: Read-only operations on hooks.
+      operations:
+        - GET /v1/hooks
+    - id: pdf.write
+      title: Change pdf
+      description: Create, change and delete operations on pdf.
+      operations:
+        - POST /v1/checks/{check_id}/pdf
+    - id: pdf-credentials.read
+      title: Read pdf
+      description: Read-only operations on pdf. Returns personal identity data of people. Grant with care.
+      operations:
+        - GET /v1/checks/{check_id}/pdf
+    - id: reports.write
+      title: Change reports
+      description: Create, change and delete operations on reports.
+      operations:
+        - POST /v1/reports
+        - POST /v1/reports/{report_id}/upload
+    - id: reports.read
+      title: Read reports
+      description: Read-only operations on reports. Returns personal identity data of people. Grant with care.
+      operations:
+        - GET /v1/reports
+        - GET /v1/reports/{report_id}
+    - id: hooks-credentials.write
+      title: Change hooks
+      description: Create or change webhooks. The reply holds the signing key, and hooks send identity data out. Grant with care.
+      operations:
+        - POST /v1/hooks
+        - PUT /v1/hooks/{hook_id}
+  operations:
+    - id: POST /v1/behavior
+      title: Report Behavior
+      read-only: false
+      description: |
+        Creates a behavior item to report employee conducts that do not or might not be included in their background
+        check. This report includes both possitive and negative behaviors and sorts them by severity.
+
+        Reasons to report a person
+
+        Very High (Score: 1) Rape, Drug Dealing, Sexual Harassment
+
+        High (Score: 0.8) Theft, Fights, Aggressive Behaviour, Identity Fraud, Drunk, Drug Possession
+
+        Medium (Score: 0.6) Absences
+
+        Low (Score: 0.4) Tardiness, Confidentiality Breach
+
+        None (Score: 0) Good Reputation
+
+        Unknown No information
+
+        NOTE:** If the reason of your report is not here, please contact Truora support team.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v1/checks
+      title: List Checks
+      read-only: true
+      description: Lists the existing checks in the account or in a specified report.
+      input-schema:
+        type: object
+        properties:
+          start_key:
+            type: string
+            description: Start key value for the pagination
+          report_id:
+            type: string
+            description: Report id checks to be returned
+    - id: POST /v1/checks
+      title: Create a background check
+      read-only: false
+      description: |
+        Creates a background check and queues it to start collecting information. The full details of background
+        checks can be retrieved with their respective Check IDs using getCheck endpoint. Keep in mind that, depending
+        on the check type, input document, and country of a search, certain inputs are required. You should always
+        provide as many inputs as possible in order to get the highest accuracy.
+
+        If your check type is not referenced in the following table, please reach out to find out the fields that
+        apply for you.
+
+        Country Person-National PersonForeigner Company Vehicle-National Vehicle-Foreigner
+        :-------::---------------::---------------::-------::----------------::-----------------: Chile CL
+        national_id* date_of_birth phone_number foreign_id* date_of_birth* phone_number first_name* last_name*
+        native_country* N/A national_id* license_plate* payment_date (Santiago only) driver_license (Santiago only)
+        foreign_id* first_name* last_name* date_of_birth* native_country* license_plate* payment_date (Santiago only)
+        driver_license (Santiago only) Colombia CO national_id* date_of_birth issue_date phone_number foreign_id* or
+        PEP* date_of_birth phone_number issue_date* tax_id* national_id national_id* date_of_birth phone_number
+        license_plate* owner_document_type owner_document_id foreign_id* date_of_birth phone_number license_plate*
+        issue_date* Mexico MX national_id* phone_number foreign_id* tax_id* license_plate* national_id vehicle_id
+        driver_license(Estado de Mexico only) N/A Brazil BR national_id* date_of_birth* region* phone_number N/A
+        tax_id* license_plate* N/A Costa Rica CR national_id* phone_number foreign_id* N/A license_plate* N/A Ecuador
+        EC national_id* phone_number foreign_id* tax_id* license_plate* N/A Peru PE national_id* date_of_birth
+        phone_number foreign_id* ptp date_of_birth* phone_number N/A national_id* date_of_birth license_plate*
+        foreign_id* ptp date_of_birth* license_plate* Argentina AR national_id* N/A N/A national_id* N/A International
+        ALL name* name*…
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v1/checks/health
+      title: Get Health Dashboard
+      read-only: true
+      description: Get the status of a database
+      input-schema:
+        type: object
+        properties:
+          country:
+            type: string
+            description: Country in ISO 3166, uppercase
+          unixTimestampSeconds:
+            type: string
+            description: |
+              Unix timestamp in seconds. Send a day timestamp to view the database hourly status for that day or send the
+              current time to know the current database status
+          unixtimezoneOffsetSeconds:
+            type: string
+            description: Offset between the local time and the UTC time in seconds. (e.g., Colombia is at UTC -18000 seconds)
+    - id: GET /v1/checks/{check_id}
+      title: Get Background Check
+      read-only: true
+      description: |
+        Returns the results of the check that matches the ID provided, complete with a set of scores explained below.
+
+        Scores:
+
+        Global Score**: Average risk associated with a person, company or vehicle, according to the background check
+        results. The global score considers results that are validated with the ID number provided. The score ranges
+        from 0 to 1, where 0 represents high risk and 1 low risk.
+
+        ID Score**: Average risk associated with a person according to the background check results. The ID score
+        considers the results that are validated with a person identity document. The score ranges from 0 to 1, where
+        0 represents high risk and 1 low risk.
+
+        Homonym Score**: Average risk associated with a person according to the background check results. The homonym
+        score considers results that are validated against the name of a person and could not be validated with their
+        ID number. These results might have homonyms associated with them. The score ranges from 0 to 1, where 0
+        represents high risk and 1 low risk.
+
+        In order to calculate these scores, a weighted average is considered with different weights allocated to each
+        dataset. Scores can be customized using the config endpoints by assigning a weight to each dataset according
+        to its relevance.
+
+        Keep in mind that results from the API vary depending on the country, check type and the inputs entered on
+        check creation.
+      input-schema:
+        type: object
+        properties:
+          check_id:
+            type: string
+            description: Check ID
+        required:
+          - check_id
+    - id: GET /v1/checks/{check_id}/details
+      title: List Check Details
+      read-only: true
+      description: Lists all details associated with a Check. It can be paginated.
+      input-schema:
+        type: object
+        properties:
+          check_id:
+            type: string
+            description: ID of the Check
+          start_key:
+            type: string
+            description: Start key value for the pagination
+          lang:
+            type: string
+            description: |
+              This parameter is used to specify the language wanted for details, if not specified details will come in their
+              original language.
+        required:
+          - check_id
+    - id: GET /v1/checks/{check_id}/pdf
+      title: Get PDF
+      read-only: true
+      description: Downloads the PDF in the specified language, Spanish by default.
+      input-schema:
+        type: object
+        properties:
+          lang:
+            type: string
+            description: Used to specify the language for the PDF, if not specified the PDF will be downloaded in Spanish.
+          check_id:
+            type: string
+            description: ID of the check
+        required:
+          - check_id
+    - id: POST /v1/checks/{check_id}/pdf
+      title: Create PDF
+      read-only: false
+      description: Creates a PDF containing the background check results.
+      input-schema:
+        type: object
+        properties:
+          check_id:
+            type: string
+            description: ID of the check
+        required:
+          - check_id
+    - id: GET /v1/config
+      title: List Score Configurations
+      read-only: true
+      description: Lists the custom score configurations of the associated account.
+      input-schema:
+        type: object
+        properties:
+          start_key:
+            type: string
+            description: The key to start the pagination
+    - id: POST /v1/config
+      title: Create Score Configurations
+      read-only: false
+      description: |
+        Create a custom score configuration selecting the weight for each background check dataset and the country
+        where it applies. Weights are numbers between 0 and 1 that represent how impactful the dataset is for the
+        score. Keep in mind that the sum of all weights must equal 1.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: PUT /v1/config
+      title: Update Custom Type
+      read-only: false
+      description: Allows updating a custom type. Person, vehicle, and company types are not modifiable
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: DELETE /v1/config
+      title: Delete Custom Type
+      read-only: false
+      description: Allows deleting a custom type. Person, vehicle, and company types cannot be deleted
+      input-schema:
+        type: object
+        properties:
+          type:
+            type: string
+            description: Name of the custom type to be deleted
+          country:
+            type: string
+            description: Country where the custom type is valid
+        required:
+          - type
+    - id: GET /v1/continuous-checks
+      title: ListContinuousChecks
+      read-only: true
+      description: Lists all continuous checks
+    - id: POST /v1/continuous-checks
+      title: createContinuousCheck
+      read-only: false
+      description: Creates a continuous check that will run background checks recurrently according to the frequency provided.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v1/continuous-checks/{continuous_check_id}
+      title: GetContinuousCheck
+      read-only: true
+      description: Lists history associated with a Check. It can be paginated
+      input-schema:
+        type: object
+        properties:
+          continuous_check_id:
+            type: number
+            description: ID resulting from calling CreateContinuousCheck
+        required:
+          - continuous_check_id
+    - id: PUT /v1/continuous-checks/{continuous_check_id}
+      title: UpdateContinuousCheck
+      read-only: false
+      description: Updates a continuous check
+      input-schema:
+        type: object
+        properties:
+          continuous_check_id:
+            type: number
+            description: ID resulting from calling CreateContinuousCheck
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - continuous_check_id
+    - id: GET /v1/continuous-checks/{continuous_check_id}/history
+      title: GET /v1/continuous-checks/continuous_check_id/history
+      read-only: true
+      description: Lists background check logs. It can be paginated
+      input-schema:
+        type: object
+        properties:
+          continuous_check_id:
+            type: string
+        required:
+          - continuous_check_id
+    - id: GET /v1/hooks
+      title: Lists all hooks
+      read-only: true
+      description: Lists all the configured hooks in your account.
+    - id: POST /v1/hooks
+      title: Creates a hook subscription
+      read-only: false
+      description: |
+        Creates a hook subscription to notify events in Truora plataform. Subscriptions broadcast data as events occur
+        and additional subscription instances are not required in order to refresh the information. Events are
+        received in an array as a JWT and are decoded using the signing key returned by this endpoint. Their structure
+        is as follows:
+
+        "events":
+
+        "event_action": "created", "event_type": "check", "id": "HKEdd28c569cf5eb74e45f0f4c092096e62c1c95ba2",
+        "object": "check_id": "CHK9c39003424c521aec8566ce59e1ddc86", "country": "CO", "creation_date":
+        "2020-04-01T23:00:30.581232281Z", "homonym_score": 0, "id_score": 0, "national_id": "1151959906",
+        "previous_check": "CHK4ec814fecd147eaae41027081d7d5caf", "score": -1, "status": "not_started", "type":
+        "person", "update_date": "2020-04-01T23:00:30.680937413Z" , "timestamp": "2020-04-01T23:00:30Z", "version":
+        "1.0"
+
+        , "iat": 1585782031, "iss": "Truora"
+
+        Keep in mind that the object attribute varies depending on the event_type.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: PUT /v1/hooks/{hook_id}
+      title: Updates hook
+      read-only: false
+      description: Updates a hook configuration.
+      input-schema:
+        type: object
+        properties:
+          hook_id:
+            type: string
+            description: Hook ID
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - hook_id
+    - id: DELETE /v1/hooks/{hook_id}
+      title: Deletes hook
+      read-only: false
+      description: Deletes hook configuration.
+      input-schema:
+        type: object
+        properties:
+          hook_id:
+            type: string
+            description: Hook ID
+        required:
+          - hook_id
+    - id: GET /v1/reports
+      title: List Reports
+      read-only: true
+      description: Lists all reports asociated with the client or user requesting.
+      input-schema:
+        type: object
+        properties:
+          start_key:
+            type: string
+            description: Start value for pagination.
+          username:
+            type: string
+            description: filter reports created by the specified username
+    - id: POST /v1/reports
+      title: Create Report
+      read-only: false
+      description: Creates a Report to which it is possible to associate multiple Checks.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v1/reports/{report_id}
+      title: Get Report
+      read-only: true
+      description: Returns a report with the given ID.
+      input-schema:
+        type: object
+        properties:
+          report_id:
+            type: string
+            description: The ID of the Report
+        required:
+          - report_id
+    - id: POST /v1/reports/{report_id}/upload
+      title: Batch Upload
+      read-only: false
+      description: |
+        Upload multiple checks and associate them to the report. The inputs for these checks must be sent in an xlsx
+        file, please use the following templates:
+
+        Person:** Chile, Colombia, Mexico, Peru, Costa Rica, Brazil
+
+        Vehicle:** Chile, Colombia, Mexico, Peru
+
+        Company** Colombia, Mexico, Brazil
+
+        Keep in mind that we currently do not support batch uploads for custom check types. Background checks created
+        by batch upload are processed with low priority.
+      input-schema:
+        type: object
+        properties:
+          report_id:
+            type: string
+            description: The ID of the Report
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - report_id
+  x-operations-source: https://api.apis.guru/v2/specs/truora.com/1.0.0/openapi.json

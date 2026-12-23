@@ -1,0 +1,468 @@
+vendor:
+  name: prisma-reviews
+  description: 'Prisma Reviews. Category: marketing.'
+
+provider:
+  name: prisma-reviews
+  auth-type: api-key
+  description: |
+    The Prisma Reviews API, authenticated with a secret API key sent as a Bearer token. Alpha: written from the
+    vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.prismareviews.com
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API Key
+        description: Secret API key (live or test) from your Prisma Reviews account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: authorization
+      value: Bearer ${ref.api-key}
+  docs: https://www.prismareviews.com/docs
+  x-categories:
+    - marketing
+  x-maturity: alpha
+  scopes:
+    - id: connections.write
+      title: Change connections
+      description: Create, change and delete operations on connections.
+      operations:
+        - POST /v1/connections
+        - POST /v1/connections/batch
+        - DELETE /v1/connections/{id}
+    - id: connections.read
+      title: Read connections
+      description: Read-only operations on connections.
+      operations:
+        - GET /v1/connections
+    - id: locations.write
+      title: Change locations
+      description: Create, change and delete operations on locations.
+      operations:
+        - POST /v1/locations/{id}/refresh
+    - id: locations.read
+      title: Read locations
+      description: Read-only operations on locations.
+      operations:
+        - GET /v1/locations
+        - GET /v1/locations/{id}
+    - id: platforms.read
+      title: Read platforms
+      description: Read-only operations on platforms.
+      operations:
+        - GET /v1/platforms
+        - GET /v1/platforms/{id}
+    - id: replies.write
+      title: Change replies
+      description: Create, change and delete operations on replies.
+      operations:
+        - POST /v1/reviews/{id}/reply
+        - DELETE /v1/reviews/{id}/reply
+    - id: reviews.read
+      title: Read reviews
+      description: Read-only operations on reviews.
+      operations:
+        - GET /v1/reviews
+        - GET /v1/reviews/{id}
+    - id: stats.read
+      title: Read stats
+      description: Read-only operations on stats.
+      operations:
+        - GET /v1/stats
+        - GET /v1/locations/{id}/stats
+    - id: usage.read
+      title: Read usage
+      description: Read-only operations on usage.
+      operations:
+        - GET /v1/usage
+    - id: webhooks.write
+      title: Change webhooks
+      description: Create, change and delete operations on webhooks.
+      operations:
+        - POST /v1/webhooks
+        - DELETE /v1/webhooks/{id}
+        - POST /v1/webhooks/{id}/deliveries/{event_id}/retry
+    - id: webhooks-credentials.read
+      title: Read webhooks credentials
+      description: Read keys, tokens or secrets of webhooks. Grant with care.
+      operations:
+        - GET /v1/webhooks
+        - GET /v1/webhooks/{id}/deliveries
+  operations:
+    - id: GET /v1/reviews
+      title: List reviews
+      read-only: true
+      description: |
+        Reviews of your workspace in the mode of your key, newest first (by created_at, then id), in the same shape on
+        every platform. Cursor paginated: pass next_cursor as cursor, with the same filters, until it is null.
+      input-schema:
+        type: object
+        properties:
+          location_id:
+            type: string
+            description: |
+              Only reviews of this location, or of several: separate the ids with commas (loc_a,loc_b, up to 500). An id
+              that isn't one of your locations in this key's mode is a 422 that names it.
+          platform:
+            type: string
+            description: Only reviews from this platform.
+          since:
+            type: string
+            description: |
+              Only reviews written at or after this time (by created_at): a date (2026-10-01, midnight UTC) or an ISO 8601
+              timestamp with a time zone offset (2026-10-01T00:00:00Z, 2026-10-01T02:00:00+02:00).
+          until:
+            type: string
+            description: |
+              Only reviews written at or before this time (by created_at). A date (2026-10-31) covers that whole day (UTC);
+              a timestamp is the exact instant. since later than until is a 422.
+          q:
+            type: string
+            description: |
+              Text search in the review text and title: whole words, ignoring case and accents. Separate up to 10 terms with
+              commas to match any of them (John,Johnny). A term with spaces is a phrase. Ann does not match Annual.
+          q_in:
+            type: string
+            description: 'Where q looks, separated by commas: text, title, author. Default text,title.'
+          min_rating:
+            type: integer
+            description: Only reviews with at least this many stars. Reviews with no rating are left out.
+          max_rating:
+            type: integer
+            description: Only reviews with at most this many stars. Reviews with no rating are left out.
+          has_reply:
+            type: string
+            description: |
+              true: reviews with a reply in any status, failed included. false: reviews with no reply at all. For reviews
+              that still need an answer use reply_status=none,failed.
+          reply_status:
+            type: string
+            description: |
+              Any of none (no reply), queued, published (also replies that appeared on the platform), failed, unknown,
+              separated by commas. none,failed: reviews that still need an answer.
+          ingested_since:
+            type: string
+            description: |
+              Only reviews Prisma stored at or after this time, whenever they were written. For polling: since goes by
+              created_at and misses old reviews that arrive late (a new location's history).
+          include_disconnected:
+            type: string
+            description: |
+              true: also reviews of disconnected locations. Left out by default, even if the same place was connected again;
+              naming the location in location_id or reference returns its reviews.
+          include_deleted:
+            type: string
+            description: |
+              true: also reviews Prisma found removed from the platform (deleted_at set), to reconcile your copy. Left out
+              by default.
+          limit:
+            type: integer
+            description: Page size.
+          cursor:
+            type: string
+            description: The next_cursor of the previous page.
+    - id: GET /v1/reviews/{id}
+      title: Get a review
+      read-only: true
+      description: One review by ID.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Review ID (rev_…).
+        required:
+          - id
+    - id: POST /v1/reviews/{id}/reply
+      title: Create or replace a reply
+      read-only: false
+      description: |
+        Stores the reply and queues it for publishing through the platform's official API: 202 with the review and
+        reply.status: "queued". A background job publishes it (reply.published webhook), marks it failed (reply.failed
+        webhook), or, when the platform never answered and the reply can't be read back, marks it unknown without
+        retrying (reply.unknown webhook). Posting again replaces the stored reply. With a test key the reply goes
+        through the same steps but never reaches the platform. Read-only platforms return 422 reply_not_supported with
+        the review's url, where it can be answered.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Review ID (rev_…).
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: DELETE /v1/reviews/{id}/reply
+      title: Undo a reply (delete it)
+      read-only: false
+      description: |
+        Reverses POST /v1/reviews/id/reply: queues the removal of the review's reply from the platform. When the job
+        is done, reply becomes null. Only on platforms whose API can delete replies (Google Business Profile, App
+        Store, Trustpilot).
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Review ID (rev_…).
+        required:
+          - id
+    - id: GET /v1/locations
+      title: List locations
+      read-only: true
+      description: |
+        Every location of your workspace in the mode of your key, oldest first, without disconnected ones. Not
+        paginated: next_cursor is always null.
+    - id: GET /v1/locations/{id}
+      title: Get a location
+      read-only: true
+      description: One location by ID, disconnected ones included until their data is deleted.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Location ID (loc_…).
+        required:
+          - id
+    - id: POST /v1/locations/{id}/refresh
+      title: Refresh a location
+      read-only: false
+      description: |
+        Checks one location for new reviews now instead of waiting for its next scheduled check ("Refresh now"). From
+        the Beam plan; at most once every 15 minutes per location. New reviews arrive as usual, in GET /v1/reviews and
+        as review.created webhooks.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Location ID (loc_…).
+        required:
+          - id
+    - id: GET /v1/stats
+      title: Get review stats
+      read-only: true
+      description: |
+        Review statistics for your workspace in the mode of your key: count, average rating, reviews per star,
+        replies, reply rate, median reply time, unanswered negative reviews and a month-by-month series. Filter by
+        location or platform.
+      input-schema:
+        type: object
+        properties:
+          location_id:
+            type: string
+            description: Only this location.
+          platform:
+            type: string
+            description: Only this platform.
+          include_disconnected:
+            type: string
+            description: 'true: also count the reviews of disconnected locations. Left out by default.'
+          since:
+            type: string
+            description: |
+              Start of the period, by when reviews were written: a date (midnight UTC) or an ISO 8601 timestamp with offset.
+              Default: 12 months before until.
+          until:
+            type: string
+            description: 'End of the period (not included). Default: now.'
+    - id: GET /v1/locations/{id}/stats
+      title: Get a location's review stats
+      read-only: true
+      description: The same statistics as GET /v1/stats, for one location.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Location ID (loc_…).
+          since:
+            type: string
+            description: |
+              Start of the period, by when reviews were written: a date (midnight UTC) or an ISO 8601 timestamp with offset.
+              Default: 12 months before until.
+          until:
+            type: string
+            description: 'End of the period (not included). Default: now.'
+        required:
+          - id
+    - id: GET /v1/connections
+      title: List connections
+      read-only: true
+      description: |
+        Every connection of your workspace in the mode of your key, oldest first, including pending, reauth_required
+        and disconnected ones. Not paginated: next_cursor is always null.
+    - id: POST /v1/connections
+      title: Create a connection
+      read-only: false
+      description: |
+        Connects one platform account and imports its locations. How depends on the platform (see GET /v1/platforms):
+        oauth platforms need redirect_url and return status: "pending" with an authorization_url for the owner;
+        credentials platforms need credentials, which Prisma tries against the platform before storing anything;
+        listing_url platforms need the public listing_url of the listing. With a test key any platform connects at
+        once, without credentials, with sample locations and reviews. Locations over the plan limit are not created
+        and are counted in locations_over_plan_limit. Not idempotent: retrying creates a second connection.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /v1/connections/batch
+      title: Create many connections (supports dry_run)
+      read-only: false
+      description: |
+        Connects up to 100 listing links at once (Google Maps by default), one result per row. Send "dry_run": true to
+        validate every row and the plan limit and connect nothing: a safe preview, with the same response shape.
+        partial: true connects the rows that fit in the plan and reports the rest as over_plan_limit; by default it is
+        all or nothing. Google Maps needs owner_attestation: true once for the batch. A connection created here is
+        undone with DELETE /v1/connections/id.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: DELETE /v1/connections/{id}
+      title: Delete a connection (reversible for 30 days)
+      read-only: false
+      description: |
+        Reverses POST /v1/connections. Disconnects the connection: its stored tokens and credentials are deleted at
+        once and its locations become disconnected (no more checks, not counted toward the plan). Their reviews stay
+        readable for 30 days and are then deleted. To reauthorize a connection, delete it and connect the same account
+        again: within those 30 days its locations come back with their loc_ and rev_ IDs.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Connection ID (con_…).
+        required:
+          - id
+    - id: GET /v1/platforms
+      title: List platforms
+      read-only: true
+      description: |
+        Every platform with how it connects, the exact fields POST /v1/connections expects, setup steps for the
+        account owner, an example body and whether this workspace can connect it now. Enough to connect a platform
+        without reading the docs.
+    - id: GET /v1/platforms/{id}
+      title: Get a platform
+      read-only: true
+      description: One platform of GET /v1/platforms.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Platform ID.
+        required:
+          - id
+    - id: GET /v1/webhooks
+      title: List webhook endpoints
+      read-only: true
+      description: |
+        The webhook endpoints of the workspace in the key’s mode (a test key lists test endpoints, a live key live
+        ones). Secrets are never returned.
+    - id: POST /v1/webhooks
+      title: Register a webhook endpoint
+      read-only: false
+      description: |
+        Registers an HTTPS endpoint for signed event deliveries. The signing secret is returned only in this response.
+        The endpoint takes the mode of the key that creates it: a test endpoint only receives test events and a live
+        one only live events, and only keys of that mode can list, inspect or delete it. Not idempotent: retrying
+        creates a second endpoint.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: DELETE /v1/webhooks/{id}
+      title: Delete a webhook endpoint
+      read-only: false
+      description: |
+        Deletes the endpoint; deliveries still pending for it are dropped. There is no update: create a new endpoint
+        and delete the old one.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Webhook endpoint ID (we_…).
+        required:
+          - id
+    - id: GET /v1/webhooks/{id}/deliveries
+      title: List webhook deliveries
+      read-only: true
+      description: |
+        The deliveries of one endpoint in the last 7 days, newest event first. A delivery is one event sent to this
+        endpoint and is identified by its event_id. pending: a retry or a resend is queued (next_retry_at); delivered:
+        an attempt got a 2xx; failed: every attempt failed and none is left (30 attempts or the plan’s retry window).
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Webhook endpoint ID (we_…).
+          status:
+            type: string
+            description: Only deliveries in this state.
+          limit:
+            type: integer
+            description: Page size, 1 to 100.
+          cursor:
+            type: string
+            description: next_cursor from the previous page.
+        required:
+          - id
+    - id: POST /v1/webhooks/{id}/deliveries/{event_id}/retry
+      title: Resend a webhook delivery
+      read-only: false
+      description: |
+        Sends the event to this endpoint again, with the same id (evt_…) and a fresh signature. If an automatic retry
+        is already waiting, it is moved to now. A resend is one attempt: if it fails, it isn’t retried. Only
+        deliveries from the last 7 days, to an active endpoint; at most 60 resends per workspace per hour. Returns 202
+        with the delivery, now pending.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Webhook endpoint ID (we_…).
+          event_id:
+            type: string
+            description: Event ID (evt_…) of the delivery.
+        required:
+          - id
+          - event_id
+    - id: GET /v1/usage
+      title: Get usage
+      read-only: true
+      description: |
+        The workspace's plan and what it has used in the current calendar month (UTC). The same numbers with a live
+        key and a test key.
+  x-operations-source: https://www.prismareviews.com/openapi.json
