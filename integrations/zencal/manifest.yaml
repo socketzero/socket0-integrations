@@ -1,0 +1,263 @@
+vendor:
+  name: zencal
+  description: Zencal. Online meeting scheduling.
+
+provider:
+  name: zencal
+  auth-type: api-key
+  description: |
+    The Zencal API, authenticated with an API key. Alpha: written from the vendor's public docs, not yet checked
+    against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://app.zencal.io/api/v1
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API Key
+        description: API key for your Zencal account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: X-Zencal-Api-Key
+      value: ${ref.api-key}
+  docs: https://docs.zencal.io
+  x-categories:
+    - productivity
+  x-maturity: alpha
+  scopes:
+    - id: profile.read
+      title: Read profile
+      description: Read-only operations on the profile.
+      operations:
+        - GET /profile
+    - id: profile.write
+      title: Change profile
+      description: Change operations on the profile.
+      operations:
+        - PATCH /profile
+    - id: teams.read
+      title: Read teams
+      description: Read-only operations on teams and their members.
+      operations:
+        - GET /teams
+        - GET /teams/{teamUuid}/users
+    - id: teams.write
+      title: Change teams
+      description: Create and delete operations on team members.
+      operations:
+        - POST /teams/{teamUuid}/users
+        - DELETE /teams/{teamUuid}/users/{userUuid}
+    - id: meetings.read
+      title: Read meetings
+      description: Read-only operations on meetings and availability.
+      operations:
+        - GET /meetings
+        - GET /meetings/{meetingUuid}
+        - POST /calculate-schedule
+    - id: meetings.write
+      title: Change meetings
+      description: Book and confirm meetings.
+      operations:
+        - POST /schedule
+        - POST /meetings/{meetingUuid}/confirm
+  operations:
+    - id: GET /profile
+      title: Get the profile
+      read-only: true
+      description: Return the user that owns the API key, with contact details and available meeting places.
+    - id: PATCH /profile
+      title: Update the profile
+      read-only: false
+      description: Change contact fields of the user that owns the API key.
+      input-schema:
+        type: object
+        properties:
+          email:
+            type: string
+          firstName:
+            type: string
+          lastName:
+            type: string
+          phone:
+            type: string
+          phonePrefix:
+            type: string
+    - id: GET /teams
+      title: List teams
+      read-only: true
+      description: List the teams where the API key owner is an administrator.
+    - id: GET /teams/{teamUuid}/users
+      title: List team members
+      read-only: true
+      description: List the members of one team.
+      input-schema:
+        type: object
+        properties:
+          teamUuid:
+            type: string
+        required:
+          - teamUuid
+    - id: POST /teams/{teamUuid}/users
+      title: Add a team member
+      read-only: false
+      description: Create a new user in a team. Fails when the plan user limit is reached.
+      input-schema:
+        type: object
+        properties:
+          teamUuid:
+            type: string
+          firstName:
+            type: string
+          lastName:
+            type: string
+          email:
+            type: string
+          admin:
+            type: boolean
+        required:
+          - teamUuid
+          - firstName
+          - lastName
+          - email
+    - id: DELETE /teams/{teamUuid}/users/{userUuid}
+      title: Remove a team member
+      read-only: false
+      description: Remove a user from a team.
+      input-schema:
+        type: object
+        properties:
+          teamUuid:
+            type: string
+          userUuid:
+            type: string
+        required:
+          - teamUuid
+          - userUuid
+    - id: GET /meetings
+      title: List meetings
+      read-only: true
+      description: List the meetings of a host in a date range, up to 500 results.
+      input-schema:
+        type: object
+        properties:
+          host:
+            type: string
+          from:
+            type: string
+          to:
+            type: string
+        required:
+          - host
+          - from
+          - to
+    - id: GET /meetings/{meetingUuid}
+      title: Get a meeting
+      read-only: true
+      description: Get a meeting with its status, attendee, host and payment details.
+      input-schema:
+        type: object
+        properties:
+          meetingUuid:
+            type: string
+        required:
+          - meetingUuid
+    - id: POST /meetings/{meetingUuid}/confirm
+      title: Confirm a meeting
+      read-only: false
+      description: Confirm a pending meeting.
+      input-schema:
+        type: object
+        properties:
+          meetingUuid:
+            type: string
+        required:
+          - meetingUuid
+    - id: POST /calculate-schedule
+      title: Calculate available dates
+      read-only: true
+      description: Return the free time slots of a host for a meeting topic, grouped by day. Changes no data.
+      input-schema:
+        type: object
+        properties:
+          username:
+            type: string
+          meetingTopic:
+            type: string
+          timezone:
+            type: string
+          offset:
+            type: number
+          month:
+            type: number
+          year:
+            type: number
+          team:
+            type: string
+        required:
+          - username
+          - meetingTopic
+          - timezone
+          - offset
+    - id: POST /schedule
+      title: Schedule a meeting
+      read-only: false
+      description: Book a meeting for a participant. Paid topics return a payment address.
+      input-schema:
+        type: object
+        properties:
+          dates:
+            type: array
+            items:
+              type: object
+              properties:
+                start:
+                  type: string
+                username:
+                  type: string
+          email:
+            type: string
+          name:
+            type: string
+          lang:
+            type: string
+          place:
+            type: string
+          meetingTopic:
+            type: string
+          timezone:
+            type: string
+          phone:
+            type: string
+          team:
+            type: string
+          gateway:
+            type: string
+          note:
+            type: string
+        required:
+          - dates
+          - email
+          - name
+          - lang
+          - place
+          - meetingTopic
+          - timezone
+  x-operations-source: https://docs.zencal.io/reference/api-reference.md

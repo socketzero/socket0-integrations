@@ -1,0 +1,733 @@
+vendor:
+  name: zvid
+  description: 'Zvid. Category: video.'
+
+provider:
+  name: zvid
+  auth-type: api-key
+  description: |
+    The Zvid video rendering API, authenticated with an API key. Alpha: written from the vendor's public docs, not
+    yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.zvid.io
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API Key
+        description: API key for your Zvid account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: x-api-key
+      value: ${ref.api-key}
+  docs: https://docs.zvid.io
+  x-categories:
+    - video
+  x-maturity: alpha
+  scopes:
+    - id: authoring.write
+      title: Change authoring
+      description: Create, change and delete operations on authoring.
+      operations:
+        - POST /api/render/creative-plan/api-key
+        - POST /api/render/validate/api-key
+        - POST /api/render/repair/api-key
+    - id: bulk-render.write
+      title: Change bulk render
+      description: Create, change and delete operations on bulk render.
+      operations:
+        - POST /api/render/bulk/api-key
+        - POST /api/render/image/bulk/api-key
+    - id: bulk-render.read
+      title: Read bulk render
+      description: Read-only operations on bulk render.
+      operations:
+        - GET /api/render/bulk
+        - GET /api/render/bulk/{id}
+    - id: credits.read
+      title: Read credits
+      description: Read-only operations on credits.
+      operations:
+        - GET /api/credits/balance
+        - GET /api/credits/transactions
+        - GET /api/credits/usage-stats
+    - id: library.read
+      title: Read library
+      description: Read-only operations on library.
+      operations:
+        - GET /api/library/{kind}
+        - GET /api/library/{kind}/{slug}
+        - GET /api/library/{kind}/{slug}/content
+    - id: projects.write
+      title: Change projects
+      description: Create, change and delete operations on projects.
+      operations:
+        - POST /api/projects
+        - PUT /api/projects/{id}
+        - DELETE /api/projects/{id}
+    - id: projects.read
+      title: Read projects
+      description: Read-only operations on projects.
+      operations:
+        - GET /api/projects
+        - GET /api/projects/{id}
+    - id: render.write
+      title: Change render
+      description: Create, change and delete operations on render.
+      operations:
+        - POST /api/render/api-key
+        - POST /api/render/image/api-key
+    - id: render.read
+      title: Read render
+      description: Read-only operations on render.
+      operations:
+        - GET /api/jobs
+        - GET /api/jobs/{id}
+    - id: stock.read
+      title: Read stock
+      description: Read-only operations on stock.
+      operations:
+        - GET /api/stock/search
+    - id: templates.write
+      title: Change templates
+      description: Create, change and delete operations on templates.
+      operations:
+        - POST /api/templates
+        - PUT /api/templates/{id}
+        - DELETE /api/templates/{id}
+        - POST /api/templates/{id}/preview
+        - POST /api/templates/{id}/duplicate
+    - id: templates.read
+      title: Read templates
+      description: Read-only operations on templates.
+      operations:
+        - GET /api/templates
+        - GET /api/templates/{id}
+    - id: uploads.write
+      title: Change uploads
+      description: Create, change and delete operations on uploads.
+      operations:
+        - POST /api/uploads
+        - DELETE /api/uploads/{id}
+    - id: uploads.read
+      title: Read uploads
+      description: Read-only operations on uploads.
+      operations:
+        - GET /api/uploads
+    - id: user.read
+      title: Read user
+      description: Read-only operations on user.
+      operations:
+        - GET /api/user/profile
+        - GET /api/mcp/preferences
+    - id: webhooks.write
+      title: Change webhooks
+      description: Create, change and delete operations on webhooks.
+      operations:
+        - POST /api/webhooks
+        - PUT /api/webhooks/{id}
+        - DELETE /api/webhooks/{id}
+        - POST /api/webhooks/{id}/test
+    - id: authoring-credentials.read
+      title: Read authoring credentials
+      description: Read keys, tokens or secrets of authoring. Grant with care.
+      operations:
+        - GET /api/render/schema/api-key
+        - GET /api/render/elements/api-key
+        - GET /api/render/elements/{type}/api-key
+        - GET /api/render/examples/api-key
+        - GET /api/render/examples/{name}/api-key
+    - id: webhooks-credentials.read
+      title: Read webhooks credentials
+      description: Read keys, tokens or secrets of webhooks. Grant with care.
+      operations:
+        - GET /api/webhooks
+        - GET /api/webhooks/{id}
+        - GET /api/webhooks/{id}/deliveries
+  operations:
+    - id: GET /api/user/profile
+      title: Get user profile
+      read-only: true
+      description: Retrieve the authenticated user's profile information and credit balance
+    - id: GET /api/credits/balance
+      title: Get credit balance
+      read-only: true
+      description: Retrieve the authenticated user's current credit balance
+    - id: GET /api/credits/transactions
+      title: Get transaction history
+      read-only: true
+      description: Retrieve paginated list of credit transactions
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+            description: Page number
+          limit:
+            type: integer
+            description: Number of items per page
+    - id: GET /api/credits/usage-stats
+      title: Get usage statistics
+      read-only: true
+      description: Retrieve credit usage statistics for a specified timeframe
+      input-schema:
+        type: object
+        properties:
+          timeframe:
+            type: string
+            description: Timeframe for statistics (24h, 7d, or 30d)
+    - id: POST /api/render/creative-plan/api-key
+      title: Plan a creative video
+      read-only: false
+      description: |
+        Build a free, plan-aware art-direction plan before authoring project JSON. The response includes scene roles
+        and timing, style/layout directions, creative-library and stock-media queries, variation seeds, recent-asset
+        exclusions, and the fallback workflow used when no complete template fits.
+
+        This endpoint does not enqueue a render or consume credits.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /api/render/api-key
+      title: Submit render job
+      read-only: false
+      description: |
+        Submit a video or image asynchronously. Run the free validation endpoint first. Exactly one of payload or
+        template is required. Inline and stored projects resolve variables. A successful submission returns 202 and
+        reserves credits; poll the job until completed or failed. A network timeout does not prove submission failed:
+        check the job before retrying.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /api/jobs
+      title: List render jobs
+      read-only: true
+      description: List the account's render jobs, newest first. Filter by output type with type.
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+            description: Page number (default 1)
+          limit:
+            type: integer
+            description: Items per page (default 20, max 100)
+          type:
+            type: string
+            description: Only return renders of this type
+    - id: GET /api/jobs/{id}
+      title: Get render job status
+      read-only: true
+      description: Retrieve the status, progress, and result of a render job by ID.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Render job ID
+        required:
+          - id
+    - id: POST /api/render/image/api-key
+      title: Submit image render job
+      read-only: false
+      description: |
+        Render a still image (PNG, JPG, or WebP) from a Zvid payload. This endpoint forces type: "image" on inline
+        payloads, which must satisfy image-mode constraints. A stored template must already be an image project. Image
+        payloads may also be submitted to the regular render endpoint.
+
+        Image credits: 1 credit per image, at any resolution.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /api/render/bulk/api-key
+      title: Submit bulk render
+      read-only: false
+      description: |
+        Submit one template (or inline payload) plus many variable sets. Each item becomes an individual render job
+        with its own credits and webhook events.
+
+        Validation is best-effort: valid items are queued, invalid items are returned in errors with their original
+        request index (item, 0-based). Only a malformed envelope — or a batch where every item fails — is rejected
+        outright.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /api/render/image/bulk/api-key
+      title: Submit bulk image render
+      read-only: false
+      description: |
+        Image alias of the bulk render endpoint: every item must resolve to an image project (inline payloads are
+        forced to type: "image"; a referenced template must be an image template). Bulk images pool credits — 1 credit
+        per image, reserved once per batch.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /api/render/bulk
+      title: List bulk renders
+      read-only: true
+      description: List the account's bulk render batches with per-state job counts.
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+          limit:
+            type: integer
+    - id: GET /api/render/bulk/{id}
+      title: Get bulk render status
+      read-only: true
+      description: Batch status with per-item job states and results.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: GET /api/templates
+      title: List templates
+      read-only: true
+      description: |
+        List the account's templates with their declared variables (variablesSummary). The full project JSON is not
+        included — fetch a template by ID for that.
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+          limit:
+            type: integer
+    - id: POST /api/templates
+      title: Create template
+      read-only: false
+      description: |
+        Save a reusable project. Requires explicit positive scene durations for video templates. Defaults must resolve
+        successfully; no video is rendered.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /api/templates/{id}
+      title: Get template
+      read-only: true
+      description: |
+        Fetch a stored template, including its variables defaults. Templates are authored in the editor (Save → Save
+        as template) or via the dashboard.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: PUT /api/templates/{id}
+      title: Update template
+      read-only: false
+      description: |
+        Update any supplied fields. Read the existing template before changing it. payload and project are aliases;
+        never supply both.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: DELETE /api/templates/{id}
+      title: Archive template
+      read-only: false
+      description: Archive the owned template. Existing outputs remain separate resources.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: POST /api/templates/{id}/preview
+      title: Resolve and validate template
+      read-only: false
+      description: |
+        Free dry-run: substitute variables and overrides, then validate with account limits. Returns the resolved
+        project and resolution statistics. Does not enqueue a render, produce media, or spend credits.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: GET /api/webhooks
+      title: List webhooks
+      read-only: true
+      description: List webhooks
+    - id: POST /api/webhooks
+      title: Create webhook
+      read-only: false
+      description: |
+        Register an account endpoint. Registered deliveries are signed with HMAC-SHA256(secret, timestamp + "." + raw
+        body). There are at most 5 total attempts (initial plus retries after 30, 60, 120 and 240 seconds), a
+        10-second HTTP timeout, and no redirect following. Endpoints are disabled after 20 consecutive exhausted
+        deliveries. Creation and GET by ID return the signing secret.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /api/webhooks/{id}
+      title: Get webhook
+      read-only: true
+      description: Get webhook
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: PUT /api/webhooks/{id}
+      title: Update webhook
+      read-only: false
+      description: Update webhook
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: DELETE /api/webhooks/{id}
+      title: Delete webhook
+      read-only: false
+      description: Delete webhook
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: GET /api/webhooks/{id}/deliveries
+      title: List webhook deliveries
+      read-only: true
+      description: Delivery log with status, attempts, and response codes.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+          page:
+            type: integer
+          limit:
+            type: integer
+        required:
+          - id
+    - id: POST /api/webhooks/{id}/test
+      title: Send test delivery
+      read-only: false
+      description: Send test delivery
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: GET /api/uploads
+      title: List uploads
+      read-only: true
+      description: Your hosted media library — files usable directly as element src URLs.
+      input-schema:
+        type: object
+        properties:
+          type:
+            type: string
+    - id: POST /api/uploads
+      title: Upload a file
+      read-only: false
+      description: |
+        Multipart upload using the file field. Caps: images 25 MiB, GIFs 50 MiB, audio 100 MiB, video 300 MiB. Account
+        storage is 250 MB on Free, 10 GB on Hobby, 50 GB on Startup and 200 GB on Business (decimal). Read
+        usage.maxTotalBytes from the list response. Use upload.url as an element source.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: DELETE /api/uploads/{id}
+      title: Delete upload
+      read-only: false
+      description: Delete upload
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: GET /api/projects
+      title: List projects
+      read-only: true
+      description: |
+        List the account's editor draft projects. The full project JSON is not included — fetch a project by ID for
+        that.
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+          limit:
+            type: integer
+    - id: POST /api/projects
+      title: Create project
+      read-only: false
+      description: |
+        Save a new editor draft project. Provide the project JSON under payload (project is accepted as an alias). The
+        draft becomes editable at .
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /api/projects/{id}
+      title: Get project
+      read-only: true
+      description: Get a draft project by ID, including its full project JSON.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Project ID ("prj_" followed by 20 characters)
+        required:
+          - id
+    - id: PUT /api/projects/{id}
+      title: Update project
+      read-only: false
+      description: |
+        Rename a draft project and/or replace its project JSON. At least one of name or payload is required; each
+        update increments version.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: DELETE /api/projects/{id}
+      title: Delete project
+      read-only: false
+      description: Permanently delete a draft project.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: POST /api/templates/{id}/duplicate
+      title: Duplicate template
+      read-only: false
+      description: |
+        Create an independent copy of an owned template with an automatically derived name. No request body is needed
+        and no render is submitted.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: POST /api/render/validate/api-key
+      title: Validate render request
+      read-only: false
+      description: |
+        Free preflight through the same resolution and plan-aware validation pipeline as render submission. Returns
+        the resolved payload, estimated credits and layout warnings. No job is queued and no credits are reserved. A
+        passing result does not guarantee a remote asset will remain accessible.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /api/render/schema/api-key
+      title: Get live render schema
+      read-only: true
+      description: |
+        Free, account-aware resolved-project or render-request schema with validation notes and authoring guidance.
+        Template input additionally supports variables, iterate and condition; use the authoring schema and validation
+        endpoint for those fields.
+      input-schema:
+        type: object
+        properties:
+          target:
+            type: string
+    - id: GET /api/render/elements/api-key
+      title: List supported elements
+      read-only: true
+      description: Free element catalogue and layout guidance.
+    - id: GET /api/render/elements/{type}/api-key
+      title: Get element reference
+      read-only: true
+      description: Free element fields, constraints and examples for the account.
+      input-schema:
+        type: object
+        properties:
+          type:
+            type: string
+        required:
+          - type
+    - id: GET /api/render/examples/api-key
+      title: List authoring examples
+      read-only: true
+      description: Free generic starter requests. Use the creative library for designed examples, then adapt and validate.
+    - id: GET /api/render/examples/{name}/api-key
+      title: Get authoring example
+      read-only: true
+      description: Free named starter payload or request.
+      input-schema:
+        type: object
+        properties:
+          name:
+            type: string
+        required:
+          - name
+    - id: POST /api/render/repair/api-key
+      title: Repair project JSON
+      read-only: false
+      description: |
+        Free conservative mechanical repairs. Inspect changes and remainingErrors, then run remote validation. No
+        render or credit reservation.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /api/mcp/preferences
+      title: Get MCP preferences
+      read-only: true
+      description: |
+        Read account defaults used by the hosted MCP service. Change defaults in the dashboard; this REST operation is
+        read-only.
+    - id: GET /api/stock/search
+      title: Search stock media
+      read-only: true
+      description: |
+        Search Zvid's stock library. Anonymous requests use Free-plan renditions. Optional API-key authentication
+        applies the account's media limits. Use returned URLs and metadata, inspect attribution requirements, and
+        validate before rendering.
+      input-schema:
+        type: object
+        properties:
+          type:
+            type: string
+          query:
+            type: string
+          page:
+            type: integer
+          perPage:
+            type: integer
+        required:
+          - type
+    - id: GET /api/library/{kind}
+      title: List creative library items
+      read-only: true
+      description: |
+        Public curated assets. Supply limit for paginated search; offset requires limit. q filters the paginated
+        request. Without pagination, the whole current list is returned. Premium metadata omits contentUrl.
+      input-schema:
+        type: object
+        properties:
+          kind:
+            type: string
+          limit:
+            type: integer
+          offset:
+            type: integer
+          q:
+            type: string
+        required:
+          - kind
+    - id: GET /api/library/{kind}/{slug}
+      title: Get creative library metadata
+      read-only: true
+      description: Read metadata for an active library item. Fetch its content separately.
+      input-schema:
+        type: object
+        properties:
+          kind:
+            type: string
+          slug:
+            type: string
+        required:
+          - kind
+          - slug
+    - id: GET /api/library/{kind}/{slug}/content
+      title: Get creative library content
+      read-only: true
+      description: |
+        Returns a 302 redirect to the versioned CDN JSON. Free items are public. Premium items require authentication
+        and a paid plan. Follow the redirect and adapt the returned content; do not guess CDN paths.
+      input-schema:
+        type: object
+        properties:
+          kind:
+            type: string
+          slug:
+            type: string
+        required:
+          - kind
+          - slug
+  x-operations-source: https://docs.zvid.io/openapi.yaml

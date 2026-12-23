@@ -1,0 +1,362 @@
+vendor:
+  name: synthflow
+  description: 'Synthflow. Voice AI agents for phone calls. Category: communication.'
+
+provider:
+  name: synthflow
+  auth-type: api-key
+  description: |
+    The Synthflow platform API for voice agents, calls and contacts, authenticated with an API key sent as a Bearer token.
+    Alpha: written from the vendor's public docs, not yet checked against the live API.
+    Uses the global host; workspaces on the US or EU hosts need a different base URL.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.synthflow.ai/v2
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API Key
+        description: API key of your Synthflow account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: Authorization
+      value: Bearer ${ref.api-key}
+  docs: https://docs.synthflow.ai
+  x-categories:
+    - communication
+  x-maturity: alpha
+  scopes:
+    - id: agents.read
+      title: Read agents
+      description: Read-only operations on agents.
+      operations:
+        - GET /assistants/
+        - GET /assistants/{model_id}
+    - id: calls.read
+      title: Read calls
+      description: Read-only operations on calls.
+      operations:
+        - GET /calls
+        - GET /calls/{call_id}
+        - GET /calls/batch
+        - GET /calls/batch/{batch_call_id}
+    - id: chats.read
+      title: Read chats
+      description: Read-only operations on chats.
+      operations:
+        - GET /chat
+        - GET /chat/{chat_id}
+    - id: actions.read
+      title: Read actions
+      description: Read-only operations on actions.
+      operations:
+        - GET /actions
+        - GET /actions/{action_id}
+    - id: contacts.read
+      title: Read contacts
+      description: Read-only operations on contacts.
+      operations:
+        - GET /contacts
+        - GET /contacts/{contact_id}
+    - id: phone-numbers.read
+      title: Read phone numbers
+      description: Read-only operations on phone numbers.
+      operations:
+        - GET /numbers
+        - GET /numbers/{phone_number_slug}
+        - GET /phonebooks
+    - id: voices.read
+      title: Read voices
+      description: Read-only operations on voices.
+      operations:
+        - GET /voices
+    - id: knowledge-bases.read
+      title: Read knowledge bases
+      description: Read-only operations on knowledge bases.
+      operations:
+        - GET /knowledge_base/{id}
+  operations:
+    - id: GET /assistants/
+      title: List agents
+      read-only: true
+      description: List the voice agents in the workspace, page by page.
+      input-schema:
+        type: object
+        properties:
+          limit:
+            type: integer
+            description: Number of items per page.
+          offset:
+            type: integer
+            description: Index of the first item to return.
+    - id: GET /assistants/{model_id}
+      title: Get an agent
+      read-only: true
+      description: Fetch one agent by its ID, optionally a given version.
+      input-schema:
+        type: object
+        properties:
+          model_id:
+            type: string
+          version:
+            type: string
+            description: A version number, a version ID or draft.
+          include_actions:
+            type: boolean
+            description: Include action IDs and input variables.
+        required:
+          - model_id
+    - id: GET /calls
+      title: List calls
+      read-only: true
+      description: List calls of one agent, filtered by date, status, duration or phone number.
+      input-schema:
+        type: object
+        properties:
+          model_id:
+            type: string
+            description: Agent ID whose calls are returned.
+          limit:
+            type: integer
+            description: Number of items per page.
+          offset:
+            type: integer
+            description: Index of the first item to return.
+          from_date:
+            type: integer
+            description: Start time in milliseconds since epoch.
+          to_date:
+            type: integer
+            description: End time in milliseconds since epoch.
+          call_status:
+            type: string
+            description: Filter by call status.
+          duration_min:
+            type: integer
+            description: Minimum duration in seconds.
+          duration_max:
+            type: integer
+            description: Maximum duration in seconds.
+          lead_phone_number:
+            type: string
+            description: Caller or callee number, E.164.
+          action_id:
+            type: string
+            description: Only calls that ran this action.
+          include_all_actions:
+            type: boolean
+            description: Include all executed actions.
+        required:
+          - model_id
+    - id: GET /calls/{call_id}
+      title: Get a call
+      read-only: true
+      description: Fetch one call, including its transcript and result data.
+      input-schema:
+        type: object
+        properties:
+          call_id:
+            type: string
+          include_all_actions:
+            type: boolean
+            description: Include all executed actions.
+        required:
+          - call_id
+    - id: GET /calls/batch
+      title: List batch calls
+      read-only: true
+      description: List the batch call campaigns of the account.
+      input-schema:
+        type: object
+        properties:
+          limit:
+            type: integer
+            description: Batches per page, 1 to 100.
+          offset:
+            type: integer
+            description: Number of batches to skip.
+    - id: GET /calls/batch/{batch_call_id}
+      title: Get a batch call
+      read-only: true
+      description: Fetch one batch call campaign by its ID.
+      input-schema:
+        type: object
+        properties:
+          batch_call_id:
+            type: string
+        required:
+          - batch_call_id
+    - id: GET /chat
+      title: List chats
+      read-only: true
+      description: List chat sessions, optionally for one agent, using a cursor.
+      input-schema:
+        type: object
+        properties:
+          agent_id:
+            type: string
+            description: Only chats of this agent.
+          limit:
+            type: integer
+            description: Maximum number of chats.
+          cursor:
+            type: string
+            description: Cursor to start from.
+    - id: GET /chat/{chat_id}
+      title: Get a chat
+      read-only: true
+      description: Fetch one chat session by its ID.
+      input-schema:
+        type: object
+        properties:
+          chat_id:
+            type: string
+        required:
+          - chat_id
+    - id: GET /actions
+      title: List actions
+      read-only: true
+      description: List the actions that agents can run.
+      input-schema:
+        type: object
+        properties:
+          limit:
+            type: integer
+            description: Number of items per page.
+          offset:
+            type: integer
+            description: Index of the first item to return.
+    - id: GET /actions/{action_id}
+      title: Get an action
+      read-only: true
+      description: Fetch one action, optionally with the agents it is assigned to.
+      input-schema:
+        type: object
+        properties:
+          action_id:
+            type: string
+          include_assistants:
+            type: boolean
+            description: Include IDs of assigned agents.
+        required:
+          - action_id
+    - id: GET /contacts
+      title: List contacts
+      read-only: true
+      description: List contacts, optionally searching by phone number.
+      input-schema:
+        type: object
+        properties:
+          search:
+            type: string
+            description: The contact phone number.
+    - id: GET /contacts/{contact_id}
+      title: Get a contact
+      read-only: true
+      description: Fetch one contact by its ID.
+      input-schema:
+        type: object
+        properties:
+          contact_id:
+            type: string
+        required:
+          - contact_id
+    - id: GET /numbers
+      title: List phone numbers
+      read-only: true
+      description: List phone numbers of a workspace.
+      input-schema:
+        type: object
+        properties:
+          workspace:
+            type: string
+            description: Workspace ID.
+          limit:
+            type: integer
+            description: Number of items per page.
+          offset:
+            type: integer
+            description: Index of the first item to return.
+          is_available:
+            type: boolean
+            description: True for unassigned numbers, false for assigned ones.
+        required:
+          - workspace
+    - id: GET /numbers/{phone_number_slug}
+      title: Get a phone number
+      read-only: true
+      description: Fetch one phone number, given without the leading plus sign.
+      input-schema:
+        type: object
+        properties:
+          phone_number_slug:
+            type: string
+          workspace:
+            type: string
+            description: Workspace ID.
+        required:
+          - phone_number_slug
+          - workspace
+    - id: GET /voices
+      title: List voices
+      read-only: true
+      description: List the voices available to a workspace.
+      input-schema:
+        type: object
+        properties:
+          workspace:
+            type: string
+            description: Workspace ID.
+          limit:
+            type: integer
+            description: Voices per page.
+          offset:
+            type: integer
+            description: Index of the first item to return.
+          search:
+            type: string
+            description: Search by voice name.
+          provider:
+            type: string
+            description: Voice provider.
+            enum:
+              - elevenlabs
+              - deepgram
+              - synthflow
+              - assemblyai
+        required:
+          - workspace
+    - id: GET /knowledge_base/{id}
+      title: Get a knowledge base
+      read-only: true
+      description: Fetch one knowledge base by its ID.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: GET /phonebooks
+      title: List phone books
+      read-only: true
+      description: List the phone books of the account.
+  x-operations-source: https://docs.synthflow.ai/llms.txt
