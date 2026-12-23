@@ -1,0 +1,576 @@
+vendor:
+  name: callbell
+  description: 'Callbell. Category: communication.'
+
+provider:
+  name: callbell
+  auth-type: api-key
+  description: |
+    The Callbell API for WhatsApp and chat messaging, contacts and conversations, authenticated with an API key
+    sent as a Bearer token. Alpha: written from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.callbell.eu/v1
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API Key
+        description: API key from the API keys page of your Callbell settings. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: Authorization
+      value: Bearer ${ref.api-key}
+  docs: https://docs.callbell.eu/api/reference/introduction
+  x-categories:
+    - communication
+    - support
+  x-maturity: alpha
+  scopes:
+    - id: messages.write
+      title: Change messages
+      description: Create, change and delete operations on messages.
+      operations:
+        - POST /messages/send
+        - DELETE /messages/{uuid}
+    - id: messages.read
+      title: Read messages
+      description: Read-only operations on messages.
+      operations:
+        - GET /messages/status/{uuid}
+    - id: contacts.read
+      title: Read contacts
+      description: Read-only operations on contacts.
+      operations:
+        - GET /contacts
+        - GET /contacts/{uuid}
+        - GET /contacts/phone/{number}
+        - GET /contacts/bsuid/{bsuid}
+        - GET /contacts/{uuid}/messages
+        - GET /contacts/{uuid}/bot
+    - id: contacts.write
+      title: Change contacts
+      description: Create, change and delete operations on contacts.
+      operations:
+        - POST /contacts
+        - PATCH /contacts/{uuid}
+        - POST /contacts/{uuid}/bot
+        - POST /contacts/{uuid}/conversation/close
+        - POST /contacts/{uuid}/conversation/open
+        - POST /contacts/{uuid}/conversation/note
+    - id: channels.read
+      title: Read channels
+      description: Read-only operations on channels.
+      operations:
+        - GET /channels
+        - GET /channels/{uuid}
+    - id: channels.write
+      title: Change channels
+      description: Create, change and delete operations on channels.
+      operations:
+        - PATCH /channels/{uuid}
+    - id: teams.read
+      title: Read teams
+      description: Read-only operations on teams.
+      operations:
+        - GET /teams
+        - GET /teams/{uuid}
+        - GET /teams/{uuid}/members
+    - id: teams.write
+      title: Change teams
+      description: Create, change and delete operations on teams.
+      operations:
+        - PATCH /teams/{uuid}
+    - id: templates.read
+      title: Read templates
+      description: Read-only operations on templates.
+      operations:
+        - GET /templates
+        - GET /templates/{uuid}
+    - id: templates.write
+      title: Change templates
+      description: Create, change and delete operations on templates.
+      operations:
+        - PATCH /templates/{uuid}
+    - id: funnels.read
+      title: Read funnels
+      description: Read-only operations on funnels.
+      operations:
+        - GET /funnels
+    - id: tags.read
+      title: Read tags
+      description: Read-only operations on tags.
+      operations:
+        - GET /tags
+    - id: custom-fields.read
+      title: Read custom fields
+      description: Read-only operations on custom fields.
+      operations:
+        - GET /custom_fields
+    - id: custom-statuses.read
+      title: Read custom statuses
+      description: Read-only operations on custom statuses.
+      operations:
+        - GET /custom_statuses
+        - GET /custom_statuses/{id}
+    - id: account.read
+      title: Read account
+      description: Read-only operations on account.
+      operations:
+        - GET /plan
+    - id: analytics.read
+      title: Read analytics
+      description: Read-only operations on analytics.
+      operations:
+        - GET /analytics/conversations
+        - GET /analytics/performance
+  operations:
+    - id: POST /messages/send
+      title: Send a message
+      read-only: false
+      description: |
+        Send a message to a contact through one of the account channels.
+        Outside the 24 hour window a template message is needed.
+      input-schema:
+        type: object
+        properties:
+          to:
+            type: string
+          bsuid:
+            type: string
+          from:
+            type: string
+          type:
+            type: string
+          content:
+            type: object
+          channel_uuid:
+            type: string
+          template_uuid:
+            type: string
+          optin_contact:
+            type: boolean
+          assigned_user:
+            type: string
+          team_uuid:
+            type: string
+        required:
+          - from
+          - type
+          - content
+          - channel_uuid
+    - id: GET /messages/status/{uuid}
+      title: Get message status
+      read-only: true
+      description: Return the delivery status of a message that was sent through the API.
+      input-schema:
+        type: object
+        properties:
+          uuid:
+            type: string
+        required:
+          - uuid
+    - id: DELETE /messages/{uuid}
+      title: Delete a message
+      read-only: false
+      description: Remove a message and its attachments from Callbell only; the copy on the customer device stays.
+      input-schema:
+        type: object
+        properties:
+          uuid:
+            type: string
+        required:
+          - uuid
+    - id: GET /contacts
+      title: List contacts
+      read-only: true
+      description: List the contacts of the account, with optional search and filters.
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+          after:
+            type: string
+          query:
+            type: string
+          source:
+            type: string
+          tags:
+            type: string
+          team_uuid:
+            type: string
+          conversation_state:
+            type: string
+    - id: GET /contacts/{uuid}
+      title: Get a contact
+      read-only: true
+      description: Get one contact by its uuid.
+      input-schema:
+        type: object
+        properties:
+          uuid:
+            type: string
+          include_field_types:
+            type: boolean
+        required:
+          - uuid
+    - id: GET /contacts/phone/{number}
+      title: Get a contact by phone number
+      read-only: true
+      description: Look up a contact by phone number, optionally on a given channel.
+      input-schema:
+        type: object
+        properties:
+          number:
+            type: string
+          channel_uuid:
+            type: string
+        required:
+          - number
+    - id: GET /contacts/bsuid/{bsuid}
+      title: Get a contact by BSUID
+      read-only: true
+      description: Look up a contact by its WhatsApp Business Suite user id.
+      input-schema:
+        type: object
+        properties:
+          bsuid:
+            type: string
+        required:
+          - bsuid
+    - id: GET /contacts/{uuid}/messages
+      title: List messages of a contact
+      read-only: true
+      description: List the messages of a contact, newest first.
+      input-schema:
+        type: object
+        properties:
+          uuid:
+            type: string
+          page:
+            type: integer
+          after:
+            type: string
+        required:
+          - uuid
+    - id: GET /contacts/{uuid}/bot
+      title: Get the bot of a contact
+      read-only: true
+      description: Get the bot that is attached to a contact.
+      input-schema:
+        type: object
+        properties:
+          uuid:
+            type: string
+        required:
+          - uuid
+    - id: POST /contacts
+      title: Create a contact
+      read-only: false
+      description: Create a new contact.
+      input-schema:
+        type: object
+        properties:
+          identifier:
+            type: string
+          source:
+            type: string
+          name:
+            type: string
+          tags:
+            type: array
+          custom_fields:
+            type: object
+          assigned_user:
+            type: string
+          team_uuid:
+            type: string
+          channel_uuid:
+            type: string
+          bot_status:
+            type: string
+          note:
+            type: string
+        required:
+          - identifier
+          - source
+          - name
+    - id: PATCH /contacts/{uuid}
+      title: Update a contact
+      read-only: false
+      description: Update the name, tags, custom fields, assignment or note of a contact.
+      input-schema:
+        type: object
+        properties:
+          uuid:
+            type: string
+          name:
+            type: string
+          tags:
+            type: array
+          custom_fields:
+            type: object
+          assigned_user:
+            type: string
+          unassign_user:
+            type: boolean
+          team_uuid:
+            type: string
+          bot_status:
+            type: string
+          note:
+            type: string
+        required:
+          - uuid
+    - id: POST /contacts/{uuid}/bot
+      title: Start or stop the bot of a contact
+      read-only: false
+      description: Set the bot status of a contact to bot_start or bot_end.
+      input-schema:
+        type: object
+        properties:
+          uuid:
+            type: string
+          status:
+            type: string
+        required:
+          - uuid
+          - status
+    - id: POST /contacts/{uuid}/conversation/close
+      title: Close a conversation
+      read-only: false
+      description: Close the conversation of a contact.
+      input-schema:
+        type: object
+        properties:
+          uuid:
+            type: string
+        required:
+          - uuid
+    - id: POST /contacts/{uuid}/conversation/open
+      title: Reopen a conversation
+      read-only: false
+      description: Reopen the conversation of a contact.
+      input-schema:
+        type: object
+        properties:
+          uuid:
+            type: string
+        required:
+          - uuid
+    - id: POST /contacts/{uuid}/conversation/note
+      title: Add a conversation note
+      read-only: false
+      description: Add a note to the conversation of a contact.
+      input-schema:
+        type: object
+        properties:
+          uuid:
+            type: string
+          text:
+            type: string
+        required:
+          - uuid
+          - text
+    - id: GET /channels
+      title: List channels
+      read-only: true
+      description: List the channels of the account, with optional type and active filters.
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+          type:
+            type: string
+          active:
+            type: boolean
+    - id: GET /channels/{uuid}
+      title: Get a channel
+      read-only: true
+      description: Get one channel by its uuid.
+      input-schema:
+        type: object
+        properties:
+          uuid:
+            type: string
+        required:
+          - uuid
+    - id: PATCH /channels/{uuid}
+      title: Update a channel
+      read-only: false
+      description: Change the title of a channel.
+      input-schema:
+        type: object
+        properties:
+          uuid:
+            type: string
+          title:
+            type: string
+        required:
+          - uuid
+    - id: GET /teams
+      title: List teams
+      read-only: true
+      description: List the teams of the account.
+    - id: GET /teams/{uuid}
+      title: Get a team
+      read-only: true
+      description: Get one team by its uuid.
+      input-schema:
+        type: object
+        properties:
+          uuid:
+            type: string
+        required:
+          - uuid
+    - id: GET /teams/{uuid}/members
+      title: List team members
+      read-only: true
+      description: List the members of a team, optionally filtered by availability.
+      input-schema:
+        type: object
+        properties:
+          uuid:
+            type: string
+          page:
+            type: integer
+          status:
+            type: string
+        required:
+          - uuid
+    - id: PATCH /teams/{uuid}
+      title: Update a team
+      read-only: false
+      description: Change the name of a team.
+      input-schema:
+        type: object
+        properties:
+          uuid:
+            type: string
+          name:
+            type: string
+        required:
+          - uuid
+    - id: GET /templates
+      title: List templates
+      read-only: true
+      description: List the message templates of the account.
+    - id: GET /templates/{uuid}
+      title: Get a template
+      read-only: true
+      description: Get one message template by its uuid.
+      input-schema:
+        type: object
+        properties:
+          uuid:
+            type: string
+        required:
+          - uuid
+    - id: PATCH /templates/{uuid}
+      title: Update a template
+      read-only: false
+      description: Change the title of a message template.
+      input-schema:
+        type: object
+        properties:
+          uuid:
+            type: string
+          title:
+            type: string
+        required:
+          - uuid
+    - id: GET /funnels
+      title: List funnels
+      read-only: true
+      description: List the funnels of the account.
+    - id: GET /tags
+      title: List tags
+      read-only: true
+      description: List the tags of the account, ordered by label.
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+    - id: GET /custom_fields
+      title: List custom fields
+      read-only: true
+      description: List the custom contact fields of the account.
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+    - id: GET /custom_statuses
+      title: List custom statuses
+      read-only: true
+      description: List the custom user statuses of the account.
+    - id: GET /custom_statuses/{id}
+      title: Get a custom status
+      read-only: true
+      description: Get one custom user status by its id.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: GET /plan
+      title: Get the plan
+      read-only: true
+      description: Get the plan details of the account, including active users and teams.
+    - id: GET /analytics/conversations
+      title: Get conversation analytics
+      read-only: true
+      description: 'Conversation volume for a period: new, active and closed conversations and message counts.'
+      input-schema:
+        type: object
+        properties:
+          from:
+            type: string
+          to:
+            type: string
+          timezone:
+            type: string
+          granularity:
+            type: string
+        required:
+          - from
+          - to
+    - id: GET /analytics/performance
+      title: Get performance analytics
+      read-only: true
+      description: 'Team performance for a period: response times, closing time and CSAT.'
+      input-schema:
+        type: object
+        properties:
+          from:
+            type: string
+          to:
+            type: string
+          timezone:
+            type: string
+        required:
+          - from
+          - to
+  x-operations-source: https://docs.callbell.eu/api/reference/introduction

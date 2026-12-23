@@ -1,0 +1,705 @@
+vendor:
+  name: instabase
+  description: 'Instabase. Category: productivity.'
+
+provider:
+  name: instabase
+  auth-type: api-key
+  description: |
+    The Instabase API, authenticated with a bearer token. Alpha: written from the vendor's public docs, not yet checked
+    against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://aihub.instabase.com/api
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API Key
+        description: API key for your Instabase account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: Authorization
+      value: Bearer ${ref.api-key}
+  docs: https://docs.instabase.com/api-sdk
+  x-categories:
+    - productivity
+  x-maturity: alpha
+  scopes:
+    - id: audit.write
+      title: Change audit
+      description: Create, change and delete operations on audit.
+      operations:
+        - POST /v1/auditlogs
+    - id: batches.write
+      title: Change batches
+      description: Create, change and delete operations on batches.
+      operations:
+        - POST /v2/batches
+        - DELETE /v2/batches/{batch_id}
+        - PUT /v2/batches/{batch_id}/files/{filename}
+        - DELETE /v2/batches/{batch_id}/files/{filename}
+        - POST /v2/batches/multipart-upload
+        - PUT /v2/batches/multipart-upload/sessions/{session_id}/parts/{part_num}
+        - POST /v2/batches/multipart-upload/sessions/{session_id}
+    - id: batches.read
+      title: Read batches
+      description: Read-only operations on batches.
+      operations:
+        - GET /v2/batches
+        - GET /v2/batches/{batch_id}
+        - GET /v2/batches/{batch_id}/files
+        - GET /v2/batches/jobs/{job_id}
+    - id: files.write
+      title: Change files
+      description: Create, change and delete operations on files.
+      operations:
+        - PUT /v2/files/{path}
+        - DELETE /v2/files/{path}
+    - id: files.read
+      title: Read files
+      description: Read-only operations on files.
+      operations:
+        - GET /v2/files/{path}
+        - HEAD /v2/files/{path}
+    - id: jobs.read
+      title: Read jobs
+      description: Read-only operations on jobs.
+      operations:
+        - GET /v2/jobs/{job_id}
+    - id: runs.write
+      title: Change runs
+      description: Create, change and delete operations on runs.
+      operations:
+        - POST /v2/apps/deployments/{deployment-id}/runs
+        - POST /v2/apps/runs
+        - DELETE /v2/apps/runs/{run_id}
+    - id: runs.read
+      title: Read runs
+      description: Read-only operations on runs.
+      operations:
+        - GET /v2/apps/runs
+        - GET /v2/apps/runs/{run_id}
+        - GET /v2/apps/runs/{run_id}/results
+    - id: secrets.write
+      title: Change secrets
+      description: Create, change and delete operations on secrets.
+      operations:
+        - POST /v2/aihub/secrets
+        - PATCH /v2/aihub/secrets
+        - DELETE /v2/aihub/secrets
+    - id: secrets-credentials.read
+      title: Read secrets credentials
+      description: Read keys, tokens or secrets of secrets. Grant with care.
+      operations:
+        - GET /v2/aihub/secrets
+  operations:
+    - id: GET /v2/batches
+      title: List batches
+      read-only: true
+      description: Return a list of batches. Use query parameters to filter results.
+      input-schema:
+        type: object
+        properties:
+          workspace:
+            type: string
+            description: Filter to batches in the specified workspace.
+          username:
+            type: string
+            description: Filter to batches created by the specified username (user ID).
+          limit:
+            type: integer
+            description: If paginating results, specify how many batches to return.
+          offset:
+            type: integer
+            description: If paginating results, specify the offset of the returned list.
+    - id: POST /v2/batches
+      title: Create batch
+      read-only: false
+      description: |
+        Create a new batch.
+
+        Upload files to the batch in a separate request.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v2/batches/{batch_id}
+      title: Get batch information
+      read-only: true
+      description: Retrieve information about a batch.
+      input-schema:
+        type: object
+        properties:
+          batch_id:
+            type: integer
+            description: The batch ID.
+        required:
+          - batch_id
+    - id: DELETE /v2/batches/{batch_id}
+      title: Delete batch
+      read-only: false
+      description: Delete a batch and all its files. This is an asynchronous operation that must be checked for completion.
+      input-schema:
+        type: object
+        properties:
+          batch_id:
+            type: integer
+            description: The batch ID.
+        required:
+          - batch_id
+    - id: PUT /v2/batches/{batch_id}/files/{filename}
+      title: Upload file to batch
+      read-only: false
+      description: |
+        Upload a file to a batch or update the contents of a previously uploaded file in a batch.
+
+        Files can be uploaded one at a time and the suggested max size for each file is 10 MB. For larger files, see
+        Multipart file upload.
+
+        If you upload a password-protected PDF, provide the password when you process the PDF with an AI Hub app. See
+        instructions for configuring the settings.runtime_config.instabase.pdf.passwords property for the Run
+        deployment or Run app operations.
+      input-schema:
+        type: object
+        properties:
+          batch_id:
+            type: integer
+            description: The batch ID.
+          filename:
+            type: string
+            description: |
+              A user-defined name for the file on the Instabase filesystem. Include the file extension. This doesn't need to
+              be the same as its name on your local filesystem.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - batch_id
+          - filename
+    - id: DELETE /v2/batches/{batch_id}/files/{filename}
+      title: Delete file from batch
+      read-only: false
+      description: Delete a file from a batch.
+      input-schema:
+        type: object
+        properties:
+          batch_id:
+            type: integer
+            description: The batch ID.
+          filename:
+            type: string
+            description: The name of the file.
+        required:
+          - batch_id
+          - filename
+    - id: GET /v2/batches/{batch_id}/files
+      title: List files in a batch
+      read-only: true
+      description: Return a list of files in a batch.
+      input-schema:
+        type: object
+        properties:
+          batch_id:
+            type: integer
+            description: The batch ID.
+          page_size:
+            type: integer
+            description: The number of files to return in each page.
+          start_token:
+            type: string
+            description: The token to start the list from.
+        required:
+          - batch_id
+    - id: GET /v2/batches/jobs/{job_id}
+      title: Poll batches job
+      read-only: true
+      description: |
+        Poll the asynchronous job created when deleting a batch.
+
+        This endpoint and the SDK method client.batches.poll_job() are maintained for backward compatibility, but they
+        are an outdated way to check job status. Prefer the functionally identical poll file operation job status
+        endpoint and its SDK method client.jobs.status().
+      input-schema:
+        type: object
+        properties:
+          job_id:
+            type: string
+            description: The job ID returned by a Delete batch request.
+        required:
+          - job_id
+    - id: POST /v2/batches/multipart-upload
+      title: Start multipart upload session
+      read-only: false
+      description: |
+        Start a multipart upload session. Use this endpoint when you need to upload a file larger than 10 MB to a
+        batch.
+
+        The multipart upload process consists of three steps: 1. Create a multipart upload session (this endpoint) 2.
+        Upload file parts to the session 3. Commit the session to finalize the upload
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: PUT /v2/batches/multipart-upload/sessions/{session_id}/parts/{part_num}
+      title: Upload part to multipart session
+      read-only: false
+      description: |
+        Upload part of a file to the multipart upload session. The size of each part must match the part_size returned
+        by the Start multipart upload session call, except for the final part, which can be smaller.
+
+        Parts must be uploaded with consecutive part numbers starting at 1.
+      input-schema:
+        type: object
+        properties:
+          session_id:
+            type: string
+            description: The session ID obtained from the Start multipart upload session response.
+          part_num:
+            type: integer
+            description: The part number, starting at 1 and increasing consecutively for each part.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - session_id
+          - part_num
+    - id: POST /v2/batches/multipart-upload/sessions/{session_id}
+      title: Commit or abort multipart session
+      read-only: false
+      description: |
+        After uploading all parts to a multipart upload session, use this endpoint to commit and close the session, or
+        abort the session.
+
+        When committing, provide all the uploaded parts in the correct order. When aborting, the session and all
+        uploaded parts are discarded.
+      input-schema:
+        type: object
+        properties:
+          session_id:
+            type: string
+            description: The session ID obtained from the Start multipart upload session response.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - session_id
+    - id: POST /v2/apps/deployments/{deployment-id}/runs
+      title: Run deployment
+      read-only: false
+      description: |
+        Run an AI Hub deployment by its deployment ID. The input for the run is specified using a batch ID or file
+        path.
+
+        Use the UI to optionally configure email notifications or webhooks for certain events within the deployed
+        app's lifecycle.
+
+        Any specified input or output is validated against the context set by the IB-Context header.
+      input-schema:
+        type: object
+        properties:
+          deployment-id:
+            type: string
+            description: |
+              The deployment ID.
+
+              Find the deployment ID by opening the deployment in AI Hub and looking at the site URL, such as https ://
+              aihub.instabase.com/deployments/**01902d6f-bb35-74cb-bd27-c09b38bbf20a**/runs.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - deployment-id
+    - id: GET /v2/apps/runs
+      title: List runs
+      read-only: true
+      description: Return a list of runs. Use query parameters to filter results.
+      input-schema:
+        type: object
+        properties:
+          app_id:
+            type: string
+            description: Filter runs by app ID.
+          app_name:
+            type: string
+            description: Filter runs by app name.
+          deployment_id:
+            type: string
+            description: Filter runs by deployment ID.
+          username:
+            type: string
+            description: Filter runs initiated by the specified user (username).
+          run_id:
+            type: string
+            description: Filter specific run by run ID.
+          status:
+            type: array
+            items:
+              type: string
+            description: Filter jobs by status, such as COMPLETE, RUNNING, or FAILED.
+          output_workspaces:
+            type: array
+            items:
+              type: string
+            description: |
+              Filter runs by the run's output workspace. By default, all runs across all workspaces you have access to are
+              returned, use this query parameter to filter by specific workspace names. You must have access to the named
+              workspaces.
+          from_timestamp:
+            type: integer
+            description: |
+              Filter runs starting from this timestamp. Timestamp in Unix time in seconds. Defaults to 24 hours before the
+              current time.
+          to_timestamp:
+            type: integer
+            description: Filter runs up to this timestamp. Timestamp in Unix time in seconds. Defaults to the current time.
+          limit:
+            type: integer
+            description: Number of results to return.
+          offset:
+            type: integer
+            description: Offset of the first result to return.
+          sort_by:
+            type: string
+            description: Field to sort results by.
+          order:
+            type: string
+            description: Order of sorting, such as ASCENDING or DESCENDING.
+    - id: POST /v2/apps/runs
+      title: Run app
+      read-only: false
+      description: |
+        Run an automation app by its name or app ID. The input for the run can be a batch ID or an input file path.
+
+        Running an automation app via a deployment is generally preferred over running an app directly.
+
+        Deployments offer additional features including upstream and downstream integrations, deployment metrics,
+        human review workflows, and secret and configuration management.
+
+        Learn more about deployments to decide if you'd rather use the Run deployment API operation.
+
+        Any specified input or output is validated against the context set by the IB-Context header.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v2/apps/runs/{run_id}
+      title: Get run status
+      read-only: true
+      description: Get the status of a run.
+      input-schema:
+        type: object
+        properties:
+          run_id:
+            type: string
+            description: The run ID.
+        required:
+          - run_id
+    - id: DELETE /v2/apps/runs/{run_id}
+      title: Delete run
+      read-only: false
+      description: |
+        Deletes a specified automation app run and optionally its associated database data, input files, output files,
+        and logs. This is an asynchronous operation that must be checked for completion.
+
+        Deleting the run's input files also deletes the batch that the run processed.
+      input-schema:
+        type: object
+        properties:
+          run_id:
+            type: string
+            description: The run ID.
+          delete_db_data:
+            type: boolean
+            description: Delete the run's database data.
+          delete_input:
+            type: boolean
+            description: Delete the run's input files.
+          delete_output:
+            type: boolean
+            description: Delete the run's output files.
+          delete_logs:
+            type: boolean
+            description: Delete the run's logs.
+        required:
+          - run_id
+    - id: GET /v2/apps/runs/{run_id}/results
+      title: Get run results
+      read-only: true
+      description: |
+        Get the results of a completed automation app run.
+
+        The results from this endpoint are paginated. The has_more field in the response indicates if there are more
+        results to fetch and the file_offset query parameter can be used to specify the starting point for the next
+        set of results.
+
+        For an example of using file_offset to fetch all results, see the *Retrieving paginated results* code sample.
+
+        This API operation might return field names that differ from those in the automation project. The operation
+        converts field names to valid Python variable names by:
+
+        Allowing only letters, numbers, and underscores * Requiring names to start with a letter or underscore *
+        Replacing invalid characters with underscores * Converting single underscores to double underscores
+
+        Examples: * due date → due_date * driver's license → driver_s_license * 3rd category → _3rd_category *
+        secret_id → secret__id
+
+        These changes apply only to field names in the API response. The field names in the automation project are not
+        changed.
+      input-schema:
+        type: object
+        properties:
+          run_id:
+            type: string
+            description: The run ID.
+          include_review_results:
+            type: boolean
+            description: |
+              Whether to include human review details in the results. When set to true, various human review details are
+              returned.
+
+              The review process can include manually correcting values. This endpoint doesn't support returning the
+              original and corrected values.
+
+              The following values are returned at the…
+          include_confidence_scores:
+            type: boolean
+            description: |
+              Whether to include confidence scores in the results. When set to true, various confidence scores are returned.
+
+              The following values are returned at the document level (files/documents/...):
+
+              classification_confidence
+
+              The following values are returned at the field level…
+          include_validation_results:
+            type: boolean
+            description: |
+              Whether to include validation status in the results. When set to true, various validation results are
+              returned.
+
+              The following values are returned at the document level (files/documents/...):
+
+              validations/final_result_pass
+
+              The following values are returned at the field level…
+          include_source_info:
+            type: boolean
+            description: |
+              Whether to include source information in the results. When set to true, various source details are returned.
+
+              The following values are returned at the document level (files/documents/...):
+
+              post_processed_paths - post_processed_pdf_path
+
+              A post_processed_pdf_path is populated when…
+          file_offset:
+            type: integer
+            description: The initial file index to start returning results from. Defaults to 0.
+        required:
+          - run_id
+    - id: GET /v2/jobs/{job_id}
+      title: Poll file operation job status
+      read-only: true
+      description: Poll the asynchronous job created during a file operation request such as deleting a batch or file.
+      input-schema:
+        type: object
+        properties:
+          job_id:
+            type: string
+            description: The job ID returned by a request.
+        required:
+          - job_id
+    - id: GET /v2/aihub/secrets
+      title: List secrets
+      read-only: true
+      description: |
+        List secrets available to the organization, available to a given workspace, or with a given alias.
+
+        Only organization admins can list all secrets in the organization. Non-admins must specify a workspace.
+      input-schema:
+        type: object
+        properties:
+          workspace:
+            type: string
+            description: |
+              Show secrets available in the specified workspace.
+
+              Only members of a workspace can access secrets that are available within that workspace.
+          alias:
+            type: string
+            description: Get the secret with the specified alias.
+    - id: POST /v2/aihub/secrets
+      title: Create secret
+      read-only: false
+      description: |
+        Create a new secret in this organization.
+
+        Only organization admins can create secrets.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: PATCH /v2/aihub/secrets
+      title: Update secret
+      read-only: false
+      description: |
+        Update the description, value, or allowed workspaces for a secret. If a value for a parameter is not
+        specified, it will remain the same.
+
+        Only organization admins can update secrets.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: DELETE /v2/aihub/secrets
+      title: Delete secret
+      read-only: false
+      description: |
+        Delete a secret from the organization.
+
+        Only organization admins can delete secrets.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v2/files/{path}
+      title: Read file
+      read-only: true
+      description: |
+        Read contents from a file.
+
+        This acts on files in the AI Hub filesystem, not your local filesystem.
+
+        Ensure the path is accessible within the context defined by the IB-Context header.
+      input-schema:
+        type: object
+        properties:
+          path:
+            type: string
+            description: Full path to the file.
+          expect-node-type:
+            type: string
+            description: Type of node at the target path.
+        required:
+          - path
+          - expect-node-type
+    - id: HEAD /v2/files/{path}
+      title: Read file or folder metadata
+      read-only: true
+      description: |
+        Read metadata of a file or folder at the target path.
+
+        This API operation reports whether the object at the target path is a file or folder. If a file, it also
+        reports the file size and last modification time.
+
+        This acts on files and folders in the AI Hub filesystem, not your local filesystem.
+
+        Ensure the path is accessible within the context defined by the IB-Context header.
+      input-schema:
+        type: object
+        properties:
+          path:
+            type: string
+            description: Full path to the file or folder.
+        required:
+          - path
+    - id: PUT /v2/files/{path}
+      title: Create or overwrite file
+      read-only: false
+      description: |
+        Create a non-empty file or overwrite an existing file.
+
+        If the parent folder of the path parameter doesn't exist, the file system creates it before creating the file.
+
+        This acts on files in the AI Hub filesystem, not your local filesystem.
+
+        Ensure the path is accessible within the context defined by the IB-Context header.
+
+        Not all filesystem types support this operation.
+
+        Filesystem Supported --------------------------------- Instabase ✓ Amazon S3 ✓ Azure Blob Storage ✓ Google
+        Cloud Storage ✓ Google Drive -
+      input-schema:
+        type: object
+        properties:
+          path:
+            type: string
+            description: Full path to the file.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - path
+    - id: DELETE /v2/files/{path}
+      title: Delete file or folder
+      read-only: false
+      description: |
+        Delete a single file or folder.
+
+        This operation is also available via the SDK method client.files.delete().
+
+        This acts on files in the AI Hub filesystem, not your local filesystem.
+
+        Ensure the path is accessible within the context defined by the IB-Context header.
+
+        Not all filesystem types support this operation.
+
+        Filesystem Supported --------------------------------- Instabase ✓ Amazon S3 ✓ Azure Blob Storage ✓ Google
+        Cloud Storage ✓ Google Drive -
+      input-schema:
+        type: object
+        properties:
+          path:
+            type: string
+            description: Full path to the file or folder.
+        required:
+          - path
+    - id: POST /v1/auditlogs
+      title: Get audit logs
+      read-only: false
+      description: |
+        Retrieve audit logs based on specified filters. Returns a paginated list of audit log entries.
+
+        This API operation is available for Enterprise-tier organizations with single-tenant environments. To use it
+        you must have audit log access permissions. Contact Instabase Support to request access to audit logs for your
+        organization.
+
+        This API operation is not supported by the SDK but you can access it from Python by making direct REST calls,
+        as shown in the sample code.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+  x-operations-source: https://docs.instabase.com/openapi.json
