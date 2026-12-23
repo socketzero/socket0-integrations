@@ -1,0 +1,230 @@
+vendor:
+  name: path-of-exile
+  description: 'Path of Exile. Category: gaming.'
+
+provider:
+  name: path-of-exile
+  auth-type: oauth2
+  description: |
+    The Path of Exile API, authenticated with an OAuth 2.1 access token from the authorization-code flow.
+    Alpha: written from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.pathofexile.com
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      access-token:
+        type: string
+        title: Access token
+        description: Written by the authorization flow, never typed. The relay presents it on every call.
+        x-sealed: true
+        x-scope: edge
+        x-source: oauth
+      refresh-token:
+        type: string
+        title: Refresh token
+        description: 'Broker scope: never compiled into a bundle. Used only to renew the access token.'
+        x-sealed: true
+        x-scope: broker
+        x-source: oauth
+      expires-at:
+        type: integer
+        title: Access token expiry
+        description: 'UNIX seconds. Not secret: the relay reads it to decide when to renew.'
+        x-sealed: false
+        x-scope: edge
+        x-source: oauth
+  filters:
+    - type: set
+      in: header
+      name: authorization
+      value: Bearer ${ref.access-token}
+  authorization-url: https://www.pathofexile.com/oauth/authorize
+  token-url: https://www.pathofexile.com/oauth/token
+  token-auth-method: client_secret_post
+  default-scopes:
+    - account:profile
+    - account:leagues
+    - account:stashes
+    - account:characters
+    - account:league_accounts
+    - account:item_filter
+  docs: https://www.pathofexile.com/developer/docs
+  x-categories:
+    - gaming
+  x-maturity: alpha
+  scopes:
+    - id: profile.read
+      title: Read profile
+      description: Read-only operations on the account profile.
+      operations:
+        - GET /profile
+    - id: item-filter.read
+      title: Read item filters
+      description: Read-only operations on item filters.
+      operations:
+        - GET /item-filter
+        - GET /item-filter/{id}
+    - id: item-filter.write
+      title: Change item filters
+      description: Create and change operations on item filters.
+      operations:
+        - POST /item-filter
+        - POST /item-filter/{id}
+    - id: leagues.read
+      title: Read account leagues
+      description: Read-only operations on account leagues.
+      operations:
+        - GET /account/leagues
+        - GET /account/leagues/{realm}
+    - id: characters.read
+      title: Read characters
+      description: Read-only operations on characters.
+      operations:
+        - GET /character
+        - GET /character/{realm}/{name}
+    - id: stashes.read
+      title: Read stashes
+      description: Read-only operations on stashes.
+      operations:
+        - GET /stash/{league}
+        - GET /stash/{league}/{stash_id}
+    - id: league-accounts.read
+      title: Read league accounts
+      description: Read-only operations on league account data.
+      operations:
+        - GET /league-account/{league}
+  operations:
+    - id: GET /profile
+      title: Get account profile
+      read-only: true
+      description: 'Return the basic profile of the signed-in account: its identifier, name and locale.'
+    - id: GET /item-filter
+      title: List item filters
+      read-only: true
+      description: List the item filters that belong to the signed-in account.
+    - id: GET /item-filter/{id}
+      title: Get an item filter
+      read-only: true
+      description: Fetch one item filter of the signed-in account.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The item filter ID.
+        required:
+          - id
+    - id: POST /item-filter
+      title: Create an item filter
+      read-only: false
+      description: Create a new item filter on the signed-in account.
+      input-schema:
+        type: object
+        properties:
+          validate:
+            type: string
+            description: Set to true to check the filter against the current game version.
+    - id: POST /item-filter/{id}
+      title: Update an item filter
+      read-only: false
+      description: Change some fields of an existing item filter.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The item filter ID.
+          validate:
+            type: string
+            description: Set to true to check the filter against the current game version.
+        required:
+          - id
+    - id: GET /account/leagues
+      title: List account leagues
+      read-only: true
+      description: List the leagues open to the account, private leagues included.
+    - id: GET /account/leagues/{realm}
+      title: List account leagues for a realm
+      read-only: true
+      description: List the leagues open to the account on one realm.
+      input-schema:
+        type: object
+        properties:
+          realm:
+            type: string
+            description: 'The realm: xbox, sony or poe2.'
+        required:
+          - realm
+    - id: GET /character
+      title: List characters
+      read-only: true
+      description: List the characters of the signed-in account.
+    - id: GET /character/{realm}/{name}
+      title: Get a character
+      read-only: true
+      description: Fetch one character with its equipment, inventory and passives.
+      input-schema:
+        type: object
+        properties:
+          realm:
+            type: string
+            description: 'The realm: xbox, sony or poe2. Use the path without a realm for PC.'
+          name:
+            type: string
+            description: The character name.
+        required:
+          - realm
+          - name
+    - id: GET /stash/{league}
+      title: List stash tabs
+      read-only: true
+      description: List the stash tabs of the account in one league.
+      input-schema:
+        type: object
+        properties:
+          league:
+            type: string
+            description: The league name.
+        required:
+          - league
+    - id: GET /stash/{league}/{stash_id}
+      title: Get a stash tab
+      read-only: true
+      description: Fetch one stash tab with its items.
+      input-schema:
+        type: object
+        properties:
+          league:
+            type: string
+            description: The league name.
+          stash_id:
+            type: string
+            description: The public identifier of the stash tab.
+        required:
+          - league
+          - stash_id
+    - id: GET /league-account/{league}
+      title: Get league account info
+      read-only: true
+      description: Fetch league-specific information for the account, such as allocated atlas passives.
+      input-schema:
+        type: object
+        properties:
+          league:
+            type: string
+            description: The league name.
+        required:
+          - league
+  x-operations-source: https://www.pathofexile.com/developer/docs/reference
