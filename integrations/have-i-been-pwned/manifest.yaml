@@ -1,0 +1,380 @@
+vendor:
+  name: have-i-been-pwned
+  description: 'Have I Been Pwned, a breach notification service. Category: iam.'
+
+provider:
+  name: have-i-been-pwned
+  auth-type: api-key
+  description: |
+    The Have I Been Pwned API v3, authenticated with an API key. Alpha: written from the vendor's public docs,
+    not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://haveibeenpwned.com/api/v3
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API Key
+        description: API key for your Have I Been Pwned account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: hibp-api-key
+      value: ${ref.api-key}
+  docs: https://haveibeenpwned.com/API/v3
+  x-categories:
+    - iam
+  x-maturity: alpha
+  scopes:
+    - id: account-breaches.read
+      title: Read account breaches
+      description: Read-only operations on account breaches.
+      operations:
+        - GET /breachedaccount/{account}
+        - GET /breachedaccount/range/{prefix}
+    - id: breach-catalogue.read
+      title: Read breach catalogue
+      description: Read-only operations on breach catalogue.
+      operations:
+        - GET /breaches
+        - GET /breach/{name}
+        - GET /latestbreach
+        - GET /dataclasses
+        - GET /dataclasses/descriptions
+    - id: domain-searches.write
+      title: Change domain searches
+      description: Create, change and delete operations on domain searches.
+      operations:
+        - DELETE /subscribeddomains/{domain}
+        - GET /subscribeddomains
+    - id: domain-searches.read
+      title: Read domain searches
+      description: Read-only operations on domain searches.
+      operations:
+        - GET /breacheddomain/{domain}
+    - id: domain-verification.write
+      title: Change domain verification
+      description: Create, change and delete operations on domain verification.
+      operations:
+        - POST /domainverification/generatednstoken
+        - POST /domainverification/verifydnstoken
+        - POST /domainverification/generatemetatag
+        - POST /domainverification/verifymetatag
+        - POST /domainverification/sendemail
+    - id: pastes.read
+      title: Read pastes
+      description: Read-only operations on pastes.
+      operations:
+        - GET /pasteaccount/{account}
+    - id: stealer-logs.read
+      title: Read stealer logs
+      description: Read-only operations on stealer logs.
+      operations:
+        - GET /stealerlogsbyemail/{email}
+        - GET /stealerlogsbywebsitedomain/{domain}
+        - GET /stealerlogsbyemaildomain/{domain}
+    - id: subscription-status.read
+      title: Read subscription status
+      description: Read-only operations on subscription status.
+      operations:
+        - GET /subscription/status
+  operations:
+    - id: GET /breachedaccount/{account}
+      title: Get all breaches for an account
+      read-only: true
+      description: |
+        Available on Core, Pro and High RPM subscriptions. Returns breaches for an email address, username or phone
+        number. The account is case-insensitive and leading and trailing whitespace is trimmed. A test API key works
+        for addresses on hibp-integration-tests.com.
+      input-schema:
+        type: object
+        properties:
+          account:
+            type: string
+            description: |
+              URL-encode the account as a single path segment. For email addresses the API also accepts the UTF-8 address
+              encoded as base64url.
+          truncateResponse:
+            type: boolean
+            description: |
+              Returns the full breach model when false. By default, only the name of the breach is returned rather than the
+              complete breach data.
+          domain:
+            type: string
+            description: |
+              Filters the result set to only breaches against the domain specified. It is possible that one site (and
+              consequently domain), is compromised on multiple occasions. For example, adobe.com. Omit this parameter to
+              search all breach domains.
+          includeUnverified:
+            type: boolean
+            description: |
+              Returns breaches that have been flagged as 'unverified'. By default, both verified and unverified breaches are
+              returned when performing a search.
+          v1Api:
+            type: boolean
+            description: Legacy response format. Set to true to return an array of breach name strings, overriding truncateResponse.
+        required:
+          - account
+    - id: GET /breachedaccount/range/{prefix}
+      title: Get all breached account hashes for a range
+      read-only: true
+      description: |
+        Available on Pro and High RPM subscriptions. Search breached addresses via k-anonymity by providing the first
+        6 characters of the SHA-1 hash of a normalised email address. Trim leading and trailing whitespace and
+        lowercase the email address before hashing its UTF-8 bytes. The response contains matching hash suffixes and
+        associated breach names after public filtering. Sensitive and retired breaches are not returned. Per the terms
+        of use, any results that do not match the target address being searched must be discarded immediately and not
+        stored or further processed.
+
+        For example, SHA-1 of (address removed) is 6B5917C6C0AADE0C085843D66E4944E108C4A4CD. Request prefix 6B5917,
+        then look for suffix C6C0AADE0C085843D66E4944E108C4A4CD in the response. This example still requires a
+        subscription with hash-range access. See the test account reference.
+      input-schema:
+        type: object
+        properties:
+          prefix:
+            type: string
+            description: First 6 characters of the SHA-1 hash of the email address to search for (hexadecimal, not case-sensitive)
+        required:
+          - prefix
+    - id: GET /breacheddomain/{domain}
+      title: Get all breached email addresses for a domain
+      read-only: true
+      description: |
+        Available on Core and Pro subscriptions. Returns all breached email aliases on a verified domain and the
+        breach names they have appeared in. The domain must already have been added to the domain search dashboard and
+        successfully verified. Sensitive breaches are returned because this API is only available after domain control
+        has been demonstrated. If the domain exceeds the subscription size or monitored-domain allowance, results can
+        be limited to subscription-free breaches. If none are available, the API returns 403. The hibp-integration-
+        tests.com domain can be searched with a test API key. In most cases, you only need to search a domain again
+        after a new breach has been added. Use GET /latestbreach to check for new breaches.
+      input-schema:
+        type: object
+        properties:
+          domain:
+            type: string
+            description: Verified domain to search, or hibp-integration-tests.com for a test search.
+        required:
+          - domain
+    - id: GET /subscribeddomains
+      title: Get all subscribed domains for API key
+      read-only: false
+      description: |
+        Available on Core and Pro subscriptions. Returns the domains associated with the supplied hibp-api-key after
+        they have been added to the domain search dashboard and verified.
+    - id: DELETE /subscribeddomains/{domain}
+      title: Remove a monitored domain
+      read-only: false
+      description: |
+        Requires an active Pro subscription. Removes only the authenticated account's monitoring and domain-search
+        access for this domain. Does not delete breach data, affect other accounts or separately added subdomains, or
+        cancel the subscription. Returns 200 with no response body even if the domain is not on the account, so
+        repeated requests are safe. To search the domain again, add and verify it again.
+      input-schema:
+        type: object
+        properties:
+          domain:
+            type: string
+            description: The domain to remove from the authenticated account.
+        required:
+          - domain
+    - id: POST /domainverification/generatednstoken
+      title: Generate a DNS verification token for a domain
+      read-only: false
+      description: |
+        Available on Pro subscriptions. Generates the domain-specific TXT record value used to verify control of a
+        domain via DNS before it can be searched through the domain search APIs.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /domainverification/verifydnstoken
+      title: Verify a DNS token for a domain
+      read-only: false
+      description: |
+        Available on Pro subscriptions. Checks the hibp-verify TXT record on the requested domain and, if it matches
+        the previously generated token, marks the domain as verified for domain search.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /domainverification/generatemetatag
+      title: Generate a home page verification meta tag
+      read-only: false
+      description: Publish the returned tag in the HTML head of the exact domain's HTTPS home page.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /domainverification/verifymetatag
+      title: Verify a home page meta tag
+      read-only: false
+      description: |
+        Checks the public HTTPS home page for a matching tag in its HTML head. Only one redirect is permitted: HTTP
+        301 or 302 from the apex domain to the HTTPS root of its www host, without a query string or fragment.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /domainverification/sendemail
+      title: Send a domain verification approval email
+      read-only: false
+      description: |
+        Available on Pro subscriptions. Sends a verification email to one of the configured aliases on the target
+        domain so that domain control can be approved via a link in the email.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /breaches
+      title: Get all breaches in the system
+      read-only: true
+      description: Returns the full breach catalogue. This endpoint is unauthenticated. A user-agent header is recommended.
+      input-schema:
+        type: object
+        properties:
+          domain:
+            type: string
+            description: |
+              Filters the result set to only breaches against the domain specified. It is possible that one site (and
+              consequently domain), is compromised on multiple occasions.
+          isSpamList:
+            type: boolean
+            description: Filters the result set to only breaches that either are or are not flagged as a spam list.
+          includeUnverified:
+            type: boolean
+            description: Set to false to exclude unverified breaches. Both verified and unverified breaches are included by default.
+    - id: GET /breach/{name}
+      title: Get a single breach by name
+      read-only: true
+      description: |
+        Returns the full breach model for a single breach identified by its stable Name value. This endpoint is
+        unauthenticated. A user-agent header is recommended.
+      input-schema:
+        type: object
+        properties:
+          name:
+            type: string
+            description: Unique breach name (Pascal-cased, stable identifier)
+        required:
+          - name
+    - id: GET /latestbreach
+      title: Get the most recently added breach
+      read-only: true
+      description: |
+        Returns the most recently added breach based on AddedDate. This endpoint is unauthenticated. A user-agent
+        header is recommended.
+    - id: GET /dataclasses
+      title: Get all data classes in the system
+      read-only: true
+      description: |
+        Returns the names of data classes seen across breaches in the system. This endpoint is unauthenticated. A
+        user-agent header is recommended.
+    - id: GET /dataclasses/descriptions
+      title: Get all data classes with descriptions
+      read-only: true
+      description: |
+        Returns the data classes seen across breaches in the system, including a description and two Iconify
+        identifiers for each class. Use /dataclasses for the legacy names-only response. This endpoint is
+        unauthenticated. A user-agent header is recommended.
+    - id: GET /stealerlogsbyemail/{email}
+      title: Get all stealer log domains for an email address
+      read-only: true
+      description: |
+        Available on Pro subscriptions. Searches stealer-log data by the full email address captured by an info
+        stealer. The email address must be on a domain already added to the domain search dashboard and successfully
+        verified. The current subscription must include stealer-log access.
+
+        Use (address removed) as a known test address. Its fixture includes the website domain hibp-integration-
+        tests.com. A Pro key and the documented domain permissions are still required. See the test account reference.
+      input-schema:
+        type: object
+        properties:
+          email:
+            type: string
+            description: |
+              URL-encoded email address to search for stealer logs. Must be on a verified domain in the domain search
+              dashboard.
+        required:
+          - email
+    - id: GET /stealerlogsbywebsitedomain/{domain}
+      title: Get all stealer log email addresses for a website domain
+      read-only: true
+      description: |
+        Available on Pro subscriptions. Searches stealer-log data by the website domain victims were authenticating to
+        when their credentials were captured. The domain must already be added to the domain search dashboard and
+        successfully verified. The current subscription must include stealer-log access.
+      input-schema:
+        type: object
+        properties:
+          domain:
+            type: string
+            description: Website domain to search for in stealer logs. Must be a verified domain in the domain search dashboard.
+        required:
+          - domain
+    - id: GET /stealerlogsbyemaildomain/{domain}
+      title: Get all stealer log email aliases for an email domain
+      read-only: true
+      description: |
+        Available on Pro subscriptions. Searches stealer-log data by the domain portion of the email address and
+        returns aliases mapped to the website domains where those credentials appeared. The domain must already be
+        added to the domain search dashboard and successfully verified. The current subscription must include stealer-
+        log access.
+      input-schema:
+        type: object
+        properties:
+          domain:
+            type: string
+            description: Email domain to search for stealer logs. Must be a verified domain in the domain search dashboard.
+        required:
+          - domain
+    - id: GET /pasteaccount/{account}
+      title: Get all pastes for an account
+      read-only: true
+      description: |
+        Available on Core, Pro, and High RPM subscriptions. Searches for pastes containing the supplied email address.
+        The address is not case-sensitive, is trimmed of leading or trailing whitespace, and should always be URL
+        encoded. This is an authenticated API requiring both the hibp-api-key and user-agent headers.
+      input-schema:
+        type: object
+        properties:
+          account:
+            type: string
+            description: URL-encoded email address to search for pastes
+        required:
+          - account
+    - id: GET /subscription/status
+      title: Get current subscription status
+      read-only: true
+      description: |
+        Available on Core, Pro, and High RPM subscriptions. Returns details of the current subscription represented by
+        the supplied hibp-api-key, including plan capabilities such as stealer-log access, breached-account
+        k-anonymity access, bulk domain add features, and monitored-domain limits.
+  x-operations-source: https://haveibeenpwned.com/openapi.json

@@ -1,0 +1,149 @@
+vendor:
+  name: handelsregister-ai
+  description: handelsregister.ai
+
+provider:
+  name: handelsregister-ai
+  auth-type: api-key
+  description: |
+    The handelsregister.ai German company register API, authenticated with an API key. Alpha: written from the
+    vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://handelsregister.ai/api/v1
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API key
+        description: API key of your handelsregister.ai account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: x-api-key
+      value: ${ref.api-key}
+  docs: https://handelsregister.ai/de/documentation
+  x-categories:
+    - legal
+    - analytics
+  x-maturity: alpha
+  scopes:
+    - id: companies.read
+      title: Read companies
+      description: Read-only operations on companies, persons and documents.
+      operations:
+        - GET /fetch-organization
+        - GET /fetch-person
+        - GET /search-organizations
+        - GET /fetch-document
+  operations:
+    - id: GET /fetch-organization
+      title: Fetch a company profile
+      read-only: true
+      description: Return the register profile of one German company, found by name, register court and number, or entity id.
+      input-schema:
+        type: object
+        properties:
+          q:
+            type: string
+            description: Company name, register court with type and number, or entity id.
+          feature:
+            type: string
+            description: Extra feature to include, comma separated.
+          ai_search:
+            type: string
+            description: Set to on-default to enable AI mode.
+          realtime_mode:
+            type: string
+            description: Set to handelsregister-default to query the register live.
+          financial_statement_type:
+            type: string
+            description: annual, consolidated or auto.
+          financial_years:
+            type: integer
+            description: Number of recent fiscal years, 1 to 30.
+        required:
+          - q
+    - id: GET /fetch-person
+      title: Fetch a person profile
+      read-only: true
+      description: Return the profile of a person who holds or held a role in a given company.
+      input-schema:
+        type: object
+        properties:
+          person_q:
+            type: string
+            description: Name of the person.
+          organization_q:
+            type: string
+            description: A company in which the person has or had a role.
+          features:
+            type: string
+            description: 'Extra data, comma separated: shareholdings, network.'
+        required:
+          - person_q
+          - organization_q
+    - id: GET /search-organizations
+      title: Search companies
+      read-only: true
+      description: Search companies by name and optional filters, with paging and sorting.
+      input-schema:
+        type: object
+        properties:
+          q:
+            type: string
+            description: Search term for the company name, 2 to 500 characters.
+          skip:
+            type: integer
+            description: Results to skip, 0 to 9999.
+          limit:
+            type: integer
+            description: Results per page, 1 to 30.
+          filters:
+            type: string
+            description: Filters as a JSON object in text form.
+          sort:
+            type: string
+            description: Sort field, for example registration_date.
+          order:
+            type: string
+            description: asc or desc.
+          match_context:
+            type: integer
+            description: 1 shows which values match the filters.
+    - id: GET /fetch-document
+      title: Fetch a company document
+      read-only: true
+      description: Download a register document of a company; the response body is the file itself.
+      input-schema:
+        type: object
+        properties:
+          company_id:
+            type: string
+            description: Entity id of the company, 32 hexadecimal characters.
+          document_type:
+            type: string
+            description: One of AD, CD, shareholders_list, articles_of_association, SI.
+          async:
+            type: boolean
+            description: Return at once instead of waiting for the register.
+        required:
+          - company_id
+          - document_type
+  x-operations-source: https://handelsregister.ai/de/documentation
