@@ -1,0 +1,520 @@
+vendor:
+  name: descript
+  description: 'Descript. Category: video.'
+
+provider:
+  name: descript
+  auth-type: api-key
+  description: |
+    The Descript API for importing media, running AI edits, publishing and exporting projects, authenticated with a
+    personal API token sent as a Bearer token. Alpha: written from the vendor's public docs, not yet checked
+    against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://descriptapi.com/v1
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API token
+        description: Personal API token created in the Descript settings. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: Authorization
+      value: Bearer ${ref.api-key}
+  docs: https://help.descript.com/developers
+  x-categories:
+    - video
+    - productivity
+  x-maturity: alpha
+  scopes:
+    - id: api-endpoints.write
+      title: Change api endpoints
+      description: Create, change and delete operations on api endpoints.
+      operations:
+        - POST /jobs/import/project_media
+        - POST /jobs/import/drive_media
+        - POST /jobs/agent
+        - POST /jobs/publish
+        - POST /export/transcript
+        - DELETE /jobs/{job_id}
+    - id: api-endpoints.read
+      title: Read api endpoints
+      description: Read-only operations on api endpoints.
+      operations:
+        - GET /agent/models
+        - GET /jobs
+        - GET /jobs/{job_id}
+        - GET /projects
+        - GET /projects/{project_id}
+        - GET /search
+        - GET /status
+    - id: edit-in-descript.write
+      title: Change edit in descript
+      description: Create, change and delete operations on edit in descript.
+      operations:
+        - POST /edit_in_descript/schema
+    - id: export-from-descript.read
+      title: Read export from descript
+      description: Read-only operations on export from descript.
+      operations:
+        - GET /published_projects/{publishedProjectSlug}
+  operations:
+    - id: POST /jobs/import/project_media
+      title: Import media and sequences
+      read-only: false
+      description: |
+        Import media files into a new or existing project and create compositions.
+
+        This endpoint can: - Create a new project if project_id is not provided - Import media files from URLs -
+        Create multitrack sequences - Create compositions (timelines) from existing or new media in the project -
+        Trigger transcription and other background processing tasks
+
+        Media URL requirements - URLs must be accessible by Descript servers - URLs must support HTTP Range requests -
+        Recommended to sign URLs for 12-48 hours to reduce chance of failure - Supported file types: the API accepts
+        more containers and codecs than the app, including MXF, MPEG-TS, and AVI
+
+        Direct file upload
+
+        Instead of providing a URL, you can upload files directly by specifying content_type and file_size for a media
+        item. The response will include a signed upload_url for each direct upload item. PUT the file bytes to that
+        URL, and the import job will process it automatically. See the Direct file upload guide for a full
+        walkthrough.
+
+        When text uploads are enabled for the drive, supported text files go to Project Files. Use direct upload and
+        leave their IDs out of composition clips and sequence tracks. A request that uses an uploaded text file as a
+        clip or track returns 400.
+
+        Async Operations
+
+        Imports run in the background and return a job_id. Monitor progress via the GET /jobs/job_id endpoint.
+
+        Dynamic webhook
+
+        If callback_url is provided, Descript will POST the job status to that URL when the job finishes (successfully
+        or not).
+
+        The payload will match the format returned by GET /jobs/job_id.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /jobs/import/drive_media
+      title: Import media to drive library
+      read-only: false
+      description: |
+        Import media files into the drive media library (shared workspace-level media collection).
+
+        Unlike project media import, this endpoint adds files to the drive's shared media library rather than to a
+        specific project. Files can optionally be placed in a folder.
+
+        Media URL requirements - URLs must be accessible by Descript servers - URLs must support HTTP Range requests -
+        Recommended to sign URLs for 12-48 hours to reduce chance of failure - Supported file types: the API accepts
+        more containers and codecs than the app, including MXF, MPEG-TS, and AVI
+
+        Direct file upload
+
+        Instead of providing a URL, you can upload files directly by specifying content_type and file_size for a media
+        item. The response will include a signed upload_url for each direct upload item. PUT the file bytes to that
+        URL, and the import job will process it automatically. See the Direct file upload guide for a full
+        walkthrough.
+
+        Async Operations
+
+        Imports run in the background and return a job_id. Monitor progress via the GET /jobs/job_id endpoint.
+
+        Dynamic webhook
+
+        If callback_url is provided, Descript will POST the job status to that URL when the job finishes (successfully
+        or not).
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /jobs/agent
+      title: Agent edit
+      read-only: false
+      description: |
+        Use a background agent to create and edit projects using a natural language prompt.
+
+        Edit existing project**: Provide a project_id to edit an existing project - **Target a specific composition**:
+        Provide both project_id and composition_id to direct the agent to a specific composition within the project -
+        **Create new project**: Provide a project_name instead of project_id to create a new project
+
+        Common use cases - Create new content: "create a 30-second video about cooking tips" - Apply audio effects:
+        "add studio sound to every clip" - Remove filler words: "remove all filler words from the transcript" - Create
+        highlights: "create a 30-second highlight reel" - Content editing: "remove the section from 1:30 to 2:15"
+
+        Default model and conversation mode
+
+        With auto, the default model and conversation mode may vary. Specify a model and conversation mode explicitly
+        when you need predictable behavior.
+
+        Async Operations
+
+        Agent edits run in the background and return a job_id. Monitor progress via the GET /jobs/job_id endpoint.
+
+        Dynamic webhook
+
+        If callback_url is provided, Descript will POST the job status to that URL when the job completes or fails.
+        The payload will match the format returned by GET /jobs/job_id.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /agent/models
+      title: List agent models
+      read-only: true
+      description: |
+        List the currently available agent models and the aliases that resolve to them.
+
+        The model parameter on POST /jobs/agent accepts any value listed under availableModels.id or aliases.id.
+        Aliases let you target the latest recommended model for a given tier without chasing version bumps — for
+        example, passing claude-opus always routes to whichever Claude Opus version Descript currently recommends.
+
+        The catalog changes as models launch and retire, so this endpoint's live response is the source of truth — the
+        example below is an abridged illustration, not the full list.
+
+        Cost tiers are coarse buckets — low, medium, high — useful for showing users a relative price/performance
+        signal. A free model doesn't use AI credits on the token's drive, up to a daily limit, and is listed only for
+        drives that have it. Exact pricing is reported per job via the ai_credits_used field on GET /jobs/job_id.
+
+        When model is omitted on POST /jobs/agent, the request defaults to auto, which selects a recommended model for
+        your account. auto is a medium-cost option. For an auto request, result.resolved_model on GET /jobs/job_id
+        reports auto; for an explicit model or alias it reports the canonical id that ran.
+    - id: POST /jobs/publish
+      title: Publish project media
+      read-only: false
+      description: |
+        Publish a project composition to create a shareable link and download the exported file.
+
+        Publishes a specific composition from a project, rendering the output as video or audio at the specified
+        resolution. When the job completes successfully the result contains both:
+
+        share_url: a public URL that can be used to view the published content on Descript's share site. -
+        download_url: a time-limited signed URL to download the exported media file directly, along with
+        download_url_expires_at indicating when the link expires.
+
+        Republishing
+
+        Publishing the same composition a second time automatically reuses the previous share URL, overwriting its
+        content — so bookmarks and links handed out for the first publish keep working. Republish matching is keyed on
+        (project_id, composition_id, media_type), so a Video publish and an Audio publish of the same composition
+        produce two separate share URLs.
+
+        Async Operations
+
+        Publish jobs run in the background and return a job_id. Monitor progress via the GET /jobs/job_id endpoint,
+        which returns the share_url, download_url, and download_url_expires_at fields once the job finishes.
+
+        Dynamic webhook
+
+        If callback_url is provided, Descript will POST the job status to that URL when the job completes or fails.
+        The payload will match the format returned by GET /jobs/job_id.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /export/transcript
+      title: Export project transcript
+      read-only: false
+      description: |
+        Export the transcript from a project composition.
+
+        Supports plain text, Markdown, HTML, RTF, DOCX, and SRT (SubRip subtitle) formats. Options include speaker
+        labels, timecodes, and markers.
+
+        The response body is the raw transcript file (binary for docx, text otherwise) with a Content-Disposition:
+        attachment header and an X-Composition-Id header identifying the exported composition.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /jobs
+      title: List jobs
+      read-only: true
+      description: |
+        List recent jobs with optional filtering by project or job type.
+
+        By default, jobs created within the last 7 days are returned. Use created_after and created_before to
+        customize the time range. The maximum lookback is 30 days.
+
+        Results are paginated. Use the cursor from the response pagination.next_cursor to fetch subsequent pages.
+
+        Query parameters allow you to filter the results: * Filter by project_id to see all jobs for a project *
+        Filter by type to see specific job types (import/project_media, import/drive_media, agent, publish)
+      input-schema:
+        type: object
+        properties:
+          project_id:
+            type: string
+            description: Filter by project ID
+          type:
+            type: string
+            description: Filter by job type
+          cursor:
+            type: string
+            description: Cursor for the next page of results, obtained from pagination.next_cursor in a previous response
+          limit:
+            type: integer
+            description: Number of items per page (1-100). Defaults to 20.
+          created_after:
+            type: string
+            description: 'Filter jobs created after this timestamp (ISO 8601). Default: 7 days ago. Oldest allowed: 30 days ago.'
+          created_before:
+            type: string
+            description: 'Filter jobs created before this timestamp (ISO 8601). Default: now.'
+    - id: GET /jobs/{job_id}
+      title: Get job status
+      read-only: true
+      description: |
+        Retrieve the status of any job.
+
+        The response format varies based on job type and includes type-specific fields. A finished job has job_state:
+        stopped. Read result.status for the outcome: success, or error when the job failed. Import jobs can also
+        return partial. An individual file inside result.media_status uses failed when that file did not import.
+      input-schema:
+        type: object
+        properties:
+          job_id:
+            type: string
+            description: The job ID
+        required:
+          - job_id
+    - id: DELETE /jobs/{job_id}
+      title: Cancel job
+      read-only: false
+      description: Cancel a running job.
+      input-schema:
+        type: object
+        properties:
+          job_id:
+            type: string
+            description: The job ID
+        required:
+          - job_id
+    - id: GET /projects
+      title: List projects
+      read-only: true
+      description: |
+        List projects accessible to the authenticated user within a drive.
+
+        The drive is determined from the access token.
+
+        Results are paginated. Use the cursor from the response pagination.next_cursor to fetch subsequent pages.
+      input-schema:
+        type: object
+        properties:
+          name:
+            type: string
+            description: Filter projects whose name contains this string (case-insensitive).
+          folder_path:
+            type: string
+            description: |
+              Filter projects by folder path (e.g. "Clients/Acme/Videos"). Use "/" to separate nested folders. Returns only
+              projects directly inside the deepest folder.
+          created_by:
+            type: string
+            description: Filter projects created by this user UUID. Pass me to filter by the authenticated user.
+          created_after:
+            type: string
+            description: Filter projects created after this ISO 8601 timestamp.
+          created_before:
+            type: string
+            description: Filter projects created before this ISO 8601 timestamp.
+          updated_after:
+            type: string
+            description: Filter projects updated after this ISO 8601 timestamp.
+          updated_before:
+            type: string
+            description: Filter projects updated before this ISO 8601 timestamp.
+          sort:
+            type: string
+            description: Sort field. Defaults to created_at.
+          direction:
+            type: string
+            description: Sort direction. Defaults to desc.
+          cursor:
+            type: string
+            description: Pagination cursor from a previous response's pagination.next_cursor.
+          limit:
+            type: integer
+            description: Number of projects per page (1-100). Defaults to 20.
+    - id: GET /projects/{project_id}
+      title: Get project details
+      read-only: true
+      description: |
+        Get a detailed project summary including all media files, compositions, and existing publishes.
+
+        Returns the project's id, name, drive_id, a map of media files (keyed by display path) with type and duration,
+        a list of compositions with id, name, duration, and media type, and a list of successfully published share
+        pages with their URLs, access levels, and publish times.
+
+        Use this to inspect a project's contents before editing or importing media, or to retrieve existing share URLs
+        without triggering a republish.
+      input-schema:
+        type: object
+        properties:
+          project_id:
+            type: string
+            description: The project UUID
+        required:
+          - project_id
+    - id: GET /search
+      title: Search a drive
+      read-only: true
+      description: |
+        Search the drive tied to the personal API token. Matches project names, folder names, layout pack names, media
+        file names, composition text, and transcripts across projects, the drive media library, and Brand Studio. On
+        drives with the Enterprise plan, also allows searches for visual matches. Returns up to 100 results.
+      input-schema:
+        type: object
+        properties:
+          query:
+            type: string
+            description: |
+              Search term. Matched against names, contents, and visual matches (on drives with the Enterprise plan). Must be
+              non-empty and at most 160 characters after surrounding whitespace is trimmed.
+          updated_after:
+            type: string
+            description: |
+              Return results updated at or after this time. Accepts an ISO 8601 date (2026-08-01, interpreted as the start
+              of that UTC day) or timestamp (2026-08-01T09:30:00Z). Values without a timezone offset are read as UTC.
+          updated_before:
+            type: string
+            description: |
+              Return results updated at or before this time. Accepts an ISO 8601 date (2026-08-01, interpreted as the end of
+              that UTC day) or timestamp (2026-08-01T23:59:59Z). Values without a timezone offset are read as UTC.
+          owner:
+            type: array
+            items:
+              type: string
+            description: |
+              Return items owned by these user UUIDs. Repeat this parameter to include more than one owner. If omitted,
+              results from all owners are returned.
+          type:
+            type: array
+            items:
+              type: string
+            description: |
+              Result types to search. Repeat this parameter to search more than one type. If omitted, all result types are
+              returned.
+
+              project: Projects - layout_pack: Layout packs - project_folder: Folders that hold projects -
+              media_library_folder: Folders in the drive media library - video, image, audio: Files…
+          match:
+            type: array
+            items:
+              type: string
+            description: |
+              How the query may match. Repeat this parameter to allow more than one kind. name matches project, file,
+              folder, and layout pack names. content matches transcripts and composition text. visual matches what appears
+              in videos and images, and is only available on drives with the Enterprise plan.…
+          sort:
+            type: string
+            description: |
+              How to sort results:
+
+              relevance: closest matches first. This is the default. - newest: most recently modified first. - oldest: least
+              recently modified first.
+          limit:
+            type: integer
+            description: Maximum number of results to return. Defaults to 30. Maximum is 100.
+        required:
+          - query
+    - id: GET /status
+      title: Check API status
+      read-only: true
+      description: |
+        Check API availability and validate authentication token.
+
+        This endpoint can be used to: - Verify that your authentication token is valid - Check API connectivity
+        without performing any heavy operations - Identify which drive (workspace) your token is connected to
+
+        Returns the connected drive ID and name, plus the API version.
+    - id: GET /published_projects/{publishedProjectSlug}
+      title: Get Published Project Metadata
+      read-only: true
+      description: |
+        Retrieve metadata for a published Descript project by its URL slug. This endpoint provides information about
+        the published project including title, duration, publisher details, privacy settings, and subtitles.
+
+        This endpoint requires authentication using a personal token and is subject to rate limiting of 5000 requests
+        per hour per user.
+      input-schema:
+        type: object
+        properties:
+          publishedProjectSlug:
+            type: string
+            description: The unique URL slug identifying the published project
+        required:
+          - publishedProjectSlug
+    - id: POST /edit_in_descript/schema
+      title: Create Import URL
+      read-only: false
+      description: |
+        Create an Import URL by sending a Project schema to Descript API from your service's backend.
+
+        Import Schema Our import schemas are specified as a minimal JSON list of files which is detailed in full at
+        the bottom of this section. At it's smallest, the request body looks like:
+
+        "partner_drive_id": "162c61d1-6ced-4b25-a622-7dba922983ee", "project_schema": "schema_version": "1.0.0",
+        "files": "uri": "
+
+        File Access The file paths provided in the schema need to either be public or pre-signed URIs with enough time
+        before expiration for failures and retries, we suggest URIs that won't expire for 48 hours. We ask that the
+        files have already been saved when the import link is generated to minimize cases where we're waiting for
+        eventually consistent storage of files that will never be written. We will, however, wait for eventual
+        consistency of the storage layer and retry fetching files before eventually timing out.
+
+        Files must be hosted on preapproved hosts as our import process has an allow list which it checks URIs
+        against. Files will be requested with User-Agent: Descriptbot/1.0 (version may change) for tracking purposes.
+
+        Import link expiration Import links are no longer valid after a user imports their data once. Viewing an
+        already used import link will not allow for importing again and will not provide access to a previously
+        created Descript Project. Partners are able to generate a new import link at any time, regardless of if a
+        previous import link has been used.
+
+        The API does not currently provide partners with a link to the Descript Project, though users will be
+        redirected to it from Descript's web interface the first time they import files, and can always find the
+        Project in Descript.
+
+        Import links expire after 3 hours and attempting to use an import link after the pre-signed links in the
+        schema file have expired will result in an error, so we recommend generating the import link after the user
+        has clicked the Edit in Descript button.
+
+        Supported media…
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+  x-operations-source: https://help.descript.com/developers/openapi.json

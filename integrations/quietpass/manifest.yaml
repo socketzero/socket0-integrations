@@ -1,0 +1,376 @@
+vendor:
+  name: quietpass
+  description: 'QuietPass. Category: communication.'
+
+provider:
+  name: quietpass
+  auth-type: api-key
+  description: |
+    The QuietPass phone intelligence API, authenticated with a bearer API key. Alpha: written from the vendor's public
+    docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://quietpass.com
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API Key
+        description: QuietPass developer API key. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: Authorization
+      value: Bearer ${ref.api-key}
+  docs: https://quietpass.com/docs/
+  x-categories:
+    - communication
+  x-maturity: alpha
+  scopes:
+    - id: api.read
+      title: Read api
+      description: Read-only operations on api.
+      operations:
+        - GET /api/coverage
+    - id: v1.write
+      title: Change v1
+      description: Create, change and delete operations on v1.
+      operations:
+        - POST /v1/phone/quote
+        - POST /v1/test/phone/quote
+        - POST /v1/test/phone/check
+        - POST /v1/phone/lookup
+        - POST /v1/phone/execute
+        - POST /v1/automation/operations
+        - POST /v1/automation/operations/{operationId}/run
+        - POST /v1/automation/highlevel
+        - POST /v1/phone/check
+    - id: v1.read
+      title: Read v1
+      description: Read-only operations on v1.
+      operations:
+        - GET /v1/phone/lookup
+        - GET /v1/phone/results/{quoteId}
+        - GET /v1/wallet
+        - GET /v1/automation/settings
+        - GET /v1/automation/operations/{operationId}
+        - GET /v1/automation/highlevel/{operationId}
+        - GET /v1/coverage
+  operations:
+    - id: POST /v1/phone/quote
+      title: Quote a live lookup without a charge
+      read-only: false
+      description: |
+        Select checks on numbers you are authorized to query after account setup and credit activation. No owner
+        approval is required for current checks. Returns a five-minute quote tied to the normalized number, selected
+        checks, prices and available checks. Quoting does not run a lookup or use credit.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /v1/test/phone/quote
+      title: Quote selected checks without a charge
+      read-only: false
+      description: |
+        Normalizes your verified number first. Returns a five-minute quote, price version, currency, maximum price,
+        and execution availability. No lookup or credit hold occurs. This namespace quotes synthetic checks using
+        simulated credit only. Use /v1/phone/quote for live lookups.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /v1/test/phone/check
+      title: Execute a quoted simulated lookup
+      read-only: false
+      description: |
+        Requires an accepted test price version and simulated balance. One charge per lookup. A definite “no” counts
+        as an answer. Core applies when a Core check gives a definite answer. If a Viber or Zalo check also gives a
+        definite answer, the Full price replaces Core. If only Viber or Zalo gives a definite answer, the Viber and
+        Zalo alone price applies. If no paid check gives a definite answer, the lookup is free. Basic details are
+        always included. The same quote and idempotency key replay the saved result. No real money or live lookup.
+      input-schema:
+        type: object
+        properties:
+          includeDetails:
+            type: boolean
+            description: |
+              Include retained observations, evidence, per-check timestamps, and resolution rules. Serialization only: no
+              extra supplier query or charge.
+          include_details:
+            type: boolean
+            description: Compatibility alias for includeDetails. If both names are supplied, their values must agree.
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v1/phone/lookup
+      title: Read a direct lookup using its original request key
+      read-only: true
+      description: |
+        Read-only recovery. Never creates a quote, dispatches a check, or charges credit. Available while new work is
+        paused or current terms await acceptance. Pending or expired results are null; do not treat them as completed
+        results or a zero charge.
+      input-schema:
+        type: object
+        properties:
+          includeDetails:
+            type: boolean
+            description: |
+              Include retained observations, evidence, per-check timestamps, and resolution rules. Serialization only: no
+              extra supplier query or charge.
+          include_details:
+            type: boolean
+            description: Compatibility alias for includeDetails. If both names are supplied, their values must agree.
+    - id: POST /v1/phone/lookup
+      title: Run a lookup without a separate quote
+      read-only: false
+      description: |
+        Runs free or paid checks at your accepted workspace prices without a quote preview. Currency and maxSpend are
+        optional checks, not overrides of wallet or supplier limits. If omitted, the accepted workspace currency and
+        prices apply. One charge per lookup. A definite “no” counts as an answer. Core applies when a Core check gives
+        a definite answer. If a Viber or Zalo check also gives a definite answer, the Full price replaces Core. If
+        only Viber or Zalo gives a definite answer, the Viber and Zalo alone price applies. If no paid check gives a
+        definite answer, the lookup is free. Basic details are always included. The response includes the actual
+        billed amount in billing.amount and currency in billing.currency. An unresolved request is an error, not a
+        zero-cost or negative result; recover it with GET on this endpoint and the original Idempotency-Key. Results
+        are retained for 24 hours; old request keys cannot purchase again.
+      input-schema:
+        type: object
+        properties:
+          includeDetails:
+            type: boolean
+            description: |
+              Include retained observations, evidence, per-check timestamps, and resolution rules. Serialization only: no
+              extra supplier query or charge.
+          include_details:
+            type: boolean
+            description: Compatibility alias for includeDetails. If both names are supplied, their values must agree.
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /v1/phone/execute
+      title: Execute and settle a quoted live lookup
+      read-only: false
+      description: |
+        Atomically reserves the quoted maximum from live credit before the lookup starts. One charge per lookup. A
+        definite “no” counts as an answer. Core applies when a Core check gives a definite answer. If a Viber or Zalo
+        check also gives a definite answer, the Full price replaces Core. If only Viber or Zalo gives a definite
+        answer, the Viber and Zalo alone price applies. If no paid check gives a definite answer, the lookup is free.
+        Basic details are always included. Unused customer credit is released; pending results retain the quoted
+        maximum until confirmed. Keep the same quote and Idempotency-Key for retries. Saved results expire after 24
+        hours; expired retries cannot dispatch another lookup.
+      input-schema:
+        type: object
+        properties:
+          includeDetails:
+            type: boolean
+            description: |
+              Include retained observations, evidence, per-check timestamps, and resolution rules. Serialization only: no
+              extra supplier query or charge.
+          include_details:
+            type: boolean
+            description: Compatibility alias for includeDetails. If both names are supplied, their values must agree.
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v1/phone/results/{quoteId}
+      title: Retrieve original lookup status or result without another charge
+      read-only: true
+      description: |
+        Read-only. Returns not_started, pending, settled with the original result, or expired. Requires the original
+        account and workspace and a valid server key. No new lookup or charge. Result details expire 24 hours after
+        execution; financial history remains.
+      input-schema:
+        type: object
+        properties:
+          includeDetails:
+            type: boolean
+            description: |
+              Include retained observations, evidence, per-check timestamps, and resolution rules. Serialization only: no
+              extra supplier query or charge.
+          include_details:
+            type: boolean
+            description: Compatibility alias for includeDetails. If both names are supplied, their values must agree.
+          quoteId:
+            type: string
+        required:
+          - quoteId
+    - id: GET /v1/wallet
+      title: Read credit, usage limits, and recent requests
+      read-only: true
+      description: |
+        Read-only. Amounts are integer millionths of the named currency. 30000 GBP micros is GBP 0.03. No conversion
+        between workspace currencies. This endpoint cannot grant credit or purchase a top-up.
+    - id: GET /v1/automation/settings
+      title: Read workspace automation limits and pause status
+      read-only: true
+      description: |
+        Read-only. Only the workspace owner can change limits or enable automation in QuietPass Connected tools.
+        Amounts use exact decimal strings in the fixed workspace currency, such as 0.04. Pending holds carry over
+        midnight UTC.
+    - id: POST /v1/automation/operations
+      title: Save the original quote for a stable source event
+      read-only: false
+      description: |
+        Never purchases. Requires owner-configured limits. Preserve workflowId, immutable recordId and phone-change
+        revision across retries. Use a distinct revision only for a deliberate new source change/check, never as an
+        error-retry workaround. Source IDs become workspace-bound HMACs. Quote expiry leaves a tombstone; result
+        retention is 24 hours.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /v1/automation/operations/{operationId}/run
+      title: Run only the saved original quote within current limits
+      read-only: false
+      description: Run only the saved original quote within current limits
+      input-schema:
+        type: object
+        properties:
+          operationId:
+            type: string
+          includeDetails:
+            type: boolean
+            description: |
+              Include retained observations, evidence, per-check timestamps, and resolution rules. Serialization only: no
+              extra supplier query or charge.
+          include_details:
+            type: boolean
+            description: Compatibility alias for includeDetails. If both names are supplied, their values must agree.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - operationId
+    - id: GET /v1/automation/operations/{operationId}
+      title: Recover the original result without purchasing another lookup
+      read-only: true
+      description: |
+        Works for retained results while automation is paused or terms are awaiting acceptance. Requires a valid key
+        for the original owner/workspace. Does not quote or dispatch suppliers.
+      input-schema:
+        type: object
+        properties:
+          operationId:
+            type: string
+          includeDetails:
+            type: boolean
+            description: |
+              Include retained observations, evidence, per-check timestamps, and resolution rules. Serialization only: no
+              extra supplier query or charge.
+          include_details:
+            type: boolean
+            description: Compatibility alias for includeDetails. If both names are supplied, their values must agree.
+        required:
+          - operationId
+    - id: POST /v1/automation/highlevel
+      title: Preview or run a saved HighLevel contact lookup
+      read-only: false
+      description: |
+        allowPaid=false only quotes and never creates an automation event, hold, or purchase. Paid requests use the
+        existing operation ledger and shared owner-configured limits. Keep all identity fields and profile unchanged
+        across retries. No CRM mutation occurs on this endpoint. Before CRM write-back, reread the contact and compare
+        its location, ID, phone and explicit phone-source revision to the receipt. No supplier dispatch is retried
+        outside the original operation. Native HighLevel webhooks may wrap the identical serialized request in a
+        single payload string (maximum 4096 characters); it is decoded once and receives the same validation and
+        spending controls.
+      input-schema:
+        type: object
+        properties:
+          includeDetails:
+            type: boolean
+            description: |
+              Include retained observations, evidence, per-check timestamps, and resolution rules. Serialization only: no
+              extra supplier query or charge.
+          include_details:
+            type: boolean
+            description: Compatibility alias for includeDetails. If both names are supplied, their values must agree.
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v1/automation/highlevel/{operationId}
+      title: Read the original HighLevel result and CRM fields without purchasing
+      read-only: true
+      description: |
+        Read-only; works while purchases are paused and after terms changes. Keep the original contact/source receipt
+        from the failed execution. It is not recreated from the current CRM phone or a new timestamp. Pending or
+        expired responses cannot be written.
+      input-schema:
+        type: object
+        properties:
+          operationId:
+            type: string
+          includeDetails:
+            type: boolean
+            description: |
+              Include retained observations, evidence, per-check timestamps, and resolution rules. Serialization only: no
+              extra supplier query or charge.
+          include_details:
+            type: boolean
+            description: Compatibility alias for includeDetails. If both names are supplied, their values must agree.
+        required:
+          - operationId
+    - id: GET /api/coverage
+      title: Get global coverage by layer
+      read-only: true
+      description: Get global coverage by layer
+      input-schema:
+        type: object
+        properties:
+          country:
+            type: string
+            description: Optional ISO two-letter country filter.
+    - id: GET /v1/coverage
+      title: Get global coverage by layer
+      read-only: true
+      description: Get global coverage by layer
+      input-schema:
+        type: object
+        properties:
+          country:
+            type: string
+            description: Optional ISO two-letter country filter.
+    - id: POST /v1/phone/check
+      title: Format and validate a phone number
+      read-only: false
+      description: |
+        Call from your backend. Browser-origin requests are rejected. Formatting, basic line type, and assumed SMS
+        support for mobile numbers are free. After account setup and credit activation, check numbers you are
+        authorized to query. This endpoint does not run paid checks or charge credit. Free-endpoint limits: 60 new
+        requests per minute and 1,000 per rolling 24 hours across your keys.
+      input-schema:
+        type: object
+        properties:
+          includeDetails:
+            type: boolean
+            description: |
+              Include retained observations, evidence, per-check timestamps, and resolution rules. Serialization only: no
+              extra supplier query or charge.
+          include_details:
+            type: boolean
+            description: Compatibility alias for includeDetails. If both names are supplied, their values must agree.
+          body:
+            type: object
+            description: The JSON request body.
+  x-operations-source: https://quietpass.com/v1/openapi.json

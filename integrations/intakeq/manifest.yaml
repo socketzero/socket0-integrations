@@ -1,0 +1,495 @@
+vendor:
+  name: intakeq
+  description: 'IntakeQ, also sold as PracticeQ. Category: healthcare.'
+
+provider:
+  name: intakeq
+  auth-type: api-key
+  description: |
+    The IntakeQ practice API, authenticated with an API key. Alpha: written from the vendor's public docs,
+    not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://intakeq.com/api/v1
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API Key
+        description: Developer API key from More, Settings, Integrations, Developer API. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: X-Auth-Key
+      value: ${ref.api-key}
+  docs: https://support.intakeq.com/article/31-intakeq-api
+  x-categories:
+    - healthcare
+  x-maturity: alpha
+  scopes:
+    - id: appointments.read
+      title: Read appointments
+      description: Read-only operations on appointments and booking settings.
+      operations:
+        - GET /appointments
+        - GET /appointments/{appointmentId}
+        - GET /appointments/settings
+    - id: appointments.write
+      title: Change appointments
+      description: Create, change and cancel appointments.
+      operations:
+        - POST /appointments
+        - PUT /appointments
+        - POST /appointments/cancellation
+    - id: clients.read
+      title: Read client records (patient health data)
+      description: Read clients, their profiles and diagnoses. Grant with care.
+      operations:
+        - GET /clients
+        - GET /client/{clientId}/diagnoses
+    - id: clients.write
+      title: Change client records
+      description: Create and change clients and client tags.
+      operations:
+        - POST /clients
+        - POST /clientTags
+        - DELETE /clientTags
+    - id: intakes.read
+      title: Read intake forms (patient health data)
+      description: Read submitted intake forms, consent forms and questionnaires. Grant with care.
+      operations:
+        - GET /intakes/summary
+        - GET /intakes/{intakeId}
+        - GET /intakes/{intakeId}/pdf
+        - GET /intakes/{intakeId}/consent/{consentFormId}/pdf
+        - GET /questionnaires
+    - id: intakes.write
+      title: Send and change intake forms
+      description: Send, resend and change intake forms.
+      operations:
+        - POST /intakes/send
+        - POST /intakes
+        - POST /intakes/resend
+    - id: notes.read
+      title: Read treatment notes (patient health data)
+      description: Read treatment notes and their attachments. Grant with care.
+      operations:
+        - GET /notes/summary
+        - GET /notes/{noteId}
+        - GET /notes/{noteId}/pdf
+        - GET /attachments/{attachmentId}
+    - id: files.read
+      title: Read client files (patient health data)
+      description: List and download files stored on client records. Grant with care.
+      operations:
+        - GET /files
+        - GET /folders
+        - GET /files/{fileId}
+    - id: files.write
+      title: Change client files
+      description: Upload and delete client files.
+      operations:
+        - POST /files/{clientId}
+        - DELETE /files/{fileId}
+  operations:
+    - id: GET /appointments
+      title: List appointments
+      read-only: true
+      description: Query appointments, up to 100 per page, with optional filters.
+      input-schema:
+        type: object
+        properties:
+          client:
+            type: string
+          startDate:
+            type: string
+          endDate:
+            type: string
+          status:
+            type: string
+          practitionerEmail:
+            type: string
+          page:
+            type: integer
+          updatedSince:
+            type: string
+          deletedOnly:
+            type: boolean
+    - id: GET /appointments/{appointmentId}
+      title: Get an appointment
+      read-only: true
+      description: Fetch one appointment by its id.
+      input-schema:
+        type: object
+        properties:
+          appointmentId:
+            type: string
+        required:
+          - appointmentId
+    - id: GET /appointments/settings
+      title: Get booking settings
+      read-only: true
+      description: List the locations, services and practitioners available for booking.
+    - id: POST /appointments
+      title: Create an appointment
+      read-only: false
+      description: Book an appointment for a client with a practitioner, service and location.
+      input-schema:
+        type: object
+        properties:
+          PractitionerId:
+            type: string
+          ClientId:
+            type: integer
+          ServiceId:
+            type: string
+          LocationId:
+            type: string
+          Status:
+            type: string
+          UtcDateTime:
+            type: integer
+          SendClientEmailNotification:
+            type: boolean
+          ReminderType:
+            type: string
+        required:
+          - PractitionerId
+          - ClientId
+          - ServiceId
+          - LocationId
+          - Status
+          - UtcDateTime
+          - SendClientEmailNotification
+          - ReminderType
+    - id: PUT /appointments
+      title: Update an appointment
+      read-only: false
+      description: Change the time, service, location or status of an existing appointment.
+      input-schema:
+        type: object
+        properties:
+          Id:
+            type: string
+          UtcDateTime:
+            type: integer
+          ServiceId:
+            type: string
+          LocationId:
+            type: string
+          Status:
+            type: string
+          SendClientEmailNotification:
+            type: boolean
+          ReminderType:
+            type: string
+        required:
+          - Id
+          - UtcDateTime
+    - id: POST /appointments/cancellation
+      title: Cancel an appointment
+      read-only: false
+      description: Cancel an appointment, optionally giving a reason.
+      input-schema:
+        type: object
+        properties:
+          AppointmentId:
+            type: string
+          Reason:
+            type: string
+        required:
+          - AppointmentId
+    - id: GET /clients
+      title: List clients
+      read-only: true
+      description: Search clients and page through them, optionally including profile data.
+      input-schema:
+        type: object
+        properties:
+          search:
+            type: string
+          page:
+            type: integer
+          includeProfile:
+            type: boolean
+          dateCreatedStart:
+            type: string
+          dateCreatedEnd:
+            type: string
+          dateUpdatedStart:
+            type: string
+          dateUpdatedEnd:
+            type: string
+          externalClientId:
+            type: string
+          deletedOnly:
+            type: boolean
+    - id: POST /clients
+      title: Create or update a client
+      read-only: false
+      description: Create a client record, or update one when it already exists.
+    - id: POST /clientTags
+      title: Add a client tag
+      read-only: false
+      description: Attach a tag to a client.
+      input-schema:
+        type: object
+        properties:
+          ClientId:
+            type: integer
+          Tag:
+            type: string
+        required:
+          - ClientId
+          - Tag
+    - id: DELETE /clientTags
+      title: Remove a client tag
+      read-only: false
+      description: Remove a tag from a client.
+      input-schema:
+        type: object
+        properties:
+          clientId:
+            type: integer
+          tag:
+            type: string
+        required:
+          - clientId
+          - tag
+    - id: GET /client/{clientId}/diagnoses
+      title: List client diagnoses
+      read-only: true
+      description: List the diagnoses recorded for a client.
+      input-schema:
+        type: object
+        properties:
+          clientId:
+            type: string
+        required:
+          - clientId
+    - id: GET /intakes/summary
+      title: List intake forms
+      read-only: true
+      description: List summaries of submitted intake forms with optional filters.
+      input-schema:
+        type: object
+        properties:
+          client:
+            type: string
+          startDate:
+            type: string
+          endDate:
+            type: string
+          page:
+            type: integer
+          all:
+            type: boolean
+          clientId:
+            type: integer
+          externalClientId:
+            type: string
+          updatedSince:
+            type: string
+          deletedOnly:
+            type: boolean
+    - id: GET /intakes/{intakeId}
+      title: Get an intake form
+      read-only: true
+      description: Fetch the full content of one intake form as JSON.
+      input-schema:
+        type: object
+        properties:
+          intakeId:
+            type: string
+        required:
+          - intakeId
+    - id: GET /intakes/{intakeId}/pdf
+      title: Download an intake PDF
+      read-only: true
+      description: Download the intake package as a PDF.
+      input-schema:
+        type: object
+        properties:
+          intakeId:
+            type: string
+        required:
+          - intakeId
+    - id: GET /intakes/{intakeId}/consent/{consentFormId}/pdf
+      title: Download a consent form PDF
+      read-only: true
+      description: Download one signed consent form as a PDF.
+      input-schema:
+        type: object
+        properties:
+          intakeId:
+            type: string
+          consentFormId:
+            type: string
+        required:
+          - intakeId
+          - consentFormId
+    - id: GET /questionnaires
+      title: List questionnaires
+      read-only: true
+      description: List the questionnaire templates of the practice.
+    - id: POST /intakes/send
+      title: Send an intake form
+      read-only: false
+      description: Send a questionnaire to a client for completion.
+      input-schema:
+        type: object
+        properties:
+          QuestionnaireId:
+            type: string
+          ClientId:
+            type: integer
+          ClientName:
+            type: string
+          ClientEmail:
+            type: string
+          ClientPhone:
+            type: string
+          PractitionerId:
+            type: string
+          ExternalClientId:
+            type: string
+        required:
+          - QuestionnaireId
+    - id: POST /intakes
+      title: Update an intake form
+      read-only: false
+      description: Save changed office-use answers on an existing intake form.
+    - id: POST /intakes/resend
+      title: Resend an intake form
+      read-only: false
+      description: Send an intake form to the client again by SMS or email.
+      input-schema:
+        type: object
+        properties:
+          IntakeId:
+            type: string
+          DeliveryMethod:
+            type: string
+        required:
+          - IntakeId
+    - id: GET /notes/summary
+      title: List treatment notes
+      read-only: true
+      description: List summaries of treatment notes with optional filters.
+      input-schema:
+        type: object
+        properties:
+          client:
+            type: string
+          clientId:
+            type: integer
+          status:
+            type: string
+          startDate:
+            type: string
+          endDate:
+            type: string
+          page:
+            type: integer
+          updatedSince:
+            type: string
+          deletedOnly:
+            type: boolean
+    - id: GET /notes/{noteId}
+      title: Get a treatment note
+      read-only: true
+      description: Fetch the full content of one treatment note.
+      input-schema:
+        type: object
+        properties:
+          noteId:
+            type: string
+        required:
+          - noteId
+    - id: GET /notes/{noteId}/pdf
+      title: Download a note PDF
+      read-only: true
+      description: Download a treatment note as a PDF.
+      input-schema:
+        type: object
+        properties:
+          noteId:
+            type: string
+        required:
+          - noteId
+    - id: GET /attachments/{attachmentId}
+      title: Download a note attachment
+      read-only: true
+      description: Download a file attached to a treatment note.
+      input-schema:
+        type: object
+        properties:
+          attachmentId:
+            type: string
+        required:
+          - attachmentId
+    - id: GET /files
+      title: List client files
+      read-only: true
+      description: List the files stored for a client.
+      input-schema:
+        type: object
+        properties:
+          clientId:
+            type: integer
+        required:
+          - clientId
+    - id: GET /folders
+      title: List file folders
+      read-only: true
+      description: List the file folders of the practice.
+    - id: GET /files/{fileId}
+      title: Download a file
+      read-only: true
+      description: Download one stored client file.
+      input-schema:
+        type: object
+        properties:
+          fileId:
+            type: string
+        required:
+          - fileId
+    - id: POST /files/{clientId}
+      title: Upload a client file
+      read-only: false
+      description: Upload a file to a client record.
+      input-schema:
+        type: object
+        properties:
+          clientId:
+            type: string
+        required:
+          - clientId
+    - id: DELETE /files/{fileId}
+      title: Delete a client file
+      read-only: false
+      description: Delete a stored client file.
+      input-schema:
+        type: object
+        properties:
+          fileId:
+            type: string
+        required:
+          - fileId
+  x-operations-source: https://support.intakeq.com/article/31-intakeq-api

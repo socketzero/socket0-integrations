@@ -1,0 +1,514 @@
+vendor:
+  name: zoho-invoice
+  description: 'Zoho Invoice, an online invoicing service. Category: invoicing.'
+
+provider:
+  name: zoho-invoice
+  auth-type: oauth2
+  description: |
+    The Zoho Invoice API, authenticated with an OAuth 2.0 access token from the authorization-code flow.
+    Alpha: written from the vendor's public docs, not yet checked against the live API. Only the US data
+    center (zohoapis.com) is covered.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - organization-id
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://www.zohoapis.com/invoice/v3
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      access-token:
+        type: string
+        title: Access token
+        description: Written by the authorization flow, never typed. The relay presents it on every call.
+        x-sealed: true
+        x-scope: edge
+        x-source: oauth
+      refresh-token:
+        type: string
+        title: Refresh token
+        description: 'Broker scope: never compiled into a bundle. Used only to renew the access token.'
+        x-sealed: true
+        x-scope: broker
+        x-source: oauth
+      expires-at:
+        type: integer
+        title: Access token expiry
+        description: 'UNIX seconds. Not secret: the relay reads it to decide when to renew.'
+        x-sealed: false
+        x-scope: edge
+        x-source: oauth
+      organization-id:
+        type: string
+        title: Organization ID
+        description: The id of your Zoho organization. Sent with every call.
+        pattern: ^[A-Za-z0-9._~-]+$
+        x-sealed: false
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: Authorization
+      value: Zoho-oauthtoken ${ref.access-token}
+    - type: set
+      in: header
+      name: X-com-zoho-invoice-organizationid
+      value: ${ref.organization-id}
+  authorization-url: https://accounts.zoho.com/oauth/v2/auth
+  token-url: https://accounts.zoho.com/oauth/v2/token
+  token-auth-method: client_secret_post
+  default-scopes:
+    - ZohoInvoice.contacts.ALL
+    - ZohoInvoice.settings.READ
+    - ZohoInvoice.estimates.ALL
+    - ZohoInvoice.invoices.ALL
+  docs: https://www.zoho.com/invoice/api/v3/
+  x-categories:
+    - invoicing
+  x-maturity: alpha
+  scopes:
+    - id: contacts.read
+      title: Read contacts
+      description: Read-only operations on contacts.
+      operations:
+        - GET /contacts
+        - GET /contacts/{contact_id}
+        - GET /contacts/{contact_id}/address
+        - GET /contacts/{contact_id}/comments
+    - id: contacts.write
+      title: Change contacts
+      description: Create, change and delete operations on contacts.
+      operations:
+        - POST /contacts
+        - PUT /contacts/{contact_id}
+        - DELETE /contacts/{contact_id}
+        - POST /contacts/{contact_id}/address
+        - POST /contacts/{contact_id}/active
+        - POST /contacts/{contact_id}/inactive
+    - id: estimates.read
+      title: Read estimates
+      description: Read-only operations on estimates.
+      operations:
+        - GET /estimates
+        - GET /estimates/{estimate_id}
+        - GET /estimates/{estimate_id}/comments
+    - id: estimates.write
+      title: Change estimates
+      description: Create, change and delete operations on estimates.
+      operations:
+        - POST /estimates
+        - PUT /estimates/{estimate_id}
+        - DELETE /estimates/{estimate_id}
+        - POST /estimates/{estimate_id}/status/sent
+        - POST /estimates/{estimate_id}/status/accepted
+        - POST /estimates/{estimate_id}/status/declined
+    - id: invoices.read
+      title: Read invoices
+      description: Read-only operations on invoices.
+      operations:
+        - GET /invoices
+        - GET /invoices/{invoice_id}
+        - GET /invoices/{invoice_id}/payments
+        - GET /invoices/{invoice_id}/creditsapplied
+        - GET /invoices/{invoice_id}/comments
+    - id: invoices.write
+      title: Change invoices
+      description: Create, change and delete operations on invoices.
+      operations:
+        - POST /invoices
+        - PUT /invoices/{invoice_id}
+        - DELETE /invoices/{invoice_id}
+        - POST /invoices/{invoice_id}/status/sent
+        - POST /invoices/{invoice_id}/status/void
+        - POST /invoices/{invoice_id}/status/draft
+        - POST /invoices/{invoice_id}/comments
+    - id: items.read
+      title: Read items
+      description: Read-only operations on items.
+      operations:
+        - GET /items
+        - GET /items/{item_id}
+    - id: items.write
+      title: Change items
+      description: Create, change and delete operations on items.
+      operations:
+        - POST /items
+        - PUT /items/{item_id}
+        - DELETE /items/{item_id}
+        - POST /items/{item_id}/active
+        - POST /items/{item_id}/inactive
+  operations:
+    - id: GET /contacts
+      title: List contacts
+      read-only: true
+      description: Returns a page of contacts.
+    - id: GET /contacts/{contact_id}
+      title: Get a contact
+      read-only: true
+      description: Returns one a contact by its id.
+      input-schema:
+        type: object
+        properties:
+          contact_id:
+            type: string
+        required:
+          - contact_id
+    - id: POST /contacts
+      title: Create a contact
+      read-only: false
+      description: Creates a new a contact from the request body.
+    - id: PUT /contacts/{contact_id}
+      title: Update a contact
+      read-only: false
+      description: Changes an existing a contact.
+      input-schema:
+        type: object
+        properties:
+          contact_id:
+            type: string
+        required:
+          - contact_id
+    - id: DELETE /contacts/{contact_id}
+      title: Delete a contact
+      read-only: false
+      description: Deletes one a contact.
+      input-schema:
+        type: object
+        properties:
+          contact_id:
+            type: string
+        required:
+          - contact_id
+    - id: GET /contacts/{contact_id}/address
+      title: List contact addresses
+      read-only: true
+      description: Returns the additional addresses stored for a contact.
+      input-schema:
+        type: object
+        properties:
+          contact_id:
+            type: string
+        required:
+          - contact_id
+    - id: POST /contacts/{contact_id}/address
+      title: Add contact address
+      read-only: false
+      description: Adds an additional address to a contact.
+      input-schema:
+        type: object
+        properties:
+          contact_id:
+            type: string
+        required:
+          - contact_id
+    - id: POST /contacts/{contact_id}/active
+      title: Mark contact active
+      read-only: false
+      description: Sets a contact as active.
+      input-schema:
+        type: object
+        properties:
+          contact_id:
+            type: string
+        required:
+          - contact_id
+    - id: POST /contacts/{contact_id}/inactive
+      title: Mark contact inactive
+      read-only: false
+      description: Sets a contact as inactive.
+      input-schema:
+        type: object
+        properties:
+          contact_id:
+            type: string
+        required:
+          - contact_id
+    - id: GET /contacts/{contact_id}/comments
+      title: List contact comments
+      read-only: true
+      description: Returns the comments and history of a contact.
+      input-schema:
+        type: object
+        properties:
+          contact_id:
+            type: string
+        required:
+          - contact_id
+    - id: GET /items
+      title: List items
+      read-only: true
+      description: Returns a page of items.
+    - id: GET /items/{item_id}
+      title: Get an item
+      read-only: true
+      description: Returns one an item by its id.
+      input-schema:
+        type: object
+        properties:
+          item_id:
+            type: string
+        required:
+          - item_id
+    - id: POST /items
+      title: Create an item
+      read-only: false
+      description: Creates a new an item from the request body.
+    - id: PUT /items/{item_id}
+      title: Update an item
+      read-only: false
+      description: Changes an existing an item.
+      input-schema:
+        type: object
+        properties:
+          item_id:
+            type: string
+        required:
+          - item_id
+    - id: DELETE /items/{item_id}
+      title: Delete an item
+      read-only: false
+      description: Deletes one an item.
+      input-schema:
+        type: object
+        properties:
+          item_id:
+            type: string
+        required:
+          - item_id
+    - id: POST /items/{item_id}/active
+      title: Mark item active
+      read-only: false
+      description: Sets an item as active.
+      input-schema:
+        type: object
+        properties:
+          item_id:
+            type: string
+        required:
+          - item_id
+    - id: POST /items/{item_id}/inactive
+      title: Mark item inactive
+      read-only: false
+      description: Sets an item as inactive.
+      input-schema:
+        type: object
+        properties:
+          item_id:
+            type: string
+        required:
+          - item_id
+    - id: GET /estimates
+      title: List estimates
+      read-only: true
+      description: Returns a page of estimates.
+    - id: GET /estimates/{estimate_id}
+      title: Get an estimate
+      read-only: true
+      description: Returns one an estimate by its id.
+      input-schema:
+        type: object
+        properties:
+          estimate_id:
+            type: string
+        required:
+          - estimate_id
+    - id: POST /estimates
+      title: Create an estimate
+      read-only: false
+      description: Creates a new an estimate from the request body.
+    - id: PUT /estimates/{estimate_id}
+      title: Update an estimate
+      read-only: false
+      description: Changes an existing an estimate.
+      input-schema:
+        type: object
+        properties:
+          estimate_id:
+            type: string
+        required:
+          - estimate_id
+    - id: DELETE /estimates/{estimate_id}
+      title: Delete an estimate
+      read-only: false
+      description: Deletes one an estimate.
+      input-schema:
+        type: object
+        properties:
+          estimate_id:
+            type: string
+        required:
+          - estimate_id
+    - id: POST /estimates/{estimate_id}/status/sent
+      title: Mark estimate sent
+      read-only: false
+      description: Marks an estimate as sent.
+      input-schema:
+        type: object
+        properties:
+          estimate_id:
+            type: string
+        required:
+          - estimate_id
+    - id: POST /estimates/{estimate_id}/status/accepted
+      title: Mark estimate accepted
+      read-only: false
+      description: Marks an estimate as accepted.
+      input-schema:
+        type: object
+        properties:
+          estimate_id:
+            type: string
+        required:
+          - estimate_id
+    - id: POST /estimates/{estimate_id}/status/declined
+      title: Mark estimate declined
+      read-only: false
+      description: Marks an estimate as declined.
+      input-schema:
+        type: object
+        properties:
+          estimate_id:
+            type: string
+        required:
+          - estimate_id
+    - id: GET /estimates/{estimate_id}/comments
+      title: List estimate comments
+      read-only: true
+      description: Returns the comments and history of an estimate.
+      input-schema:
+        type: object
+        properties:
+          estimate_id:
+            type: string
+        required:
+          - estimate_id
+    - id: GET /invoices
+      title: List invoices
+      read-only: true
+      description: Returns a page of invoices.
+    - id: GET /invoices/{invoice_id}
+      title: Get an invoice
+      read-only: true
+      description: Returns one an invoice by its id.
+      input-schema:
+        type: object
+        properties:
+          invoice_id:
+            type: string
+        required:
+          - invoice_id
+    - id: POST /invoices
+      title: Create an invoice
+      read-only: false
+      description: Creates a new an invoice from the request body.
+    - id: PUT /invoices/{invoice_id}
+      title: Update an invoice
+      read-only: false
+      description: Changes an existing an invoice.
+      input-schema:
+        type: object
+        properties:
+          invoice_id:
+            type: string
+        required:
+          - invoice_id
+    - id: DELETE /invoices/{invoice_id}
+      title: Delete an invoice
+      read-only: false
+      description: Deletes one an invoice.
+      input-schema:
+        type: object
+        properties:
+          invoice_id:
+            type: string
+        required:
+          - invoice_id
+    - id: POST /invoices/{invoice_id}/status/sent
+      title: Mark invoice sent
+      read-only: false
+      description: Marks an invoice as sent.
+      input-schema:
+        type: object
+        properties:
+          invoice_id:
+            type: string
+        required:
+          - invoice_id
+    - id: POST /invoices/{invoice_id}/status/void
+      title: Void invoice
+      read-only: false
+      description: Marks an invoice as void.
+      input-schema:
+        type: object
+        properties:
+          invoice_id:
+            type: string
+        required:
+          - invoice_id
+    - id: POST /invoices/{invoice_id}/status/draft
+      title: Mark invoice draft
+      read-only: false
+      description: Moves an invoice back to draft.
+      input-schema:
+        type: object
+        properties:
+          invoice_id:
+            type: string
+        required:
+          - invoice_id
+    - id: GET /invoices/{invoice_id}/payments
+      title: List invoice payments
+      read-only: true
+      description: Returns the payments applied to an invoice.
+      input-schema:
+        type: object
+        properties:
+          invoice_id:
+            type: string
+        required:
+          - invoice_id
+    - id: GET /invoices/{invoice_id}/creditsapplied
+      title: List credits applied
+      read-only: true
+      description: Returns the credits applied to an invoice.
+      input-schema:
+        type: object
+        properties:
+          invoice_id:
+            type: string
+        required:
+          - invoice_id
+    - id: GET /invoices/{invoice_id}/comments
+      title: List invoice comments
+      read-only: true
+      description: Returns the comments and history of an invoice.
+      input-schema:
+        type: object
+        properties:
+          invoice_id:
+            type: string
+        required:
+          - invoice_id
+    - id: POST /invoices/{invoice_id}/comments
+      title: Add invoice comment
+      read-only: false
+      description: Adds a comment to an invoice.
+      input-schema:
+        type: object
+        properties:
+          invoice_id:
+            type: string
+        required:
+          - invoice_id
+  x-operations-source: https://www.zoho.com/invoice/api/v3/

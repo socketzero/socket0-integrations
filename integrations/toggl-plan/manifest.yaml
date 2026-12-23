@@ -1,0 +1,682 @@
+vendor:
+  name: toggl-plan
+  description: 'Toggl Plan. Category: productivity.'
+
+provider:
+  name: toggl-plan
+  auth-type: oauth2
+  description: |
+    The Toggl Plan API, authenticated with an OAuth 2.0 access token from the authorization-code flow.
+    Alpha: written from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.plan.toggl.com/api/v5
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      access-token:
+        type: string
+        title: Access token
+        description: Written by the authorization flow, never typed. The relay presents it on every call.
+        x-sealed: true
+        x-scope: edge
+        x-source: oauth
+      refresh-token:
+        type: string
+        title: Refresh token
+        description: 'Broker scope: never compiled into a bundle. Used only to renew the access token.'
+        x-sealed: true
+        x-scope: broker
+        x-source: oauth
+      expires-at:
+        type: integer
+        title: Access token expiry
+        description: 'UNIX seconds. Not secret: the relay reads it to decide when to renew.'
+        x-sealed: false
+        x-scope: edge
+        x-source: oauth
+  filters:
+    - type: set
+      in: header
+      name: authorization
+      value: Bearer ${ref.access-token}
+  authorization-url: https://plan.toggl.com/oauth/login
+  token-url: https://api.plan.toggl.com/api/v5/authenticate/token
+  token-auth-method: client_secret_basic
+  docs: https://developers.plan.toggl.com/api-v5.html
+  x-categories:
+    - productivity
+  x-maturity: alpha
+  scopes:
+    - id: profile.read
+      title: Read profile
+      description: Read-only operations on profile.
+      operations:
+        - GET /me
+    - id: profile.write
+      title: Change profile
+      description: Create, change and delete operations on profile.
+      operations:
+        - PUT /me
+    - id: placeholder-members.write
+      title: Change placeholder members
+      description: Create, change and delete operations on placeholder members.
+      operations:
+        - POST /{workspace}/dummy_users
+        - PUT /{workspace}/dummy_users/{id}
+    - id: members.read
+      title: Read members
+      description: Read-only operations on members.
+      operations:
+        - GET /{workspace}/members
+        - GET /{workspace}/members/{id}
+    - id: members.write
+      title: Change members
+      description: Create, change and delete operations on members.
+      operations:
+        - PUT /{workspace}/members/{id}
+        - DELETE /{workspace}/members/{id}
+    - id: tasks.read
+      title: Read tasks
+      description: Read-only operations on tasks.
+      operations:
+        - GET /{workspace}/tasks/timeline
+        - GET /{workspace}/tasks/{id}
+    - id: tasks.write
+      title: Change tasks
+      description: Create, change and delete operations on tasks.
+      operations:
+        - POST /{workspace}/tasks
+        - PUT /{workspace}/tasks/{id}
+        - DELETE /{workspace}/tasks/{id}
+    - id: milestones.read
+      title: Read milestones
+      description: Read-only operations on milestones.
+      operations:
+        - GET /{workspace}/milestones
+        - GET /{workspace}/milestones/{id}
+    - id: milestones.write
+      title: Change milestones
+      description: Create, change and delete operations on milestones.
+      operations:
+        - POST /{workspace}/milestones
+        - PUT /{workspace}/milestones/{id}
+        - DELETE /{workspace}/milestones/{id}
+    - id: projects.read
+      title: Read projects
+      description: Read-only operations on projects.
+      operations:
+        - GET /{workspace}/projects
+        - GET /{workspace}/projects/{id}
+    - id: projects.write
+      title: Change projects
+      description: Create, change and delete operations on projects.
+      operations:
+        - POST /{workspace}/projects
+        - PUT /{workspace}/projects/{id}
+        - DELETE /{workspace}/projects/{id}
+    - id: groups.read
+      title: Read groups
+      description: Read-only operations on groups.
+      operations:
+        - GET /{workspace}/groups
+        - GET /{workspace}/groups/{id}
+        - GET /{workspace}/groups/{group_id}/memberships
+    - id: groups.write
+      title: Change groups
+      description: Create, change and delete operations on groups.
+      operations:
+        - POST /{workspace}/groups
+        - PUT /{workspace}/groups/{id}
+        - DELETE /{workspace}/groups/{id}
+        - POST /{workspace}/groups/{group_id}/memberships
+        - DELETE /{workspace}/groups/{group_id}/memberships/{id}
+  operations:
+    - id: GET /me
+      title: Get my profile
+      read-only: true
+      description: Return the profile of the signed-in user.
+    - id: PUT /me
+      title: Update my profile
+      read-only: false
+      description: Change the name or initials of the signed-in user.
+      input-schema:
+        type: object
+        properties:
+          name:
+            type: string
+          initials:
+            type: string
+    - id: POST /{workspace}/dummy_users
+      title: Create a placeholder member
+      read-only: false
+      description: Add a placeholder member to a workspace.
+      input-schema:
+        type: object
+        properties:
+          workspace:
+            type: string
+          name:
+            type: string
+          role:
+            type: string
+        required:
+          - workspace
+    - id: PUT /{workspace}/dummy_users/{id}
+      title: Update a placeholder member
+      read-only: false
+      description: Change a placeholder member.
+      input-schema:
+        type: object
+        properties:
+          workspace:
+            type: string
+          id:
+            type: string
+          name:
+            type: string
+          initials:
+            type: string
+          color_id:
+            type: integer
+        required:
+          - workspace
+          - id
+    - id: GET /{workspace}/members
+      title: List members
+      read-only: true
+      description: List the members of a workspace.
+      input-schema:
+        type: object
+        properties:
+          workspace:
+            type: string
+        required:
+          - workspace
+    - id: GET /{workspace}/members/{id}
+      title: Get a member
+      read-only: true
+      description: Get one workspace member.
+      input-schema:
+        type: object
+        properties:
+          workspace:
+            type: string
+          id:
+            type: string
+        required:
+          - workspace
+          - id
+    - id: PUT /{workspace}/members/{id}
+      title: Update a member
+      read-only: false
+      description: Change the name, initials, color or weight of a member.
+      input-schema:
+        type: object
+        properties:
+          workspace:
+            type: string
+          id:
+            type: string
+          name:
+            type: string
+          initials:
+            type: string
+          color:
+            type: string
+          weight:
+            type: integer
+        required:
+          - workspace
+          - id
+    - id: DELETE /{workspace}/members/{id}
+      title: Remove a member
+      read-only: false
+      description: Remove a member from a workspace.
+      input-schema:
+        type: object
+        properties:
+          workspace:
+            type: string
+          id:
+            type: string
+        required:
+          - workspace
+          - id
+    - id: GET /{workspace}/tasks/timeline
+      title: List timeline tasks
+      read-only: true
+      description: List tasks on the timeline or backlog, filtered by dates, users, project, group or tags.
+      input-schema:
+        type: object
+        properties:
+          workspace:
+            type: string
+          filter:
+            type: string
+          since:
+            type: string
+          until:
+            type: string
+          users:
+            type: array
+            items:
+              type: integer
+          project:
+            type: integer
+          tasks:
+            type: array
+            items:
+              type: integer
+          group:
+            type: integer
+          tags:
+            type: array
+            items:
+              type: integer
+        required:
+          - workspace
+    - id: POST /{workspace}/tasks
+      title: Create a task
+      read-only: false
+      description: Create a task with dates, estimate, status and assigned members.
+      input-schema:
+        type: object
+        properties:
+          workspace:
+            type: string
+          name:
+            type: string
+          start_date:
+            type: string
+          end_date:
+            type: string
+          start_time:
+            type: string
+          end_time:
+            type: string
+          color:
+            type: string
+          estimated_hours:
+            type: number
+          pinned:
+            type: boolean
+          status:
+            type: string
+          workspace_members:
+            type: array
+            items:
+              type: integer
+          project_id:
+            type: integer
+        required:
+          - workspace
+    - id: GET /{workspace}/tasks/{id}
+      title: Get a task
+      read-only: true
+      description: Get one task.
+      input-schema:
+        type: object
+        properties:
+          workspace:
+            type: string
+          id:
+            type: string
+        required:
+          - workspace
+          - id
+    - id: PUT /{workspace}/tasks/{id}
+      title: Update a task
+      read-only: false
+      description: Change the fields of a task.
+      input-schema:
+        type: object
+        properties:
+          workspace:
+            type: string
+          id:
+            type: string
+          name:
+            type: string
+          start_date:
+            type: string
+          end_date:
+            type: string
+          start_time:
+            type: string
+          end_time:
+            type: string
+          color:
+            type: string
+          estimated_hours:
+            type: number
+          pinned:
+            type: boolean
+          status:
+            type: string
+          workspace_members:
+            type: array
+            items:
+              type: integer
+          project_id:
+            type: integer
+        required:
+          - workspace
+          - id
+    - id: DELETE /{workspace}/tasks/{id}
+      title: Delete a task
+      read-only: false
+      description: Delete a task.
+      input-schema:
+        type: object
+        properties:
+          workspace:
+            type: string
+          id:
+            type: string
+        required:
+          - workspace
+          - id
+    - id: GET /{workspace}/milestones
+      title: List milestones
+      read-only: true
+      description: List milestones, optionally limited by dates, projects or groups.
+      input-schema:
+        type: object
+        properties:
+          workspace:
+            type: string
+          since:
+            type: string
+          until:
+            type: string
+          projects:
+            type: array
+            items:
+              type: integer
+          groups:
+            type: array
+            items:
+              type: integer
+        required:
+          - workspace
+    - id: POST /{workspace}/milestones
+      title: Create a milestone
+      read-only: false
+      description: Create a milestone.
+      input-schema:
+        type: object
+        properties:
+          workspace:
+            type: string
+          name:
+            type: string
+          date:
+            type: string
+          done:
+            type: boolean
+          holiday:
+            type: boolean
+          group_id:
+            type: integer
+        required:
+          - workspace
+    - id: GET /{workspace}/milestones/{id}
+      title: Get a milestone
+      read-only: true
+      description: Get one milestone.
+      input-schema:
+        type: object
+        properties:
+          workspace:
+            type: string
+          id:
+            type: string
+        required:
+          - workspace
+          - id
+    - id: PUT /{workspace}/milestones/{id}
+      title: Update a milestone
+      read-only: false
+      description: Change a milestone.
+      input-schema:
+        type: object
+        properties:
+          workspace:
+            type: string
+          id:
+            type: string
+          name:
+            type: string
+          date:
+            type: string
+          done:
+            type: boolean
+          holiday:
+            type: boolean
+          group_id:
+            type: integer
+        required:
+          - workspace
+          - id
+    - id: DELETE /{workspace}/milestones/{id}
+      title: Delete a milestone
+      read-only: false
+      description: Delete a milestone.
+      input-schema:
+        type: object
+        properties:
+          workspace:
+            type: string
+          id:
+            type: string
+        required:
+          - workspace
+          - id
+    - id: GET /{workspace}/projects
+      title: List projects
+      read-only: true
+      description: List the projects of a workspace.
+      input-schema:
+        type: object
+        properties:
+          workspace:
+            type: string
+        required:
+          - workspace
+    - id: POST /{workspace}/projects
+      title: Create a project
+      read-only: false
+      description: Create a project.
+      input-schema:
+        type: object
+        properties:
+          workspace:
+            type: string
+          name:
+            type: string
+          color:
+            type: string
+        required:
+          - workspace
+    - id: GET /{workspace}/projects/{id}
+      title: Get a project
+      read-only: true
+      description: Get one project.
+      input-schema:
+        type: object
+        properties:
+          workspace:
+            type: string
+          id:
+            type: string
+        required:
+          - workspace
+          - id
+    - id: PUT /{workspace}/projects/{id}
+      title: Update a project
+      read-only: false
+      description: Change the name or color of a project.
+      input-schema:
+        type: object
+        properties:
+          workspace:
+            type: string
+          id:
+            type: string
+          name:
+            type: string
+          color:
+            type: string
+        required:
+          - workspace
+          - id
+    - id: DELETE /{workspace}/projects/{id}
+      title: Delete a project
+      read-only: false
+      description: Delete a project.
+      input-schema:
+        type: object
+        properties:
+          workspace:
+            type: string
+          id:
+            type: string
+        required:
+          - workspace
+          - id
+    - id: GET /{workspace}/groups
+      title: List groups
+      read-only: true
+      description: List the groups of a workspace.
+      input-schema:
+        type: object
+        properties:
+          workspace:
+            type: string
+        required:
+          - workspace
+    - id: POST /{workspace}/groups
+      title: Create a group
+      read-only: false
+      description: Create a group of users.
+      input-schema:
+        type: object
+        properties:
+          workspace:
+            type: string
+          name:
+            type: string
+          user_ids:
+            type: array
+            items:
+              type: integer
+        required:
+          - workspace
+    - id: GET /{workspace}/groups/{id}
+      title: Get a group
+      read-only: true
+      description: Get one group.
+      input-schema:
+        type: object
+        properties:
+          workspace:
+            type: string
+          id:
+            type: string
+        required:
+          - workspace
+          - id
+    - id: PUT /{workspace}/groups/{id}
+      title: Update a group
+      read-only: false
+      description: Change the name or users of a group.
+      input-schema:
+        type: object
+        properties:
+          workspace:
+            type: string
+          id:
+            type: string
+          name:
+            type: string
+          user_ids:
+            type: array
+            items:
+              type: integer
+        required:
+          - workspace
+          - id
+    - id: DELETE /{workspace}/groups/{id}
+      title: Delete a group
+      read-only: false
+      description: Delete a group.
+      input-schema:
+        type: object
+        properties:
+          workspace:
+            type: string
+          id:
+            type: string
+        required:
+          - workspace
+          - id
+    - id: GET /{workspace}/groups/{group_id}/memberships
+      title: List group memberships
+      read-only: true
+      description: List the members of a group.
+      input-schema:
+        type: object
+        properties:
+          workspace:
+            type: string
+          group_id:
+            type: string
+        required:
+          - workspace
+          - group_id
+    - id: POST /{workspace}/groups/{group_id}/memberships
+      title: Add a group member
+      read-only: false
+      description: Add a user to a group.
+      input-schema:
+        type: object
+        properties:
+          workspace:
+            type: string
+          group_id:
+            type: string
+          user_id:
+            type: integer
+        required:
+          - workspace
+          - group_id
+          - user_id
+    - id: DELETE /{workspace}/groups/{group_id}/memberships/{id}
+      title: Remove a group member
+      read-only: false
+      description: Remove a membership from a group.
+      input-schema:
+        type: object
+        properties:
+          workspace:
+            type: string
+          group_id:
+            type: string
+          id:
+            type: string
+        required:
+          - workspace
+          - group_id
+          - id
+  x-operations-source: https://developers.plan.toggl.com/api-v5.html

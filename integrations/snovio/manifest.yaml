@@ -1,0 +1,562 @@
+vendor:
+  name: snovio
+  description: 'Snov.io. Category: marketing.'
+
+provider:
+  name: snovio
+  auth-type: oauth2-client-credentials
+  description: |
+    The Snov.io API, authenticated with an OAuth 2.0 access token from the client-credentials grant.
+    Alpha: written from the vendor public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.snov.io
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      access-token:
+        type: string
+        title: Access token
+        description: Written by the authorization flow, never typed. The relay presents it on every call.
+        x-sealed: true
+        x-scope: edge
+        x-source: oauth
+      expires-at:
+        type: integer
+        title: Access token expiry
+        description: 'UNIX seconds. Not secret: the relay reads it to decide when to renew.'
+        x-sealed: false
+        x-scope: edge
+        x-source: oauth
+  filters:
+    - type: set
+      in: header
+      name: authorization
+      value: Bearer ${ref.access-token}
+  token-url: https://api.snov.io/v1/oauth/access_token
+  token-auth-method: client_secret_post
+  docs: https://snov.io/api
+  x-categories:
+    - marketing
+    - crm
+  x-maturity: alpha
+  scopes:
+    - id: email-verification-credentials.read
+      title: Read email verification results
+      description: Read email verification results.
+      operations:
+        - GET /v2/email-verification/result
+    - id: enrichment.read
+      title: Read enrichment results
+      description: Read-only operations on lookup results.
+      operations:
+        - GET /v2/domain-search/result/{task_hash}
+        - GET /v2/domain-search/prospects/result/{task_hash}
+        - GET /v2/domain-search/prospects/search-emails/result/{task_hash}
+        - GET /v2/domain-search/domain-emails/result/{task_hash}
+        - GET /v2/domain-search/generic-contacts/result/{task_hash}
+        - GET /v2/database-search/prospects/result/{task_hash}
+        - GET /v2/database-search/companies/result/{task_hash}
+        - GET /v2/emails-by-domain-by-name/result
+        - GET /v2/company-domain-by-name/result
+        - GET /v2/li-profiles-by-urls/result
+        - GET /v2/sender-accounts/emails
+        - GET /v2/sender-accounts/check-sender-status
+        - GET /v2/warm-up
+        - GET /v2/warm-up/{id}
+        - GET /v2/warm-up/statistics/{id}
+        - GET /v2/warm-up/inbox-filter-tag
+        - GET /v1/get-user-campaigns
+        - GET /v2/campaigns/{campaign_id}
+        - GET /v2/campaigns/schedules
+    - id: enrichment.write
+      title: Start lookups and verifications
+      description: Start asynchronous lookups and verifications.
+      operations:
+        - POST /v2/domain-search/start
+        - POST /v2/domain-search/prospects/start
+        - POST /v2/domain-search/prospects/search-emails/start/{prospect_hash}
+        - POST /v2/domain-search/domain-emails/start
+        - POST /v2/domain-search/generic-contacts/start
+        - POST /v2/database-search/prospects/start
+        - POST /v2/database-search/companies/start
+        - POST /v2/emails-by-domain-by-name/start
+        - POST /v2/company-domain-by-name/start
+        - POST /v2/li-profiles-by-urls/start
+        - POST /v2/email-verification/start
+    - id: warm-up.write
+      title: Change warm-up and senders
+      description: Create, change and delete warm-up campaigns and sender accounts.
+      operations:
+        - DELETE /v2/sender-accounts/emails/{id}
+        - POST /v2/warm-up
+        - PATCH /v2/warm-up/{id}
+        - DELETE /v2/warm-up/{id}
+        - PUT /v2/warm-up/inbox-filter-tag
+    - id: campaigns.write
+      title: Change campaigns
+      description: Create, change, delete and control campaigns.
+      operations:
+        - POST /v2/campaigns/create
+        - PATCH /v2/campaigns/{campaign_id}
+        - DELETE /v2/campaigns/{campaign_id}
+        - POST /v2/campaigns/{campaign_id}/action
+  operations:
+    - id: POST /v2/domain-search/start
+      title: Start a company info search
+      read-only: false
+      description: Begin an asynchronous lookup of company details for a domain.
+      input-schema:
+        type: object
+        properties:
+          domain:
+            type: string
+          webhook_url:
+            type: string
+        required:
+          - domain
+    - id: GET /v2/domain-search/result/{task_hash}
+      title: Get company info result
+      read-only: true
+      description: Fetch the result of a company info search by its task hash.
+      input-schema:
+        type: object
+        properties:
+          task_hash:
+            type: string
+        required:
+          - task_hash
+    - id: POST /v2/domain-search/prospects/start
+      title: Start a prospect profile search
+      read-only: false
+      description: Begin an asynchronous search for prospect profiles at a domain.
+      input-schema:
+        type: object
+        properties:
+          domain:
+            type: string
+          page:
+            type: integer
+          webhook_url:
+            type: string
+        required:
+          - domain
+    - id: GET /v2/domain-search/prospects/result/{task_hash}
+      title: Get prospect profiles result
+      read-only: true
+      description: Fetch the prospect profiles found by a domain prospect search.
+      input-schema:
+        type: object
+        properties:
+          task_hash:
+            type: string
+        required:
+          - task_hash
+    - id: POST /v2/domain-search/prospects/search-emails/start/{prospect_hash}
+      title: Start an email search for a prospect
+      read-only: false
+      description: Begin an asynchronous search for the email address of one prospect.
+      input-schema:
+        type: object
+        properties:
+          prospect_hash:
+            type: string
+          webhook_url:
+            type: string
+        required:
+          - prospect_hash
+    - id: GET /v2/domain-search/prospects/search-emails/result/{task_hash}
+      title: Get a prospect email result
+      read-only: true
+      description: Fetch the email found for a prospect.
+      input-schema:
+        type: object
+        properties:
+          task_hash:
+            type: string
+        required:
+          - task_hash
+    - id: POST /v2/domain-search/domain-emails/start
+      title: Start a domain emails search
+      read-only: false
+      description: Begin an asynchronous search for emails known for a domain.
+      input-schema:
+        type: object
+        properties:
+          domain:
+            type: string
+          webhook_url:
+            type: string
+        required:
+          - domain
+    - id: GET /v2/domain-search/domain-emails/result/{task_hash}
+      title: Get domain emails result
+      read-only: true
+      description: Fetch domain emails, one page at a time.
+      input-schema:
+        type: object
+        properties:
+          task_hash:
+            type: string
+          next:
+            type: string
+        required:
+          - task_hash
+    - id: POST /v2/domain-search/generic-contacts/start
+      title: Start a generic contacts search
+      read-only: false
+      description: Begin an asynchronous search for generic role addresses of a domain.
+      input-schema:
+        type: object
+        properties:
+          domain:
+            type: string
+          webhook_url:
+            type: string
+        required:
+          - domain
+    - id: GET /v2/domain-search/generic-contacts/result/{task_hash}
+      title: Get generic contacts result
+      read-only: true
+      description: Fetch generic contact addresses, one page at a time.
+      input-schema:
+        type: object
+        properties:
+          task_hash:
+            type: string
+          next:
+            type: string
+        required:
+          - task_hash
+    - id: POST /v2/database-search/prospects/start
+      title: Start a prospect database search
+      read-only: false
+      description: Begin an asynchronous filtered search of the prospect database.
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+          webhook_url:
+            type: string
+    - id: GET /v2/database-search/prospects/result/{task_hash}
+      title: Get prospect database search result
+      read-only: true
+      description: Fetch the results of a prospect database search.
+      input-schema:
+        type: object
+        properties:
+          task_hash:
+            type: string
+        required:
+          - task_hash
+    - id: POST /v2/database-search/companies/start
+      title: Start a company database search
+      read-only: false
+      description: Begin an asynchronous filtered search of the company database.
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+    - id: GET /v2/database-search/companies/result/{task_hash}
+      title: Get company database search result
+      read-only: true
+      description: Fetch the results of a company database search.
+      input-schema:
+        type: object
+        properties:
+          task_hash:
+            type: string
+        required:
+          - task_hash
+    - id: POST /v2/emails-by-domain-by-name/start
+      title: Start an email search by name and domain
+      read-only: false
+      description: Begin an asynchronous search for emails from first name, last name and domain.
+      input-schema:
+        type: object
+        properties:
+          webhook_url:
+            type: string
+    - id: GET /v2/emails-by-domain-by-name/result
+      title: Get name and domain email result
+      read-only: true
+      description: Fetch results of an email search by name and domain.
+      input-schema:
+        type: object
+        properties:
+          task_hash:
+            type: string
+        required:
+          - task_hash
+    - id: POST /v2/company-domain-by-name/start
+      title: Start a domain search by company name
+      read-only: false
+      description: Begin an asynchronous search for domains from company names.
+      input-schema:
+        type: object
+        properties:
+          webhook_url:
+            type: string
+    - id: GET /v2/company-domain-by-name/result
+      title: Get company domain result
+      read-only: true
+      description: Fetch results of a domain search by company name.
+      input-schema:
+        type: object
+        properties:
+          task_hash:
+            type: string
+        required:
+          - task_hash
+    - id: POST /v2/li-profiles-by-urls/start
+      title: Start a LinkedIn profile lookup
+      read-only: false
+      description: Begin an asynchronous lookup of profile data from LinkedIn URLs.
+      input-schema:
+        type: object
+        properties:
+          webhook_url:
+            type: string
+    - id: GET /v2/li-profiles-by-urls/result
+      title: Get LinkedIn profile lookup result
+      read-only: true
+      description: Fetch results of a LinkedIn profile lookup.
+      input-schema:
+        type: object
+        properties:
+          task_hash:
+            type: string
+        required:
+          - task_hash
+    - id: POST /v2/email-verification/start
+      title: Start email verification
+      read-only: false
+      description: Begin an asynchronous verification of up to 10 email addresses.
+      input-schema:
+        type: object
+        properties:
+          webhook_url:
+            type: string
+    - id: GET /v2/email-verification/result
+      title: Get email verification result
+      read-only: true
+      description: Fetch the verification results for a task.
+      input-schema:
+        type: object
+        properties:
+          task_hash:
+            type: string
+        required:
+          - task_hash
+    - id: GET /v2/sender-accounts/emails
+      title: List sender accounts
+      read-only: true
+      description: List the connected email sender accounts.
+    - id: GET /v2/sender-accounts/check-sender-status
+      title: Check sender account status
+      read-only: true
+      description: Check the connection status of a sender account.
+      input-schema:
+        type: object
+        properties:
+          sender_account_id:
+            type: integer
+        required:
+          - sender_account_id
+    - id: DELETE /v2/sender-accounts/emails/{id}
+      title: Delete a sender account
+      read-only: false
+      description: Remove a connected sender account.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: GET /v2/warm-up
+      title: List warm-up campaigns
+      read-only: true
+      description: List email warm-up campaigns, optionally filtered by status.
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+          per_page:
+            type: integer
+          status:
+            type: string
+    - id: POST /v2/warm-up
+      title: Create a warm-up campaign
+      read-only: false
+      description: Start warming up a sender account.
+      input-schema:
+        type: object
+        properties:
+          email_account_id:
+            type: integer
+          per_day:
+            type: integer
+        required:
+          - email_account_id
+          - per_day
+    - id: GET /v2/warm-up/{id}
+      title: Get a warm-up campaign
+      read-only: true
+      description: Get one warm-up campaign.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: PATCH /v2/warm-up/{id}
+      title: Update a warm-up campaign
+      read-only: false
+      description: Change fields or status of a warm-up campaign.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+          status:
+            type: string
+          per_day:
+            type: integer
+        required:
+          - id
+    - id: DELETE /v2/warm-up/{id}
+      title: Delete a warm-up campaign
+      read-only: false
+      description: Delete a warm-up campaign.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: GET /v2/warm-up/statistics/{id}
+      title: Get warm-up statistics
+      read-only: true
+      description: Get statistics for a warm-up campaign over a period.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+          period:
+            type: string
+          date_from:
+            type: string
+          date_to:
+            type: string
+        required:
+          - id
+    - id: GET /v2/warm-up/inbox-filter-tag
+      title: Get the inbox filter tag
+      read-only: true
+      description: Get the global inbox filter tag setting.
+    - id: PUT /v2/warm-up/inbox-filter-tag
+      title: Update the inbox filter tag
+      read-only: false
+      description: Change the global inbox filter tag setting.
+      input-schema:
+        type: object
+        properties:
+          enabled:
+            type: boolean
+          tag:
+            type: string
+          placement:
+            type: string
+        required:
+          - enabled
+    - id: GET /v1/get-user-campaigns
+      title: List campaigns
+      read-only: true
+      description: List the campaigns of the account.
+    - id: POST /v2/campaigns/create
+      title: Create a campaign
+      read-only: false
+      description: Create a multi-channel outreach campaign.
+      input-schema:
+        type: object
+        properties:
+          title:
+            type: string
+          priority:
+            type: string
+        required:
+          - title
+          - priority
+    - id: GET /v2/campaigns/{campaign_id}
+      title: Get a campaign
+      read-only: true
+      description: Get the details of a campaign.
+      input-schema:
+        type: object
+        properties:
+          campaign_id:
+            type: string
+        required:
+          - campaign_id
+    - id: PATCH /v2/campaigns/{campaign_id}
+      title: Update a campaign
+      read-only: false
+      description: Change fields of a campaign.
+      input-schema:
+        type: object
+        properties:
+          campaign_id:
+            type: string
+          title:
+            type: string
+          priority:
+            type: string
+        required:
+          - campaign_id
+    - id: DELETE /v2/campaigns/{campaign_id}
+      title: Delete a campaign
+      read-only: false
+      description: Delete a campaign.
+      input-schema:
+        type: object
+        properties:
+          campaign_id:
+            type: string
+        required:
+          - campaign_id
+    - id: POST /v2/campaigns/{campaign_id}/action
+      title: Change campaign state
+      read-only: false
+      description: Start, pause, resume, complete or archive a campaign.
+      input-schema:
+        type: object
+        properties:
+          campaign_id:
+            type: string
+          action:
+            type: string
+        required:
+          - campaign_id
+          - action
+    - id: GET /v2/campaigns/schedules
+      title: List campaign schedules
+      read-only: true
+      description: View the available sending schedules.
+  x-operations-source: https://snov.io/api
