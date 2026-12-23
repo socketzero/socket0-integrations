@@ -1,0 +1,473 @@
+vendor:
+  name: habitify
+  description: 'Habitify. Category: productivity.'
+
+provider:
+  name: habitify
+  auth-type: api-key
+  description: |
+    The Habitify API, authenticated with an API key sent in the X-API-Key header. Alpha: written from the vendor's
+    public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.habitify.me/v2
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API Key
+        description: API key generated in the Habitify app under Settings, API. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: X-API-Key
+      value: ${ref.api-key}
+  docs: https://docs.habitify.me/
+  x-categories:
+    - productivity
+  x-maturity: alpha
+  scopes:
+    - id: areas.write
+      title: Change areas
+      description: Create, change and delete operations on areas.
+      operations:
+        - POST /areas
+        - PUT /areas/{areaId}
+        - DELETE /areas/{areaId}
+    - id: areas.read
+      title: Read areas
+      description: Read-only operations on areas.
+      operations:
+        - GET /areas
+        - GET /areas/{areaId}
+    - id: habit-logs.write
+      title: Change habit logs
+      description: Create, change and delete operations on habit logs.
+      operations:
+        - POST /habits/{habitId}/logs
+        - DELETE /habits/{habitId}/logs/{logId}
+        - POST /habits/{habitId}/logs/complete
+        - POST /habits/{habitId}/logs/failed
+        - POST /habits/{habitId}/logs/skipped
+        - POST /habits/{habitId}/logs/undo
+    - id: habit-logs.read
+      title: Read habit logs
+      description: Read-only operations on habit logs.
+      operations:
+        - GET /habits/{habitId}/logs
+    - id: habit-notes.write
+      title: Change habit notes
+      description: Create, change and delete operations on habit notes.
+      operations:
+        - POST /habits/{habitId}/notes
+        - PUT /habits/{habitId}/notes/{noteId}
+        - DELETE /habits/{habitId}/notes/{noteId}
+    - id: habit-notes.read
+      title: Read habit notes
+      description: Read-only operations on habit notes.
+      operations:
+        - GET /habits/{habitId}/notes
+    - id: habits.write
+      title: Change habits
+      description: Create, change and delete operations on habits.
+      operations:
+        - POST /habits
+        - PUT /habits/{habitId}
+        - DELETE /habits/{habitId}
+        - POST /habits/{habitId}/archive
+    - id: habits.read
+      title: Read habits
+      description: Read-only operations on habits.
+      operations:
+        - GET /habits
+        - GET /habits/journal
+        - GET /habits/{habitId}
+        - GET /habits/{habitId}/statistics
+  operations:
+    - id: GET /habits
+      title: Get all habits
+      read-only: true
+      description: |
+        Retrieve a paginated list of your habits. Supports filtering by archived status, area, type, time of day, and
+        scheduled date.
+      input-schema:
+        type: object
+        properties:
+          archived:
+            type: boolean
+            description: Filter by archived status. If true, returns only archived habits. If false, returns only active habits.
+          areaId:
+            type: string
+            description: Filter by area ID to return only habits assigned to a specific area
+          type:
+            type: string
+            description: Filter by habit type (good or bad)
+          timeOfDay:
+            type: string
+            description: Filter by time-of-day period ID
+          limit:
+            type: integer
+            description: Maximum number of habits to return per page
+          offset:
+            type: integer
+            description: Number of habits to skip for pagination
+    - id: POST /habits
+      title: Create a new habit
+      read-only: false
+      description: Create a new habit with optional goal, reminders, end condition, and area assignments.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /habits/journal
+      title: Get habit journal
+      read-only: true
+      description: |
+        Retrieve all your habits with their completion status and progress for a specific date. This provides a daily
+        journal view showing each habit's current streak, progress toward goals, and log information.
+      input-schema:
+        type: object
+        properties:
+          date:
+            type: string
+            description: Date to retrieve the journal for (YYYY-MM-DD format). Defaults to today based on your timezone.
+    - id: GET /habits/{habitId}
+      title: Get a habit
+      read-only: true
+      description: Retrieve the full details of a specific habit by its ID, including goals, reminders, areas, and configuration.
+      input-schema:
+        type: object
+        properties:
+          habitId:
+            type: string
+            description: The unique identifier of the habit
+        required:
+          - habitId
+    - id: PUT /habits/{habitId}
+      title: Update a habit
+      read-only: false
+      description: |
+        Update the properties of an existing habit. Only the fields provided in the request body are updated; omitted
+        fields remain unchanged.
+      input-schema:
+        type: object
+        properties:
+          habitId:
+            type: string
+            description: The unique identifier of the habit to update
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - habitId
+    - id: DELETE /habits/{habitId}
+      title: Delete a habit
+      read-only: false
+      description: |
+        Permanently delete a habit and all of its associated data, including logs, notes, goals, and reminders. This
+        action cannot be undone.
+      input-schema:
+        type: object
+        properties:
+          habitId:
+            type: string
+            description: The unique identifier of the habit to delete
+        required:
+          - habitId
+    - id: POST /habits/{habitId}/archive
+      title: Archive a habit
+      read-only: false
+      description: |
+        Archive a habit to hide it from the active habits list while preserving all of its data. Archived habits can
+        still be viewed by filtering for archived habits.
+      input-schema:
+        type: object
+        properties:
+          habitId:
+            type: string
+            description: The unique identifier of the habit to archive
+        required:
+          - habitId
+    - id: GET /habits/{habitId}/statistics
+      title: Get habit statistics
+      read-only: true
+      description: |
+        Retrieve aggregated statistics for a specific habit within an optional date range. Includes completion counts,
+        skip and failure counts, total logged values, and an optional daily progress breakdown.
+      input-schema:
+        type: object
+        properties:
+          habitId:
+            type: string
+            description: The unique identifier of the habit
+          startDate:
+            type: string
+            description: Start date for the statistics range (YYYY-MM-DD format). Defaults to the habit's start date.
+          endDate:
+            type: string
+            description: End date for the statistics range (YYYY-MM-DD format). Defaults to today.
+        required:
+          - habitId
+    - id: GET /habits/{habitId}/logs
+      title: Get logs for a habit
+      read-only: true
+      description: |
+        Retrieve a paginated list of log entries for a specific habit, optionally filtered by an inclusive date range.
+        Logs are ordered from newest to oldest.
+      input-schema:
+        type: object
+        properties:
+          habitId:
+            type: string
+            description: The unique identifier of the habit
+          startDate:
+            type: string
+            description: Inclusive start date for the log range (YYYY-MM-DD format)
+          endDate:
+            type: string
+            description: Inclusive end date for the log range (YYYY-MM-DD format)
+          limit:
+            type: integer
+            description: Maximum number of logs to return per page
+          offset:
+            type: integer
+            description: Number of logs to skip for pagination
+        required:
+          - habitId
+    - id: POST /habits/{habitId}/logs
+      title: Add a log entry
+      read-only: false
+      description: |
+        Create a new log entry for a habit with a specific value and unit. Use this endpoint for measurable habits
+        where you need to record a precise quantity.
+      input-schema:
+        type: object
+        properties:
+          habitId:
+            type: string
+            description: The unique identifier of the habit to log
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - habitId
+    - id: DELETE /habits/{habitId}/logs/{logId}
+      title: Delete a log entry
+      read-only: false
+      description: |
+        Permanently delete a specific log entry by its ID. This removes the recorded value from the habit's tracking
+        history.
+      input-schema:
+        type: object
+        properties:
+          habitId:
+            type: string
+            description: The unique identifier of the habit
+          logId:
+            type: string
+            description: The unique identifier of the log entry to delete
+        required:
+          - habitId
+          - logId
+    - id: POST /habits/{habitId}/logs/complete
+      title: Mark habit as completed
+      read-only: false
+      description: |
+        Mark a habit as completed for a specific date. The system automatically computes the appropriate log value
+        based on the habit's goal or target.
+      input-schema:
+        type: object
+        properties:
+          habitId:
+            type: string
+            description: The unique identifier of the habit to complete
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - habitId
+    - id: POST /habits/{habitId}/logs/failed
+      title: Mark habit as failed
+      read-only: false
+      description: Mark a habit as failed for a specific date. The system automatically records a failure log value.
+      input-schema:
+        type: object
+        properties:
+          habitId:
+            type: string
+            description: The unique identifier of the habit to mark as failed
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - habitId
+    - id: POST /habits/{habitId}/logs/skipped
+      title: Mark habit as skipped
+      read-only: false
+      description: |
+        Mark a habit as skipped for a specific date. Use this when you intentionally decide not to perform the habit
+        for the day.
+      input-schema:
+        type: object
+        properties:
+          habitId:
+            type: string
+            description: The unique identifier of the habit to mark as skipped
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - habitId
+    - id: POST /habits/{habitId}/logs/undo
+      title: Undo habit logs for a day
+      read-only: false
+      description: |
+        Remove all log entries for a habit on a specific date, effectively resetting the habit's status to in-progress
+        for that day.
+      input-schema:
+        type: object
+        properties:
+          habitId:
+            type: string
+            description: The unique identifier of the habit
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - habitId
+    - id: GET /habits/{habitId}/notes
+      title: Get notes for a habit
+      read-only: true
+      description: Retrieve a paginated list of notes attached to a specific habit, ordered by creation date.
+      input-schema:
+        type: object
+        properties:
+          habitId:
+            type: string
+            description: The unique identifier of the habit
+        required:
+          - habitId
+    - id: POST /habits/{habitId}/notes
+      title: Add a note to a habit
+      read-only: false
+      description: Create a new note for a habit. At least one of content, moodLevel, or photos must be provided.
+      input-schema:
+        type: object
+        properties:
+          habitId:
+            type: string
+            description: The unique identifier of the habit
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - habitId
+    - id: PUT /habits/{habitId}/notes/{noteId}
+      title: Update a note
+      read-only: false
+      description: |
+        Update an existing note for a habit. At least one field must be provided. Only the fields included in the
+        request body are updated.
+      input-schema:
+        type: object
+        properties:
+          habitId:
+            type: string
+            description: The unique identifier of the habit
+          noteId:
+            type: string
+            description: The unique identifier of the note to update
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - habitId
+          - noteId
+    - id: DELETE /habits/{habitId}/notes/{noteId}
+      title: Delete a note
+      read-only: false
+      description: Permanently delete a note from a habit. This action cannot be undone.
+      input-schema:
+        type: object
+        properties:
+          habitId:
+            type: string
+            description: The unique identifier of the habit
+          noteId:
+            type: string
+            description: The unique identifier of the note to delete
+        required:
+          - habitId
+          - noteId
+    - id: GET /areas
+      title: Get all areas
+      read-only: true
+      description: Retrieve a list of all your areas.
+    - id: POST /areas
+      title: Create an area
+      read-only: false
+      description: Create a new area for organizing and categorizing habits.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /areas/{areaId}
+      title: Get a specific area
+      read-only: true
+      description: Retrieve the details of a specific area by its ID.
+      input-schema:
+        type: object
+        properties:
+          areaId:
+            type: string
+            description: The unique identifier of the area
+        required:
+          - areaId
+    - id: PUT /areas/{areaId}
+      title: Update an area
+      read-only: false
+      description: Update the properties of an existing area. Only the fields provided in the request body are updated.
+      input-schema:
+        type: object
+        properties:
+          areaId:
+            type: string
+            description: The unique identifier of the area to update
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - areaId
+    - id: DELETE /areas/{areaId}
+      title: Delete an area
+      read-only: false
+      description: Permanently delete an area. Habits assigned to this area will be unassigned but not deleted.
+      input-schema:
+        type: object
+        properties:
+          areaId:
+            type: string
+            description: The unique identifier of the area to delete
+        required:
+          - areaId
+  x-operations-source: https://static.habitify.me/habitify_apidocsv2_261026.json
