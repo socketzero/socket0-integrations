@@ -6,6 +6,9 @@ region the manifest describes, and keep the secret key out of every place except
 - The base address is a 'const' (a global service, literal region) or an 'enum' of regional hosts the tenant picks,
   with 'region: ${ref.region}'. Never a 'pattern': a tenant label under amazonaws.com can aim a signed call at any
   bucket or API Gateway stage. Each host ends in .amazonaws.com or .api.aws, in the 'aws' partition only.
+- Each base address is a strict lowercase https address with no escapes, and its host is exactly
+  <endpoint prefix>[.<region>].<suffix>, where the endpoint prefix belongs to the signer's service
+  (aws_endpoint_prefixes.py). A label of a namespace that customers own (a bucket, a stage, a load balancer) is refused.
 - 'access-key-id' and 'secret-key' each reference their own sealed, edge-scoped, tenant-typed, required field.
 - The names the signer owns (core's AWS_SIGV4_OWNED_*) are not written by a 'set' filter or forwarded from the
   caller, and no 'set' filter sends the secret key.
@@ -13,6 +16,8 @@ region the manifest describes, and keep the secret key out of every place except
 
 import re
 from urllib.parse import urlsplit
+
+from manifest_tools.aws_endpoint_prefixes import endpoint_prefixes, is_customer_namespace
 
 AUTH_TYPE = "aws-sigv4"
 WHERE = "version.config-schema.properties"
@@ -23,6 +28,10 @@ REGION_REF = "${ref.region}"
 REGION_CODE = re.compile(r"[a-z]{2}-[a-z]+-[0-9]{1,2}")
 OTHER_PARTITION = re.compile(r"(?:cn|us-gov|us-iso[a-z]*)-")
 AWS_HOST_SUFFIXES = (".amazonaws.com", ".api.aws")
+# The whole raw address, before any parser sees it: lowercase host labels, an optional plain path, nothing else.
+# A backslash, whitespace, a control character, percent-encoding or an uppercase host letter does not match.
+STRICT_ADDRESS = re.compile(r"https://(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+(?:amazonaws\.com|api\.aws)"
+                            r"(?:/[A-Za-z0-9._~/-]*)?")
 KEY_FIELDS = ("access-key-id", "secret-key")
 # socket0-core src/aws-sigv4-owned.ts: the names the signer owns. Compared without case.
 OWNED_HEADERS = frozenset({"authorization", "x-amz-date", "x-amz-security-token", "x-amz-content-sha256"})
@@ -37,18 +46,34 @@ def is_region_code(value) -> bool:
     return isinstance(value, str) and bool(REGION_CODE.fullmatch(value)) and not OTHER_PARTITION.match(value)
 
 
-def host_problem(where: str, address) -> str:
-    """Why one base address is not an AWS address the edge may sign for; empty when it is."""
+def host_problem(where: str, address, service) -> str:
+    """Why one base address is not an AWS address the edge may sign for the service; empty when it is."""
     if not isinstance(address, str) or "${" in address:
         return f"{where}: '{address}' must be a literal address, not a template"
+    if not STRICT_ADDRESS.fullmatch(address):
+        return (f"{where}: '{address}' is not under .amazonaws.com or .api.aws as a plain lowercase https address: "
+                "no port, credentials, query, fragment, percent-encoding, backslash or whitespace")
     parts = urlsplit(address)
     host = parts.hostname or ""
     if parts.scheme != "https" or parts.username or parts.password or parts.port or parts.query or parts.fragment:
         return f"{where}: '{address}' must be https, with no port, credentials, query or fragment"
-    if not host.endswith(AWS_HOST_SUFFIXES):
+    if not host.endswith(AWS_HOST_SUFFIXES) or host != parts.netloc:
         return f"{where}: '{address}' is not under .amazonaws.com or .api.aws"
-    if any(OTHER_PARTITION.match(label) for label in host.split(".")):
+    labels = host.split(".")
+    if any(OTHER_PARTITION.match(label) for label in labels):
         return f"{where}: '{address}' names a region outside the aws partition (China, GovCloud, ISO)"
+    owned = [label for label in labels if is_customer_namespace(label)]
+    if owned:
+        return (f"{where}: '{address}' is in the '{owned[0]}' namespace, where customers own the names; "
+                "the edge does not sign for it")
+    prefix, rest = labels[0], labels[1:-2]
+    prefixes = endpoint_prefixes(service)
+    if prefix not in prefixes:
+        return (f"{where}: '{address}' starts with '{prefix}', which is not an endpoint of the signer's service "
+                f"'{service}' (expected {', '.join(sorted(prefixes))})")
+    if rest and (len(rest) > 1 or not is_region_code(rest[0])):
+        return (f"{where}: '{address}' must be <endpoint>.<suffix> or <endpoint>.<region>.<suffix>; "
+                "a bucket or other label before the endpoint is refused, so S3 is path-style only")
     return ""
 
 
@@ -96,6 +121,7 @@ def region_problems(signer: dict, properties: dict, required: list) -> list[str]
 def base_url_problems(signer: dict, properties: dict, required: list) -> list[str]:
     """The base address: a const of one AWS host for a literal region, or a tenant-picked enum for ${ref.region}."""
     base = properties.get("base-url")
+    service = signer.get("service")
     if not isinstance(base, dict):
         return []  # host_rules reports a missing base-url.
     where = f"{WHERE}.base-url"
@@ -103,14 +129,14 @@ def base_url_problems(signer: dict, properties: dict, required: list) -> list[st
     if "pattern" in base or "x-host" in base:
         problems.append(f"{where}: an aws-sigv4 base address is a const or an enum, never a pattern or a customer host")
     if "const" in base:
-        problems += [p for p in [host_problem(where, base["const"])] if p]
+        problems += [p for p in [host_problem(where, base["const"], service)] if p]
         if base.get("x-source") != "derived":
             problems.append(f"{where}: an aws-sigv4 const base address must be x-source: derived")
         if signer.get("region") == REGION_REF:
             problems.append(f"{where}: {REGION_REF} needs an enum of regional hosts, so the tenant picks both")
     if "enum" in base:
         members = base["enum"] if isinstance(base["enum"], list) else []
-        problems += [p for p in (host_problem(where, member) for member in members) if p]
+        problems += [p for p in (host_problem(where, member, service) for member in members) if p]
         if signer.get("region") != REGION_REF:
             problems.append(f"{where}: a literal aws-sigv4 region signs for one address, so the base address is a const")
         if base.get("x-source") != "user" or "base-url" not in required:

@@ -187,3 +187,110 @@ def test_caller_forward_of_an_owned_query_name_is_refused(tmp_path):
 def test_caller_forward_of_the_target_header_passes(tmp_path):
     text = GLOBAL.replace("  docs:", "  caller-forward:\n    headers:\n      - x-amz-target\n  docs:", 1)
     assert problems_of(tmp_path, text) == []
+
+
+def with_host(text, host, service=None):
+    """GLOBAL with another const host, and the signer's service changed when one is given."""
+    text = text.replace("https://sts.amazonaws.com", host)
+    return text.replace("service: sts", f"service: {service}") if service else text
+
+
+def test_backslash_in_the_address_is_refused(tmp_path):
+    refused(tmp_path, with_host(GLOBAL, "https://evil.example\\\\@sts.amazonaws.com"), "plain lowercase https address")
+
+
+def test_backslash_path_is_refused(tmp_path):
+    refused(tmp_path, with_host(GLOBAL, "https://sts.amazonaws.com\\\\evil"), "plain lowercase https address")
+
+
+def test_percent_encoding_is_refused(tmp_path):
+    refused(tmp_path, with_host(GLOBAL, "https://sts.amazonaws.com/%2e%2e"), "plain lowercase https address")
+
+
+def test_uppercase_host_is_refused(tmp_path):
+    refused(tmp_path, with_host(GLOBAL, "https://STS.amazonaws.com"), "plain lowercase https address")
+
+
+def test_whitespace_is_refused(tmp_path):
+    refused(tmp_path, with_host(GLOBAL, "'https://sts.amazonaws.com /x'"), "plain lowercase https address")
+
+
+def test_credentials_in_the_address_are_refused(tmp_path):
+    refused(tmp_path, with_host(GLOBAL, "https://a@sts.amazonaws.com"), "plain lowercase https address")
+
+
+def test_execute_api_host_is_refused(tmp_path):
+    refused(tmp_path, with_host(GLOBAL, "https://abc123.execute-api.us-east-1.amazonaws.com", "execute-api"),
+            "'execute-api' namespace")
+
+
+def test_elb_host_is_refused(tmp_path):
+    refused(tmp_path, with_host(GLOBAL, "https://my-lb-1.us-east-1.elb.amazonaws.com"), "'elb' namespace")
+
+
+def test_ec2_compute_host_is_refused(tmp_path):
+    refused(tmp_path, with_host(GLOBAL, "https://ec2-1-2-3-4.compute-1.amazonaws.com", "ec2"), "'compute-1' namespace")
+
+
+def test_ec2_regional_compute_host_is_refused(tmp_path):
+    refused(tmp_path, with_host(GLOBAL, "https://ec2-1-2-3-4.eu-west-1.compute.amazonaws.com", "ec2"),
+            "'compute' namespace")
+
+
+def test_s3_website_host_is_refused(tmp_path):
+    refused(tmp_path, with_host(GLOBAL, "https://bucket.s3-website.us-east-1.amazonaws.com", "s3"),
+            "'s3-website' namespace")
+
+
+def test_old_s3_website_host_is_refused(tmp_path):
+    refused(tmp_path, with_host(GLOBAL, "https://bucket.s3-website-us-east-1.amazonaws.com", "s3"),
+            "'s3-website-us-east-1' namespace")
+
+
+def test_lambda_url_host_is_refused(tmp_path):
+    refused(tmp_path, with_host(GLOBAL, "https://abc.lambda-url.us-east-1.on.aws", "lambda"), "not under")
+
+
+def test_cloudfront_host_is_refused(tmp_path):
+    refused(tmp_path, with_host(GLOBAL, "https://d111111abcdef8.cloudfront.net"), "not under")
+
+
+def test_virtual_hosted_bucket_is_refused(tmp_path):
+    refused(tmp_path, with_host(GLOBAL, "https://mybucket.s3.amazonaws.com", "s3"), "not an endpoint of the signer")
+
+
+def test_regional_virtual_hosted_bucket_is_refused(tmp_path):
+    refused(tmp_path, with_host(GLOBAL, "https://mybucket.s3.us-east-1.amazonaws.com", "s3"),
+            "not an endpoint of the signer")
+
+
+def test_host_of_another_service_is_refused(tmp_path):
+    refused(tmp_path, with_host(GLOBAL, "https://iam.amazonaws.com"), "not an endpoint of the signer's service 'sts'")
+
+
+def test_extra_label_after_the_endpoint_is_refused(tmp_path):
+    refused(tmp_path, with_host(GLOBAL, "https://sts.bucket.us-east-1.amazonaws.com"), "S3 is path-style only")
+
+
+def test_path_style_s3_passes(tmp_path):
+    assert problems_of(tmp_path, with_host(GLOBAL, "https://s3.amazonaws.com", "s3")) == []
+
+
+def test_regional_path_style_s3_passes(tmp_path):
+    assert problems_of(tmp_path, with_host(GLOBAL, "https://s3.eu-west-1.amazonaws.com", "s3")) == []
+
+
+def test_regional_dynamodb_host_passes(tmp_path):
+    assert problems_of(tmp_path, with_host(GLOBAL, "https://dynamodb.us-east-1.amazonaws.com", "dynamodb")) == []
+
+
+def test_dual_stack_host_passes(tmp_path):
+    assert problems_of(tmp_path, with_host(GLOBAL, "https://dynamodb.us-east-1.api.aws", "dynamodb")) == []
+
+
+def test_mapped_endpoint_prefix_passes(tmp_path):
+    assert problems_of(tmp_path, with_host(GLOBAL, "https://email.us-east-1.amazonaws.com", "ses")) == []
+
+
+def test_signing_name_of_a_mapped_service_is_refused(tmp_path):
+    refused(tmp_path, with_host(GLOBAL, "https://ses.us-east-1.amazonaws.com", "ses"), "expected email")
