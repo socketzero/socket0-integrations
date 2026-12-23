@@ -1,0 +1,124 @@
+vendor:
+  name: speech-is-cheap
+  description: 'Speech Is Cheap. Category: productivity.'
+
+provider:
+  name: speech-is-cheap
+  auth-type: api-key
+  description: |
+    The Speech Is Cheap API, authenticated with an API key. Alpha: written from the vendor's public docs, not yet checked
+    against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.speechischeap.com/v2
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API key
+        description: API key for your Speech Is Cheap account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: authorization
+      value: Bearer ${ref.api-key}
+  docs: https://docs.speechischeap.com
+  x-categories:
+    - productivity
+  x-maturity: alpha
+  scopes:
+    - id: jobs.write
+      title: Change jobs
+      description: Create, change and delete operations on jobs.
+      operations:
+        - POST /jobs/
+        - DELETE /jobs/{job_id}
+    - id: jobs.read
+      title: Read jobs
+      description: Read-only operations on jobs.
+      operations:
+        - GET /jobs/health
+        - GET /jobs/health/inference
+        - GET /jobs/auth
+        - GET /jobs/{job_id}
+  operations:
+    - id: POST /jobs/
+      title: Create a New Transcription Job
+      read-only: false
+      description: |
+        Creates a transcription job from the URL of an audio or video file. The response is 202 with the new job, or
+        200 with a Server-Sent Events stream when can_stream_output is true.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /jobs/health
+      title: Get API Health
+      read-only: true
+      description: This endpoint allows you to check the health of the Speech is Cheap Jobs API.
+    - id: GET /jobs/health/inference
+      title: Get Transcription Health
+      read-only: true
+      description: |
+        Reports whether transcription is running normally. This endpoint needs no API key. The response is always 200,
+        including when transcription is slow or unavailable, so read status instead of the HTTP status. The API
+        doesn't cache the response.
+    - id: GET /jobs/auth
+      title: Check an API Key
+      read-only: true
+      description: |
+        Checks an API key before you start work. The response is 200 only when the key is valid and its billing is
+        active.
+    - id: GET /jobs/{job_id}
+      title: Get Job Status and Output
+      read-only: true
+      description: |
+        Returns a job's status and, once it completes, its result. This endpoint needs no API key. A failed or
+        canceled x402 job returns its error in output.error. Don't add a trailing slash: a request to /jobs/job_id/
+        returns 404.
+      input-schema:
+        type: object
+        properties:
+          job_id:
+            type: string
+            description: The ID of the job to retrieve.
+          output_format:
+            type: string
+            description: |
+              Returns a completed job's transcript in this format instead of JSON. webvtt is an alias for vtt. The value is
+              case-insensitive. Jobs that haven't completed always return JSON.
+        required:
+          - job_id
+    - id: DELETE /jobs/{job_id}
+      title: Cancel a Pending Job
+      read-only: false
+      description: |
+        Cancels a pending transcription job that belongs to the API key's account. An x402 job can't be canceled with
+        an API key. Don't add a trailing slash: a request to /jobs/job_id/ returns 404.
+      input-schema:
+        type: object
+        properties:
+          job_id:
+            type: string
+            description: The ID of the job to cancel.
+        required:
+          - job_id
+  x-operations-source: https://docs.speechischeap.com/openapi-api.json

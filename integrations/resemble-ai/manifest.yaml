@@ -1,0 +1,303 @@
+vendor:
+  name: resemble-ai
+  description: 'Resemble AI. Category: dev-tools.'
+
+provider:
+  name: resemble-ai
+  auth-type: api-key
+  description: |
+    The Resemble AI deepfake detection API, authenticated with an API key sent as a Bearer token.
+    Alpha: written from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://app.resemble.ai/api/v2
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API key
+        description: API key from the Resemble account API page. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: authorization
+      value: Bearer ${ref.api-key}
+  docs: https://docs.resemble.ai/
+  x-categories:
+    - dev-tools
+  x-maturity: alpha
+  scopes:
+    - id: detect.read
+      title: Read detections
+      description: Read-only operations on detections.
+      operations:
+        - GET /detect
+        - GET /detect/{uuid}
+    - id: detect.write
+      title: Change detections
+      description: Create and delete operations on detections.
+      operations:
+        - POST /detect
+        - DELETE /detect/{uuid}
+    - id: intelligence.read
+      title: Read intelligence
+      description: Read-only operations on intelligence reports.
+      operations:
+        - GET /intelligences/{uuid}
+    - id: intelligence.write
+      title: Run intelligence
+      description: Create operations on intelligence reports.
+      operations:
+        - POST /intelligence
+    - id: investigators.read
+      title: Read investigators
+      description: Read-only operations on investigators and their runs.
+      operations:
+        - GET /agents
+        - GET /agents/{uuid}
+        - GET /agents/{uuid}/runs
+        - GET /agents/{uuid}/runs/{run_id}
+    - id: account.read
+      title: Read account
+      description: Read-only operations on the account.
+      operations:
+        - GET /account
+    - id: identity.read
+      title: Read identities
+      description: Read-only operations on identities.
+      operations:
+        - GET /identity
+    - id: tracing.read
+      title: Read source tracings
+      description: Read-only operations on audio source tracings.
+      operations:
+        - GET /audio_source_tracings
+        - GET /audio_source_tracings/{uuid}
+    - id: signal.read
+      title: Read signal
+      description: Read-only operations on signal submissions.
+      operations:
+        - GET /signal
+  operations:
+    - id: GET /detect
+      title: List detections
+      read-only: true
+      description: List deepfake detection jobs of your team, paged.
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+            description: Page number, at least 1.
+          page_size:
+            type: integer
+            description: Items per page, 10 to 1000.
+          media_type:
+            type: string
+            description: Filter by audio, video, image or pdf.
+          parent_uuid:
+            type: string
+            description: List images from this PDF detection.
+        required:
+          - page
+    - id: GET /detect/{uuid}
+      title: Get a detection
+      read-only: true
+      description: Get the result of one detection job.
+      input-schema:
+        type: object
+        properties:
+          uuid:
+            type: string
+            description: Detection UUID.
+          experts:
+            type: boolean
+            description: Return every completed intelligence result.
+        required:
+          - uuid
+    - id: POST /detect
+      title: Submit a detection job
+      read-only: false
+      description: Start a deepfake detection job for a media file given by public URL, upload or media token.
+      input-schema:
+        type: object
+        properties:
+          url:
+            type: string
+            description: Public HTTPS address of the media.
+          media_token:
+            type: string
+            description: Token from a secure upload.
+          callback_url:
+            type: string
+            description: Address that receives the result when done.
+          visualize:
+            type: boolean
+            description: Create visualization artifacts.
+    - id: DELETE /detect/{uuid}
+      title: Delete a detection
+      read-only: false
+      description: Delete a detection job that belongs to your team.
+      input-schema:
+        type: object
+        properties:
+          uuid:
+            type: string
+            description: Detection UUID.
+        required:
+          - uuid
+    - id: POST /intelligence
+      title: Run intelligence
+      read-only: false
+      description: Run an AI analysis of a media file, by URL, media token or an existing detection.
+      input-schema:
+        type: object
+        properties:
+          url:
+            type: string
+            description: Public HTTPS address of the media.
+          media_token:
+            type: string
+            description: Token from a secure upload.
+          detect_id:
+            type: string
+            description: UUID of an existing detection.
+          media_type:
+            type: string
+            description: audio, image or video.
+          callback_url:
+            type: string
+            description: Address that receives the report when done.
+    - id: GET /intelligences/{uuid}
+      title: Get an intelligence report
+      read-only: true
+      description: Get one intelligence report.
+      input-schema:
+        type: object
+        properties:
+          uuid:
+            type: string
+            description: Intelligence report UUID.
+        required:
+          - uuid
+    - id: GET /agents
+      title: List investigators
+      read-only: true
+      description: List the investigators available to your team.
+    - id: GET /agents/{uuid}
+      title: Get an investigator
+      read-only: true
+      description: Get one investigator with its memory and configuration.
+      input-schema:
+        type: object
+        properties:
+          uuid:
+            type: string
+            description: Investigator identifier.
+        required:
+          - uuid
+    - id: GET /agents/{uuid}/runs
+      title: List investigation runs
+      read-only: true
+      description: List past runs of an investigator.
+      input-schema:
+        type: object
+        properties:
+          uuid:
+            type: string
+            description: Investigator identifier.
+        required:
+          - uuid
+    - id: GET /agents/{uuid}/runs/{run_id}
+      title: Get an investigation run
+      read-only: true
+      description: Get one run of an investigator.
+      input-schema:
+        type: object
+        properties:
+          uuid:
+            type: string
+            description: Investigator identifier.
+          run_id:
+            type: string
+            description: Run UUID.
+        required:
+          - uuid
+          - run_id
+    - id: GET /account
+      title: Get the account
+      read-only: true
+      description: Get information about your Resemble account.
+    - id: GET /identity
+      title: List identities
+      read-only: true
+      description: List stored voice identities, optionally filtered by name.
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+            description: Page number.
+          page_size:
+            type: integer
+            description: Items per page, 10 to 1000.
+          search:
+            type: string
+            description: Filter by identity name.
+    - id: GET /audio_source_tracings
+      title: List audio source tracings
+      read-only: true
+      description: List source tracing reports for audio labeled fake.
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+            description: Page number, at least 1.
+          page_size:
+            type: integer
+            description: Items per page, 10 to 1000.
+        required:
+          - page
+    - id: GET /audio_source_tracings/{uuid}
+      title: Get an audio source tracing
+      read-only: true
+      description: Get one source tracing report.
+      input-schema:
+        type: object
+        properties:
+          uuid:
+            type: string
+            description: Source tracing report UUID.
+        required:
+          - uuid
+    - id: GET /signal
+      title: List signal submissions
+      read-only: true
+      description: List content scoring submissions with their verdicts.
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+            description: Page number.
+          per_page:
+            type: integer
+            description: Results per page, up to 100.
+  x-operations-source: https://docs.resemble.ai/llms.txt

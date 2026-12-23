@@ -1,0 +1,433 @@
+vendor:
+  name: realie
+  description: 'Realie. Category: dev-tools.'
+
+provider:
+  name: realie
+  auth-type: api-key
+  description: |
+    The Realie property data API, authenticated with an API key. Alpha: written from the vendor's public docs,
+    not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://app.realie.ai/api
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API Key
+        description: API key for your Realie account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: Authorization
+      value: ${ref.api-key}
+  docs: https://docs.realie.ai
+  x-categories:
+    - dev-tools
+  x-maturity: alpha
+  scopes:
+    - id: premium.read
+      title: Read premium
+      description: Read-only operations on premium.
+      operations:
+        - GET /public/premium/owner/
+        - GET /public/premium/comparables/
+    - id: property.read
+      title: Read property
+      description: Read-only operations on property.
+      operations:
+        - GET /public/property/search/
+        - GET /public/property/address/
+        - GET /public/property/parcelId/
+        - GET /public/property/owner/
+        - GET /public/property/location/
+  operations:
+    - id: GET /public/property/search/
+      title: Property Search
+      read-only: true
+      description: |
+        Search and paginate through properties across states, counties, or cities. The "state" field is required. For
+        best performance and lowest latency, include "state", "county", and "address" — ZIP codes and city names vary
+        across data sources. By default, broad searches exclude parcels without assigned addresses; set
+        "includeUnassignedAddress=true" to include them. **Pagination:** use the "cursor" parameter for efficient
+        pagination at any depth — see the Pagination guide for full details. The legacy "offset" parameter still works
+        but is deprecated.
+      input-schema:
+        type: object
+        properties:
+          state:
+            type: string
+            description: Two-letter state (required field) (e.g., "CA")
+          zipCode:
+            type: string
+            description: ZIP code of the property (optional field).
+          county:
+            type: string
+            description: County where the property is located (optional field).
+          city:
+            type: string
+            description: City where the property is located (optional field).
+          transferedSince:
+            type: string
+            description: |
+              Number of days to look back for transfers (for example, 30). Requires a paid API plan. Tier 1 is the minimum
+              for new subscriptions. Authorized Free callers receive 403 with code paid_plan_required.
+          useCode:
+            type: integer
+            description: Numerical use code (e.g., 1002, 1001) (optional field).
+          address:
+            type: string
+            description: |
+              The street address line 1 only (e.g. “123 Main Street”). Do not include city, state, or ZIP in this field.
+              (optional field)
+          unitNumberStripped:
+            type: string
+            description: |
+              The unit number of the property (optional field). Do not include the type of unit. (e.g. “APT 2B” would just
+              be “2B”)
+          includeUnassignedAddress:
+            type: boolean
+            description: |
+              If true, include parcels that do not yet have an assigned address. By default, broad searches exclude null or
+              blank addresses.
+          limit:
+            type: integer
+            description: Maximum number of results to return. Defaults to 10, maximum is 100.
+          cursor:
+            type: string
+            description: |
+              Opaque pagination token. Pass "cursor=start" on the first request to begin a cursor walk, then pass the value
+              from the previous response's "metadata.nextCursor" to retrieve each next page. Omitting "cursor" entirely
+              returns the legacy offset shape. Constant-time per page regardless of pagination…
+          offset:
+            type: integer
+            description: |
+              Deprecated.** Number of records to skip. Defaults to 0. Use "cursor" instead — "offset" does not scale beyond
+              a few thousand records and may produce timeout errors on deep pagination. Responses that include the "offset"
+              parameter will return a "Deprecation: true" header along with a…
+          residential:
+            type: boolean
+            description: If true, only residential properties; if false, only non-residential (optional field).
+          includeExplicitNulls:
+            type: boolean
+            description: |
+              Set true to include missing public nested property fields as explicit nulls. Requires an account enabled for
+              the nested v3 response shape and a v3 data read; otherwise returns 400. Without this flag, fields with unknown
+              values may be omitted.
+        required:
+          - state
+    - id: GET /public/property/address/
+      title: Address Lookup
+      read-only: true
+      description: |
+        Look up a single U.S. property record by street address line 1 and two-letter state code, with optional unit
+        number, county, and city filters. Covers 164M+ parcels across 3,100+ counties in all 50 states at ~20 ms
+        average latency.
+      input-schema:
+        type: object
+        properties:
+          state:
+            type: string
+            description: The state (e.g. “CA”) where the property is located.
+          address:
+            type: string
+            description: The street address line 1 only (e.g. “123 Main Street”). Do not include city, state, or ZIP in this field.
+          unitNumberStripped:
+            type: string
+            description: |
+              The unit number of the property (optional). Do not include the type of unit. (e.g. “APT 2B” would just be
+              “2B”)
+          county:
+            type: string
+            description: The county where the property is located. Required when city parameter is provided.
+          city:
+            type: string
+            description: The city where the property is located. If specified, county parameter is required.
+          includeExplicitNulls:
+            type: boolean
+            description: |
+              Set true to include missing public nested property fields as explicit nulls. Requires an account enabled for
+              the nested v3 response shape and a v3 data read; otherwise returns 400. Without this flag, fields with unknown
+              values may be omitted. Also returns 400 when the match comes from the v2…
+        required:
+          - state
+          - address
+    - id: GET /public/property/parcelId/
+      title: Parcel ID Lookup
+      read-only: true
+      description: |
+        Get a single property by its parcel identifier. Pass the assessor's parcel ID (APN) with "state" and "county",
+        or pass a stored "realieParcelId", which also works on its own. When "state" or "county" is omitted,
+        "parcelId" is interpreted only as a realieParcelId: a value that is not a valid realieParcelId returns 400,
+        and if you pass just one of "state" or "county", it must match the realieParcelId's county or the request
+        returns 400. You can also pass "realieId" (the "realieId" field of a v3 result) instead of "parcelId"; "state"
+        and "county" are then ignored, and the lookup reads v3 data only. A parcel keeps its "realieId" when the
+        county renumbers it, and on v3 data reads a former number that no parcel holds now returns the renumbered
+        parcel with "parcelIdChange"; see Renumbered parcels.
+      input-schema:
+        type: object
+        properties:
+          state:
+            type: string
+            description: |
+              The state (e.g. CA) where the property is located. Required unless "parcelId" is a realieParcelId or
+              "realieId" is passed (ignored with "realieId").
+          county:
+            type: string
+            description: |
+              The county where the property is located. Required unless "parcelId" is a realieParcelId or "realieId" is
+              passed (ignored with "realieId").
+          parcelId:
+            type: string
+            description: |
+              The parcel to look up: the exact assessor's parcel ID (APN), which requires "state" and "county", or a stored
+              "realieParcelId" (the 5-digit county FIPS code, a hyphen, then the APN with spaces written as ~, e.g.
+              11001-0314-~-0009). When "state" or "county" is omitted, the value is interpreted only…
+          realieId:
+            type: string
+            description: |
+              The "realieId" field of a v3 result: 24 hexadecimal characters, e.g. "6650f1c2a1b2c3d4e5f60718". A parcel
+              keeps its realieId when the county renumbers it and we link the new number to it. Pass it instead of
+              "parcelId"; "state" and "county" are not needed. Reads v3 data only.
+          includeExplicitNulls:
+            type: boolean
+            description: |
+              Set true to include missing public nested property fields as explicit nulls. Requires an account enabled for
+              the nested v3 response shape and a v3 data read; otherwise returns 400. Without this flag, fields with unknown
+              values may be omitted. Also returns 400 when the match comes from the v2…
+    - id: GET /public/property/owner/
+      title: Owner Search
+      read-only: true
+      description: |
+        Search parcels by recorded current-owner name. Requires state and at least one of lastName or nameContains.
+        Both recorded owner-name slots are searched. The v3 result window is limited to 200 candidate parcels, so
+        broad names can return an incomplete set; refine the query to narrow the results. Pagination uses limit and
+        offset, with offset + limit at most 200 on v3 reads. The account response-shape setting controls whether
+        properties contain nested v3 records or the v2-compatible flat layout; see the v3 overview and Property Data
+        Schema. Send your API key in the Authorization header (raw key or Bearer prefix; see Authentication). Normal
+        API-access and billing checks apply. A successful 200 response costs one token; 400, 401, 403, and 404
+        responses are not billed. See Plans and Pricing. This base endpoint allows up to 100 properties per page. For
+        county filtering, use Premium Owner Search.
+      input-schema:
+        type: object
+        properties:
+          state:
+            type: string
+            description: Two-letter state abbreviation (for example, CA).
+          lastName:
+            type: string
+            description: |
+              Owner surname or company name. Required unless nameContains is provided. Matching is case-insensitive. If both
+              lastName and nameContains are supplied, both must match the same recorded owner name.
+          firstName:
+            type: string
+            description: Optional given-name prefix, used with lastName to narrow the owner match.
+          nameContains:
+            type: string
+            description: |
+              Match every supplied word in the same recorded owner name; word order does not matter. This is word matching,
+              not an arbitrary substring search. Can be used without lastName. Supported only on v3 data reads; otherwise
+              returns 400.
+          fuzzy:
+            type: boolean
+            description: |
+              Set true to allow one edit with the first two characters matching exactly. Use a single-token lastName for
+              fuzzy surname matching, or nameContains for multiword fuzzy queries. firstName remains a prefix match.
+              Supported only on v3 data reads; otherwise returns 400.
+          limit:
+            type: integer
+            description: |
+              Maximum results per page. Defaults to 10; values above 100 are capped at 100. On v3 reads, offset + the
+              applied limit must be at most 200 or the request returns 400.
+          offset:
+            type: integer
+            description: |
+              Number of matched records to skip. Defaults to 0. On v3 reads, offset + the applied limit must be at most 200.
+              Refine the name query rather than paging beyond this window; cursor pagination is not supported.
+          includeExplicitNulls:
+            type: boolean
+            description: |
+              Set true to include missing public nested property fields as explicit nulls. Requires an account enabled for
+              the nested v3 response shape and a v3 data read; otherwise returns 400. Without this flag, fields with unknown
+              values may be omitted.
+        required:
+          - state
+    - id: GET /public/property/location/
+      title: Location Search
+      read-only: true
+      description: |
+        Search by latitude/longitude with an optional radius in miles. By default, nearby searches exclude parcels
+        without assigned addresses unless you explicitly set includeUnassignedAddress=true.
+      input-schema:
+        type: object
+        properties:
+          longitude:
+            type: number
+            description: The longitude coordinate of the center point for the search.
+          latitude:
+            type: number
+            description: The latitude coordinate of the center point for the search.
+          radius:
+            type: number
+            description: The radius in miles to search from the center point. Maximum value is 2 miles.
+          limit:
+            type: integer
+            description: Maximum number of results to return. Defaults to 10, maximum is 100.
+          offset:
+            type: integer
+            description: Number of records to skip. Defaults to 0.
+          residential:
+            type: boolean
+            description: |
+              Filter for residential properties only. If true, returns only residential properties. If false, returns only
+              non-residential properties.
+          includeUnassignedAddress:
+            type: boolean
+            description: |
+              If true, include nearby parcels that do not yet have an assigned address. By default, null or blank addresses
+              are excluded.
+          includeExplicitNulls:
+            type: boolean
+            description: |
+              Set true to include missing public nested property fields as explicit nulls. Requires an account enabled for
+              the nested v3 response shape and a v3 data read; otherwise returns 400. Without this flag, fields with unknown
+              values may be omitted.
+        required:
+          - longitude
+          - latitude
+    - id: GET /public/premium/owner/
+      title: Premium Owner Search
+      read-only: true
+      description: |
+        Search parcels by recorded current-owner name. Requires state and at least one of lastName or nameContains.
+        Both recorded owner-name slots are searched. The v3 result window is limited to 200 candidate parcels, so
+        broad names can return an incomplete set; refine the query to narrow the results. Pagination uses limit and
+        offset, with offset + limit at most 200 on v3 reads. The account response-shape setting controls whether
+        properties contain nested v3 records or the v2-compatible flat layout; see the v3 overview and Property Data
+        Schema. Send your API key in the Authorization header (raw key or Bearer prefix; see Authentication). Normal
+        API-access and billing checks apply. A successful 200 response costs one token; 400, 401, 403, and 404
+        responses are not billed. See Plans and Pricing. This premium endpoint uses the same name-matching engine as
+        Owner Search, adds optional county filtering, and caps each page at 25 properties.
+      input-schema:
+        type: object
+        properties:
+          state:
+            type: string
+            description: Two-letter state abbreviation (for example, CA).
+          lastName:
+            type: string
+            description: |
+              Owner surname or company name. Required unless nameContains is provided. Matching is case-insensitive. If both
+              lastName and nameContains are supplied, both must match the same recorded owner name.
+          firstName:
+            type: string
+            description: Optional given-name prefix, used with lastName to narrow the owner match.
+          county:
+            type: string
+            description: Optional county name within the state. An unrecognized county returns 404 (no properties found).
+          nameContains:
+            type: string
+            description: |
+              Match every supplied word in the same recorded owner name; word order does not matter. This is word matching,
+              not an arbitrary substring search. Can be used without lastName. Supported only on v3 data reads; otherwise
+              returns 400.
+          fuzzy:
+            type: boolean
+            description: |
+              Set true to allow one edit with the first two characters matching exactly. Use a single-token lastName for
+              fuzzy surname matching, or nameContains for multiword fuzzy queries. firstName remains a prefix match.
+              Supported only on v3 data reads; otherwise returns 400.
+          limit:
+            type: integer
+            description: |
+              Maximum results per page. Defaults to 10; values above 25 are capped at 25. On v3 reads, offset + the applied
+              limit must be at most 200 or the request returns 400.
+          offset:
+            type: integer
+            description: |
+              Number of matched records to skip. Defaults to 0. On v3 reads, offset + the applied limit must be at most 200.
+              Refine the name query rather than paging beyond this window; cursor pagination is not supported.
+        required:
+          - state
+    - id: GET /public/premium/comparables/
+      title: Premium Comparables Search
+      read-only: true
+      description: |
+        Search for comparable properties based on location and optional property characteristics. Set "full=true" to
+        also return each comparable's full property record. A sale flagged as a package sale (one deed that conveyed
+        several parcels, whose recorded price is the total for all of them) is never used as a comparable sale. A sale
+        marked not arm's-length (armsLength false in the nested record) is not used either; a sale whose arm's-length
+        status is unknown still qualifies. Comparables drawn from previous-generation data, for example on an account
+        that Realie support has kept on it, carry no package-sale flag and can include package sales.
+      input-schema:
+        type: object
+        properties:
+          latitude:
+            type: string
+            description: The latitude coordinate of the target property.
+          longitude:
+            type: string
+            description: The longitude coordinate of the target property.
+          radius:
+            type: string
+            description: Search radius in miles. Defaults to 1 mile.
+          timeFrame:
+            type: integer
+            description: Number of months to look back for comparable sales. Defaults to 18 months.
+          maxResults:
+            type: integer
+            description: Maximum number of results to return. Defaults to 25, maximum is 50.
+          sqftMin:
+            type: integer
+            description: Minimum square footage.
+          sqftMax:
+            type: integer
+            description: Maximum square footage.
+          bedsMin:
+            type: integer
+            description: Minimum number of bedrooms.
+          bedsMax:
+            type: integer
+            description: Maximum number of bedrooms.
+          bathsMin:
+            type: string
+            description: Minimum number of bathrooms.
+          bathsMax:
+            type: string
+            description: Maximum number of bathrooms.
+          propertyType:
+            type: string
+            description: Type of property to search for.
+          priceMin:
+            type: integer
+            description: Minimum price. Flagged package sales are excluded even when their price is in range.
+          priceMax:
+            type: integer
+            description: Maximum price. Flagged package sales are excluded even when their price is in range.
+          full:
+            type: boolean
+            description: |
+              If true, each comparable also carries a "property" object with the comparable's full property record (for
+              example year built, lot size, and pool), in the same response shape your account receives from Parcel ID
+              Lookup. The comparables returned, their order, the filters, and the token cost are…
+        required:
+          - latitude
+          - longitude
+  x-operations-source: https://docs.realie.ai/api-reference/v3/openapi.json

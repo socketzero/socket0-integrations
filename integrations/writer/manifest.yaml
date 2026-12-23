@@ -1,0 +1,473 @@
+vendor:
+  name: writer
+  description: 'Writer. Category: productivity.'
+
+provider:
+  name: writer
+  auth-type: api-key
+  description: |
+    The Writer AI API, authenticated with an API key sent as a bearer token. Alpha: written from the vendor's public docs,
+    not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.writer.com
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API Key
+        description: API key from your Writer AI Studio account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: Authorization
+      value: Bearer ${ref.api-key}
+  docs: https://dev.writer.com/api-reference
+  x-categories:
+    - productivity
+  x-maturity: alpha
+  scopes:
+    - id: applications.read
+      title: Read applications
+      description: Read-only operations on applications.
+      operations:
+        - GET /v1/applications
+        - GET /v1/applications/{application_id}
+        - GET /v1/applications/{application_id}/jobs
+        - GET /v1/applications/jobs/{job_id}
+        - GET /v1/applications/{application_id}/graphs
+    - id: applications.write
+      title: Change applications
+      description: Create, change and delete operations on applications.
+      operations:
+        - POST /v1/applications/{application_id}
+        - POST /v1/applications/{application_id}/jobs
+        - POST /v1/applications/jobs/{job_id}/retry
+        - PUT /v1/applications/{application_id}/graphs
+    - id: ai.write
+      title: Change AI generation
+      description: Create, change and delete operations on AI generation.
+      operations:
+        - POST /v1/chat
+        - POST /v1/completions
+        - POST /v1/tools/pdf-parser/{file_id}
+        - POST /v1/tools/web-search
+        - POST /v1/vision
+    - id: models.read
+      title: Read models
+      description: Read-only operations on models.
+      operations:
+        - GET /v1/models
+    - id: graphs.write
+      title: Change graphs
+      description: Create, change and delete operations on graphs.
+      operations:
+        - POST /v1/graphs
+        - PUT /v1/graphs/{graph_id}
+        - DELETE /v1/graphs/{graph_id}
+        - POST /v1/graphs/{graph_id}/file
+        - DELETE /v1/graphs/{graph_id}/file/{file_id}
+        - POST /v1/graphs/question
+    - id: graphs.read
+      title: Read graphs
+      description: Read-only operations on graphs.
+      operations:
+        - GET /v1/graphs
+        - GET /v1/graphs/{graph_id}
+    - id: files.read
+      title: Read files
+      description: Read-only operations on files.
+      operations:
+        - GET /v1/files
+        - GET /v1/files/{file_id}
+        - GET /v1/files/{file_id}/download
+    - id: files.write
+      title: Change files
+      description: Create, change and delete operations on files.
+      operations:
+        - DELETE /v1/files/{file_id}
+        - POST /v1/files/retry
+  operations:
+    - id: GET /v1/applications
+      title: List applications
+      read-only: true
+      description: List the no-code applications available to the organization.
+      input-schema:
+        type: object
+        properties:
+          limit:
+            type: integer
+          after:
+            type: string
+          before:
+            type: string
+          order:
+            type: string
+    - id: GET /v1/applications/{application_id}
+      title: Get an application
+      read-only: true
+      description: Get one application with its input fields.
+      input-schema:
+        type: object
+        properties:
+          application_id:
+            type: string
+        required:
+          - application_id
+    - id: POST /v1/applications/{application_id}
+      title: Generate content with an application
+      read-only: false
+      description: Run an application synchronously with the given inputs and return the generated content.
+      input-schema:
+        type: object
+        properties:
+          application_id:
+            type: string
+          inputs:
+            type: array
+        required:
+          - application_id
+          - inputs
+    - id: POST /v1/applications/{application_id}/jobs
+      title: Create an application job
+      read-only: false
+      description: Start an asynchronous run of an application with the given inputs.
+      input-schema:
+        type: object
+        properties:
+          application_id:
+            type: string
+          inputs:
+            type: array
+        required:
+          - application_id
+          - inputs
+    - id: GET /v1/applications/{application_id}/jobs
+      title: List application jobs
+      read-only: true
+      description: List the asynchronous jobs of one application.
+      input-schema:
+        type: object
+        properties:
+          application_id:
+            type: string
+          limit:
+            type: integer
+          offset:
+            type: integer
+          status:
+            type: string
+        required:
+          - application_id
+    - id: GET /v1/applications/jobs/{job_id}
+      title: Get an application job
+      read-only: true
+      description: Get the status and result of one asynchronous application job.
+      input-schema:
+        type: object
+        properties:
+          job_id:
+            type: string
+        required:
+          - job_id
+    - id: POST /v1/applications/jobs/{job_id}/retry
+      title: Retry an application job
+      read-only: false
+      description: Retry an asynchronous application job that failed.
+      input-schema:
+        type: object
+        properties:
+          job_id:
+            type: string
+        required:
+          - job_id
+    - id: GET /v1/applications/{application_id}/graphs
+      title: List application graphs
+      read-only: true
+      description: List the Knowledge Graphs attached to an application.
+      input-schema:
+        type: object
+        properties:
+          application_id:
+            type: string
+        required:
+          - application_id
+    - id: PUT /v1/applications/{application_id}/graphs
+      title: Set application graphs
+      read-only: false
+      description: Replace the Knowledge Graphs attached to an application.
+      input-schema:
+        type: object
+        properties:
+          application_id:
+            type: string
+          graph_ids:
+            type: array
+        required:
+          - application_id
+          - graph_ids
+    - id: POST /v1/chat
+      title: Create a chat completion
+      read-only: false
+      description: Send a conversation to a Palmyra model and get its reply.
+      input-schema:
+        type: object
+        properties:
+          model:
+            type: string
+          messages:
+            type: array
+          temperature:
+            type: number
+          max_tokens:
+            type: integer
+        required:
+          - model
+          - messages
+    - id: POST /v1/completions
+      title: Create a text completion
+      read-only: false
+      description: Generate text from a prompt with a Palmyra model.
+      input-schema:
+        type: object
+        properties:
+          model:
+            type: string
+          prompt:
+            type: string
+          max_tokens:
+            type: integer
+          temperature:
+            type: number
+        required:
+          - model
+          - prompt
+    - id: GET /v1/models
+      title: List models
+      read-only: true
+      description: List the models available to the account.
+    - id: POST /v1/graphs
+      title: Create a graph
+      read-only: false
+      description: Create a Knowledge Graph.
+      input-schema:
+        type: object
+        properties:
+          name:
+            type: string
+          description:
+            type: string
+    - id: GET /v1/graphs
+      title: List graphs
+      read-only: true
+      description: List the Knowledge Graphs of the organization.
+      input-schema:
+        type: object
+        properties:
+          limit:
+            type: integer
+          after:
+            type: string
+          before:
+            type: string
+          order:
+            type: string
+    - id: GET /v1/graphs/{graph_id}
+      title: Get a graph
+      read-only: true
+      description: Get one Knowledge Graph.
+      input-schema:
+        type: object
+        properties:
+          graph_id:
+            type: string
+        required:
+          - graph_id
+    - id: PUT /v1/graphs/{graph_id}
+      title: Update a graph
+      read-only: false
+      description: Change the name or description of a Knowledge Graph.
+      input-schema:
+        type: object
+        properties:
+          graph_id:
+            type: string
+          name:
+            type: string
+          description:
+            type: string
+        required:
+          - graph_id
+    - id: DELETE /v1/graphs/{graph_id}
+      title: Delete a graph
+      read-only: false
+      description: Delete a Knowledge Graph.
+      input-schema:
+        type: object
+        properties:
+          graph_id:
+            type: string
+        required:
+          - graph_id
+    - id: POST /v1/graphs/{graph_id}/file
+      title: Add a file to a graph
+      read-only: false
+      description: Attach an uploaded file to a Knowledge Graph.
+      input-schema:
+        type: object
+        properties:
+          graph_id:
+            type: string
+          file_id:
+            type: string
+        required:
+          - graph_id
+          - file_id
+    - id: DELETE /v1/graphs/{graph_id}/file/{file_id}
+      title: Remove a file from a graph
+      read-only: false
+      description: Detach a file from a Knowledge Graph.
+      input-schema:
+        type: object
+        properties:
+          graph_id:
+            type: string
+          file_id:
+            type: string
+        required:
+          - graph_id
+          - file_id
+    - id: POST /v1/graphs/question
+      title: Ask a graph a question
+      read-only: false
+      description: Ask a question answered from the content of one or more Knowledge Graphs.
+      input-schema:
+        type: object
+        properties:
+          graph_ids:
+            type: array
+          question:
+            type: string
+          stream:
+            type: boolean
+        required:
+          - graph_ids
+          - question
+    - id: GET /v1/files
+      title: List files
+      read-only: true
+      description: List the files uploaded to the organization.
+      input-schema:
+        type: object
+        properties:
+          limit:
+            type: integer
+          after:
+            type: string
+          before:
+            type: string
+          order:
+            type: string
+    - id: GET /v1/files/{file_id}
+      title: Get a file
+      read-only: true
+      description: Get the details of one uploaded file.
+      input-schema:
+        type: object
+        properties:
+          file_id:
+            type: string
+        required:
+          - file_id
+    - id: GET /v1/files/{file_id}/download
+      title: Download a file
+      read-only: true
+      description: Download the content of an uploaded file.
+      input-schema:
+        type: object
+        properties:
+          file_id:
+            type: string
+        required:
+          - file_id
+    - id: DELETE /v1/files/{file_id}
+      title: Delete a file
+      read-only: false
+      description: Delete an uploaded file.
+      input-schema:
+        type: object
+        properties:
+          file_id:
+            type: string
+        required:
+          - file_id
+    - id: POST /v1/files/retry
+      title: Retry file processing
+      read-only: false
+      description: Retry processing of files that failed.
+      input-schema:
+        type: object
+        properties:
+          file_ids:
+            type: array
+        required:
+          - file_ids
+    - id: POST /v1/tools/pdf-parser/{file_id}
+      title: Parse a PDF
+      read-only: false
+      description: Extract the content of an uploaded PDF file as text or Markdown.
+      input-schema:
+        type: object
+        properties:
+          file_id:
+            type: string
+          format:
+            type: string
+        required:
+          - file_id
+          - format
+    - id: POST /v1/tools/web-search
+      title: Search the web
+      read-only: false
+      description: Run a web search and return the results.
+      input-schema:
+        type: object
+        properties:
+          query:
+            type: string
+        required:
+          - query
+    - id: POST /v1/vision
+      title: Analyze images
+      read-only: false
+      description: Ask a question about one or more images.
+      input-schema:
+        type: object
+        properties:
+          model:
+            type: string
+          prompt:
+            type: string
+          variables:
+            type: array
+        required:
+          - model
+          - prompt
+          - variables
+  x-operations-source: https://dev.writer.com/api-reference

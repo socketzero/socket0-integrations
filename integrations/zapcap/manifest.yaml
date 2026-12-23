@@ -1,0 +1,492 @@
+vendor:
+  name: zapcap
+  description: 'ZapCap. Category: video.'
+
+provider:
+  name: zapcap
+  auth-type: api-key
+  description: |
+    The ZapCap video captioning API, authenticated with an API key. Alpha: written from the vendor's public docs,
+    not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.zapcap.ai
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API Key
+        description: API key from your ZapCap dashboard. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: x-api-key
+      value: ${ref.api-key}
+  docs: https://platform.zapcap.ai/docs/
+  x-categories:
+    - video
+  x-maturity: alpha
+  scopes:
+    - id: billing.read
+      title: Read billing
+      description: Read-only operations on billing.
+      operations:
+        - GET /user-billing
+    - id: fonts.write
+      title: Change fonts
+      description: Create, change and delete operations on fonts.
+      operations:
+        - POST /fonts
+        - DELETE /fonts/{id}
+    - id: fonts.read
+      title: Read fonts
+      description: Read-only operations on fonts.
+      operations:
+        - GET /fonts
+        - GET /fonts/{id}
+    - id: templates.read
+      title: Read templates
+      description: Read-only operations on templates.
+      operations:
+        - GET /templates
+    - id: usage.read
+      title: Read usage
+      description: Read-only operations on usage.
+      operations:
+        - GET /usage
+    - id: videos.write
+      title: Change videos
+      description: Create, change and delete operations on videos.
+      operations:
+        - POST /videos/url
+        - POST /videos
+        - POST /videos/upload
+        - POST /videos/upload/complete
+        - POST /videos/{videoId}/task
+        - POST /videos/{videoId}/tasks/{taskId}/edit
+        - POST /videos/{videoId}/tasks/translations
+        - POST /videos/{videoId}/task/{id}/approve-transcript
+        - PUT /videos/{videoId}/task/{id}/transcript
+        - POST /videos/{videoId}/clipTask
+        - POST /videos/{videoId}/clipTask/{id}/clips/{index}/render
+    - id: videos.read
+      title: Read videos
+      description: Read-only operations on videos.
+      operations:
+        - GET /videos
+        - GET /videos/{videoId}/task/{id}
+        - GET /videos/{videoId}/task/{id}/transcript
+        - GET /videos/{videoId}/clipTask/{id}
+  operations:
+    - id: POST /videos/url
+      title: Upload a video by URL
+      read-only: false
+      description: |
+        Add a video from a public link. ZapCap fetches the file and answers once it is stored, with status uploaded,
+        so set a long client timeout. A direct link to the file is fastest. Which links work, and the errors:
+      input-schema:
+        type: object
+        properties:
+          ttl:
+            type: string
+            description: |
+              How long ZapCap keeps the uploaded video (tasks of the video take their own ttl): 1d, 7d or 30d, then deletes
+              it. Storage is charged for that time only. Without ttl, storage is charged for 12 months up front. More:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /videos
+      title: Get list of all videos
+      read-only: true
+      description: Get a paginated list of videos with metadata and associated task IDs.
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+            description: Page number, from 1
+          limit:
+            type: integer
+            description: Items per page, up to 100
+    - id: POST /videos
+      title: Upload a video
+      read-only: false
+      description: |
+        Upload a video or audio file as multipart/form-data, up to 5 GB. For large files, use the multipart upload
+        (POST /videos/upload).
+      input-schema:
+        type: object
+        properties:
+          ttl:
+            type: string
+            description: |
+              How long ZapCap keeps the uploaded video (tasks of the video take their own ttl): 1d, 7d or 30d, then deletes
+              it. Storage is charged for that time only. Without ttl, storage is charged for 12 months up front. More:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /videos/upload
+      title: Initiate multipart video upload
+      read-only: false
+      description: Start a multipart upload session. Each chunk must be = 5MB except the last one.
+      input-schema:
+        type: object
+        properties:
+          ttl:
+            type: string
+            description: |
+              How long ZapCap keeps the uploaded video (tasks of the video take their own ttl): 1d, 7d or 30d, then deletes
+              it. Storage is charged for that time only. Without ttl, storage is charged for 12 months up front. More:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /videos/upload/complete
+      title: Complete multipart video upload
+      read-only: false
+      description: Complete a multipart upload session and create a video from the uploaded parts.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /videos/{videoId}/task
+      title: Create a video processing task
+      read-only: false
+      description: |
+        Create a processing task for a video. The task runs asynchronously and can be polled via the task status
+        endpoint. Webhooks are also supported for video tasks.
+      input-schema:
+        type: object
+        properties:
+          videoId:
+            type: string
+            description: The video id returned by POST /videos/url or POST /videos, or the videoId returned by POST /videos/upload.
+          ttl:
+            type: string
+            description: |
+              How long ZapCap keeps this task's transcript and rendered video: 1d, 7d or 30d, then deletes it. Storage is
+              charged for that time only. Without ttl, storage is charged for 12 months up front. More:
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - videoId
+    - id: POST /videos/{videoId}/tasks/{taskId}/edit
+      title: Edit a task in plain words or with exact settings
+      read-only: false
+      description: |
+        Change an existing task whose transcript is ready. Send exactly one of message or changes (both or neither
+        gives 400). The change creates a NEW task from the same transcript; the original task is not changed.
+        **message**: 1 to 1,000 characters in plain words, for example "move the captions higher and make them
+        yellow"; the API's model turns it into settings. Up to 30 messages an hour per account (dry runs count).
+        Removing filler words and changing words are not supported. **changes**: the exact settings, for callers (such
+        as an AI assistant) that choose them themselves; no model is called and there is no message limit. It takes
+        templateId (a public template from GET /templates), renderOptions (styleOptions: top, fontSize, fontColor,
+        fontUppercase, strokeColor; subsOptions; highlightOptions), transcribeSettings.broll.brollPercent,
+        autoCutSettings.silenceRemoval, translateTo and exportSettings (aspectRatio, fit, fitPosition), with the same
+        names and limits as POST /videos/videoId/task; any other key gives 400. Sizes and positions are absolute
+        values, not steps: top 0-80 is the % from the top of the frame (smaller = higher on screen) and fontSize 8-70.
+        A value the task already has is ignored. **Reading the current settings**: every successful response has
+        current, the original task's settings as it renders now (template look for this video's shape with the task's
+        own overrides, in the same names as changes); send "changes": , "dryRun": true to read it without changing
+        anything (200 with an empty diff). **Response**: the new taskId, editedFromTaskId, a plain summary, the diff
+        of changed settings (from = the value the task renders with now), unsupported (things asked for that cannot be
+        done, message only), notApplied and current. With dryRun: true nothing is created or charged and the planned
+        diff is returned with status 200 (for message, a later real call asks the model again, so its plan can differ
+        slightly). Without dryRun, a change that changes nothing gives 400. A…
+      input-schema:
+        type: object
+        properties:
+          videoId:
+            type: string
+            description: The video id returned by POST /videos/url or POST /videos, or the videoId returned by POST /videos/upload.
+          taskId:
+            type: string
+            description: |
+              The task id: taskId from POST /videos/videoId/task or POST /videos/videoId/tasks/taskId/edit, or a task id
+              from POST /videos/videoId/tasks/translations.
+          ttl:
+            type: string
+            description: |
+              How long ZapCap keeps the new task's transcript and rendered video: 1d, 7d or 30d, then deletes it. Storage is
+              charged for that time only. Without ttl, the new task gets the original task's ttl. More:
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - videoId
+          - taskId
+    - id: POST /videos/{videoId}/tasks/translations
+      title: Create translated caption tasks for several languages
+      read-only: false
+      description: |
+        Creates one captioning task per language in translateTo (1 to 20 languages, duplicates ignored) for the same
+        video, and returns a task id per language. Each task renders its own captioned video and sends its own webhook
+        when notification is set. Each language is billed like a separate single-language task. To transcribe once,
+        pass the transcriptTaskId of a task of the same video, created without translateTo, whose transcript has
+        finished: every language then translates that transcript instead of transcribing again (a transcript that has
+        not finished, or one from a dubbed or Localise MAX task, is rejected). A language equal to language gets
+        captions in that language, untranslated. Without autoApprove: true, each task waits for its own approve-
+        transcript call before it renders. If an error stops the request part way, the response is still 201: tasks
+        lists the tasks created (they will be processed and billed) and notCreated lists the languages to retry.
+        Dubbing and Localise MAX are not supported here; use the single task endpoint per language for those.
+      input-schema:
+        type: object
+        properties:
+          videoId:
+            type: string
+            description: The video id returned by POST /videos/url or POST /videos, or the videoId returned by POST /videos/upload.
+          ttl:
+            type: string
+            description: |
+              How long ZapCap keeps each new task's transcript and rendered video: 1d, 7d or 30d, then deletes it. Storage
+              is charged for that time only. Without ttl, storage is charged for 12 months up front. More:
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - videoId
+    - id: GET /videos/{videoId}/task/{id}
+      title: Get video task status and results
+      read-only: true
+      description: Get the status and results of a video task, including transcript, download URL, and error details if failed.
+      input-schema:
+        type: object
+        properties:
+          videoId:
+            type: string
+            description: The video id returned by POST /videos/url or POST /videos, or the videoId returned by POST /videos/upload.
+          id:
+            type: string
+            description: |
+              The task id: taskId from POST /videos/videoId/task or POST /videos/videoId/tasks/taskId/edit, or a task id
+              from POST /videos/videoId/tasks/translations.
+        required:
+          - videoId
+          - id
+    - id: POST /videos/{videoId}/task/{id}/approve-transcript
+      title: Approve video task transcript
+      read-only: false
+      description: Approve the transcript for the specified task. Returns no content when successful.
+      input-schema:
+        type: object
+        properties:
+          videoId:
+            type: string
+            description: The video id returned by POST /videos/url or POST /videos, or the videoId returned by POST /videos/upload.
+          id:
+            type: string
+            description: |
+              The task id: taskId from POST /videos/videoId/task or POST /videos/videoId/tasks/taskId/edit, or a task id
+              from POST /videos/videoId/tasks/translations.
+        required:
+          - videoId
+          - id
+    - id: GET /videos/{videoId}/task/{id}/transcript
+      title: Get video task transcript
+      read-only: true
+      description: Get the transcript for a task as an array of word entries.
+      input-schema:
+        type: object
+        properties:
+          videoId:
+            type: string
+            description: The video id returned by POST /videos/url or POST /videos, or the videoId returned by POST /videos/upload.
+          id:
+            type: string
+            description: |
+              The task id: taskId from POST /videos/videoId/task or POST /videos/videoId/tasks/taskId/edit, or a task id
+              from POST /videos/videoId/tasks/translations.
+        required:
+          - videoId
+          - id
+    - id: PUT /videos/{videoId}/task/{id}/transcript
+      title: Update video task transcript
+      read-only: false
+      description: Update the transcript word entries for a task and return the updated transcript.
+      input-schema:
+        type: object
+        properties:
+          videoId:
+            type: string
+            description: The video id returned by POST /videos/url or POST /videos, or the videoId returned by POST /videos/upload.
+          id:
+            type: string
+            description: |
+              The task id: taskId from POST /videos/videoId/task or POST /videos/videoId/tasks/taskId/edit, or a task id
+              from POST /videos/videoId/tasks/translations.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - videoId
+          - id
+    - id: GET /videos/{videoId}/clipTask/{id}
+      title: Get video clip task status and results
+      read-only: true
+      description: Get the status and results (clips) of a video clip task.
+      input-schema:
+        type: object
+        properties:
+          videoId:
+            type: string
+            description: The video id returned by POST /videos/url or POST /videos, or the videoId returned by POST /videos/upload.
+          id:
+            type: string
+            description: 'The clip task id: taskId from POST /videos/videoId/clipTask.'
+        required:
+          - videoId
+          - id
+    - id: POST /videos/{videoId}/clipTask
+      title: Create a video clip task
+      read-only: false
+      description: |
+        Create a clip generation task for a video. The task runs asynchronously and can be polled via the clip task
+        status endpoint.
+      input-schema:
+        type: object
+        properties:
+          videoId:
+            type: string
+            description: The video id returned by POST /videos/url or POST /videos, or the videoId returned by POST /videos/upload.
+          ttl:
+            type: string
+            description: |
+              How long ZapCap keeps this clip task's clips and their renders: 1d, 7d or 30d, then deletes it. Storage is
+              charged for that time only. Without ttl, storage is charged for 12 months up front. More:
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - videoId
+    - id: POST /videos/{videoId}/clipTask/{id}/clips/{index}/render
+      title: Render a clip with edits
+      read-only: false
+      description: |
+        Render one clip of a completed clips_metadata task again, with trims, cuts and per-shot layouts (fill, fit,
+        split). index is the clip's 0-based place in clips. An empty body is refused: to render the clip as picked,
+        send only templateId.
+      input-schema:
+        type: object
+        properties:
+          videoId:
+            type: string
+            description: The video id returned by POST /videos/url or POST /videos, or the videoId returned by POST /videos/upload.
+          id:
+            type: string
+            description: 'The clip task id: taskId from POST /videos/videoId/clipTask.'
+          index:
+            type: integer
+            description: The clip's 0-based place in clips of GET /videos/videoId/clipTask/id.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - videoId
+          - id
+          - index
+    - id: GET /fonts
+      title: Get list of user fonts
+      read-only: true
+      description: Retrieve a paginated list of fonts uploaded by the authenticated user.
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+            description: Page number, from 1
+          limit:
+            type: integer
+            description: Items per page, up to 100
+    - id: POST /fonts
+      title: Upload a font file
+      read-only: false
+      description: 'Upload a custom font for use in video rendering. Supported formats: .ttf, .otf, .woff, .woff2. Max size 50MB.'
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /fonts/{id}
+      title: Get font details
+      read-only: true
+      description: Get details for a specific font uploaded by the user, including metadata needed for rendering.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The font id from POST /fonts or GET /fonts.
+        required:
+          - id
+    - id: DELETE /fonts/{id}
+      title: Delete a font
+      read-only: false
+      description: Delete a font previously uploaded by the authenticated user.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The font id from POST /fonts or GET /fonts.
+        required:
+          - id
+    - id: GET /templates
+      title: Get list of all templates
+      read-only: true
+      description: |
+        Retrieve the list of available templates including id, name, allowlisted categories, and preview URLs. Use the
+        selected template id in the Create Task endpoint.
+    - id: GET /user-billing
+      title: Get remaining account balance
+      read-only: true
+      description: Returns the authenticated account's remaining API credit balance in USD as a string.
+    - id: GET /usage
+      title: Get usage by tag
+      read-only: true
+      description: |
+        Returns task count, billed transcription and render seconds and the net amount charged (US dollars, after
+        refunds) for video tasks created between from (inclusive) and to (exclusive), at most 31 days apart. Every
+        charge for those tasks counts, whenever it was booked. Not included: storage of the uploaded original video
+        (charged per video), clip tasks and tool tasks. A task that reuses another task's transcript
+        (transcriptTaskId) shows no transcription: it is charged to the source task, under that task's tag, so tag the
+        source task too. With groupBy=tag there is one row per task tag (case-sensitive), untagged tasks as tag: null,
+        at most 1000 rows by amount (truncated is true when there were more, and the rows then do not add up to the
+        total: call without groupBy for the full total). A report that takes longer than 15 seconds returns 503: use a
+        shorter window. If too many usage reports are running at that moment, it returns 429: retry after a few
+        seconds. Only your own account is included.
+      input-schema:
+        type: object
+        properties:
+          from:
+            type: string
+            description: |
+              Tasks created from this moment on (inclusive): a date (2026-12-01, read as UTC) or an ISO 8601 date-time with
+              an offset. Defaults to 30 days before to.
+          to:
+            type: string
+            description: |
+              Tasks created before this moment (exclusive), same format as from. Defaults to now, or to 30 days after from
+              if that is earlier. At most 31 days after from.
+          groupBy:
+            type: string
+            description: 'tag returns one row per task tag (untagged tasks as tag: null). Leave it out for a single total row.'
+  x-operations-source: https://api.zapcap.ai/openapi.json
