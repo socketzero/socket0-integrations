@@ -1,0 +1,845 @@
+vendor:
+  name: taxamo
+  description: 'Taxamo. Category: payment.'
+
+provider:
+  name: taxamo
+  auth-type: api-key
+  description: |
+    The Taxamo API, authenticated with an API token sent in the Token header. Alpha: written from the vendor's
+    OpenAPI spec, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.taxamo.com
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API Token
+        description: API token for your Taxamo account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: Token
+      value: ${ref.api-key}
+  docs: https://api.taxamo.com/swagger
+  x-categories:
+    - payment
+  x-maturity: alpha
+  scopes:
+    - id: dictionaries.read
+      title: Read dictionaries
+      description: Read-only operations on dictionaries.
+      operations:
+        - GET /api/v1/dictionaries/countries
+        - GET /api/v1/dictionaries/currencies
+        - GET /api/v1/dictionaries/product_types
+    - id: geoip.read
+      title: Read geoip
+      description: Read-only operations on geoip.
+      operations:
+        - GET /api/v1/geoip
+        - GET /api/v1/geoip/{ip}
+    - id: invoices.write
+      title: Change invoices
+      description: Create, change and delete operations on invoices.
+      operations:
+        - POST /api/v1/transactions/{key}/invoice/refunds/{refund_note_number}/send_email
+        - POST /api/v1/transactions/{key}/invoice/send_email
+    - id: payments.write
+      title: Change payments
+      description: Create, change and delete operations on payments.
+      operations:
+        - POST /api/v1/transactions/{key}/payments
+        - POST /api/v1/transactions/{key}/payments/capture
+    - id: payments.read
+      title: Read payments
+      description: Read-only operations on payments.
+      operations:
+        - GET /api/v1/transactions/{key}/payments
+    - id: refunds.write
+      title: Change refunds
+      description: Create, change and delete operations on refunds.
+      operations:
+        - POST /api/v1/transactions/{key}/refunds
+    - id: refunds.read
+      title: Read refunds
+      description: Read-only operations on refunds.
+      operations:
+        - GET /api/v1/transactions/{key}/refunds
+    - id: reporting.read
+      title: Read reporting
+      description: Read-only operations on reporting.
+      operations:
+        - GET /api/v1/reports/domestic/summary
+        - GET /api/v1/reports/eu/vies
+    - id: settlement.read
+      title: Read settlement
+      description: Read-only operations on settlement.
+      operations:
+        - GET /api/v1/settlement/detailed_refunds
+        - GET /api/v1/settlement/refunds
+        - GET /api/v1/settlement/summary/{quarter}
+        - GET /api/v1/settlement/{quarter}
+    - id: statistics.read
+      title: Read statistics
+      description: Read-only operations on statistics.
+      operations:
+        - GET /api/v1/stats/settlement/by_country
+        - GET /api/v1/stats/settlement/by_taxation_type
+        - GET /api/v1/stats/settlement/daily
+        - GET /api/v1/stats/transactions
+        - GET /api/v1/stats/transactions/by_country
+    - id: tax.write
+      title: Change tax
+      description: Create, change and delete operations on tax.
+      operations:
+        - POST /api/v1/tax/calculate
+    - id: tax.read
+      title: Read tax
+      description: Read-only operations on tax.
+      operations:
+        - GET /api/v1/tax/calculate
+        - GET /api/v1/tax/location/calculate
+        - GET /api/v1/tax/vat_numbers/{tax_number}/validate
+    - id: transactions.write
+      title: Change transactions
+      description: Create, change and delete operations on transactions.
+      operations:
+        - POST /api/v1/transactions
+        - PUT /api/v1/transactions/{key}
+        - DELETE /api/v1/transactions/{key}
+        - POST /api/v1/transactions/{key}/confirm
+        - POST /api/v1/transactions/{key}/unconfirm
+    - id: transactions.read
+      title: Read transactions
+      description: Read-only operations on transactions.
+      operations:
+        - GET /api/v1/transactions
+        - GET /api/v1/transactions/{key}
+    - id: verification.write
+      title: Change verification
+      description: Create, change and delete operations on verification.
+      operations:
+        - POST /api/v1/verification/sms
+    - id: verification.read
+      title: Read verification
+      description: Read-only operations on verification.
+      operations:
+        - GET /api/v1/verification/sms/{token}
+  operations:
+    - id: GET /api/v1/dictionaries/countries
+      title: Countries
+      read-only: true
+      description: Countries
+      input-schema:
+        type: object
+        properties:
+          tax_supported:
+            type: boolean
+            description: Should only countries with tax supported be listed?
+    - id: GET /api/v1/dictionaries/currencies
+      title: Currencies
+      read-only: true
+      description: Currencies
+    - id: GET /api/v1/dictionaries/product_types
+      title: Product types
+      read-only: true
+      description: Product types
+    - id: GET /api/v1/geoip
+      title: Locate IP
+      read-only: true
+      description: Locate IP
+    - id: GET /api/v1/geoip/{ip}
+      title: Locate provided IP
+      read-only: true
+      description: Locate provided IP
+      input-schema:
+        type: object
+        properties:
+          ip:
+            type: string
+            description: IP address.
+        required:
+          - ip
+    - id: GET /api/v1/reports/domestic/summary
+      title: Calculate domestic summary
+      read-only: true
+      description: Calculate domestic summary
+      input-schema:
+        type: object
+        properties:
+          format:
+            type: string
+            description: Output format. 'xml' and 'csv' values are accepted. Default format - json
+          country_code:
+            type: string
+            description: ISO 2-letter country code which will be used for determining which country is domestic.
+          currency_code:
+            type: string
+            description: |
+              ISO 3-letter currency code, e.g. EUR or USD. Defaults to the one assigned to MOSS calculations for a given
+              country code.
+          start_month:
+            type: string
+            description: Period start month in yyyy-MM format.
+          end_month:
+            type: string
+            description: Period end month in yyyy-MM format.
+          fx_date_type:
+            type: string
+            description: Which date should be used for FX.
+        required:
+          - country_code
+          - start_month
+          - end_month
+    - id: GET /api/v1/reports/eu/vies
+      title: Calculate EU VIES report
+      read-only: true
+      description: Calculate EU VIES report
+      input-schema:
+        type: object
+        properties:
+          period_length:
+            type: string
+            description: |
+              Length of report period. 'month', 'quarter' and 'year' values are accepted. Required only if Large Filer
+              Format is requested.
+          lff_sequence_number:
+            type: string
+            description: |
+              Sequence number used to generate report in Large Filer Format. If not specified then '0000000001' will be
+              used.
+          transformation:
+            type: string
+            description: |
+              Which transformation should be applied. Please note that transformation will be applied only for xml and csv
+              formats.
+          currency_code:
+            type: string
+            description: |
+              ISO 3-letter currency code, e.g. EUR or USD. Defaults to the one assigned to MOSS calculations for a given
+              country code.
+          end_month:
+            type: string
+            description: Period end month in yyyy-MM format.
+          tax_id:
+            type: string
+            description: MOSS-assigned tax ID - if not provided, merchant's national tax number will be used.
+          start_month:
+            type: string
+            description: Period start month in yyyy-MM format.
+          eu_country_code:
+            type: string
+            description: ISO 2-letter country code which will be used for determining which country is domestic.
+          fx_date_type:
+            type: string
+            description: Which date should be used for FX.
+          format:
+            type: string
+            description: Output format. 'xml', 'csv' and 'lff' (only for Ireland) values are accepted as well
+        required:
+          - end_month
+          - start_month
+          - eu_country_code
+    - id: GET /api/v1/settlement/detailed_refunds
+      title: Detailed refunds
+      read-only: true
+      description: Detailed refunds
+      input-schema:
+        type: object
+        properties:
+          format:
+            type: string
+            description: Output format. 'json' or 'csv'. Default value is 'json'
+          country_codes:
+            type: string
+            description: Comma separated list of 2-letter country codes
+          date_from:
+            type: string
+            description: 'Take only refunds issued at or after the date. Format: yyyy-MM-dd'
+          date_to:
+            type: string
+            description: 'Take only refunds issued at or before the date. Format: yyyy-MM-dd'
+          limit:
+            type: number
+            description: Limit (no more than 1000, defaults to 100).
+          offset:
+            type: number
+            description: Offset. Defaults to 0
+    - id: GET /api/v1/settlement/refunds
+      title: Fetch refunds
+      read-only: true
+      description: Fetch refunds
+      input-schema:
+        type: object
+        properties:
+          format:
+            type: string
+            description: Output format. 'csv' value is accepted as well
+          moss_country_code:
+            type: string
+            description: MOSS country code, used to determine currency. If ommited, merchant default setting is used.
+          tax_region:
+            type: string
+            description: Tax region key, defaults to EU for backwards compatibility.
+          date_from:
+            type: string
+            description: 'Take only refunds issued at or after the date. Format: yyyy-MM-dd'
+        required:
+          - date_from
+    - id: GET /api/v1/settlement/summary/{quarter}
+      title: Fetch summary
+      read-only: true
+      description: Fetch summary
+      input-schema:
+        type: object
+        properties:
+          moss_country_code:
+            type: string
+            description: MOSS country code, used to determine currency. If ommited, merchant default setting is used.
+          tax_region:
+            type: string
+            description: Tax region key
+          start_month:
+            type: string
+            description: Period start month in yyyy-MM format. Either quarter or start-month and end-month have to be provided.
+          end_month:
+            type: string
+            description: Period end month in yyyy-MM format. Either quarter or start-month and end-month have to be provided.
+          quarter:
+            type: string
+            description: |
+              Quarter in yyyy-MM format. If start-date and end-date are provided, quarter is ignored and should be set to
+              'range'.
+        required:
+          - quarter
+    - id: GET /api/v1/settlement/{quarter}
+      title: Fetch settlement
+      read-only: true
+      description: Fetch settlement
+      input-schema:
+        type: object
+        properties:
+          moss_tax_id:
+            type: string
+            description: |
+              MOSS-assigned tax ID - if not provided, merchant's national tax number will be used. Deprecated, please use
+              tax-id.
+          currency_code:
+            type: string
+            description: |
+              ISO 3-letter currency code, e.g. EUR or USD. If provided, all amounts will be coerced for this currency.
+              Defaults to region's currency code.
+          end_month:
+            type: string
+            description: Period end month in yyyy-MM format. Either quarter or start-month and end-month have to be provided.
+          tax_id:
+            type: string
+            description: |
+              MOSS-assigned tax ID - if not provided, merchant's national tax number will be used. Deprecated, please use
+              tax-id.
+          refund_date_kind_override:
+            type: string
+            description: |
+              Set to 'order_date' to show only refunds for the transactions in the selected reporting period. Set to
+              'refund_timestamp' to show refunds that were created in the selected reporting period. Do not set to use the
+              default region's setting.
+          start_month:
+            type: string
+            description: Period start month in yyyy-MM format. Either quarter or start-month and end-month have to be provided.
+          moss_country_code:
+            type: string
+            description: |
+              MOSS country code, used to determine currency/region. If ommited, merchant default setting is used.
+              Deprecated: please use tax-country-code.
+          format:
+            type: string
+            description: Output format. 'csv' value is accepted as well
+          tax_country_code:
+            type: string
+            description: Tax entity country code, used to determine currency/region.
+          quarter:
+            type: string
+            description: |
+              Quarter in yyyy-MM format. If start-date and end-date are provided, quarter is ignored and should be set to
+              'range'.
+        required:
+          - quarter
+    - id: GET /api/v1/stats/settlement/by_country
+      title: Settlement by country
+      read-only: true
+      description: Settlement by country
+      input-schema:
+        type: object
+        properties:
+          date_from:
+            type: string
+            description: Date from in yyyy-MM format.
+          date_to:
+            type: string
+            description: Date to in yyyy-MM format.
+        required:
+          - date_from
+          - date_to
+    - id: GET /api/v1/stats/settlement/by_taxation_type
+      title: Settlement by tax type
+      read-only: true
+      description: Settlement by tax type
+      input-schema:
+        type: object
+        properties:
+          date_from:
+            type: string
+            description: Date from in yyyy-MM format.
+          date_to:
+            type: string
+            description: Date to in yyyy-MM format.
+        required:
+          - date_from
+          - date_to
+    - id: GET /api/v1/stats/settlement/daily
+      title: Settlement stats over time
+      read-only: true
+      description: Settlement stats over time
+      input-schema:
+        type: object
+        properties:
+          interval:
+            type: string
+            description: Interval type - day, week, month.
+          date_from:
+            type: string
+            description: Date from in yyyy-MM format.
+          date_to:
+            type: string
+            description: Date to in yyyy-MM format.
+        required:
+          - interval
+          - date_from
+          - date_to
+    - id: GET /api/v1/stats/transactions
+      title: Transaction stats
+      read-only: true
+      description: Transaction stats
+      input-schema:
+        type: object
+        properties:
+          date_from:
+            type: string
+            description: Date from in yyyy-MM format.
+          date_to:
+            type: string
+            description: Date to in yyyy-MM format.
+          interval:
+            type: string
+            description: Interval. Accepted values are 'day', 'week' and 'month'.
+        required:
+          - date_from
+          - date_to
+    - id: GET /api/v1/stats/transactions/by_country
+      title: Settlement by country
+      read-only: true
+      description: Settlement by country
+      input-schema:
+        type: object
+        properties:
+          global_currency_code:
+            type: string
+            description: |
+              Global currency code to use for conversion - in addition to country's currency if rate is available.
+              Conversion is indicative and based on most-recent rate from ECB.
+          date_from:
+            type: string
+            description: Date from in yyyy-MM format.
+          date_to:
+            type: string
+            description: Date to in yyyy-MM format.
+        required:
+          - date_from
+          - date_to
+    - id: GET /api/v1/tax/calculate
+      title: Simple tax
+      read-only: true
+      description: Simple tax
+      input-schema:
+        type: object
+        properties:
+          product_type:
+            type: string
+            description: Product type, according to dictionary /dictionaries/product_types.
+          invoice_address_city:
+            type: string
+            description: Invoice address/postal_code
+          buyer_credit_card_prefix:
+            type: string
+            description: First 6 digits of buyer's credit card prefix.
+          currency_code:
+            type: string
+            description: Currency code for transaction - e.g. EUR.
+          invoice_address_region:
+            type: string
+            description: Invoice address/region
+          unit_price:
+            type: number
+            description: Unit price.
+          quantity:
+            type: number
+            description: Quantity Defaults to 1.
+          buyer_tax_number:
+            type: string
+            description: |
+              Buyer's tax number - EU VAT number for example. If using EU VAT number, it is possible to provide country code
+              in it (e.g. IE1234567X) or simply use billing_country_code field for that. In the first case, if
+              billing_country_code value was provided, it will be overwritten with country code value…
+          force_country_code:
+            type: string
+            description: Two-letter ISO country code, e.g. FR. Use it to force country code for tax calculation.
+          order_date:
+            type: string
+            description: |
+              Order date in yyyy-MM-dd format, in merchant's timezone. If provided by the API caller, no timezone conversion
+              is performed. Default value is current date and time. When using public token, the default value is used.
+          amount:
+            type: number
+            description: Amount. Required if total amount or both unit price and quantity are not provided.
+          billing_country_code:
+            type: string
+            description: Billing two letter ISO country code.
+          invoice_address_postal_code:
+            type: string
+            description: Invoice address/postal_code
+          total_amount:
+            type: number
+            description: Total amount. Required if amount or both unit price and quantity are not provided.
+          tax_deducted:
+            type: boolean
+            description: |
+              If the transaction is in a country supported by Taxamo, but the tax is not calculated due to merchant settings
+              or EU B2B transaction for example.
+        required:
+          - currency_code
+    - id: POST /api/v1/tax/calculate
+      title: Calculate tax
+      read-only: false
+      description: Calculate tax
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /api/v1/tax/location/calculate
+      title: Calculate location
+      read-only: true
+      description: Calculate location
+      input-schema:
+        type: object
+        properties:
+          billing_country_code:
+            type: string
+            description: Billing two letter ISO country code.
+          buyer_credit_card_prefix:
+            type: string
+            description: First 6 digits of buyer's credit card prefix.
+    - id: GET /api/v1/tax/vat_numbers/{tax_number}/validate
+      title: Validate VAT number
+      read-only: true
+      description: Validate VAT number
+      input-schema:
+        type: object
+        properties:
+          country_code:
+            type: string
+            description: Two-letter ISO country code.
+          tax_number:
+            type: string
+            description: Tax number
+        required:
+          - tax_number
+    - id: GET /api/v1/transactions
+      title: Browse transactions
+      read-only: true
+      description: Browse transactions
+      input-schema:
+        type: object
+        properties:
+          filter_text:
+            type: string
+            description: Filtering expression
+          offset:
+            type: integer
+            description: Offset
+          has_note:
+            type: boolean
+            description: Return only transactions with a note field set.
+          key_or_custom_id:
+            type: string
+            description: Taxamo provided transaction key or custom id
+          currency_code:
+            type: string
+            description: Three letter ISO currency code.
+          order_date_to:
+            type: string
+            description: Order date to in yyyy-MM-dd format.
+          sort_reverse:
+            type: boolean
+            description: If true, results are sorted in descending order.
+          limit:
+            type: integer
+            description: Limit (no more than 1000, defaults to 100).
+          invoice_number:
+            type: string
+            description: Transaction invoice number.
+          tax_country_codes:
+            type: string
+            description: Comma separated list of two letter ISO tax country codes.
+          statuses:
+            type: string
+            description: Comma separated list of of transaction statuses. 'N' - unconfirmed transaction, 'C' - confirmed transaction.
+          original_transaction_key:
+            type: string
+            description: Taxamo provided original transaction key
+          order_date_from:
+            type: string
+            description: Order date from in yyyy-MM-dd format.
+          total_amount_greater_than:
+            type: string
+            description: |
+              Return only transactions with total amount greater than given number. Transactions with total amount equal to
+              a given number (e.g. 0) are not returned.
+          format:
+            type: string
+            description: Output format - supports 'csv' value for this operation.
+          total_amount_less_than:
+            type: string
+            description: |
+              Return only transactions with total amount less than a given number. Transactions with total amount equal to a
+              given number (e.g. 1) are not returned.
+          tax_country_code:
+            type: string
+            description: Two letter ISO tax country code.
+    - id: POST /api/v1/transactions
+      title: Store transaction
+      read-only: false
+      description: Store transaction
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /api/v1/transactions/{key}
+      title: Retrieve transaction data.
+      read-only: true
+      description: Retrieve transaction data.
+      input-schema:
+        type: object
+        properties:
+          key:
+            type: string
+            description: Transaction key
+        required:
+          - key
+    - id: PUT /api/v1/transactions/{key}
+      title: Update transaction
+      read-only: false
+      description: Update transaction
+      input-schema:
+        type: object
+        properties:
+          key:
+            type: string
+            description: Transaction key.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - key
+    - id: DELETE /api/v1/transactions/{key}
+      title: Delete transaction
+      read-only: false
+      description: Delete transaction
+      input-schema:
+        type: object
+        properties:
+          key:
+            type: string
+            description: Transaction key
+        required:
+          - key
+    - id: POST /api/v1/transactions/{key}/confirm
+      title: Confirm transaction
+      read-only: false
+      description: Confirm transaction
+      input-schema:
+        type: object
+        properties:
+          key:
+            type: string
+            description: Transaction key.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - key
+    - id: POST /api/v1/transactions/{key}/invoice/refunds/{refund_note_number}/send_email
+      title: Email credit note
+      read-only: false
+      description: Email credit note
+      input-schema:
+        type: object
+        properties:
+          key:
+            type: string
+            description: Transaction key.
+          refund_note_number:
+            type: string
+            description: Refund note id.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - key
+          - refund_note_number
+    - id: POST /api/v1/transactions/{key}/invoice/send_email
+      title: Email invoice
+      read-only: false
+      description: Email invoice
+      input-schema:
+        type: object
+        properties:
+          key:
+            type: string
+            description: Transaction key.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - key
+    - id: GET /api/v1/transactions/{key}/payments
+      title: List payments
+      read-only: true
+      description: List payments
+      input-schema:
+        type: object
+        properties:
+          limit:
+            type: string
+            description: Max record count (no more than 100, defaults to 10).
+          offset:
+            type: string
+            description: How many records need to be skipped, defaults to 0.
+          key:
+            type: string
+            description: Transaction key.
+        required:
+          - key
+    - id: POST /api/v1/transactions/{key}/payments
+      title: Register a payment
+      read-only: false
+      description: Register a payment
+      input-schema:
+        type: object
+        properties:
+          key:
+            type: string
+            description: Transaction key.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - key
+    - id: POST /api/v1/transactions/{key}/payments/capture
+      title: Capture payment
+      read-only: false
+      description: Capture payment
+      input-schema:
+        type: object
+        properties:
+          key:
+            type: string
+            description: Transaction key.
+        required:
+          - key
+    - id: GET /api/v1/transactions/{key}/refunds
+      title: Get transaction refunds
+      read-only: true
+      description: Get transaction refunds
+      input-schema:
+        type: object
+        properties:
+          key:
+            type: string
+            description: Transaction key.
+        required:
+          - key
+    - id: POST /api/v1/transactions/{key}/refunds
+      title: Create a refund
+      read-only: false
+      description: Create a refund
+      input-schema:
+        type: object
+        properties:
+          key:
+            type: string
+            description: Transaction key.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - key
+    - id: POST /api/v1/transactions/{key}/unconfirm
+      title: Un-confirm the transaction
+      read-only: false
+      description: Un-confirm the transaction
+      input-schema:
+        type: object
+        properties:
+          key:
+            type: string
+            description: Transaction key.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - key
+    - id: POST /api/v1/verification/sms
+      title: Create SMS token
+      read-only: false
+      description: Create SMS token
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /api/v1/verification/sms/{token}
+      title: Verify SMS token
+      read-only: true
+      description: Verify SMS token
+      input-schema:
+        type: object
+        properties:
+          token:
+            type: string
+            description: Provided token.
+        required:
+          - token
+  x-operations-source: https://api.apis.guru/v2/specs/taxamo.com/1/swagger.json
