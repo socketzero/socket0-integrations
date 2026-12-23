@@ -1,0 +1,983 @@
+vendor:
+  name: terra
+  description: 'Terra. Category: healthcare.'
+
+provider:
+  name: terra-api
+  auth-type: api-key
+  description: |
+    The Terra Unified API for wearable and health app data, authenticated with a developer ID and an API key.
+    Alpha: written from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - dev-id
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://access.tryterra.co/api/v2
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      dev-id:
+        type: string
+        title: Developer ID
+        description: Developer ID shown under API keys in the Terra dashboard. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+      api-key:
+        type: string
+        title: API key
+        description: API key shown under API keys in the Terra dashboard. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 2
+  filters:
+    - type: set
+      in: header
+      name: x-api-key
+      value: ${ref.api-key}
+    - type: set
+      in: header
+      name: dev-id
+      value: ${ref.dev-id}
+  docs: https://docs.tryterra.co/reference/get-started/readme
+  x-categories:
+    - healthcare
+  x-maturity: alpha
+  scopes:
+    - id: authentication.write
+      title: Change authentication
+      description: Create, change and delete operations on authentication.
+      operations:
+        - DELETE /auth/deauthenticateUser
+    - id: health-data.read
+      title: Read health data
+      description: Read-only operations on health data. Grant with care.
+      operations:
+        - GET /activity
+        - GET /athlete
+        - GET /body
+        - GET /daily
+        - GET /menstruation
+        - GET /nutrition
+        - GET /sleep
+        - GET /clinicalRecord
+    - id: lab-reports.write
+      title: Change lab reports
+      description: Create, change and delete operations on lab reports.
+      operations:
+        - POST /reports
+        - DELETE /reports/{session_id}
+        - POST /reports/{session_id}/reprocess
+    - id: lab-reports.read
+      title: 'Read patient health data: lab reports'
+      description: Read-only operations on lab reports. Grant with care.
+      operations:
+        - GET /reports
+        - GET /reports/{session_id}
+        - GET /reports/{session_id}/deliveries
+        - GET /reports/{session_id}/files
+    - id: planned-workouts.write
+      title: Change planned workouts
+      description: Create, change and delete operations on planned workouts.
+      operations:
+        - POST /workouts
+        - PUT /workouts/{workout_id}
+        - DELETE /workouts/{workout_id}
+        - POST /workouts/{workout_id}/plan
+        - PATCH /plannedWorkouts/{planned_workout_id}
+        - DELETE /plannedWorkouts/{planned_workout_id}
+    - id: planned-workouts.read
+      title: Read planned workouts
+      description: Read-only operations on planned workouts.
+      operations:
+        - GET /workouts
+        - GET /workouts/{workout_id}
+        - GET /plannedWorkouts
+        - GET /plannedWorkouts/{planned_workout_id}
+    - id: routes.write
+      title: Change routes
+      description: Create, change and delete operations on routes.
+      operations:
+        - POST /routes
+        - PUT /routes/{route_id}
+        - DELETE /routes/{route_id}
+        - POST /routes/{route_id}/push
+        - DELETE /pushedRoutes/{pushed_route_id}
+    - id: routes.read
+      title: Read routes
+      description: Read-only operations on routes.
+      operations:
+        - GET /routes
+        - GET /pushedRoutes
+        - GET /pushedRoutes/{pushed_route_id}
+    - id: user.write
+      title: Change user
+      description: Create, change and delete operations on user.
+      operations:
+        - POST /bulkUserInfo
+    - id: user.read
+      title: 'Read patient health data: user'
+      description: Read-only operations on user. Grant with care.
+      operations:
+        - GET /userInfo
+        - GET /subscriptions
+    - id: integrations-credentials.read
+      title: Read integrations credentials
+      description: Read keys, tokens or secrets of integrations. Grant with care.
+      operations:
+        - GET /integrations
+        - GET /integrations/detailed
+  operations:
+    - id: DELETE /auth/deauthenticateUser
+      title: Deauthenticate a user
+      read-only: false
+      description: |
+        Revokes Terra's access to the user's provider data.
+
+        Cannot be undone: the end user has to connect again for data to resume. - Sends a deauth event for the user.
+      input-schema:
+        type: object
+        properties:
+          user_id:
+            type: string
+            description: Terra user ID (a UUID) of the user to deauthenticate.
+        required:
+          - user_id
+    - id: GET /activity
+      title: Retrieve activity data
+      read-only: true
+      description: |
+        Returns a user's completed workout sessions in a date range, each with a start and end time and an activity
+        type such as running or cycling.
+
+        A range longer than one month is delivered in chunks, announced by large_request_processing and
+        large_request_sending events. - Returns 404 if the user's provider does not offer this data type, and 400 if
+        your environment does not collect it.
+      input-schema:
+        type: object
+        properties:
+          user_id:
+            type: string
+            description: Terra user ID (a UUID) of the user to retrieve data for.
+          start_date:
+            type: string
+            description: |
+              Start of the period to retrieve, as an ISO 8601 date (YYYY-MM-DD) or a 10-digit unix timestamp in seconds. A
+              date in the future is refused with 400.
+          end_date:
+            type: string
+            description: |
+              End of the period to retrieve, as an ISO 8601 date (YYYY-MM-DD) or a 10-digit unix timestamp in seconds.
+              Defaults to one day after start_date; a future value is clamped to the current time, and a value before
+              start_date is refused with 400.
+          to_webhook:
+            type: boolean
+            description: |
+              Whether to deliver the data to your destinations as data events instead of in the response. Defaults to true.
+              false with a range longer than one month is refused with 400, as is true when your environment has no
+              destination.
+          with_samples:
+            type: boolean
+            description: |
+              Whether to include detailed samples in the returned data. Omit it to follow your environment's samples setting
+              for this data type.
+        required:
+          - user_id
+          - start_date
+    - id: GET /athlete
+      title: Retrieve athlete profile
+      read-only: true
+      description: |
+        Returns a user's profile from their provider, such as first and last name, birth date and gender.
+
+        Returns 404 if the user's provider does not offer a profile.
+      input-schema:
+        type: object
+        properties:
+          user_id:
+            type: string
+            description: Terra user ID (a UUID) of the user to retrieve data for.
+          to_webhook:
+            type: boolean
+            description: |
+              Whether to deliver the profile to your destinations as an athlete event instead of in the response. Defaults
+              to true; true when your environment has no destination is refused with 400.
+        required:
+          - user_id
+    - id: GET /body
+      title: Retrieve body metrics
+      read-only: true
+      description: |
+        Returns a user's body metrics in a date range, such as weight, height and body-fat percentage.
+
+        A range longer than one month is delivered in chunks, announced by large_request_processing and
+        large_request_sending events. - Returns 404 if the user's provider does not offer this data type, and 400 if
+        your environment does not collect it.
+      input-schema:
+        type: object
+        properties:
+          user_id:
+            type: string
+            description: Terra user ID (a UUID) of the user to retrieve data for.
+          start_date:
+            type: string
+            description: |
+              Start of the period to retrieve, as an ISO 8601 date (YYYY-MM-DD) or a 10-digit unix timestamp in seconds. A
+              date in the future is refused with 400.
+          end_date:
+            type: string
+            description: |
+              End of the period to retrieve, as an ISO 8601 date (YYYY-MM-DD) or a 10-digit unix timestamp in seconds.
+              Defaults to one day after start_date; a future value is clamped to the current time, and a value before
+              start_date is refused with 400.
+          to_webhook:
+            type: boolean
+            description: |
+              Whether to deliver the data to your destinations as data events instead of in the response. Defaults to true.
+              false with a range longer than one month is refused with 400, as is true when your environment has no
+              destination.
+          with_samples:
+            type: boolean
+            description: |
+              Whether to include detailed samples in the returned data. Omit it to follow your environment's samples setting
+              for this data type.
+        required:
+          - user_id
+          - start_date
+    - id: GET /daily
+      title: Retrieve daily summaries
+      read-only: true
+      description: |
+        Returns a user's daily activity summaries in a date range, such as steps, distance and calories burned.
+
+        A range longer than one month is delivered in chunks, announced by large_request_processing and
+        large_request_sending events. - Returns 404 if the user's provider does not offer this data type, and 400 if
+        your environment does not collect it.
+      input-schema:
+        type: object
+        properties:
+          user_id:
+            type: string
+            description: Terra user ID (a UUID) of the user to retrieve data for.
+          start_date:
+            type: string
+            description: |
+              Start of the period to retrieve, as an ISO 8601 date (YYYY-MM-DD) or a 10-digit unix timestamp in seconds. A
+              date in the future is refused with 400.
+          end_date:
+            type: string
+            description: |
+              End of the period to retrieve, as an ISO 8601 date (YYYY-MM-DD) or a 10-digit unix timestamp in seconds.
+              Defaults to one day after start_date; a future value is clamped to the current time, and a value before
+              start_date is refused with 400.
+          to_webhook:
+            type: boolean
+            description: |
+              Whether to deliver the data to your destinations as data events instead of in the response. Defaults to true.
+              false with a range longer than one month is refused with 400, as is true when your environment has no
+              destination.
+          with_samples:
+            type: boolean
+            description: |
+              Whether to include detailed samples in the returned data. Omit it to follow your environment's samples setting
+              for this data type.
+        required:
+          - user_id
+          - start_date
+    - id: GET /menstruation
+      title: Retrieve menstruation data
+      read-only: true
+      description: |
+        Returns a user's menstruation data in a date range, such as cycle length, period length and ovulation date.
+
+        A range longer than one month is delivered in chunks, announced by large_request_processing and
+        large_request_sending events. - Returns 404 if the user's provider does not offer this data type, and 400 if
+        your environment does not collect it.
+      input-schema:
+        type: object
+        properties:
+          user_id:
+            type: string
+            description: Terra user ID (a UUID) of the user to retrieve data for.
+          start_date:
+            type: string
+            description: |
+              Start of the period to retrieve, as an ISO 8601 date (YYYY-MM-DD) or a 10-digit unix timestamp in seconds. A
+              date in the future is refused with 400.
+          end_date:
+            type: string
+            description: |
+              End of the period to retrieve, as an ISO 8601 date (YYYY-MM-DD) or a 10-digit unix timestamp in seconds.
+              Defaults to one day after start_date; a future value is clamped to the current time, and a value before
+              start_date is refused with 400.
+          to_webhook:
+            type: boolean
+            description: |
+              Whether to deliver the data to your destinations as data events instead of in the response. Defaults to true.
+              false with a range longer than one month is refused with 400, as is true when your environment has no
+              destination.
+          with_samples:
+            type: boolean
+            description: |
+              Whether to include detailed samples in the returned data. Omit it to follow your environment's samples setting
+              for this data type.
+        required:
+          - user_id
+          - start_date
+    - id: GET /nutrition
+      title: Retrieve nutrition data
+      read-only: true
+      description: |
+        Returns a user's nutrition logs in a date range, such as meal type, calories and macronutrients.
+
+        A range longer than one month is delivered in chunks, announced by large_request_processing and
+        large_request_sending events. - Returns 404 if the user's provider does not offer this data type, and 400 if
+        your environment does not collect it.
+      input-schema:
+        type: object
+        properties:
+          user_id:
+            type: string
+            description: Terra user ID (a UUID) of the user to retrieve data for.
+          start_date:
+            type: string
+            description: |
+              Start of the period to retrieve, as an ISO 8601 date (YYYY-MM-DD) or a 10-digit unix timestamp in seconds. A
+              date in the future is refused with 400.
+          end_date:
+            type: string
+            description: |
+              End of the period to retrieve, as an ISO 8601 date (YYYY-MM-DD) or a 10-digit unix timestamp in seconds.
+              Defaults to one day after start_date; a future value is clamped to the current time, and a value before
+              start_date is refused with 400.
+          to_webhook:
+            type: boolean
+            description: |
+              Whether to deliver the data to your destinations as data events instead of in the response. Defaults to true.
+              false with a range longer than one month is refused with 400, as is true when your environment has no
+              destination.
+          with_samples:
+            type: boolean
+            description: |
+              Whether to include detailed samples in the returned data. Omit it to follow your environment's samples setting
+              for this data type.
+        required:
+          - user_id
+          - start_date
+    - id: GET /sleep
+      title: Retrieve sleep sessions
+      read-only: true
+      description: |
+        Returns a user's sleep sessions in a date range, each with a start and end time, covering duration, stages and
+        quality.
+
+        A range longer than one month is delivered in chunks, announced by large_request_processing and
+        large_request_sending events. - Returns 404 if the user's provider does not offer this data type, and 400 if
+        your environment does not collect it.
+      input-schema:
+        type: object
+        properties:
+          user_id:
+            type: string
+            description: Terra user ID (a UUID) of the user to retrieve data for.
+          start_date:
+            type: string
+            description: |
+              Start of the period to retrieve, as an ISO 8601 date (YYYY-MM-DD) or a 10-digit unix timestamp in seconds. A
+              date in the future is refused with 400.
+          end_date:
+            type: string
+            description: |
+              End of the period to retrieve, as an ISO 8601 date (YYYY-MM-DD) or a 10-digit unix timestamp in seconds.
+              Defaults to one day after start_date; a future value is clamped to the current time, and a value before
+              start_date is refused with 400.
+          to_webhook:
+            type: boolean
+            description: |
+              Whether to deliver the data to your destinations as data events instead of in the response. Defaults to true.
+              false with a range longer than one month is refused with 400, as is true when your environment has no
+              destination.
+          with_samples:
+            type: boolean
+            description: |
+              Whether to include detailed samples in the returned data. Omit it to follow your environment's samples setting
+              for this data type.
+        required:
+          - user_id
+          - start_date
+    - id: GET /clinicalRecord
+      title: List clinical records
+      read-only: true
+      description: |
+        Returns a user's clinical records (Apple Health Records) as the raw FHIR resources their health systems
+        served, oldest received first.
+
+        Records arrive only by SDK upload, so this reads what Terra has received: there is no date range and nothing
+        is fetched from the device. - Page with next_cursor, and read has_more to know whether more records are
+        available now. A page can hold fewer than limit records and still have more, because pages are also bounded by
+        the size of the resources they carry. - next_cursor is always returned, including on the last page and on an
+        empty one, so it doubles as a polling position: store it and send it on the next poll to receive only what
+        arrived since. An empty page returns the position you asked from (your cursor, or the received_since
+        boundary). - A record whose content changes moves to the end of the order with a new received_at, so a
+        consumer following next_cursor sees the record again, at its latest content, after each change. Revisions made
+        between two polls collapse into the latest one. An unchanged re-upload does not move it, and neither does an
+        upload of an older version than the one stored. - Records received in the last 60 seconds are not returned
+        yet. Holding them back means a record still becoming visible cannot land behind a next_cursor already issued,
+        so a consumer following the cursor never misses one; a record uploaded now appears in this list about a minute
+        later. The webhook is not delayed. - A record whose stored resource Terra cannot read is still returned, with
+        fhir_resource null and fhir_resource_error set, so the rest of the page and paging past it are unaffected. -
+        Upsert on record_id. Records are never deleted. - Returns 400 if your environment does not collect clinical
+        records.
+      input-schema:
+        type: object
+        properties:
+          user_id:
+            type: string
+            description: Terra user ID (a UUID) of the user to retrieve clinical records for.
+          resource_type:
+            type: string
+            description: Only records of this FHIR resource type, such as Observation or AllergyIntolerance.
+          clinical_type:
+            type: string
+            description: |
+              Only records of this clinical type. Any snake_case value is accepted, including one not yet listed in the
+              enum, because a type Apple adds is stored under its snake_case spelling before Terra lists it; the match is
+              exact.
+          received_since:
+            type: string
+            description: |
+              Only records Terra received at or after this time, as an ISO 8601 timestamp or date, or a unix timestamp in
+              seconds. A number of more than 10 digits (a timestamp in milliseconds), or a time before 1970, is a 400.
+              Ignored when cursor is sent.
+          cursor:
+            type: string
+            description: |
+              The previous page's next_cursor. Send it with the same user_id, resource_type and clinical_type it was issued
+              for; with different ones it is a 400.
+          limit:
+            type: integer
+            description: Records per page. Defaults to 50; a larger value than 100 is served as 100.
+        required:
+          - user_id
+    - id: GET /workouts
+      title: List workout templates
+      read-only: true
+      description: Returns every workout template stored for your developer account.
+    - id: POST /workouts
+      title: Create a workout template
+      read-only: false
+      description: |
+        Stores a reusable workout template and returns its workout_id.
+
+        The template carries no date and is not pushed to any provider until you plan it onto a user's calendar with
+        POST /workouts/workout_id/plan.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /workouts/{workout_id}
+      title: Get a workout template
+      read-only: true
+      description: Returns one stored workout template.
+      input-schema:
+        type: object
+        properties:
+          workout_id:
+            type: integer
+            description: The workout template's ID, as returned by POST /workouts.
+        required:
+          - workout_id
+    - id: PUT /workouts/{workout_id}
+      title: Update a workout template
+      read-only: false
+      description: |
+        Replaces the template and re-sends it to every upcoming planned workout made from it, each under its existing
+        provider ID.
+
+        Completed and past planned workouts keep the version they were sent. - An Apple Health planned workout already
+        on the device is queued to fetch the new version, as on a reschedule. - Each re-send to a provider is billed
+        like a reschedule. - The response lists each planned workout's outcome: skipped ones cannot be re-sent (for
+        example, the user disconnected); repeat the request to re-send failed ones.
+      input-schema:
+        type: object
+        properties:
+          workout_id:
+            type: integer
+            description: The workout template's ID, as returned by POST /workouts.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - workout_id
+    - id: DELETE /workouts/{workout_id}
+      title: Delete a workout template
+      read-only: false
+      description: Deletes the template and every planned workout created from it, removing each from its connected provider.
+      input-schema:
+        type: object
+        properties:
+          workout_id:
+            type: integer
+            description: The workout template's ID, as returned by POST /workouts.
+        required:
+          - workout_id
+    - id: POST /workouts/{workout_id}/plan
+      title: Plan a workout onto a user's calendar
+      read-only: false
+      description: |
+        Schedules the template for a user on planned_date and pushes it to the user's connected provider, or queues it
+        for delivery through the SDK.
+
+        Athlete metrics in the body personalise zone-based targets for this planned workout only.
+      input-schema:
+        type: object
+        properties:
+          workout_id:
+            type: integer
+            description: The ID of the workout template to plan, as returned by POST /workouts.
+          user_id:
+            type: string
+            description: The Terra user ID of the connection to plan the workout for.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - workout_id
+          - user_id
+    - id: GET /plannedWorkouts
+      title: List planned workouts
+      read-only: true
+      description: |
+        Returns the user's planned workouts, including those created on the provider side (is_external true) where the
+        provider exposes them.
+
+        Provider-side workouts are read live from the provider, not stored by Terra. - A workout pushed through Terra
+        and echoed back by the provider is listed once, as the Terra-created one. - If the provider cannot be read,
+        the response is still 200, with Terra's workouts and X-Terra-Provider-Data-Truncated: true. - Providers may
+        limit how far ahead planned workouts are visible.
+      input-schema:
+        type: object
+        properties:
+          user_id:
+            type: string
+            description: The Terra user ID of the connection whose planned workouts to list.
+          start_date:
+            type: string
+            description: |
+              First planned date to include (YYYY-MM-DD), inclusive; applies only together with end_date. Without both,
+              Terra-created workouts are listed for every date and provider-side workouts for the trailing 30 days, so pass
+              a window to list upcoming workouts.
+          end_date:
+            type: string
+            description: Last planned date to include (YYYY-MM-DD), inclusive; applies only together with start_date.
+        required:
+          - user_id
+    - id: GET /plannedWorkouts/{planned_workout_id}
+      title: Get a planned workout
+      read-only: true
+      description: |
+        Returns a planned workout created through Terra.
+
+        Provider-created (external) workouts are not addressable by ID and return 404 here; GET /plannedWorkouts lists
+        them with their body under workout.
+      input-schema:
+        type: object
+        properties:
+          planned_workout_id:
+            type: integer
+            description: The planned workout's ID, as returned by POST /workouts/workout_id/plan.
+          user_id:
+            type: string
+            description: The Terra user ID of the connection the planned workout belongs to.
+        required:
+          - planned_workout_id
+          - user_id
+    - id: PATCH /plannedWorkouts/{planned_workout_id}
+      title: Reschedule a planned workout
+      read-only: false
+      description: |
+        Moves a planned workout to a new planned_date and returns it.
+
+        A workout already pushed to a provider is re-sent there under its existing provider ID, and the re-send is
+        billed. - An Apple Health planned workout is queued for the device to fetch the new date.
+      input-schema:
+        type: object
+        properties:
+          planned_workout_id:
+            type: integer
+            description: The planned workout's ID, as returned by POST /workouts/workout_id/plan.
+          user_id:
+            type: string
+            description: The Terra user ID of the connection the planned workout belongs to.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - planned_workout_id
+          - user_id
+    - id: DELETE /plannedWorkouts/{planned_workout_id}
+      title: Delete a planned workout
+      read-only: false
+      description: Deletes a planned workout from the user's calendar and removes it from the connected provider.
+      input-schema:
+        type: object
+        properties:
+          planned_workout_id:
+            type: integer
+            description: The planned workout's ID, as returned by POST /workouts/workout_id/plan.
+          user_id:
+            type: string
+            description: The Terra user ID of the connection the planned workout belongs to.
+        required:
+          - planned_workout_id
+          - user_id
+    - id: GET /routes
+      title: List routes
+      read-only: true
+      description: |
+        Returns every route created with your credentials, as a JSON array.
+
+        Apart from waypoint coordinates, fields whose value is zero or empty are left out of each route.
+    - id: POST /routes
+      title: Create a route
+      read-only: false
+      description: |
+        Stores a reusable GPS route and returns its route_id.
+
+        The route is not sent to any device until you push it to a user with POST /routes/route_id/push. - When every
+        waypoint has elevation_meters, elevation gain and loss are computed from them unless you set them.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: PUT /routes/{route_id}
+      title: Update a route
+      read-only: false
+      description: |
+        Changes the fields you send, keeps the rest, and re-sends the route to every user it was pushed to, each under
+        its existing provider ID.
+
+        Sending waypoints replaces them all, and recomputes elevation gain and loss when every new waypoint has
+        elevation_meters. - An empty description clears it. - Each re-send to a device is billed like a push. - The
+        response lists each pushed copy's outcome: skipped ones cannot be re-sent (for example, the user
+        disconnected); repeat the request to re-send failed ones.
+      input-schema:
+        type: object
+        properties:
+          route_id:
+            type: integer
+            description: The route's ID, as returned by POST /routes.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - route_id
+    - id: DELETE /routes/{route_id}
+      title: Delete a route
+      read-only: false
+      description: |
+        Removes every pushed copy of the route from users' devices, then deletes the route.
+
+        If any copy could not be removed, the route is kept and the response lists each copy's outcome; repeat the
+        request to finish deleting it.
+      input-schema:
+        type: object
+        properties:
+          route_id:
+            type: integer
+            description: The route's ID, as returned by POST /routes.
+        required:
+          - route_id
+    - id: POST /routes/{route_id}/push
+      title: Push a route to a user's device
+      read-only: false
+      description: |
+        Sends the route to the user's connected provider, where it appears on their device after its next sync.
+
+        Pushing a route the user already has re-sends that copy and returns 200; a first push creates a pushed route
+        and returns 201. - Each push is billed like pushing a planned workout. - Returns 404 when the user's provider
+        does not support routes.
+      input-schema:
+        type: object
+        properties:
+          route_id:
+            type: integer
+            description: The route's ID, as returned by POST /routes.
+          user_id:
+            type: string
+            description: The Terra user ID of the connection to push the route to.
+        required:
+          - route_id
+          - user_id
+    - id: GET /pushedRoutes
+      title: List a user's pushed routes
+      read-only: true
+      description: Returns every route pushed to the user, as a JSON array.
+      input-schema:
+        type: object
+        properties:
+          user_id:
+            type: string
+            description: The Terra user ID of the connection the route was pushed to.
+        required:
+          - user_id
+    - id: GET /pushedRoutes/{pushed_route_id}
+      title: Get a pushed route
+      read-only: true
+      description: Returns one route pushed to the user.
+      input-schema:
+        type: object
+        properties:
+          pushed_route_id:
+            type: integer
+            description: The pushed route's ID, as returned by POST /routes/route_id/push.
+          user_id:
+            type: string
+            description: The Terra user ID of the connection the route was pushed to.
+        required:
+          - pushed_route_id
+          - user_id
+    - id: DELETE /pushedRoutes/{pushed_route_id}
+      title: Delete a pushed route
+      read-only: false
+      description: |
+        Removes the route from the user's device, then deletes the pushed route.
+
+        The pushed route is deleted even if the provider could not remove it from the device; the route itself is
+        kept.
+      input-schema:
+        type: object
+        properties:
+          pushed_route_id:
+            type: integer
+            description: The pushed route's ID, as returned by POST /routes/route_id/push.
+          user_id:
+            type: string
+            description: The Terra user ID of the connection the route was pushed to.
+        required:
+          - pushed_route_id
+          - user_id
+    - id: GET /userInfo
+      title: Get user info by user ID or reference ID
+      read-only: true
+      description: |
+        Returns one user by user_id, or every user registered under a reference_id.
+
+        A user_id request returns the user under user; a reference_id request returns a users list. - Sending neither
+        parameter returns 404. - A reference_id that matches no user returns an empty users list, not 404.
+      input-schema:
+        type: object
+        properties:
+          user_id:
+            type: string
+            description: Terra user ID of the user to return. Takes precedence over reference_id when both are sent.
+          reference_id:
+            type: string
+            description: Your identifier for the end user; every user registered under it is returned.
+    - id: GET /subscriptions
+      title: List all user IDs
+      read-only: true
+      description: Lists every user in your environment, either in one response or a page at a time.
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+            description: |
+              Zero-based page number. Omit it to get every user in one unpaginated response; an invalid or negative value is
+              treated as 0.
+          per_page:
+            type: integer
+            description: Users per page when page is sent. Defaults to 500, which is also used for an invalid or non-positive value.
+    - id: POST /bulkUserInfo
+      title: Get info for multiple users
+      read-only: false
+      description: Returns the users for a list of user IDs, sent as a JSON array in the body.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /integrations
+      title: List available integrations
+      read-only: true
+      description: Lists every provider Terra supports, with those available only through the mobile SDKs listed separately.
+    - id: GET /integrations/detailed
+      title: List integrations with details
+      read-only: true
+      description: |
+        Lists supported providers with the details needed to present them, such as display name, icon and the data
+        types each offers.
+      input-schema:
+        type: object
+        properties:
+          sdk:
+            type: boolean
+            description: Whether to include providers that connect through the mobile SDKs, such as Apple Health. Defaults to false.
+    - id: GET /reports
+      title: List report sessions
+      read-only: true
+      description: |
+        Lists your account's report sessions, lab reports and scans alike, filtered by reference, upload, report type
+        or date.
+
+        Each session's report_type tells a lab report from a scan.
+      input-schema:
+        type: object
+        properties:
+          limit:
+            type: integer
+            description: Sessions per page. Defaults to 50; a larger value than 200 is served as 200. From API version 2026-10-21.
+          cursor:
+            type: string
+            description: |
+              The previous page's next_cursor. Send it with the same filters it was issued for; with different filters it is
+              a 400 with code validation_failed. From API version 2026-10-21.
+          reference_id:
+            type: string
+            description: Your external reference ID, as sent on upload; returns only sessions uploaded with it.
+          report_type:
+            type: string
+            description: 'The kind of session to return: lab or dexa. Omit for both.'
+          upload_id:
+            type: string
+            description: An upload_id from POST /reports; returns every session from that upload.
+          report_date_from:
+            type: string
+            description: Earliest report date to include, inclusive (YYYY-MM-DD).
+          report_date_to:
+            type: string
+            description: Latest report date to include, inclusive (YYYY-MM-DD).
+          uploaded_at_from:
+            type: string
+            description: Earliest upload date to include, inclusive (YYYY-MM-DD).
+          uploaded_at_to:
+            type: string
+            description: Latest upload date to include, inclusive (YYYY-MM-DD).
+    - id: POST /reports
+      title: Upload a report
+      read-only: false
+      description: |
+        Uploads one report for processing and returns its upload_id.
+
+        Send one file part, or one per page in page order; all of an upload's files are read as one report and produce
+        one session, so upload separate reports separately. - A file's type is read from its contents, not its name or
+        declared type. - Lab reports and DXA body-composition or bone-density scans both go here; Terra detects which,
+        and the session and webhook carry it as report_type. - Find the session_id in the webhook events or with GET
+        /reports?upload_id=....
+      input-schema:
+        type: object
+        properties:
+          reference_id:
+            type: string
+            description: Your external identifier for this report or patient.
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /reports/{session_id}
+      title: Retrieve a lab report session
+      read-only: true
+      description: |
+        Returns a report session with its metadata, results, reference ranges and status history.
+
+        Presigned file URLs and per-destination delivery state are not included: read them with GET
+        /reports/session_id/files and GET /reports/session_id/deliveries.
+      input-schema:
+        type: object
+        properties:
+          session_id:
+            type: string
+            description: The session's snowflake ID.
+        required:
+          - session_id
+    - id: DELETE /reports/{session_id}
+      title: Delete a lab report session
+      read-only: false
+      description: |
+        Deletes a report session.
+
+        It is removed from the API immediately: every later read of it returns 404. - Its files, results and Terra's
+        copies of them are erased from active systems within 30 days (target 24 hours), and backups expire within 10
+        days. - Works without Lab Reports access.
+      input-schema:
+        type: object
+        properties:
+          session_id:
+            type: string
+            description: The session's snowflake ID.
+        required:
+          - session_id
+    - id: GET /reports/{session_id}/deliveries
+      title: List delivery outcomes
+      read-only: true
+      description: |
+        Returns a report's delivery state for each opted-in destination.
+
+        Each destination is tracked independently, so one failure never hides delivery to the others; that is why a
+        session can be partially_sent.
+      input-schema:
+        type: object
+        properties:
+          session_id:
+            type: string
+            description: The session's snowflake ID.
+        required:
+          - session_id
+    - id: GET /reports/{session_id}/files
+      title: List input files
+      read-only: true
+      description: |
+        Returns a report's uploaded input files and thumbnail, each with a freshly minted presigned download URL.
+
+        The URLs expire; call again to mint new ones.
+      input-schema:
+        type: object
+        properties:
+          session_id:
+            type: string
+            description: The session's snowflake ID.
+        required:
+          - session_id
+    - id: POST /reports/{session_id}/reprocess
+      title: Reprocess a session
+      read-only: false
+      description: |
+        Re-runs extraction and standardisation on a session from its stored input files, replacing its results and
+        delivering it again to the environment's current destinations on completion.
+
+        Only a delivered (sent, partially_sent, delivery_failed) or failed session can be reprocessed. - Re-running a
+        failed report helps only when its error.retriable is true; otherwise change the input first. - A report is
+        metered once; reprocessing an already metered session does not meter it again. - A session can be reprocessed
+        at most 3 times.
+      input-schema:
+        type: object
+        properties:
+          session_id:
+            type: string
+            description: The session's snowflake ID.
+          legacy_format:
+            type: boolean
+            description: |
+              Whether to deliver the re-run in the legacy Lab Reports webhook shape. Only needed for a session uploaded
+              through the legacy Lab Reports API before Terra recorded each upload's shape with its session; otherwise the
+              recorded shape is used.
+        required:
+          - session_id
+  x-operations-source: https://raw.githubusercontent.com/tryterra/openapi/master/dist/core/v2-bundled.yaml

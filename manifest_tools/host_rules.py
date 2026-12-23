@@ -2,6 +2,7 @@
 
 from urllib.parse import urlsplit
 
+from manifest_tools.customer_host import customer_host_problems
 from manifest_tools.host_pattern import pattern_problems
 
 
@@ -11,6 +12,8 @@ def host_problems(manifest: dict) -> list[str]:
     base = properties.get("base-url")
     if not isinstance(base, dict):
         return ["version.config-schema.properties.base-url: missing; every provider fixes its base address"]
+    if "x-host" in base:
+        return customer_host_problems(manifest, base)
     kinds = [kind for kind in ("const", "enum", "pattern") if kind in base]
     if len(kinds) > 1:
         return [f"version.config-schema.properties.base-url: use one of 'const', 'enum' or 'pattern', not {kinds}"]

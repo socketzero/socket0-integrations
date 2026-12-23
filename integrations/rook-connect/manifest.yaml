@@ -1,0 +1,721 @@
+vendor:
+  name: rook
+  description: 'ROOK. Category: healthcare.'
+
+provider:
+  name: rook-connect
+  auth-type: basic
+  description: |
+    The ROOK Connect API for wearable and health data, authenticated with a client UUID and a client secret sent as
+    HTTP basic authentication. Alpha: written from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - username
+      - password
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.rook-connect.com
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      username:
+        type: string
+        title: Client UUID
+        description: Client UUID issued by ROOK. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+      password:
+        type: string
+        title: Client secret
+        description: Client secret issued by ROOK. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 2
+  docs: https://docs.tryrook.io/api/
+  x-categories:
+    - healthcare
+  x-maturity: alpha
+  scopes:
+    - id: rook-connect-body-health.read
+      title: 'Read patient health data: body health'
+      description: Read-only operations on rook connect body health. Grant with care.
+      operations:
+        - GET /v2/processed_data/body_health/summary
+        - GET /v2/processed_data/body_health/events/body_metrics
+        - GET /v2/processed_data/body_health/events/heart_rate
+        - GET /v2/processed_data/body_health/events/oxygenation
+        - GET /v2/processed_data/body_health/events/nutrition
+        - GET /v2/processed_data/body_health/events/mood
+        - GET /v2/processed_data/body_health/events/hydration
+        - GET /v2/processed_data/body_health/events/blood_glucose
+        - GET /v2/processed_data/body_health/events/blood_pressure
+        - GET /v2/processed_data/body_health/events/temperature
+    - id: rook-connect-client.write
+      title: Change rook connect client
+      description: Create, change and delete operations on rook connect client.
+      operations:
+        - POST /api/v2/resend_rejected_notifications
+    - id: rook-connect-client.read
+      title: Read rook connect client
+      description: Read-only operations on rook connect client.
+      operations:
+        - GET /api/v1/client/users/status
+    - id: rook-connect-health-monitoring.write
+      title: Change rook connect health monitoring
+      description: Create, change and delete operations on rook connect health monitoring.
+      operations:
+        - PUT /api/v2/health_monitoring/rules
+    - id: rook-connect-health-monitoring.read
+      title: Read rook connect health monitoring
+      description: Read-only operations on rook connect health monitoring.
+      operations:
+        - GET /api/v2/health_monitoring/rules
+    - id: rook-connect-lab-data-api.write
+      title: Change rook connect lab data api
+      description: Create, change and delete operations on rook connect lab data api.
+      operations:
+        - POST /client_uuid/{client_uuid}/user_id/{user_id}
+        - POST /client_uuid/{client_uuid}/batches
+    - id: rook-connect-physical-health.read
+      title: 'Read patient health data: physical health'
+      description: Read-only operations on rook connect physical health. Grant with care.
+      operations:
+        - GET /v2/processed_data/physical_health/summary
+        - GET /v2/processed_data/physical_health/events/activity
+        - GET /v2/processed_data/physical_health/events/heart_rate
+        - GET /v2/processed_data/physical_health/events/oxygenation
+        - GET /v2/processed_data/physical_health/events/stress
+        - GET /v2/processed_data/physical_health/events/steps
+    - id: rook-connect-sleep-health.read
+      title: 'Read patient health data: sleep health'
+      description: Read-only operations on rook connect sleep health. Grant with care.
+      operations:
+        - GET /v2/processed_data/sleep_health/summary
+    - id: rook-connect-user.write
+      title: Change rook connect user
+      description: Create, change and delete operations on rook connect user.
+      operations:
+        - POST /api/v1/user_id/{user_id}/time_zone
+        - POST /api/v2/user-information
+        - POST /api/v1/user_id/{user_id}/data_sources/revoke_auth
+    - id: rook-connect-user.read
+      title: 'Read patient health data: user'
+      description: Read-only operations on rook connect user. Grant with care.
+      operations:
+        - GET /api/v1/user_id/{user_id}/data_sources/authorized
+        - GET /api/v2/user_id/{user_id}/data_sources/authorized
+        - GET /v2/processed_data/user/info
+  operations:
+    - id: GET /api/v1/user_id/{user_id}/data_sources/authorized
+      title: UserData SourcesAuthorized
+      read-only: true
+      description: |
+        Returns the list of data sources that are authorized for the specified user, previously created using the
+        /authorizers endpoint or through the SDKs.
+
+        For **SDK-based data sources** (such as Apple Health and Health Connect), this endpoint will return true if
+        the user was created by SDK with the corresponding updateUserId function, means that the user is linked with
+        ROOK via SDK, but not indicates if the user granted permissions or not.
+
+        For **API-based data sources** (such as Fitbit, Garmin, and Withings), true indicates that the user has
+        authorized ROOK to retrieve data through the respective third-party platform.
+
+        Important Notice:** Google Fit support ends on **November 4, 2025**, and is scheduled for deprecation. Avoid
+        using this source in any new implementation. For more information, visit the Google Fit deprecation notice.
+
+        RECOMMENDED ALTERNATIVE:**
+
+        It is recommended to query status authorized using: - **/api/v2/user_id/user_id/data_sources/authorized**
+
+        This new endpoint provides a more efficient and scalable solution.
+      input-schema:
+        type: object
+        properties:
+          user_id:
+            type: string
+            description: |
+              Unique identifier for the user. Can include numerals, UUID4, strings, or other identifiers. Length must be
+              between 1 to 50 characters.
+        required:
+          - user_id
+    - id: GET /api/v2/user_id/{user_id}/data_sources/authorized
+      title: UserData SourcesAuthorizedV2
+      read-only: true
+      description: |
+        🟢 **Recommended version** Use this version instead of V1 to retrieve status authorized data sources and image
+        corresponding
+
+        Returns the list of data sources that are authorized for the specified user, previously created using the
+        /authorizer endpoint or through the SDKs.
+
+        Each data source object includes: - data_source: Name of the integration (e.g., Garmin, Fitbit). - authorized:
+        Boolean indicating whether ROOK is linked to this data source. - image: URL of the logo/icon for the
+        corresponding data source.
+
+        For **SDK-based data sources** (e.g., Apple Health, Health Connect), authorized indicates if the user was
+        created via SDK and linked with ROOK, but it does **not** confirm permission to access data.
+
+        For **API-based data sources** (e.g., Fitbit, Garmin, Withings), authorized: true confirms that the user has
+        granted ROOK access to retrieve their data through the respective third-party platform.
+
+        You can see the full list of data sources here.
+      input-schema:
+        type: object
+        properties:
+          user_id:
+            type: string
+            description: |
+              Unique identifier for the user. Can include numerals, UUID4, strings, or other identifiers. Length must be
+              between 1 to 50 characters.
+        required:
+          - user_id
+    - id: GET /v2/processed_data/user/info
+      title: UserInformation
+      read-only: true
+      description: Fetches user information for the given user ID and date.
+      input-schema:
+        type: object
+        properties:
+          user_id:
+            type: string
+            description: |
+              Unique identifier for the user. Can include numerals, UUID4, strings, or other identifiers. Length must be
+              between 1 to 50 characters.
+          date:
+            type: string
+            description: Date in YYYY-MM-DD format.
+        required:
+          - user_id
+          - date
+    - id: POST /api/v1/user_id/{user_id}/time_zone
+      title: UserTime Zone
+      read-only: false
+      description: Receives and updates the user's time zone information.
+      input-schema:
+        type: object
+        properties:
+          user_id:
+            type: string
+            description: |
+              Unique identifier for the user. Can include numerals, UUID4, strings, or other identifiers. Length must be
+              between 1 to 50 characters.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - user_id
+    - id: POST /api/v2/user-information
+      title: UserInformation
+      read-only: false
+      description: User information receives and processes user information from users
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /api/v1/user_id/{user_id}/data_sources/revoke_auth
+      title: UserData SourcesRevoke
+      read-only: false
+      description: |
+        Revokes user authorization for the specified data source.
+
+        NOTE:** Withings revocation is delayed until overnight due to their internal process, not controlled by ROOK.
+      input-schema:
+        type: object
+        properties:
+          user_id:
+            type: string
+            description: |
+              Unique identifier for the user. Can include numerals, UUID4, strings, or other identifiers. Length must be
+              between 1 to 50 characters.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - user_id
+    - id: POST /api/v2/resend_rejected_notifications
+      title: ClientWebhooksResend Notification
+      read-only: false
+      description: Endpoint to resend rejected notifications
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /api/v1/client/users/status
+      title: ClientUsersStatus
+      read-only: true
+      description: |
+        This endpoint allows clients to check the authorization status of their users across various data sources on a
+        specific date. It lists every user of the client created on or before that date (newest first, 1000 per page),
+        whether each one was active in that month, and the data sources whose latest authorization event on or before
+        that date is AUTHORIZED. With include, it also returns the data sources the user lost by that date and when
+        (disconnected_sources), when ROOK last received data for each user (sync) and how many documents ROOK received
+        and processed for each user (documents), and the health of each connection (connection_health). sync,
+        documents and connection_health are read now, not as of a date, so they are only accepted with up_to_date
+        today (UTC) or omitted; a past date answers 400. Their pagination links carry no up_to_date, so every page is
+        today's.
+      input-schema:
+        type: object
+        properties:
+          up_to_date:
+            type: string
+            description: |
+              Date in YYYY-MM-DD format (UTC) that defines the limit for the endpoint data. Optional; defaults to today.
+              With the current-state include values (sync, documents, connection_health, all) it must be today or omitted.
+              It cannot be in the future and must fall in the current month or the five previous…
+          page:
+            type: integer
+            description: Specifies the page number to retrieve in a paginated response. If not provided, defaults to page 1.
+          include:
+            type: string
+            description: |
+              Optional. Comma-separated list of extra blocks to add to the response. Without it, the response keeps its
+              default shape.
+
+              Value Adds Accepts a past up_to_date --------- disconnected_sources disconnected_data_sources per user: the
+              data sources the user lost and when Yes sync last_sync per user and…
+    - id: GET /api/v2/health_monitoring/rules
+      title: Health MonitoringRules
+      read-only: true
+      description: |
+        Returns the stored threshold configuration for the Health Monitoring System (HMS), for either the client's
+        general rule or one user's specific rule. The optional user_id query parameter selects which of the two scopes
+        is returned.
+
+        This returns exactly what is stored, not the resolved effective threshold per signal — precedence resolution
+        (specific rule general rule ROOK default) is applied by the monitoring engine, not by this endpoint.
+
+        hrv.deviation_above_percent and oxygenation.threshold_max_percent may be null in the response — that means "no
+        upper bound", matching how the monitoring engine represents its own ROOK defaults for those two signals.
+
+        Requires the health_monitoring feature to be enabled for the client; otherwise the call is refused with a 403.
+      input-schema:
+        type: object
+        properties:
+          user_id:
+            type: string
+            description: |
+              Client-side identifier of the user whose specific rule is requested. At most 100 characters; no character-set
+              restriction is enforced (this endpoint does not use the generic user_id format applied elsewhere in this API).
+
+              Omitted: returns the client's general rule, which applies to every user…
+    - id: PUT /api/v2/health_monitoring/rules
+      title: Health MonitoringRulesConfigure
+      read-only: false
+      description: |
+        Creates or fully replaces the threshold configuration for one scope: the client's general rule, or one user's
+        specific rule. user_id is optional/nullable in the body, and selects which of the two scopes is written.
+
+        The body groups thresholds by signal: resting_heart_rate, hrv, resting_breathing_rate, oxygenation, and
+        sleep_duration. All 5 signal objects are required, and every subfield inside each one is required with a
+        numeric value within its signal's plausible range — this endpoint always writes a complete rule, it never
+        partially clears one — **except** hrv.deviation_above_percent and oxygenation.threshold_max_percent, which may
+        be explicit null to mean "no upper bound" (matching how the monitoring engine represents its own ROOK defaults
+        for those two signals). For oxygenation and sleep_duration, the minimum subfield may not exceed the maximum
+        (skipped when the maximum is that null "no upper bound").
+
+        Requires the health_monitoring feature to be enabled for the client; otherwise the call is refused with a 403.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /client_uuid/{client_uuid}/user_id/{user_id}
+      title: Lab Data APIDocumentUpload
+      read-only: false
+      description: |
+        Accepts a clinical lab results document for a registered user and queues it for normalization and delivery.
+        The file is stored encrypted at rest; original images (JPEG, PNG) are converted to PDF internally before
+        storage.
+
+        A client may have at most 150 individual documents in progress (received but not yet in a final status) — a
+        429 is returned while that limit is held.
+
+        Duplicate detection.** Duplicate detection is per client. If the same document content (same MD5) has already
+        been submitted by this client, the response is a new document_id with status: received. That document then
+        ends as a duplicate: a document_duplicate notice is sent and the original document is not reprocessed. The
+        original document_id is not returned. Documents that previously failed (document_failed) can be resubmitted
+        and will be processed again.
+
+        Requires the lab_data feature to be enabled for the client; otherwise the call is refused with a 403.
+      input-schema:
+        type: object
+        properties:
+          client_uuid:
+            type: string
+            description: A unique identifier for each client, in UUID4 format. Provided by ROOK upon signing service agreements.
+          user_id:
+            type: string
+            description: |
+              Unique identifier for the user. Can include numerals, UUID4, strings, or other identifiers. Length must be
+              between 1 to 50 characters.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - client_uuid
+          - user_id
+    - id: POST /client_uuid/{client_uuid}/batches
+      title: Lab Data APIBatchUpload
+      read-only: false
+      description: |
+        Declares a batch of up to 1,000 lab results documents and returns a presigned S3 POST URL per document. The
+        client uploads each file directly to the returned URL — no additional ROOK authentication is needed for the S3
+        step. Processing begins automatically once a file lands in S3.
+
+        This endpoint serves two modes in a single path: - **Create batch** (omit batch_id): declare new documents and
+        receive fresh upload URLs; returns 201. - **Regenerate URLs** (include batch_id): get new presigned URLs for
+        any document in the batch that is still awaiting its file before document_expires_at; returns 200. The
+        original document_expires_at deadline is not extended.
+
+        S3 upload is POST, not PUT.** Use an HTTP POST to the returned url with multipart/form-data. Include every
+        key-value pair from fields as form fields before the file. The file must be the last field in the multipart
+        body.
+
+        Pending document limit.** A client may have at most 1,000 documents pending across all batches (statuses:
+        AWAITING_UPLOAD, BATCH_PENDING, QUEUED, PROCESSING). A 409 with code pending_limit_exceeded is returned if the
+        requested batch would exceed this limit (details.remaining says how many more you can declare).
+
+        Bearer authentication is not accepted — requests using Bearer receive a 403. Requires the lab_data feature to
+        be enabled for the client.
+      input-schema:
+        type: object
+        properties:
+          client_uuid:
+            type: string
+            description: A unique identifier for each client, in UUID4 format. Provided by ROOK upon signing service agreements.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - client_uuid
+    - id: GET /v2/processed_data/physical_health/summary
+      title: PhysicalSummary
+      read-only: true
+      description: Fetches a summary of the user's physical health data for a specified date.
+      input-schema:
+        type: object
+        properties:
+          user_id:
+            type: string
+            description: |
+              Unique identifier for the user. Can include numerals, UUID4, strings, or other identifiers. Length must be
+              between 1 to 50 characters.
+          date:
+            type: string
+            description: Date in YYYY-MM-DD format.
+        required:
+          - user_id
+          - date
+    - id: GET /v2/processed_data/physical_health/events/activity
+      title: PhysicalEventsActivity
+      read-only: true
+      description: Retrieves activity event data for the specified user over a given date.
+      input-schema:
+        type: object
+        properties:
+          user_id:
+            type: string
+            description: |
+              Unique identifier for the user. Can include numerals, UUID4, strings, or other identifiers. Length must be
+              between 1 to 50 characters.
+          date:
+            type: string
+            description: Date in YYYY-MM-DD format.
+        required:
+          - user_id
+          - date
+    - id: GET /v2/processed_data/physical_health/events/heart_rate
+      title: PhysicalEventsHeart Rate
+      read-only: true
+      description: Fetches heart rate event data for the specified user on a given date.
+      input-schema:
+        type: object
+        properties:
+          user_id:
+            type: string
+            description: |
+              Unique identifier for the user. Can include numerals, UUID4, strings, or other identifiers. Length must be
+              between 1 to 50 characters.
+          date:
+            type: string
+            description: Date in YYYY-MM-DD format.
+        required:
+          - user_id
+          - date
+    - id: GET /v2/processed_data/physical_health/events/oxygenation
+      title: PhysicalEventsOxygenation
+      read-only: true
+      description: Retrieves oxygenation event data for a specified user on a given date.
+      input-schema:
+        type: object
+        properties:
+          user_id:
+            type: string
+            description: |
+              Unique identifier for the user. Can include numerals, UUID4, strings, or other identifiers. Length must be
+              between 1 to 50 characters.
+          date:
+            type: string
+            description: Date in YYYY-MM-DD format.
+        required:
+          - user_id
+          - date
+    - id: GET /v2/processed_data/physical_health/events/stress
+      title: PhysicalEventsStress
+      read-only: true
+      description: Retrieves stress event data for the specified user on a given date.
+      input-schema:
+        type: object
+        properties:
+          user_id:
+            type: string
+            description: |
+              Unique identifier for the user. Can include numerals, UUID4, strings, or other identifiers. Length must be
+              between 1 to 50 characters.
+          date:
+            type: string
+            description: Date in YYYY-MM-DD format.
+        required:
+          - user_id
+          - date
+    - id: GET /v2/processed_data/physical_health/events/steps
+      title: PhysicalEventsSteps event
+      read-only: true
+      description: |
+        This endpoint only works through webhook, provides access to time-based step events from API-based data
+        sources and SDK-based data sources.
+    - id: GET /v2/processed_data/sleep_health/summary
+      title: SleepSummary
+      read-only: true
+      description: Retrieves a summary of the user's sleep health data for a specified date.
+      input-schema:
+        type: object
+        properties:
+          user_id:
+            type: string
+            description: |
+              Unique identifier for the user. Can include numerals, UUID4, strings, or other identifiers. Length must be
+              between 1 to 50 characters.
+          date:
+            type: string
+            description: Date in YYYY-MM-DD format.
+        required:
+          - user_id
+          - date
+    - id: GET /v2/processed_data/body_health/summary
+      title: BodySummary
+      read-only: true
+      description: Retrieves a summary of the user's body health data for a specified date.
+      input-schema:
+        type: object
+        properties:
+          user_id:
+            type: string
+            description: |
+              Unique identifier for the user. Can include numerals, UUID4, strings, or other identifiers. Length must be
+              between 1 to 50 characters.
+          date:
+            type: string
+            description: Date in YYYY-MM-DD format.
+        required:
+          - user_id
+          - date
+    - id: GET /v2/processed_data/body_health/events/body_metrics
+      title: BodyEventsBody Metrics
+      read-only: true
+      description: Retrieves body metrics event data for a specified user on a given date.
+      input-schema:
+        type: object
+        properties:
+          user_id:
+            type: string
+            description: |
+              Unique identifier for the user. Can include numerals, UUID4, strings, or other identifiers. Length must be
+              between 1 to 50 characters.
+          date:
+            type: string
+            description: Date in YYYY-MM-DD format.
+        required:
+          - user_id
+          - date
+    - id: GET /v2/processed_data/body_health/events/heart_rate
+      title: BodyEventsHeart Rate
+      read-only: true
+      description: Retrieves heart rate event data for the specified user on a given date.
+      input-schema:
+        type: object
+        properties:
+          user_id:
+            type: string
+            description: |
+              Unique identifier for the user. Can include numerals, UUID4, strings, or other identifiers. Length must be
+              between 1 to 50 characters.
+          date:
+            type: string
+            description: Date in YYYY-MM-DD format.
+        required:
+          - user_id
+          - date
+    - id: GET /v2/processed_data/body_health/events/oxygenation
+      title: BodyEventsOxygenation
+      read-only: true
+      description: |
+        Retrieves oxygenation event data for the specified user on a given date.
+
+        Note The Medical Device Metadata add-on is an optional module that, when activated, appends a
+        device_source_data_array object to this event. For the full field reference and activation details, see the
+        Medical Device Metadata add-on documentation .
+      input-schema:
+        type: object
+        properties:
+          user_id:
+            type: string
+            description: |
+              Unique identifier for the user. Can include numerals, UUID4, strings, or other identifiers. Length must be
+              between 1 to 50 characters.
+          date:
+            type: string
+            description: Date in YYYY-MM-DD format.
+        required:
+          - user_id
+          - date
+    - id: GET /v2/processed_data/body_health/events/nutrition
+      title: BodyEventsNutrition
+      read-only: true
+      description: Retrieves nutrition event data for the specified user on a given date.
+      input-schema:
+        type: object
+        properties:
+          user_id:
+            type: string
+            description: |
+              Unique identifier for the user. Can include numerals, UUID4, strings, or other identifiers. Length must be
+              between 1 to 50 characters.
+          date:
+            type: string
+            description: Date in YYYY-MM-DD format.
+        required:
+          - user_id
+          - date
+    - id: GET /v2/processed_data/body_health/events/mood
+      title: BodyEventsMood
+      read-only: true
+      description: Retrieves mood event data for the specified user on a given date.
+      input-schema:
+        type: object
+        properties:
+          user_id:
+            type: string
+            description: |
+              Unique identifier for the user. Can include numerals, UUID4, strings, or other identifiers. Length must be
+              between 1 to 50 characters.
+          date:
+            type: string
+            description: Date in YYYY-MM-DD format.
+        required:
+          - user_id
+          - date
+    - id: GET /v2/processed_data/body_health/events/hydration
+      title: BodyEventsHydration
+      read-only: true
+      description: Retrieves hydration event data for the specified user on a given date.
+      input-schema:
+        type: object
+        properties:
+          user_id:
+            type: string
+            description: |
+              Unique identifier for the user. Can include numerals, UUID4, strings, or other identifiers. Length must be
+              between 1 to 50 characters.
+          date:
+            type: string
+            description: Date in YYYY-MM-DD format.
+        required:
+          - user_id
+          - date
+    - id: GET /v2/processed_data/body_health/events/blood_glucose
+      title: BodyEventsBlood Glucose
+      read-only: true
+      description: |
+        Retrieves blood glucose event data for the specified user on a given date.
+
+        Note The Medical Device Metadata add-on is an optional module that, when activated, appends a
+        device_source_data_array object to this event. For the full field reference and activation details, see the
+        Medical Device Metadata add-on documentation .
+      input-schema:
+        type: object
+        properties:
+          user_id:
+            type: string
+            description: |
+              Unique identifier for the user. Can include numerals, UUID4, strings, or other identifiers. Length must be
+              between 1 to 50 characters.
+          date:
+            type: string
+            description: Date in YYYY-MM-DD format.
+        required:
+          - user_id
+          - date
+    - id: GET /v2/processed_data/body_health/events/blood_pressure
+      title: BodyEventsBlood Pressure
+      read-only: true
+      description: |
+        Retrieves blood pressure event data for the specified user on a given date.
+
+        Note The Medical Device Metadata add-on is an optional module that, when activated, appends a
+        device_source_data_array object to this event. For the full field reference and activation details, see the
+        Medical Device Metadata add-on documentation .
+      input-schema:
+        type: object
+        properties:
+          user_id:
+            type: string
+            description: |
+              Unique identifier for the user. Can include numerals, UUID4, strings, or other identifiers. Length must be
+              between 1 to 50 characters.
+          date:
+            type: string
+            description: Date in YYYY-MM-DD format.
+        required:
+          - user_id
+          - date
+    - id: GET /v2/processed_data/body_health/events/temperature
+      title: BodyEventsTemperature
+      read-only: true
+      description: |
+        Retrieves body temperature event data for the specified user on a given date.
+
+        Note The Medical Device Metadata add-on is an optional module that, when activated, appends a
+        device_source_data_array object to this event. For the full field reference and activation details, see the
+        Medical Device Metadata add-on documentation .
+      input-schema:
+        type: object
+        properties:
+          user_id:
+            type: string
+            description: |
+              Unique identifier for the user. Can include numerals, UUID4, strings, or other identifiers. Length must be
+              between 1 to 50 characters.
+          date:
+            type: string
+            description: Date in YYYY-MM-DD format.
+        required:
+          - user_id
+          - date
+  x-operations-source: https://docs.tryrook.io/redocusaurus/plugin-redoc-0.yaml

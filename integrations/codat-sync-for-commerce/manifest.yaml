@@ -1,0 +1,281 @@
+vendor:
+  name: codat
+  description: 'Codat. Category: accounting.'
+
+provider:
+  name: codat-sync-for-commerce
+  auth-type: api-key
+  description: |
+    The Codat Sync for Commerce API, authenticated with a base64-encoded API key sent as a Basic authorization header.
+    Alpha: written from the vendor's OpenAPI spec, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.codat.io
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API Key
+        description: Your Codat API key, base64 encoded, as shown in the Codat developer portal. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: authorization
+      value: Basic ${ref.api-key}
+  docs: https://docs.codat.io
+  x-categories:
+    - accounting
+  x-maturity: alpha
+  scopes:
+    - id: company-management.write
+      title: Change company management
+      description: Create, change and delete operations on company management.
+      operations:
+        - POST /meta/companies/sync
+        - POST /meta/companies/{companyId}/connections
+        - PATCH /meta/companies/{companyId}/connections/{connectionId}
+    - id: company-management.read
+      title: Read company management
+      description: Read-only operations on company management.
+      operations:
+        - GET /meta/companies
+        - GET /meta/companies/{companyId}/connections
+    - id: configuration.write
+      title: Change configuration
+      description: Create, change and delete operations on configuration.
+      operations:
+        - POST /config/companies/{companyId}/sync/commerce
+    - id: configuration.read
+      title: Read configuration
+      description: Read-only operations on configuration.
+      operations:
+        - GET /config/companies/{companyId}/sync/commerce
+        - GET /meta/companies/{companyId}/sync/commerce/status
+    - id: sync.write
+      title: Change sync
+      description: Create, change and delete operations on sync.
+      operations:
+        - POST /companies/{companyId}/sync/commerce/latest
+        - POST /meta/companies/{companyId}/sync/commerce/historic
+    - id: sync-flow-preferences.write
+      title: Change sync flow preferences
+      description: Create, change and delete operations on sync flow preferences.
+      operations:
+        - PATCH /sync/commerce/config/ui/accounts/platform/{commerceKey}
+        - PATCH /sync/commerce/config/ui/text
+    - id: sync-flow-preferences.read
+      title: Read sync flow preferences
+      description: Read-only operations on sync flow preferences.
+      operations:
+        - GET /clients/{clientId}/config/ui/accounts/platform/{platformKey}
+        - GET /sync/commerce/config/ui/text
+    - id: sync-flow-links.write
+      title: Create sync flow links
+      description: Get a sync flow URL that carries a one-time passcode. Grant with care.
+      operations:
+        - GET /config/sync/commerce/{commerceKey}/{accountingKey}/start
+    - id: integrations-credentials.read
+      title: Read integrations credentials
+      description: Read keys, tokens or secrets of integrations. Grant with care.
+      operations:
+        - GET /config/integrations
+        - GET /config/integrations/{platformKey}/branding
+  operations:
+    - id: GET /clients/{clientId}/config/ui/accounts/platform/{platformKey}
+      title: List visible accounts
+      read-only: true
+      description: Enable retrieval for accounts which are visible on sync flow.
+      input-schema:
+        type: object
+        properties:
+          clientId:
+            type: string
+          platformKey:
+            type: string
+        required:
+          - clientId
+          - platformKey
+    - id: POST /companies/{companyId}/sync/commerce/latest
+      title: Run a Commerce sync from the last successful sync
+      read-only: false
+      description: |
+        Run a Commerce sync from the last successful sync up to the date provided (optional), otherwise UtcNow is
+        used. If there was no previously successful sync, the start date in the config is used.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /config/companies/{companyId}/sync/commerce
+      title: Retrieve config preferences set for a company.
+      read-only: true
+      description: Retrieve current config preferences.
+    - id: POST /config/companies/{companyId}/sync/commerce
+      title: Create or update configuration.
+      read-only: false
+      description: Make changes to configuration preferences.
+    - id: GET /config/integrations
+      title: List information on Codat's supported integrations
+      read-only: true
+      description: Retrieve a list of available integrations support by datatype and state of release.
+    - id: GET /config/integrations/{platformKey}/branding
+      title: Get branding for an integration
+      read-only: true
+      description: Retrieve Integration branding assets.
+      input-schema:
+        type: object
+        properties:
+          platformKey:
+            type: string
+            description: PlatformKey
+        required:
+          - platformKey
+    - id: GET /config/sync/commerce/{commerceKey}/{accountingKey}/start
+      title: Retrieve sync flow url
+      read-only: false
+      description: Get a URL for Sync Flow including a one time passcode.
+      input-schema:
+        type: object
+        properties:
+          commerceKey:
+            type: string
+            description: Commerce platform key
+          accountingKey:
+            type: string
+            description: Accounting platform key
+          merchantIdentifier:
+            type: string
+            description: Identifier for your merchant, can be the merchant name or Codat company id.
+        required:
+          - commerceKey
+          - accountingKey
+    - id: GET /meta/companies
+      title: List companies
+      read-only: true
+      description: Retrieve a list of all companies the client has created.
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+            description: Page number. Read more.
+          pageSize:
+            type: integer
+            description: Number of records to return in a page. Read more.
+          query:
+            type: string
+            description: Codat query string. Read more.
+          orderBy:
+            type: string
+            description: Field to order results by. Read more.
+        required:
+          - page
+    - id: POST /meta/companies/sync
+      title: Create a sync for commerce company
+      read-only: false
+      description: Creates a Codat company with a commerce partner data connection.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /meta/companies/{companyId}/connections
+      title: List data connections
+      read-only: true
+      description: Retrieve previously created data connections.
+      input-schema:
+        type: object
+        properties:
+          companyId:
+            type: string
+        required:
+          - companyId
+    - id: POST /meta/companies/{companyId}/connections
+      title: Create a data connection
+      read-only: false
+      description: Create a data connection for company.
+      input-schema:
+        type: object
+        properties:
+          companyId:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - companyId
+    - id: PATCH /meta/companies/{companyId}/connections/{connectionId}
+      title: Update data connection
+      read-only: false
+      description: Update a data connection
+      input-schema:
+        type: object
+        properties:
+          connectionId:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - connectionId
+    - id: POST /meta/companies/{companyId}/sync/commerce/historic
+      title: Run a Commerce sync from a given date range
+      read-only: false
+      description: Run a Commerce sync from the specified start date to the specified finish date in the request payload.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /meta/companies/{companyId}/sync/commerce/status
+      title: Get status for a company's syncs
+      read-only: true
+      description: Check the sync history and sync status for a company.
+    - id: PATCH /sync/commerce/config/ui/accounts/platform/{commerceKey}
+      title: Update the visible accounts on Sync Flow
+      read-only: false
+      description: To enable update of accounts visible preferences set on Sync Flow.
+      input-schema:
+        type: object
+        properties:
+          commerceKey:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - commerceKey
+    - id: GET /sync/commerce/config/ui/text
+      title: Retrieve preferences for text fields on Sync Flow
+      read-only: true
+      description: To enable retrieval of preferences set for the text fields on Sync Flow.
+    - id: PATCH /sync/commerce/config/ui/text
+      title: Update preferences for text fields on sync flow
+      read-only: false
+      description: To enable update of preferences set for the text fields on sync flow.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+  x-operations-source: https://api.apis.guru/v2/specs/codat.io/sync-for-commerce/1.1/openapi.json

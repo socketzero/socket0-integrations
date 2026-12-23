@@ -1,0 +1,102 @@
+vendor:
+  name: greenway-health
+  description: Greenway Health, an electronic health record and practice management system.
+
+provider:
+  name: greenway-health-fhir
+  auth-type: oauth2-client-credentials
+  description: |
+    The Greenway Health FHIR R4 bulk API of one tenant, for backend apps (SMART Backend Services): an access token
+    from the client-credentials grant with a signed JWT client assertion. Each tenant has its own base. Repo-only:
+    not connectable yet.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - client-id
+      - private-key
+    properties:
+      base-url:
+        type: string
+        title: FHIR base URL
+        description: |
+          The FHIR R4 base of your tenant, for example
+          `https://fhir-api.fhirprod.aws.greenwayhealth.com/fhir/R4/<tenant-id>`.
+        pattern: ^https://[a-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~/-]*)?$
+        x-host: customer
+        x-scope: edge
+        x-sealed: false
+        x-source: user
+        x-order: 0
+      client-id:
+        type: string
+        title: Client ID
+        description: The client ID of your backend app, registered with Greenway Health.
+        pattern: ^[A-Za-z0-9._~-]+$
+        x-sealed: false
+        x-scope: edge
+        x-source: user
+        x-order: 1
+      private-key:
+        type: string
+        title: Private key
+        description: The PEM private key (ES384) that signs the client assertion. Its public key is registered with the vendor.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 2
+      key-id:
+        type: string
+        title: Key ID
+        description: The `kid` of the registered public key, sent in the assertion header.
+        pattern: ^[A-Za-z0-9._~-]+$
+        x-sealed: false
+        x-scope: edge
+        x-source: user
+        x-order: 3
+      access-token:
+        type: string
+        title: Access token
+        description: Written by the token exchange, never typed. The relay presents it on every call.
+        x-sealed: true
+        x-scope: edge
+        x-source: oauth
+      expires-at:
+        type: integer
+        title: Access token expiry
+        description: 'UNIX seconds. Not secret: the relay reads it to decide when to renew.'
+        x-sealed: false
+        x-scope: edge
+        x-source: oauth
+  filters:
+    - type: set
+      in: header
+      name: authorization
+      value: Bearer ${ref.access-token}
+  token-url: https://auth-api.login.greenwayhealth.com/oauth2/as/token.oauth2
+  token-auth-method: private_key_jwt
+  docs: https://developers.greenwayhealth.com/developer-platform/docs/how-to-create-a-backend-services-application
+  x-connectable: false
+  x-connectable-reason: |
+    The relay cannot yet sign a SMART Backend Services client assertion (private_key_jwt) or reach a per-hospital
+    FHIR host; tracked in socket0-api#209.
+  x-client-assertion-algorithms:
+    - ES384
+  x-categories:
+    - healthcare
+  scopes:
+    - id: bulk-data.export
+      title: Export patient data in bulk
+      description: Start bulk exports of a group of patients. Patient health data in bulk. Grant with care.
+      operations:
+        - GET /Group/{id}/$export
+  operations:
+    - id: GET /Group/{id}/$export
+      title: Export a group
+      read-only: true
+      description: |
+        Starts an asynchronous bulk export (FHIR Bulk Data). The response is 202 with the status address in the
+        `Content-Location` header. Exports patient health data in bulk. Takes `_since` and `_type`.

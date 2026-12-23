@@ -1,0 +1,577 @@
+vendor:
+  name: browshot
+  description: 'Browshot. Category: dev-tools.'
+
+provider:
+  name: browshot-api-key
+  auth-type: api-key
+  description: |
+    The Browshot screenshot API, authenticated with an API key sent as the key query parameter. Alpha: written from
+    the vendor's OpenAPI spec, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.browshot.com/api/v1
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API Key
+        description: API key of your Browshot account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: query
+      name: key
+      value: ${ref.api-key}
+  docs: https://browshot.com/api/documentation
+  x-categories:
+    - dev-tools
+  x-maturity: alpha
+  scopes:
+    - id: account.read
+      title: Read account
+      description: Read-only operations on account.
+      operations:
+        - GET /account/info
+    - id: batch.write
+      title: Change batch
+      description: Create, change and delete operations on batch.
+      operations:
+        - POST /batch/ceate
+    - id: batch.read
+      title: Read batch
+      description: Read-only operations on batch.
+      operations:
+        - GET /batch/info
+    - id: browser.read
+      title: Read browser
+      description: Read-only operations on browser.
+      operations:
+        - GET /browser/info
+        - GET /browser/list
+    - id: instance.read
+      title: Read instance
+      description: Read-only operations on instance.
+      operations:
+        - GET /instance/info
+        - GET /instance/list
+    - id: screenshot.read
+      title: Read screenshot
+      description: Read-only operations on screenshot.
+      operations:
+        - GET /screenshot/html
+        - GET /screenshot/info
+        - GET /screenshot/list
+        - GET /screenshot/search
+        - GET /screenshot/thumbnail
+    - id: screenshot.write
+      title: Change screenshot
+      description: Create, change and delete operations on screenshot.
+      operations:
+        - GET /screenshot/create
+        - GET /screenshot/delete
+        - GET /screenshot/host
+        - GET /screenshot/multiple
+    - id: screenshot-share.write
+      title: Share screenshot
+      description: Make a screenshot public and add a note to its sharing page.
+      operations:
+        - GET /screenshot/share
+  operations:
+    - id: GET /account/info
+      title: Get information about your account
+      read-only: true
+      description: Get information about your account.
+      input-schema:
+        type: object
+        properties:
+          details:
+            type: integer
+            description: level of information returned
+    - id: POST /batch/ceate
+      title: Requests thousands of screenshtos at once
+      read-only: false
+      description: |
+        Get hundreds or thousands of screenshots from a text file. You can use this API call or the dashboard. Unlike
+        the other API calls, you must issue a POST request with the Content-Type "multipart/form-data" in order to
+        upload the text file. The text file must contain the list of URLs to request, 1 URL per line. Failed
+        screenshots will be tried up to 3 times before giving up.
+      input-schema:
+        type: object
+        properties:
+          hosting:
+            type: string
+            description: hosting option - s3 or browshot
+          hosting_height:
+            type: integer
+            description: maximum height of the thumbnail to host
+          hosting_width:
+            type: integer
+            description: maximum height of the thumbnail to host
+          hosting_scale:
+            type: number
+            description: scale of the thumbnail to host
+          hosting_bucket:
+            type: string
+            description: S3 bucket to upload the screenshot or thumbnail (required for S3)
+          hosting_file:
+            type: string
+            description: file name to use (for S3 only)
+          hosting_headers:
+            type: string
+            description: list of headers to add to the S3 object (for S3 only)
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /batch/info
+      title: Get the batch status
+      read-only: true
+      description: Get the status of a batch requested through the API or through the dashboard.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: batch ID
+        required:
+          - id
+    - id: GET /browser/info
+      title: Get information about a browser
+      read-only: true
+      description: Get information about a browser.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: browser ID
+        required:
+          - id
+    - id: GET /browser/list
+      title: Get all browsers
+      read-only: true
+      description: Get all browsers.
+    - id: GET /instance/info
+      title: Get information about an instance
+      read-only: true
+      description: Get information about an instance.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: instance ID
+        required:
+          - id
+    - id: GET /instance/list
+      title: Get all instances
+      read-only: true
+      description: Get all instances.
+    - id: GET /screenshot/create
+      title: Request a screenshot
+      read-only: false
+      description: |
+        Screenshots requests to private and shared instances require a positive balance.
+
+        IMPORTANT*: Remember that you can only do 100 free screenshots per month. To used a premium instance, use
+        instance_id=65 for example.
+      input-schema:
+        type: object
+        properties:
+          url:
+            type: string
+            description: URL of the page to get a screenshot for
+          instance_id:
+            type: integer
+            description: instance ID to use
+          size:
+            type: string
+            description: screenshot size - "screen" (default) or "page"
+          cache:
+            type: integer
+            description: |
+              use a previous screenshot (same URL, same instance) if it was done within seconds. The default value is
+              24hours. Specify cache=0 if you want a new screenshot.
+          delay:
+            type: integer
+            description: |
+              number of seconds to wait after the page has loaded. This is used to let JavaScript run longer before taking
+              the screenshot. Use delay=0 to take screenshots faster.
+          flash_delay:
+            type: integer
+            description: |
+              number of seconds to wait after the page has loaded if Flash elements are present. Use flash_delay=0 to take
+              screenshots faster.
+          screen_width:
+            type: integer
+            description: width of the browser window. For desktop browsers only.
+          screen_height:
+            type: integer
+            description: |
+              height of the browser window. For desktop browsers only. (Note: full-page screenshots can have a height of up
+              to 15,000px)
+          priority:
+            type: integer
+            description: assign priority to the screenshot (for private instances only)
+          referer:
+            type: string
+            description: use a custom referrer header - paid screenshots only
+          post_data:
+            type: string
+            description: send a POST requests with post_data, useful for filling out forms - paid screenshots only
+          cookie:
+            type: string
+            description: |
+              set a cookie for the URL requested (see Custom POST Data, Referer and Cookie) Cookies should be separated by a
+              ; - paid screenshots only
+          script:
+            type: string
+            description: URL of javascript file to execute after the page load event
+          details:
+            type: integer
+            description: level of information available with screenshot/info
+          html:
+            type: integer
+            description: |
+              saves the HTML of the rendered page which can be retrieved by the API call screenshot/html. This feature costs
+              *1 credit* per screenshot.
+          max_wait:
+            type: integer
+            description: |
+              maximum number of seconds to wait before triggering the PageLoad event. Note that delay will still be used.
+              (default: 0 = disabled)
+          headers:
+            type: string
+            description: any custom HTTP headers. (Not supported with Internet Explorer)
+          shots:
+            type: integer
+            description: take multiple screenshots of the same page. This costs 1 additional credit for every 2 additional screenshots.
+          shot_interval:
+            type: integer
+            description: number of seconds between 2 screenshots
+          hosting:
+            type: string
+            description: hosting option - s3 or browshot
+          hosting_height:
+            type: integer
+            description: maximum height of the thumbnail to host
+          hosting_width:
+            type: integer
+            description: maximum height of the thumbnail to host
+          hosting_scale:
+            type: number
+            description: scale of the thumbnail to host
+          hosting_bucket:
+            type: string
+            description: S3 bucket to upload the screenshot or thumbnail (required for S3)
+          hosting_file:
+            type: string
+            description: file name to use (for S3 only)
+          hosting_headers:
+            type: string
+            description: list of headers to add to the S3 object (for S3 only)
+        required:
+          - url
+          - instance_id
+    - id: GET /screenshot/delete
+      title: Delete screenshot data
+      read-only: false
+      description: You can delete details of your screenshots to remove any confidential information.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: screenshot ID
+          data:
+            type: string
+            description: |
+              data to remove. You can specify multiple of them (separated by a ,): *image* (image files), *url* (url
+              requested), *metadata* (time added, time finished, post data, cookie and referer used for the screenshot),
+              *all* (all data and files)
+        required:
+          - id
+    - id: GET /screenshot/host
+      title: Host thumbnails on your own S3 account or on Browshot.
+      read-only: false
+      description: You can host screenshots and thumbnails on your own S3 account or on Browshot.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: screenshot ID
+          hosting:
+            type: string
+            description: 'hosting option: s3 or browshot'
+          width:
+            type: integer
+            description: width of the thumbnail
+          height:
+            type: integer
+            description: height of the thumbnail
+          scale:
+            type: number
+            description: scale of the thumbnail
+          bucket:
+            type: string
+            description: S3 bucket to upload the screenshot or thumbnail - required with hosting=s3
+          file:
+            type: string
+            description: file name to use - optional, used with hosting=s3
+          headers:
+            type: string
+            description: HTTP headers to add to your S3 object - optional, used with hosting=s3
+        required:
+          - id
+          - hosting
+    - id: GET /screenshot/html
+      title: Get the HTML code
+      read-only: true
+      description: |
+        Retrieve the HTML code of the rendered page. This API call should be used when html=1 was specified in the
+        screenshot request.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: screenshot ID
+        required:
+          - id
+    - id: GET /screenshot/info
+      title: Query screenshot status
+      read-only: true
+      description: Once a screenshot has been requested, its status must be checked until it is either "error" or "finished".
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: screenshot ID received from /api/v1/screenshot/create
+          details:
+            type: integer
+            description: level of details about the screenshot and the page
+        required:
+          - id
+    - id: GET /screenshot/list
+      title: Get information about screenshots
+      read-only: true
+      description: Get information about the last 100 screenshots requested.
+      input-schema:
+        type: object
+        properties:
+          limit:
+            type: integer
+            description: maximum number of screenshots' information to return
+          status:
+            type: string
+            description: get list of screenshot in a given status (error, finished, in_process)
+    - id: GET /screenshot/multiple
+      title: Request multiple screenshots
+      read-only: false
+      description: |
+        Request multiple screenshots in one API call. The API call accepts all the parameters supported by
+        screenshot/create. You can specify up to 10 URLs and 10 instances for a total of 100 screenshots in one API
+        call.
+      input-schema:
+        type: object
+        properties:
+          url:
+            type: string
+            description: URL of the page to get a screenshot for. You can specify multiple url parameters (up to 10).
+          instance_id:
+            type: integer
+            description: instance ID to use. You can specify multiple instance_id parameters (up to 10).
+          size:
+            type: string
+            description: screenshot size - "screen" (default) or "page"
+          cache:
+            type: integer
+            description: |
+              use a previous screenshot (same URL, same instance) if it was done within seconds. The default value is
+              24hours. Specify cache=0 if you want a new screenshot.
+          delay:
+            type: integer
+            description: |
+              number of seconds to wait after the page has loaded. This is used to let JavaScript run longer before taking
+              the screenshot. Use delay=0 to take screenshots faster.
+          flash_delay:
+            type: integer
+            description: |
+              number of seconds to wait after the page has loaded if Flash elements are present. Use flash_delay=0 to take
+              screenshots faster.
+          screen_width:
+            type: integer
+            description: width of the browser window. For desktop browsers only.
+          screen_height:
+            type: integer
+            description: |
+              height of the browser window. For desktop browsers only. (Note: full-page screenshots can have a height of up
+              to 15,000px)
+          priority:
+            type: integer
+            description: assign priority to the screenshot (for private instances only)
+          referer:
+            type: string
+            description: use a custom referrer header - paid screenshots only
+          post_data:
+            type: string
+            description: send a POST requests with post_data, useful for filling out forms - paid screenshots only
+          cookie:
+            type: string
+            description: |
+              set a cookie for the URL requested (see Custom POST Data, Referer and Cookie) Cookies should be separated by a
+              ; - paid screenshots only
+          script:
+            type: string
+            description: URL of javascript file to execute after the page load event
+          details:
+            type: integer
+            description: level of information available with screenshot/info
+          html:
+            type: integer
+            description: |
+              saves the HTML of the rendered page which can be retrieved by the API call screenshot/html. This feature costs
+              *1 credit* per screenshot.
+          max_wait:
+            type: integer
+            description: |
+              maximum number of seconds to wait before triggering the PageLoad event. Note that delay will still be used.
+              (default: 0 = disabled)
+          headers:
+            type: string
+            description: any custom HTTP headers. (Not supported with Internet Explorer)
+          hosting:
+            type: string
+            description: hosting option - s3 or browshot
+          hosting_height:
+            type: integer
+            description: maximum height of the thumbnail to host
+          hosting_width:
+            type: integer
+            description: maximum height of the thumbnail to host
+          hosting_scale:
+            type: number
+            description: scale of the thumbnail to host
+          hosting_bucket:
+            type: string
+            description: S3 bucket to upload the screenshot or thumbnail (required for S3)
+          hosting_file:
+            type: string
+            description: file name to use (for S3 only)
+          hosting_headers:
+            type: string
+            description: list of headers to add to the S3 object (for S3 only)
+        required:
+          - url
+          - instance_id
+    - id: GET /screenshot/search
+      title: Search for screenshots
+      read-only: true
+      description: Search for screenshots of a specific URL.
+      input-schema:
+        type: object
+        properties:
+          url:
+            type: string
+            description: look for a string matching the URL requested
+          limit:
+            type: integer
+            description: maximum number of screenshots' information to return
+          status:
+            type: string
+            description: get list of screenshot in a given status (error, finished, in_process)
+        required:
+          - url
+    - id: GET /screenshot/share
+      title: Share a screenshot
+      read-only: false
+      description: |
+        You can make your screenshots public, add notes, and share it with your friends and colleagues. Only
+        screenshots which are successfully completed can be shared.n the thumbnail. You can take a 1024x768
+        screenshot, crop it to 768x768, and get it scaled down to 300x300.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: screenshot ID
+          note:
+            type: string
+            description: note to add on the sharing page
+        required:
+          - id
+    - id: GET /screenshot/thumbnail
+      title: Retrieve a thumbnail image
+      read-only: true
+      description: |
+        Unlike the other API calls, this API sends back the thumbnail as a PNG file, not JSON. The HTTP response code
+        indicates whether the screenshot was successful (200), or incomplete (404) or failed (404). If the screenshot
+        failed or is not finished, a default image "Not found" is sent.
+
+        You can crop your screenshots. The crop is done first, then the thumbnail. You can take a 1024x768 screenshot,
+        crop it to 768x768, and get it scaled down to 300x300.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: screenshot ID
+          width:
+            type: integer
+            description: width of the thumbnail
+          height:
+            type: integer
+            description: height of the thumbnail
+          scale:
+            type: number
+            description: scale of the thumbnail
+          zoom:
+            type: integer
+            description: zoom 1 to 100 percent
+          ratio:
+            type: string
+            description: |
+              Use fit to keep the original page ration, and fill to get a thumbnail for the exact width and height.
+              specified. If you provide both width and height, you need to specify the ratio: fit to keep the original
+              width/height ratio (the thumbnail might be smaller than the specified width and height), or…
+          left:
+            type: integer
+            description: left edge of the area to be cropped
+          right:
+            type: integer
+            description: right edge of the area to be cropped
+          top:
+            type: integer
+            description: top edge of the area to be cropped
+          bottom:
+            type: integer
+            description: bottom edge of the area to be cropped
+          format:
+            type: string
+            description: image as PNG or JPEG
+          shot:
+            type: integer
+            description: get the second or third screenshot if multiple screenshots were requested
+          quality:
+            type: integer
+            description: JPEG quality factor (for JPEG thumbnails only)
+        required:
+          - id
+  x-operations-source: https://api.apis.guru/v2/specs/browshot.com/1.17.0/swagger.json
