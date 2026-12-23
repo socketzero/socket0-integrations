@@ -1,0 +1,421 @@
+vendor:
+  name: pike13
+  description: 'Pike13. Category: crm.'
+
+provider:
+  name: pike13
+  auth-type: oauth2
+  description: |
+    The Pike13 Core API, authenticated with an OAuth 2.0 access token from the authorization-code flow.
+    Alpha: written from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - subdomain
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The address of your own Pike13 business, for example `https://your-business.pike13.com`. Only that domain is accepted.
+        pattern: ^https://[a-z0-9-]+\.pike13\.com$
+        x-scope: edge
+        x-sealed: false
+        x-source: user
+        x-order: 0
+      subdomain:
+        type: string
+        title: Pike13 subdomain
+        description: Subdomain of your Pike13 business.
+        pattern: ^[a-z0-9-]{1,63}$
+        x-sealed: false
+        x-scope: edge
+        x-source: user
+        x-order: 1
+      access-token:
+        type: string
+        title: Access token
+        description: Written by the authorization flow, never typed. The relay presents it on every call.
+        x-sealed: true
+        x-scope: edge
+        x-source: oauth
+      refresh-token:
+        type: string
+        title: Refresh token
+        description: 'Broker scope: never compiled into a bundle. Used only to renew the access token.'
+        x-sealed: true
+        x-scope: broker
+        x-source: oauth
+      expires-at:
+        type: integer
+        title: Access token expiry
+        description: 'UNIX seconds. Not secret: the relay reads it to decide when to renew.'
+        x-sealed: false
+        x-scope: edge
+        x-source: oauth
+  filters:
+    - type: set
+      in: header
+      name: authorization
+      value: Bearer ${ref.access-token}
+  authorization-url: https://${ref.subdomain}.pike13.com/oauth/authorize
+  token-url: https://pike13.com/oauth/token
+  token-auth-method: client_secret_post
+  docs: https://developer.pike13.com/docs/api/v2
+  x-categories:
+    - crm
+    - productivity
+  x-maturity: alpha
+  scopes:
+    - id: people.read
+      title: Read people
+      description: Read-only operations on people.
+      operations:
+        - GET /api/v2/desk/people
+        - GET /api/v2/desk/people/{id}
+        - GET /api/v2/desk/people/me
+        - GET /api/v2/desk/people/search
+        - GET /api/v2/desk/people/{person_id}/visits
+    - id: people.write
+      title: Change people
+      description: Create, change and delete operations on people.
+      operations:
+        - POST /api/v2/desk/people
+        - PUT /api/v2/desk/people/{id}
+        - DELETE /api/v2/desk/people/{id}
+    - id: event-occurrences.read
+      title: Read event occurrences
+      description: Read-only operations on event occurrences.
+      operations:
+        - GET /api/v2/desk/event_occurrences
+        - GET /api/v2/desk/event_occurrences/{id}
+        - GET /api/v2/desk/event_occurrences/summary
+        - GET /api/v2/desk/event_occurrences/{event_occurrence_id}/visits
+    - id: event-occurrences.write
+      title: Change event occurrences
+      description: Create, change and delete operations on event occurrences.
+      operations:
+        - POST /api/v2/desk/event_occurrences/{id}/cancel
+        - POST /api/v2/desk/event_occurrences/{id}/change
+    - id: visits.read
+      title: Read visits
+      description: Read-only operations on visits.
+      operations:
+        - GET /api/v2/desk/visits/{id}
+    - id: visits.write
+      title: Change visits
+      description: Create, change and delete operations on visits.
+      operations:
+        - POST /api/v2/desk/visits
+        - PUT /api/v2/desk/visits/{id}
+        - DELETE /api/v2/desk/visits/{id}
+    - id: invoices.read
+      title: Read invoices
+      description: Read-only operations on invoices.
+      operations:
+        - GET /api/v2/desk/invoices
+        - GET /api/v2/desk/invoices/{id}
+        - GET /api/v2/desk/invoices/{invoice_id}/payment_methods
+    - id: invoices.write
+      title: Change invoices
+      description: Create, change and delete operations on invoices.
+      operations:
+        - POST /api/v2/desk/invoices
+        - PUT /api/v2/desk/invoices/{invoice_id}
+        - POST /api/v2/desk/invoices/{invoice_id}/payments
+        - POST /api/v2/desk/invoices/{invoice_id}/payments/{payment_id}/refunds
+    - id: locations.read
+      title: Read locations
+      description: Read-only operations on locations.
+      operations:
+        - GET /api/v2/desk/locations
+        - GET /api/v2/desk/locations/{id}
+    - id: staff-members.read
+      title: Read staff members
+      description: Read-only operations on staff members.
+      operations:
+        - GET /api/v2/desk/staff_members
+        - GET /api/v2/desk/staff_members/{id}
+        - GET /api/v2/desk/staff_members/me
+    - id: staff-members.write
+      title: Change staff members
+      description: Create, change and delete operations on staff members.
+      operations:
+        - POST /api/v2/desk/staff_members
+        - PUT /api/v2/desk/staff_members/{id}
+  operations:
+    - id: GET /api/v2/desk/people
+      title: List people
+      read-only: true
+      description: List people of the business, with filters for dates and membership. Paginated.
+    - id: GET /api/v2/desk/people/{id}
+      title: Get a person
+      read-only: true
+      description: Read one person record, including dependents and providers when present.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: GET /api/v2/desk/people/me
+      title: Get the current person
+      read-only: true
+      description: Read the person tied to the access token.
+    - id: GET /api/v2/desk/people/search
+      title: Search people
+      read-only: true
+      description: Search people by name, email, phone or barcode using the q parameter.
+      input-schema:
+        type: object
+        properties:
+          q:
+            type: string
+        required:
+          - q
+    - id: POST /api/v2/desk/people
+      title: Create a person
+      read-only: false
+      description: Create a person and optionally their dependents.
+    - id: PUT /api/v2/desk/people/{id}
+      title: Update a person
+      read-only: false
+      description: Partially update a person, including attaching dependents or setting a provider.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: DELETE /api/v2/desk/people/{id}
+      title: Delete a person
+      read-only: false
+      description: Delete a person. Refused when the person has open invoices, future visits or active plans.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: GET /api/v2/desk/event_occurrences
+      title: List event occurrences
+      read-only: true
+      description: List occurrences for a time range, with filters.
+    - id: GET /api/v2/desk/event_occurrences/{id}
+      title: Get an event occurrence
+      read-only: true
+      description: Read the full details of one occurrence.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: GET /api/v2/desk/event_occurrences/summary
+      title: Summarize event occurrences
+      read-only: true
+      description: Count occurrences grouped by day or hour.
+    - id: POST /api/v2/desk/event_occurrences/{id}/cancel
+      title: Cancel an event occurrence
+      read-only: false
+      description: Cancel an occurrence, optionally notifying clients.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: POST /api/v2/desk/event_occurrences/{id}/change
+      title: Change occurrence staff
+      read-only: false
+      description: Replace the staff members assigned to one occurrence.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: GET /api/v2/desk/visits/{id}
+      title: Get a visit
+      read-only: true
+      description: Read the details of one visit.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: GET /api/v2/desk/people/{person_id}/visits
+      title: List a person's visits
+      read-only: true
+      description: List visits of one person, optionally filtered by time range.
+      input-schema:
+        type: object
+        properties:
+          person_id:
+            type: string
+        required:
+          - person_id
+    - id: GET /api/v2/desk/event_occurrences/{event_occurrence_id}/visits
+      title: List visits of an occurrence
+      read-only: true
+      description: List the visits booked on one occurrence.
+      input-schema:
+        type: object
+        properties:
+          event_occurrence_id:
+            type: string
+        required:
+          - event_occurrence_id
+    - id: POST /api/v2/desk/visits
+      title: Create a visit
+      read-only: false
+      description: Register a person for an occurrence.
+    - id: PUT /api/v2/desk/visits/{id}
+      title: Update a visit
+      read-only: false
+      description: Update a visit, including state changes.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: DELETE /api/v2/desk/visits/{id}
+      title: Delete a visit
+      read-only: false
+      description: Remove a visit, with optional client notification.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: GET /api/v2/desk/invoices
+      title: List invoices
+      read-only: true
+      description: List invoices, filterable by state, person and dates.
+    - id: GET /api/v2/desk/invoices/{id}
+      title: Get an invoice
+      read-only: true
+      description: Read the details of one invoice.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: POST /api/v2/desk/invoices
+      title: Create an invoice
+      read-only: false
+      description: Create an invoice from plan products.
+    - id: PUT /api/v2/desk/invoices/{invoice_id}
+      title: Update an invoice
+      read-only: false
+      description: Update the state, due date, coupon code or location of an invoice.
+      input-schema:
+        type: object
+        properties:
+          invoice_id:
+            type: string
+        required:
+          - invoice_id
+    - id: GET /api/v2/desk/invoices/{invoice_id}/payment_methods
+      title: List invoice payment methods
+      read-only: true
+      description: List the payment methods available for an invoice.
+      input-schema:
+        type: object
+        properties:
+          invoice_id:
+            type: string
+        required:
+          - invoice_id
+    - id: POST /api/v2/desk/invoices/{invoice_id}/payments
+      title: Create a payment
+      read-only: false
+      description: Create a payment on an invoice.
+      input-schema:
+        type: object
+        properties:
+          invoice_id:
+            type: string
+        required:
+          - invoice_id
+    - id: POST /api/v2/desk/invoices/{invoice_id}/payments/{payment_id}/refunds
+      title: Refund a payment
+      read-only: false
+      description: Refund a payment on an invoice.
+      input-schema:
+        type: object
+        properties:
+          invoice_id:
+            type: string
+          payment_id:
+            type: string
+        required:
+          - invoice_id
+          - payment_id
+    - id: GET /api/v2/desk/locations
+      title: List locations
+      read-only: true
+      description: List the locations of the business.
+    - id: GET /api/v2/desk/locations/{id}
+      title: Get a location
+      read-only: true
+      description: Read one location.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: GET /api/v2/desk/staff_members
+      title: List staff members
+      read-only: true
+      description: List staff members in all statuses.
+    - id: GET /api/v2/desk/staff_members/{id}
+      title: Get a staff member
+      read-only: true
+      description: Read one staff member.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: GET /api/v2/desk/staff_members/me
+      title: Get the current staff member
+      read-only: true
+      description: Read the staff profile tied to the access token.
+    - id: POST /api/v2/desk/staff_members
+      title: Create a staff member
+      read-only: false
+      description: Create a staff member. Needs manager access.
+    - id: PUT /api/v2/desk/staff_members/{id}
+      title: Update a staff member
+      read-only: false
+      description: Update a staff member, including their status.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+  x-operations-source: https://developer.pike13.com/docs/api/v2
