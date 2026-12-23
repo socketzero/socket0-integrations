@@ -1,0 +1,322 @@
+vendor:
+  name: airweave
+  description: 'Airweave. Category: search.'
+
+provider:
+  name: airweave
+  auth-type: api-key
+  description: |
+    The Airweave API, authenticated with an API key sent in a header. Alpha: written from the vendor's public docs,
+    not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.airweave.ai
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API Key
+        description: API key for your Airweave account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: x-api-key
+      value: ${ref.api-key}
+  docs: https://docs.airweave.ai
+  x-categories:
+    - search
+    - knowledge-base
+  x-maturity: alpha
+  scopes:
+    - id: collections.read
+      title: Read collections
+      description: Read-only operations on collections.
+      operations:
+        - GET /collections
+        - GET /collections/{readable_id}
+    - id: collections.write
+      title: Change collections
+      description: Create, change and delete operations on collections.
+      operations:
+        - POST /collections
+        - PATCH /collections/{readable_id}
+        - DELETE /collections/{readable_id}
+        - POST /collections/{readable_id}/search/instant
+        - POST /collections/{readable_id}/search/classic
+        - POST /collections/{readable_id}/search/agentic
+    - id: source-connections.read
+      title: Read source connections
+      description: Read-only operations on source connections.
+      operations:
+        - GET /source-connections
+        - GET /source-connections/{source_connection_id}
+        - GET /source-connections/{source_connection_id}/jobs
+    - id: source-connections.write
+      title: Change source connections
+      description: Create, change and delete operations on source connections.
+      operations:
+        - DELETE /source-connections/{source_connection_id}
+        - POST /source-connections/{source_connection_id}/run
+        - POST /source-connections/{source_connection_id}/jobs/{job_id}/cancel
+    - id: sources.read
+      title: Read sources
+      description: Read-only operations on sources.
+      operations:
+        - GET /sources
+        - GET /sources/{short_name}
+  operations:
+    - id: GET /collections
+      title: List collections
+      read-only: true
+      description: List the collections of the organization, with optional text search.
+      input-schema:
+        type: object
+        properties:
+          skip:
+            type: integer
+            description: Number of items to skip.
+          limit:
+            type: integer
+            description: Maximum number of items to return.
+          search:
+            type: string
+            description: Text to search for in collection names.
+    - id: POST /collections
+      title: Create a collection
+      read-only: false
+      description: Create a collection that groups source connections for searching.
+      input-schema:
+        type: object
+        properties:
+          name:
+            type: string
+            description: Display name of the collection.
+          readable_id:
+            type: string
+            description: Optional URL-safe identifier.
+        required:
+          - name
+    - id: GET /collections/{readable_id}
+      title: Get a collection
+      read-only: true
+      description: Return one collection by its readable identifier.
+      input-schema:
+        type: object
+        properties:
+          readable_id:
+            type: string
+            description: Readable identifier of the collection.
+        required:
+          - readable_id
+    - id: PATCH /collections/{readable_id}
+      title: Update a collection
+      read-only: false
+      description: Change the display name of a collection.
+      input-schema:
+        type: object
+        properties:
+          readable_id:
+            type: string
+            description: Readable identifier of the collection.
+          name:
+            type: string
+            description: New display name.
+        required:
+          - readable_id
+    - id: DELETE /collections/{readable_id}
+      title: Delete a collection
+      read-only: false
+      description: Delete a collection and its synced data.
+      input-schema:
+        type: object
+        properties:
+          readable_id:
+            type: string
+            description: Readable identifier of the collection.
+        required:
+          - readable_id
+    - id: POST /collections/{readable_id}/search/instant
+      title: Instant search
+      read-only: false
+      description: Run a fast search over a collection.
+      input-schema:
+        type: object
+        properties:
+          readable_id:
+            type: string
+            description: Readable identifier of the collection.
+          query:
+            type: string
+            description: Search query text.
+          limit:
+            type: integer
+            description: Maximum number of results.
+          offset:
+            type: integer
+            description: Number of results to skip.
+        required:
+          - readable_id
+          - query
+    - id: POST /collections/{readable_id}/search/classic
+      title: Classic search
+      read-only: false
+      description: Run a classic search over a collection.
+      input-schema:
+        type: object
+        properties:
+          readable_id:
+            type: string
+            description: Readable identifier of the collection.
+          query:
+            type: string
+            description: Search query text.
+          limit:
+            type: integer
+            description: Maximum number of results.
+          offset:
+            type: integer
+            description: Number of results to skip.
+        required:
+          - readable_id
+          - query
+    - id: POST /collections/{readable_id}/search/agentic
+      title: Agentic search
+      read-only: false
+      description: Run an agent-driven search over a collection.
+      input-schema:
+        type: object
+        properties:
+          readable_id:
+            type: string
+            description: Readable identifier of the collection.
+          query:
+            type: string
+            description: Search query text.
+          thinking:
+            type: boolean
+            description: Enable extended reasoning.
+          limit:
+            type: integer
+            description: Maximum number of results.
+        required:
+          - readable_id
+          - query
+    - id: GET /source-connections
+      title: List source connections
+      read-only: true
+      description: List source connections, optionally for one collection.
+      input-schema:
+        type: object
+        properties:
+          skip:
+            type: integer
+            description: Number of items to skip.
+          limit:
+            type: integer
+            description: Maximum number of items to return.
+          collection:
+            type: string
+            description: Readable identifier of a collection to filter by.
+    - id: GET /source-connections/{source_connection_id}
+      title: Get a source connection
+      read-only: true
+      description: Return one source connection.
+      input-schema:
+        type: object
+        properties:
+          source_connection_id:
+            type: string
+            description: Identifier of the source connection.
+        required:
+          - source_connection_id
+    - id: DELETE /source-connections/{source_connection_id}
+      title: Delete a source connection
+      read-only: false
+      description: Delete a source connection and its synced data.
+      input-schema:
+        type: object
+        properties:
+          source_connection_id:
+            type: string
+            description: Identifier of the source connection.
+        required:
+          - source_connection_id
+    - id: GET /source-connections/{source_connection_id}/jobs
+      title: List sync jobs
+      read-only: true
+      description: List the sync jobs of a source connection.
+      input-schema:
+        type: object
+        properties:
+          source_connection_id:
+            type: string
+            description: Identifier of the source connection.
+          limit:
+            type: integer
+            description: Maximum number of jobs to return.
+        required:
+          - source_connection_id
+    - id: POST /source-connections/{source_connection_id}/run
+      title: Run a sync
+      read-only: false
+      description: Start a sync job for a source connection.
+      input-schema:
+        type: object
+        properties:
+          source_connection_id:
+            type: string
+            description: Identifier of the source connection.
+          force_full_sync:
+            type: boolean
+            description: Run a full sync instead of an incremental one.
+        required:
+          - source_connection_id
+    - id: POST /source-connections/{source_connection_id}/jobs/{job_id}/cancel
+      title: Cancel a sync job
+      read-only: false
+      description: Cancel a running sync job.
+      input-schema:
+        type: object
+        properties:
+          source_connection_id:
+            type: string
+            description: Identifier of the source connection.
+          job_id:
+            type: string
+            description: Identifier of the sync job.
+        required:
+          - source_connection_id
+          - job_id
+    - id: GET /sources
+      title: List sources
+      read-only: true
+      description: List the source types Airweave can connect to.
+    - id: GET /sources/{short_name}
+      title: Get a source
+      read-only: true
+      description: Return details of one source type.
+      input-schema:
+        type: object
+        properties:
+          short_name:
+            type: string
+            description: Short name of the source type.
+        required:
+          - short_name
+  x-operations-source: https://docs.airweave.ai/openapi.json

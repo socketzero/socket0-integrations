@@ -1,0 +1,194 @@
+vendor:
+  name: annature
+  description: 'Annature. Electronic signature and identity verification. Category: legal.'
+
+provider:
+  name: annature
+  auth-type: api-key
+  description: |
+    The Annature REST API for envelopes, documents, templates, recipients and groups, authenticated with a public
+    and a private API key sent as two headers. Alpha: written from the vendor's public docs, not yet checked against
+    the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - public-key
+      - private-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.annature.com.au/v1
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      public-key:
+        type: string
+        title: Public API key
+        description: The public key of your Annature API key pair. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+      private-key:
+        type: string
+        title: Private API key
+        description: The private key of your Annature API key pair. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 2
+  filters:
+    - type: set
+      in: header
+      name: X-Annature-Id
+      value: ${ref.public-key}
+    - type: set
+      in: header
+      name: X-Annature-Key
+      value: ${ref.private-key}
+  docs: https://docs.annature.com.au
+  x-categories:
+    - legal
+  x-maturity: alpha
+  scopes:
+    - id: envelopes.read
+      title: Read envelopes
+      description: Read-only operations on envelopes, groups, templates, recipients and the organisation.
+      operations:
+        - GET /envelopes
+        - GET /templates
+        - GET /groups
+        - GET /recipients/{id}
+        - GET /organisations
+    - id: download-credentials.read
+      title: Read download links
+      description: Read envelopes and documents, whose responses carry time-limited download links.
+      operations:
+        - GET /envelopes/{id}
+        - GET /documents
+    - id: envelopes.write
+      title: Change envelopes
+      description: Send or void envelopes.
+      operations:
+        - POST /envelopes/{id}/send
+        - POST /envelopes/{id}/void
+  operations:
+    - id: GET /envelopes
+      title: List envelopes
+      read-only: true
+      description: List envelopes, optionally filtered by name, status, recipient, group or date. Drafts need a status filter.
+      input-schema:
+        type: object
+        properties:
+          name:
+            type: string
+          status:
+            type: string
+          recipient:
+            type: string
+          group_id:
+            type: string
+          created_before:
+            type: string
+          created_after:
+            type: string
+          completed_before:
+            type: string
+          completed_after:
+            type: string
+    - id: GET /envelopes/{id}
+      title: Get an envelope
+      read-only: true
+      description: Fetch one envelope. The response includes download links that stay valid for a set time.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+          endpoint_duration:
+            type: integer
+        required:
+          - id
+    - id: POST /envelopes/{id}/send
+      title: Send an envelope
+      read-only: false
+      description: Send a draft envelope to its recipients for signing.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: POST /envelopes/{id}/void
+      title: Void an envelope
+      read-only: false
+      description: Void an envelope so recipients can no longer sign it.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: GET /documents
+      title: List documents of an envelope
+      read-only: true
+      description: List the documents in one envelope. The response includes download links that stay valid for a set time.
+      input-schema:
+        type: object
+        properties:
+          envelope_id:
+            type: string
+          endpoint_duration:
+            type: string
+        required:
+          - envelope_id
+    - id: GET /templates
+      title: List templates
+      read-only: true
+      description: List templates, optionally filtered by name or creation date.
+      input-schema:
+        type: object
+        properties:
+          name:
+            type: string
+          created_before:
+            type: string
+          created_after:
+            type: string
+    - id: GET /groups
+      title: List groups
+      read-only: true
+      description: List groups, newest first, optionally filtered by name, business or email.
+      input-schema:
+        type: object
+        properties:
+          name:
+            type: string
+          business:
+            type: string
+          email:
+            type: string
+    - id: GET /recipients/{id}
+      title: Get a recipient
+      read-only: true
+      description: Fetch one envelope recipient by its identifier.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: GET /organisations
+      title: Get the organisation
+      read-only: true
+      description: Fetch the organisation that the API keys belong to.
+  x-operations-source: https://docs.annature.com.au/llms.txt
