@@ -1,0 +1,839 @@
+vendor:
+  name: meetstream
+  description: 'MeetStream AI. Category: communication.'
+
+provider:
+  name: meetstream-ai
+  auth-type: api-key
+  description: |
+    The MeetStream AI API for meeting bots, transcripts and recordings, authenticated with an API key. Alpha:
+    written from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.meetstream.ai/api/v1
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API Key
+        description: API key for your MeetStream AI account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: Authorization
+      value: Token ${ref.api-key}
+  docs: https://docs.meetstream.ai
+  x-categories:
+    - communication
+  x-maturity: alpha
+  scopes:
+    - id: billing.read
+      title: Read billing
+      description: Read-only operations on billing.
+      operations:
+        - GET /billing/balance
+    - id: bots.write
+      title: Change bots
+      description: Create, change and delete operations on bots.
+      operations:
+        - POST /bots/create_bot
+        - PATCH /calendar/scheduled_bots/{bot_id}
+        - DELETE /calendar/scheduled_bots/{bot_id}
+        - POST /bots/{bot_id}/remove_bot
+        - POST /bots/{bot_id}/pause_recording
+        - POST /bots/{bot_id}/resume_recording
+        - DELETE /bots/{bot_id}/delete
+        - POST /bots/{bot_id}/send_message
+        - POST /bots/{bot_id}/send_image
+        - POST /bots/{bot_id}/send_command
+        - POST /bots/{bot_id}/web_view
+        - DELETE /bots/{bot_id}/web_view
+        - GET /bots/{bot_id}/remove_bot
+        - GET /bots/{bot_id}/stop_status
+    - id: bots.read
+      title: Read bots
+      description: Read-only operations on bots.
+      operations:
+        - GET /bots/{bot_id}/status
+        - GET /bots/{bot_id}
+        - GET /bots/{bot_id}/detail
+        - GET /bots/{bot_id}/get_speaker_timeline
+        - GET /bots/{bot_id}/get_chats
+        - GET /bots/{bot_id}/get_participants
+        - GET /bots
+    - id: calendar.write
+      title: Change calendar
+      description: Create, change and delete operations on calendar.
+      operations:
+        - POST /calendar/create_calendar
+        - DELETE /calendar/disconnect
+        - DELETE /calendar/connections/{provider}/{account_id}
+        - POST /calendar/schedule/{event_id}
+        - DELETE /calendar/schedule/{event_id}
+        - POST /calendar/auto-schedule/enable
+        - POST /calendar/auto-schedule/disable
+        - POST /calendar/create_outlook_calendar
+    - id: calendar.read
+      title: Read calendar
+      description: Read-only operations on calendar.
+      operations:
+        - GET /calendar/calendars
+        - GET /calendar/connections
+        - GET /calendar/connections/{provider}/{account_id}
+        - GET /calendar/events
+        - GET /calendar/auto-schedule/settings
+        - GET /calendar/scheduled_bots
+    - id: mia.write
+      title: Change mia
+      description: Create, change and delete operations on mia.
+      operations:
+        - POST /mia
+        - PUT /mia
+        - DELETE /mia
+        - POST /bots/{bot_id}/update_mia
+    - id: mia.read
+      title: Read mia
+      description: Read-only operations on mia.
+      operations:
+        - GET /mia
+    - id: transcription.write
+      title: Change transcription
+      description: Create, change and delete operations on transcription.
+      operations:
+        - POST /bots/{bot_id}/transcribe
+    - id: transcription.read
+      title: Read transcription
+      description: Read-only operations on transcription.
+      operations:
+        - GET /transcript/{transcript_id}/get_transcript
+        - GET /bots/{bot_id}/transcriptions
+        - GET /bots/{bot_id}/get_transcript
+    - id: zoom-rtms.write
+      title: Change zoom rtms
+      description: Create, change and delete operations on zoom rtms.
+      operations:
+        - POST /zoom_rtms
+        - POST /zoom_rtms/{bot_id}/leave
+    - id: zoom-rtms.read
+      title: Read zoom rtms
+      description: Read-only operations on zoom rtms.
+      operations:
+        - GET /zoom_rtms/{bot_id}
+  operations:
+    - id: POST /bots/create_bot
+      title: Create Bot
+      read-only: false
+      description: |
+        To create a meeting bot, send POST with your API key in the Authorization: Token header and the meeting URL in
+        meeting_link. MeetStream reads the platform (Zoom, Google Meet or Microsoft Teams) from the link and returns
+        201 with a bot_id, which you then use to check the bot's status and to get its recording and transcript.
+
+        Use the dropdown above the code panel to see example payloads for common configurations. For a step-by-step
+        walkthrough, see Create your first bot.
+
+        How do I add a bot to a Zoom meeting?** Save your Zoom app's Client ID and Client Secret under
+        **Integrations** **Zoom** in the dashboard, then send the Zoom invite link as meeting_link. The bot joins
+        through your own Zoom app. For a meeting outside your app's Zoom account, also send zoom.obf_url or
+        zoom.zak_url. See Zoom and Zoom authenticated bots.
+
+        How do I send the bot later instead of now?** Add join_at with an ISO 8601 time up to 90 days ahead. The
+        response then has status: "Scheduled". See Scheduling bots.
+
+        Does the bot record video?** Only when you send video_required: true. The default is false, an audio-only bot,
+        and transcripts, diarization and speaker timelines work without video.
+
+        How do I stop a retry from creating a second bot?** Send an Idempotency-Key header, or a deduplication_key in
+        the body. See Deduplication & idempotency keys.
+
+        Related: MeetStream Meeting Bot API and the Create Bot Payload Reference.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: PATCH /calendar/scheduled_bots/{bot_id}
+      title: Reschedule Bot
+      read-only: false
+      description: Change the join time of a bot that is already scheduled, instead of deleting it and creating a replacement.
+      input-schema:
+        type: object
+        properties:
+          bot_id:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - bot_id
+    - id: DELETE /calendar/scheduled_bots/{bot_id}
+      title: Delete Scheduled Bot
+      read-only: false
+      description: |
+        Take a bot with a future join time off the schedule, so it is never sent to the meeting. To change the join
+        time instead, call Reschedule Bot.
+      input-schema:
+        type: object
+        properties:
+          bot_id:
+            type: string
+        required:
+          - bot_id
+    - id: GET /bots/{bot_id}/status
+      title: Get Bot Status
+      read-only: true
+      description: |
+        Check where a meeting bot is in its lifecycle, from joining and in-meeting through recording to stopped,
+        without waiting for the next webhook.
+      input-schema:
+        type: object
+        properties:
+          bot_id:
+            type: string
+        required:
+          - bot_id
+    - id: GET /bots/{bot_id}
+      title: Get Bot
+      read-only: true
+      description: |
+        Fetch a bot's record: configuration, status, status timeline and artifact availability. Same response as Get
+        Bot Details.
+      input-schema:
+        type: object
+        properties:
+          bot_id:
+            type: string
+        required:
+          - bot_id
+    - id: GET /bots/{bot_id}/detail
+      title: Get Bot Details
+      read-only: true
+      description: Participants activity can be fetched from the link in the response payload.
+      input-schema:
+        type: object
+        properties:
+          bot_id:
+            type: string
+        required:
+          - bot_id
+    - id: GET /bots/{bot_id}/remove_bot
+      title: Remove Bot
+      read-only: false
+      description: |
+        Ask a bot to leave its meeting. Returns 202 while the stop is in progress and 200 once the bot has stopped;
+        follow it with Get Stop Status.
+      input-schema:
+        type: object
+        properties:
+          bot_id:
+            type: string
+        required:
+          - bot_id
+    - id: POST /bots/{bot_id}/remove_bot
+      title: Remove Bot (POST)
+      read-only: false
+      description: POST form of Remove Bot. Behaves identically to the GET form and takes no request body.
+      input-schema:
+        type: object
+        properties:
+          bot_id:
+            type: string
+        required:
+          - bot_id
+    - id: GET /bots/{bot_id}/stop_status
+      title: Get Stop Status
+      read-only: false
+      description: |
+        Check the progress of a stop request without stopping the bot again: requested, acknowledged, stopped, force-
+        stopped or failed.
+      input-schema:
+        type: object
+        properties:
+          bot_id:
+            type: string
+        required:
+          - bot_id
+    - id: POST /bots/{bot_id}/pause_recording
+      title: Pause Bot Recording
+      read-only: false
+      description: |
+        Sends a pause command to a bot in a Google Meet, Zoom or Microsoft Teams call and returns 200 once the bot
+        accepts it. While paused, real-time transcription emits no words and the recorded and streamed media carries
+        silence and blank frames for that stretch. The bot keeps its seat in the call, and the paused stretch keeps
+        its length in the final file, so later timestamps still match the meeting clock. Call Resume Bot Recording to
+        continue.
+
+        Pausing a bot that is already paused changes nothing and returns 409 with "status": "no_op" and
+        "recording_paused": true, so you can tell that no change was made.
+      input-schema:
+        type: object
+        properties:
+          bot_id:
+            type: string
+            description: The ID returned when the bot was created.
+        required:
+          - bot_id
+    - id: POST /bots/{bot_id}/resume_recording
+      title: Resume Bot Recording
+      read-only: false
+      description: |
+        Sends a resume command to a paused bot in a Google Meet, Zoom or Microsoft Teams call. Audio, video, live
+        streams and real-time transcription pick up again in the same recording file, and the paused stretch stays in
+        it as a gap.
+
+        Resuming a bot that is already recording changes nothing and returns 409 with "status": "no_op" and
+        "recording_paused": false, so you can tell that no change was made.
+      input-schema:
+        type: object
+        properties:
+          bot_id:
+            type: string
+            description: The ID returned when the bot was created.
+        required:
+          - bot_id
+    - id: GET /bots/{bot_id}/get_speaker_timeline
+      title: Get Speaker Timeline
+      read-only: true
+      description: |
+        Get an ordered timeline of who spoke and when, with start and end times and the text of each speaking turn,
+        for diarization and analytics. Most timelines come back inline. A timeline of about 5 MB or more comes back as
+        a download link instead: check for speaker_timeline_url and download the timeline from it (valid for 1 hour).
+      input-schema:
+        type: object
+        properties:
+          bot_id:
+            type: string
+          format:
+            type: string
+            description: |
+              Send unified for one timeline shape on every platform. Not case-sensitive. Omit it for the platform's own
+              format. Any other value returns 400.
+        required:
+          - bot_id
+    - id: GET /bots/{bot_id}/get_chats
+      title: Get Bot Chats
+      read-only: true
+      description: |
+        Read the in-meeting chat the bot captured, with the sender, timestamp and text of every message posted during
+        the call.
+      input-schema:
+        type: object
+        properties:
+          bot_id:
+            type: string
+        required:
+          - bot_id
+    - id: GET /bots/{bot_id}/get_participants
+      title: Fetch Participants
+      read-only: true
+      description: |
+        List everyone who was in the meeting, with join and leave times, so you can attribute speech and build
+        attendance records.
+      input-schema:
+        type: object
+        properties:
+          bot_id:
+            type: string
+        required:
+          - bot_id
+    - id: DELETE /bots/{bot_id}/delete
+      title: Delete Data
+      read-only: false
+      description: |
+        Permanently delete a bot's stored recordings, transcripts and other media. The bot record and its status
+        history stay, with status MediaExpired. Use it to honour data deletion requests and your own retention policy.
+      input-schema:
+        type: object
+        properties:
+          bot_id:
+            type: string
+        required:
+          - bot_id
+    - id: GET /bots
+      title: List Bots
+      read-only: true
+      description: |
+        Page through the bots on your account with a cursor, up to 50 per page. Narrow the results by status,
+        platform, a from/to date range, or any custom attribute you attached when you created the bot.
+      input-schema:
+        type: object
+        properties:
+          limit:
+            type: integer
+            description: Bots per page, at most 50. A value above 50 returns 400 (Limit cannot exceed 50.).
+          cursor:
+            type: string
+            description: |
+              The nextCursor value from the previous page. Send it to get the next page. Stop when hasNextPage is false or
+              nextCursor is null.
+          status:
+            type: string
+            description: Filter bots by status.
+          from:
+            type: string
+            description: Start date for the results, in YYYY-MM-DD format.
+          to:
+            type: string
+            description: End date for the results, in YYYY-MM-DD format.
+          platform:
+            type: string
+            description: Filter bots by meeting platform. Select one of the supported values; capitalization matters.
+          custom_attr[tag]:
+            type: string
+            description: Filter by the custom attribute named tag. Custom attribute filters are combined with AND.
+          custom_attr[sample]:
+            type: string
+            description: Filter by the custom attribute named sample. Custom attribute filters are combined with AND.
+          custom_attr[count]:
+            type: number
+            description: |
+              Filter by the numeric custom attribute named count. The value is parsed as JSON and combined with other custom
+              attribute filters using AND.
+          custom_attr[enabled]:
+            type: boolean
+            description: |
+              Filter by the boolean custom attribute named enabled. The value is parsed as JSON and combined with other
+              custom attribute filters using AND.
+    - id: POST /bots/{bot_id}/send_message
+      title: Send Message
+      read-only: false
+      description: |
+        Post a chat message into a live meeting as the bot, so your agent can answer a question, share a link or
+        confirm an action in the call.
+      input-schema:
+        type: object
+        properties:
+          bot_id:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - bot_id
+    - id: POST /bots/{bot_id}/send_image
+      title: Send Image
+      read-only: false
+      description: |
+        Send an image into a live meeting as the bot's video feed, with a display duration. Animated GIFs are
+        supported.
+      input-schema:
+        type: object
+        properties:
+          bot_id:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - bot_id
+    - id: POST /bots/{bot_id}/send_command
+      title: Send Command
+      read-only: false
+      description: |
+        Send a command to a bot that is in a live meeting. Use raise_hand to raise the bot's hand, lower_hand to lower
+        it, or screenshot to capture the meeting. Hand commands use the meeting's own raise-hand control, so everyone
+        in the meeting sees the change. Screenshots are supported on Google Meet and Teams; Zoom bots that join
+        through your Zoom app (Meeting SDK) do not support them. Retrieve captures with Get Bot Screenshots.
+
+        For hand commands, the response includes hand_raised: the hand state the bot read back from the meeting after
+        it acted. A repeated hand command changes nothing and returns 200 with the current state. hand_raised does not
+        apply to screenshot.
+
+        Supported on Google Meet, Zoom and Microsoft Teams. The bot must be in the meeting (status InMeeting,
+        Recording or RecordingPermissionAllowed). Allow up to 10 seconds for a response. Shares the 30 requests per
+        minute per bot limit with the other in-meeting commands. See the Raise & Lower Hand guide.
+      input-schema:
+        type: object
+        properties:
+          bot_id:
+            type: string
+            description: The ID returned when the bot was created.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - bot_id
+    - id: GET /transcript/{transcript_id}/get_transcript
+      title: Get Transcription
+      read-only: true
+      description: |
+        Fetch a finished transcript by id, speaker labelled, with optional raw word-level timings for alignment,
+        search and highlighting.
+      input-schema:
+        type: object
+        properties:
+          transcript_id:
+            type: string
+          raw:
+            type: boolean
+            description: Set to true to retrieve the raw unformatted transcript from the provider.
+        required:
+          - transcript_id
+    - id: POST /bots/{bot_id}/transcribe
+      title: Transcribe
+      read-only: false
+      description: |
+        Run transcription on a bot's recording using Deepgram, AssemblyAI, Sarvam, Interfaze (formerly JigsawStack),
+        Smallest AI, Gladia or the MeetStream engine, with per-provider options.
+      input-schema:
+        type: object
+        properties:
+          bot_id:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - bot_id
+    - id: GET /bots/{bot_id}/transcriptions
+      title: Transcriptions
+      read-only: true
+      description: |
+        List every transcription job for a bot, with the provider used and its status, so you can pick up the finished
+        transcript.
+      input-schema:
+        type: object
+        properties:
+          bot_id:
+            type: string
+        required:
+          - bot_id
+    - id: POST /calendar/create_calendar
+      title: Create Calendar
+      read-only: false
+      description: Connect a Google Calendar so MeetStream can read its events and send bots to the meetings on it automatically.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: DELETE /calendar/disconnect
+      title: Disconnect Calendar
+      read-only: false
+      description: |
+        Disconnect a calendar account. By default its synced events and the bots scheduled from them are deleted too;
+        pass purge_events=false to keep them. With several accounts connected, pass provider and account_id.
+      input-schema:
+        type: object
+        properties:
+          provider:
+            type: string
+            description: microsoft is an alias for outlook. Must not be all when account_id is set.
+          account_id:
+            type: string
+            description: The connected account's email address.
+          purge_events:
+            type: boolean
+            description: Also delete the account's synced events, their scheduled bots and schedules.
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /calendar/calendars
+      title: Get Calendars
+      read-only: true
+      description: |
+        List the calendars on every connected Google and Outlook account, so you can show them in your own settings
+        screen.
+      input-schema:
+        type: object
+        properties:
+          provider:
+            type: string
+            description: Only calendars from this provider.
+          account_id:
+            type: string
+            description: Only calendars from this connected account. Requires provider.
+    - id: GET /calendar/connections
+      title: List Calendar Connections
+      read-only: true
+      description: |
+        List the Google and Outlook accounts connected for calendar sync, with the status of each. Tokens are never
+        returned.
+      input-schema:
+        type: object
+        properties:
+          limit:
+            type: integer
+          cursor:
+            type: string
+            description: The next_cursor from the previous page.
+    - id: GET /calendar/connections/{provider}/{account_id}
+      title: Get Calendar Connection
+      read-only: true
+      description: Get one connected calendar account by provider and email address.
+      input-schema:
+        type: object
+        properties:
+          provider:
+            type: string
+            description: google or outlook (microsoft is accepted as an alias for outlook).
+          account_id:
+            type: string
+            description: The connected account's email address, URL-encoded.
+        required:
+          - provider
+          - account_id
+    - id: DELETE /calendar/connections/{provider}/{account_id}
+      title: Delete Calendar Connection
+      read-only: false
+      description: Disconnect one calendar account, and by default delete its synced events and the bots scheduled from them.
+      input-schema:
+        type: object
+        properties:
+          provider:
+            type: string
+            description: google or outlook (microsoft is accepted as an alias for outlook).
+          account_id:
+            type: string
+            description: The connected account's email address, URL-encoded.
+          purge_events:
+            type: boolean
+        required:
+          - provider
+          - account_id
+    - id: POST /calendar/schedule/{event_id}
+      title: Schedule Event
+      read-only: false
+      description: Attach a bot to one synced calendar event. MeetStream sends it to the event's meeting link at the start time.
+      input-schema:
+        type: object
+        properties:
+          event_id:
+            type: string
+        required:
+          - event_id
+    - id: DELETE /calendar/schedule/{event_id}
+      title: Remove Schedule Event
+      read-only: false
+      description: |
+        Cancel the bot scheduled for a single calendar event, leaving the rest of that calendar's auto-scheduling
+        untouched.
+      input-schema:
+        type: object
+        properties:
+          event_id:
+            type: string
+        required:
+          - event_id
+    - id: GET /calendar/events
+      title: Fetch/Sync Events
+      read-only: true
+      description: |
+        Fetch the synced events for a connected calendar, including each meeting link and whether a bot is already
+        scheduled for it.
+    - id: POST /calendar/auto-schedule/enable
+      title: Setup Cron
+      read-only: false
+      description: |
+        Turn on automatic scheduling so a bot joins every eligible meeting on a connected calendar without a call per
+        event.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /calendar/auto-schedule/disable
+      title: Disable Cron
+      read-only: false
+      description: |
+        Turn off automatic scheduling for a connected calendar. New events stop getting bots and already scheduled
+        bots remain.
+    - id: GET /calendar/auto-schedule/settings
+      title: Get Auto-Schedule Settings
+      read-only: true
+      description: |
+        Returns whether calendar auto-scheduling is enabled and the default bot config used for automatically
+        scheduled bots.
+    - id: GET /calendar/scheduled_bots
+      title: List Scheduled Bots
+      read-only: true
+      description: |
+        Lists every bot that is still waiting to join a meeting: bots created with a future join time and bots that
+        calendar sync scheduled.
+      input-schema:
+        type: object
+        properties:
+          limit:
+            type: integer
+            description: Maximum number of bots to return
+    - id: POST /calendar/create_outlook_calendar
+      title: Create Outlook Calendar
+      read-only: false
+      description: |
+        Connect an Outlook / Microsoft 365 calendar using an Azure app registration's refresh-token flow. MeetStream
+        validates the credentials against Microsoft's OAuth endpoint, resolves the account email via Microsoft Graph
+        (that email becomes the account_id), fetches all calendars on the account, and registers Graph change-
+        notification subscriptions for real-time sync. Reconnecting an already-connected account without replace: true
+        returns 409 Conflict.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /zoom_rtms
+      title: Start Zoom RTMS Session
+      read-only: false
+      description: Start Zoom RTMS Session
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /zoom_rtms/{bot_id}
+      title: Get Zoom RTMS Session
+      read-only: true
+      description: Get Zoom RTMS Session
+      input-schema:
+        type: object
+        properties:
+          bot_id:
+            type: string
+            description: The Zoom RTMS session ID.
+        required:
+          - bot_id
+    - id: POST /zoom_rtms/{bot_id}/leave
+      title: End Zoom RTMS Session
+      read-only: false
+      description: End Zoom RTMS Session
+      input-schema:
+        type: object
+        properties:
+          bot_id:
+            type: string
+            description: The Zoom RTMS session ID.
+        required:
+          - bot_id
+    - id: GET /mia
+      title: Get Agent Configs
+      read-only: true
+      description: |
+        List the voice agent configurations in your workspace, with the model, voice, transcriber and tool settings of
+        each.
+    - id: POST /mia
+      title: Create Agent Config
+      read-only: false
+      description: For more information on customizing the payload, please refer to MIA Configurations in our guides.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: PUT /mia
+      title: Update Agent Config
+      read-only: false
+      description: |
+        Update an in-meeting voice agent's configuration: its model, voice, transcriber, prompt, tools and
+        interruption handling.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: DELETE /mia
+      title: Delete Agent Config
+      read-only: false
+      description: Delete a voice agent configuration by id. Bots already running with it finish the meeting they are in.
+      input-schema:
+        type: object
+        properties:
+          agent_config_id:
+            type: string
+            description: The ID of the agent configuration to delete.
+        required:
+          - agent_config_id
+    - id: POST /bots/{bot_id}/update_mia
+      title: Update Live Agent
+      read-only: false
+      description: |
+        Update a running MIA voice agent mid-call: its prompt variables, system prompt or wake words. Saved agent
+        configurations are not changed.
+      input-schema:
+        type: object
+        properties:
+          bot_id:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - bot_id
+    - id: GET /billing/balance
+      title: Get Balance
+      read-only: true
+      description: |
+        Available for all accounts. Your balance is also on the dashboard Billing page ( Read the prepaid balance of
+        the account that owns the API key. Read only: it does not change the balance. Prepaid (pay-as-you-go) accounts
+        get the balance in US dollars as a string with two decimals. Invoice accounts have no prepaid balance, so
+        balance_usd is null. To add credit, go to
+    - id: POST /bots/{bot_id}/web_view
+      title: Start Web View
+      read-only: false
+      description: |
+        Start a web page on a bot that is in a meeting, or replace the page on that slot (camera, screen or none). If
+        the new page fails to load, the old one keeps running. The call waits for the bot, up to about 24 seconds.
+        Shares the 30 requests per minute per bot limit with the other live-bot commands.
+      input-schema:
+        type: object
+        properties:
+          bot_id:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - bot_id
+    - id: DELETE /bots/{bot_id}/web_view
+      title: Stop Web View
+      read-only: false
+      description: |
+        Stop web view pages. An empty body stops every page. audio: true takes the voice and hearing away from the
+        page that owns them and keeps its video running (an audio-only page stops).
+      input-schema:
+        type: object
+        properties:
+          bot_id:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - bot_id
+    - id: GET /bots/{bot_id}/get_transcript
+      title: Get Transcript by Bot ID
+      read-only: true
+      description: |
+        Fetch the first transcript created for a bot by its bot ID, without looking up the transcript ID first.
+        Returns the same response as Get Transcription.
+      input-schema:
+        type: object
+        properties:
+          bot_id:
+            type: string
+          raw:
+            type: boolean
+            description: Set to true to retrieve the raw unformatted transcript from the provider.
+        required:
+          - bot_id
+  x-operations-source: https://docs.meetstream.ai/openapi.json

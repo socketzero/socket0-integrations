@@ -1,0 +1,205 @@
+vendor:
+  name: morgen
+  description: 'Morgen. Category: productivity.'
+
+provider:
+  name: morgen
+  auth-type: api-key
+  description: |
+    The Morgen calendar API, authenticated with an API key.
+    Alpha: written from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.morgen.so/v3
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API Key
+        description: API key from your Morgen developer account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: Authorization
+      value: ApiKey ${ref.api-key}
+  docs: https://docs.morgen.so/introduction
+  x-categories:
+    - productivity
+  x-maturity: alpha
+  scopes:
+    - id: calendars.read
+      title: Read calendars
+      description: Read-only operations on calendars.
+      operations:
+        - GET /calendars/list
+    - id: calendars.write
+      title: Change calendars
+      description: Change calendar metadata.
+      operations:
+        - POST /calendars/update
+    - id: events.read
+      title: Read events
+      description: Read-only operations on events.
+      operations:
+        - GET /events/list
+        - GET /events
+    - id: events.write
+      title: Change events
+      description: Create, change and delete events.
+      operations:
+        - POST /events/create
+        - POST /events/update
+        - POST /events/delete
+  operations:
+    - id: GET /calendars/list
+      title: List calendars
+      read-only: true
+      description: List calendars across all calendar accounts connected to the Morgen user.
+    - id: POST /calendars/update
+      title: Update calendar metadata
+      read-only: false
+      description: Change Morgen-side metadata of a calendar. Does not change the calendar at the remote provider.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Calendar ID.
+          accountId:
+            type: string
+            description: Account the calendar belongs to.
+          morgen.so:metadata:
+            type: object
+            description: 'Metadata to set: busy, overrideColor, overrideName.'
+        required:
+          - id
+          - accountId
+          - morgen.so:metadata
+    - id: GET /events/list
+      title: List events
+      read-only: true
+      description: List events of one or more calendars of a single account within a time range of at most six months.
+      input-schema:
+        type: object
+        properties:
+          accountId:
+            type: string
+          calendarIds:
+            type: string
+            description: Comma-separated calendar IDs, all from the same account.
+          start:
+            type: string
+            description: Range start, ISO 8601.
+          end:
+            type: string
+            description: Range end, ISO 8601, after start.
+        required:
+          - accountId
+          - calendarIds
+          - start
+          - end
+    - id: GET /events
+      title: Get an event
+      read-only: true
+      description: Fetch one event by its ID.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: POST /events/create
+      title: Create an event
+      read-only: false
+      description: Create an event in a calendar.
+      input-schema:
+        type: object
+        properties:
+          accountId:
+            type: string
+          calendarId:
+            type: string
+          title:
+            type: string
+          start:
+            type: string
+            description: Local start time.
+          duration:
+            type: string
+            description: ISO 8601 duration.
+          timeZone:
+            type: string
+          showWithoutTime:
+            type: boolean
+            description: True for an all-day event.
+          description:
+            type: string
+        required:
+          - accountId
+          - calendarId
+          - title
+          - start
+          - duration
+          - timeZone
+          - showWithoutTime
+    - id: POST /events/update
+      title: Update an event
+      read-only: false
+      description: Patch fields of an event. Send start, duration, timeZone and showWithoutTime together when changing timing.
+      input-schema:
+        type: object
+        properties:
+          accountId:
+            type: string
+          calendarId:
+            type: string
+          id:
+            type: string
+          seriesUpdateMode:
+            type: string
+            description: single, future or all.
+          title:
+            type: string
+          description:
+            type: string
+        required:
+          - accountId
+          - calendarId
+    - id: POST /events/delete
+      title: Delete an event
+      read-only: false
+      description: Delete an event, optionally with its following or all occurrences of a series.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+          accountId:
+            type: string
+          calendarId:
+            type: string
+          seriesUpdateMode:
+            type: string
+            description: single, future or all.
+        required:
+          - id
+          - accountId
+          - calendarId
+  x-operations-source: https://docs.morgen.so/events
