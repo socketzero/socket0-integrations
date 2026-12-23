@@ -1,0 +1,277 @@
+vendor:
+  name: runa
+  description: 'Runa. Category: payment.'
+
+provider:
+  name: runa
+  auth-type: api-key
+  description: |
+    The Runa API, authenticated with an API key. Alpha: written from the vendor's public docs, not yet checked
+    against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.runa.io/v2
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API Key
+        description: API key from your Runa account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: X-Api-Key
+      value: ${ref.api-key}
+  docs: https://developer.runa.io
+  x-categories:
+    - payment
+  x-maturity: alpha
+  scopes:
+    - id: balance.read
+      title: Read balance
+      description: Read-only operations on balance.
+      operations:
+        - GET /balance
+    - id: orders.write
+      title: Change orders
+      description: Create, change and delete operations on orders.
+      operations:
+        - POST /order
+        - POST /order/estimate
+        - POST /order-item/{order_item_id}/fulfilment
+    - id: orders-credentials.read
+      title: Read orders and payout links
+      description: Read orders, including the gift card codes and redemption links that completed orders return.
+      operations:
+        - GET /order
+        - GET /order/{id}
+    - id: products.read
+      title: Read products
+      description: Read-only operations on products.
+      operations:
+        - GET /product
+        - GET /product/{product_code}
+        - GET /product/countries
+        - GET /product/categories
+    - id: utility.read
+      title: Read utility
+      description: Read-only operations on utility.
+      operations:
+        - GET /ping
+  operations:
+    - id: GET /ping
+      title: Ping endpoint
+      read-only: true
+      description: |
+        Check your integration can connect to the Runa API
+
+        Required scope:** read:ping
+    - id: GET /balance
+      title: Get account balance
+      read-only: true
+      description: |
+        Retrieves the account balance. Returns the balance in a specified currency if the currency parameter is
+        provided. If not, returns all balances greater than 0.
+
+        Required scope:** read:balance
+      input-schema:
+        type: object
+        properties:
+          currency:
+            type: string
+            description: |
+              The currency of the account, represented by ISO 4217 currency codes. Check the currencies for a listing of
+              supported currencies.
+    - id: GET /order
+      title: List orders
+      read-only: true
+      description: |
+        Get a list of all of your orders
+
+        Required scope:** read:order
+      input-schema:
+        type: object
+        properties:
+          limit:
+            type: integer
+            description: Number of orders per page, 1 to 500.
+          before:
+            type: string
+            description: |
+              A cursor for use in pagination to return the previous set of results. The before and after cursors are
+              mutually exclusive (you can't use them at the same time). You can get a value from the
+              pagination.cursors.before field in the response. See pagination for more information.
+          after:
+            type: string
+            description: |
+              A cursor for use in pagination to return the next set of results. The before and after cursors are mutually
+              exclusive (you can't use them at the same time). You can get a value from the pagination.cursors.after field
+              in the response. See pagination for more information.
+    - id: POST /order
+      title: Create a new order.
+      read-only: false
+      description: |
+        Creates a new order.
+
+        Required scope:** create:order
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /order/{id}
+      title: Get order details
+      read-only: true
+      description: |
+        Get the details and status of a specific order. Can be used for checking the status of an async order after
+        it's been accepted.
+
+        Required scope:** read:order
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The ID of the order.
+        required:
+          - id
+    - id: POST /order/estimate
+      title: Estimate order
+      read-only: false
+      description: |
+        Estimate price for the order.
+
+        Required scope:** read:order
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /order-item/{order_item_id}/fulfilment
+      title: Fulfil an order item
+      read-only: false
+      description: |
+        Issue the gift card for an order item and return its redemption details, so you can present them in your own
+        experience.
+
+        The call is synchronous and idempotent: calling it again for the same order item returns the card already
+        issued and never issues a second one, so it's safe to retry after a timeout.
+
+        The order item must belong to your account, be part of a completed order and hold a single gift card product.
+        Payment products and multi-product payouts can't be fulfilled through this endpoint; their recipients redeem
+        them through the payout link.
+
+        This endpoint isn't enabled by default. To enable it, contact your Account Manager.
+
+        Required scope:** create:fulfilment
+      input-schema:
+        type: object
+        properties:
+          order_item_id:
+            type: string
+            description: The ID of the order item, as returned in items.id when you create or get an order.
+        required:
+          - order_item_id
+    - id: GET /product
+      title: List products
+      read-only: true
+      description: |
+        List all products in your catalog
+
+        Required scope:** read:product
+      input-schema:
+        type: object
+        properties:
+          is_orderable:
+            type: boolean
+            description: |
+              Filter by whether a product can be ordered. If true, only orderable products are returned. If false or
+              omitted, both orderable and non-orderable products are returned.
+          countries_redeemable_in:
+            type: array
+            items:
+              type: string
+            description: |
+              Filter by countries where a product can be redeemed in. To specify multiple countries repeat the parameter for
+              each country, e.g. ?countries_redeemable_in=US&countries_redeemable_in=GB. You can pull the list of supported
+              countries from the list countries endpoint.
+          categories:
+            type: array
+            items:
+              type: string
+            description: |
+              Filter by product categories. To specify multiple categories repeat the parameter for each category, e.g.
+              ?categories=fashion&categories=department-stores. You can pull the list of categories from the list categories
+              endpoint.
+          before:
+            type: string
+            description: |
+              A cursor for use in pagination to return the previous set of results. The before and after cursors are
+              mutually exclusive (you can't use them at the same time). You can get a value from the
+              pagination.cursors.before field in the response. See pagination for more information.
+          after:
+            type: string
+            description: |
+              A cursor for use in pagination to return the next set of results. The before and after cursors are mutually
+              exclusive (you can't use them at the same time). You can get a value from the pagination.cursors.after field
+              in the response. See pagination for more information.
+          limit:
+            type: integer
+            description: |
+              A limit on the number of items to be returned. See pagination for more information on how to use this
+              parameter.
+    - id: GET /product/{product_code}
+      title: Get product details
+      read-only: true
+      description: |
+        Retrieve a single product's details
+
+        Required scope:** read:product
+      input-schema:
+        type: object
+        properties:
+          product_code:
+            type: string
+            description: The code of the product.
+          content:
+            type: string
+            description: |
+              Defines the format for product content resources.
+
+              url _(default)_ for external URLs to markdown content - md for Markdown content in the response - html for
+              rendered HTML in the response
+        required:
+          - product_code
+    - id: GET /product/countries
+      title: List countries
+      read-only: true
+      description: |
+        Get a list of countries where products are available
+
+        Required scope:** read:product
+    - id: GET /product/categories
+      title: List categories
+      read-only: true
+      description: |
+        Get a list of all possible product categories
+
+        Required scope:** read:product
+  x-operations-source: https://developer.runa.io/reference/2024-02-05/openapi.json

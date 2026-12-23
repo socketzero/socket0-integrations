@@ -1,0 +1,407 @@
+vendor:
+  name: waitlister
+  description: 'Waitlister. Category: marketing.'
+
+provider:
+  name: waitlister
+  auth-type: api-key
+  description: |
+    The Waitlister API, authenticated with an API key. Alpha: written from the vendor's public docs, not yet checked
+    against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://waitlister.me
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API Key
+        description: Account or per-waitlist API key for Waitlister. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: X-Api-Key
+      value: ${ref.api-key}
+  docs: https://waitlister.me/docs/api
+  x-categories:
+    - marketing
+  x-maturity: alpha
+  scopes:
+    - id: account.read
+      title: Read account
+      description: Read-only operations on account.
+      operations:
+        - GET /api/v1/me
+    - id: analytics.write
+      title: Change analytics
+      description: Create, change and delete operations on analytics.
+      operations:
+        - POST /api/v1/waitlist/{waitlistKey}/log-view
+    - id: analytics.read
+      title: Read analytics
+      description: Read-only operations on analytics.
+      operations:
+        - GET /api/v1/waitlist/{waitlistKey}/stats
+    - id: landing-pages.write
+      title: Change landing pages
+      description: Create, change and delete operations on landing pages.
+      operations:
+        - POST /api/v1/waitlist/{waitlistKey}/landing-page
+        - PATCH /api/v1/waitlist/{waitlistKey}/landing-page
+        - POST /api/v1/waitlist/{waitlistKey}/landing-page/publish
+        - POST /api/v1/waitlist/{waitlistKey}/landing-page/generate
+    - id: landing-pages.read
+      title: Read landing pages
+      description: Read-only operations on landing pages.
+      operations:
+        - GET /api/v1/waitlist/{waitlistKey}/landing-page
+    - id: public-forms.write
+      title: Change public forms
+      description: Create, change and delete operations on public forms.
+      operations:
+        - POST /s/{waitlistKey}
+    - id: subscribers.write
+      title: Change subscribers
+      description: Create, change and delete operations on subscribers.
+      operations:
+        - POST /api/v1/waitlist/{waitlistKey}/sign-up
+        - PUT /api/v1/waitlist/{waitlistKey}/subscribers/{subscriberIdOrEmail}
+        - DELETE /api/v1/waitlist/{waitlistKey}/subscribers/{subscriberIdOrEmail}
+    - id: subscribers.read
+      title: Read subscribers
+      description: Read-only operations on subscribers.
+      operations:
+        - GET /api/v1/waitlist/{waitlistKey}/subscribers
+        - GET /api/v1/waitlist/{waitlistKey}/subscribers/{subscriberIdOrEmail}
+        - GET /api/v1/waitlist/{waitlistKey}/tags
+    - id: waitlists.write
+      title: Change waitlists
+      description: Create, change and delete operations on waitlists.
+      operations:
+        - POST /api/v1/waitlists
+    - id: waitlists.read
+      title: Read waitlists
+      description: Read-only operations on waitlists.
+      operations:
+        - GET /api/v1/waitlists
+  operations:
+    - id: POST /api/v1/waitlist/{waitlistKey}/sign-up
+      title: Add a subscriber
+      read-only: false
+      description: |
+        Adds a subscriber to the waitlist. **Idempotent per email**: signing up an existing email returns
+        is_new_sign_up: false with the subscriber's current position (HTTP 200, not an error). When the waitlist has
+        double opt-in enabled, new signups are pending (is_pending_confirmation: true, no position) until the
+        subscriber confirms by email. Reserved metadata keys referred_by, client_ip, fingerprint, and referring_domain
+        drive the referral program, fraud detection, and analytics; all other metadata keys are stored as custom
+        fields.
+      input-schema:
+        type: object
+        properties:
+          waitlistKey:
+            type: string
+            description: The waitlist key shown on the waitlist's Overview page.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - waitlistKey
+    - id: GET /api/v1/waitlist/{waitlistKey}/subscribers
+      title: List subscribers
+      read-only: true
+      description: |
+        Paginated list of the waitlist's subscribers. Pass tag to list only subscribers with that tag; total then
+        counts only those.
+      input-schema:
+        type: object
+        properties:
+          waitlistKey:
+            type: string
+            description: The waitlist key shown on the waitlist's Overview page.
+          page:
+            type: integer
+            description: based page number.
+          limit:
+            type: integer
+            description: Page size (max 100).
+          sort_by:
+            type: string
+          sort_dir:
+            type: string
+          tag:
+            type: string
+            description: |
+              Only subscribers with this tag, by name (case-insensitive) or id. An unknown tag is a 400 that lists the
+              waitlist's tags.
+        required:
+          - waitlistKey
+    - id: GET /api/v1/waitlist/{waitlistKey}/subscribers/{subscriberIdOrEmail}
+      title: Get a subscriber
+      read-only: true
+      description: Fetch one subscriber by document id or email address.
+      input-schema:
+        type: object
+        properties:
+          waitlistKey:
+            type: string
+            description: The waitlist key shown on the waitlist's Overview page.
+          subscriberIdOrEmail:
+            type: string
+            description: Subscriber document id, or their email address (URL-encoded).
+        required:
+          - waitlistKey
+          - subscriberIdOrEmail
+    - id: PUT /api/v1/waitlist/{waitlistKey}/subscribers/{subscriberIdOrEmail}
+      title: Update a subscriber
+      read-only: false
+      description: |
+        Update a subscriber's points, name, phone, metadata, or tags. At least one field is required. metadata is
+        **merged** into existing metadata, not replaced. Updating points triggers a queue-position recalculation for
+        the waitlist. Tags: add_tags / remove_tags change the subscriber's tags, tags replaces the whole set; a new
+        name creates the tag (call GET …/tags first to reuse an existing name). Recoloring and deleting tags is
+        dashboard-only.
+      input-schema:
+        type: object
+        properties:
+          waitlistKey:
+            type: string
+            description: The waitlist key shown on the waitlist's Overview page.
+          subscriberIdOrEmail:
+            type: string
+            description: Subscriber document id, or their email address (URL-encoded).
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - waitlistKey
+          - subscriberIdOrEmail
+    - id: DELETE /api/v1/waitlist/{waitlistKey}/subscribers/{subscriberIdOrEmail}
+      title: Delete a subscriber
+      read-only: false
+      description: |
+        Deletes one subscriber by document id or email address. Deletion is processed asynchronously through the same
+        pipeline as the dashboard: analytics counters and queue positions update within a few minutes.
+      input-schema:
+        type: object
+        properties:
+          waitlistKey:
+            type: string
+            description: The waitlist key shown on the waitlist's Overview page.
+          subscriberIdOrEmail:
+            type: string
+            description: Subscriber document id, or their email address (URL-encoded).
+        required:
+          - waitlistKey
+          - subscriberIdOrEmail
+    - id: GET /api/v1/waitlist/{waitlistKey}/tags
+      title: List tags
+      read-only: true
+      description: |
+        The waitlist's subscriber tags (the dashboard's Tags column), with how many subscribers have each. Tag
+        subscribers with the update endpoint; filter the list with ?tag=. subscriber_count includes every tagged
+        subscriber, so it can be higher than the dashboard's broadcast audience count, which leaves out addresses that
+        can't be emailed.
+      input-schema:
+        type: object
+        properties:
+          waitlistKey:
+            type: string
+            description: The waitlist key shown on the waitlist's Overview page.
+        required:
+          - waitlistKey
+    - id: POST /api/v1/waitlist/{waitlistKey}/log-view
+      title: Log a page view
+      read-only: false
+      description: |
+        Log a landing-page view for waitlist analytics (use when you host your own page). Pass a stable visitor_id to
+        dedupe: a repeat view for the same visitor returns HTTP 200 with success: false.
+      input-schema:
+        type: object
+        properties:
+          waitlistKey:
+            type: string
+            description: The waitlist key shown on the waitlist's Overview page.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - waitlistKey
+    - id: POST /s/{waitlistKey}
+      title: Form-action signup (no API key, every plan)
+      read-only: false
+      description: |
+        Public signup endpoint for HTML forms and no-code tools (Webflow, Framer, Wix…). **No API key** — works on
+        every plan including free. Requirements: the submitting site's domain must be in the waitlist's **whitelisted
+        domains** (checked via the Referer/Origin header; browsers send it automatically, server-side callers must set
+        it), and per-IP rate limits apply.
+
+        Accepts application/json or form-encoded bodies. The fields email, name, phone (or phone_number), referred_by
+        (or ref), and fingerprint are recognized; any other fields are stored as subscriber metadata.
+
+        Response depends on request Content-Type**: JSON requests get a JSON result; form-encoded requests get a 302
+        redirect to the subscriber's thank-you page.
+      input-schema:
+        type: object
+        properties:
+          waitlistKey:
+            type: string
+            description: The waitlist key shown on the waitlist's Overview page.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - waitlistKey
+    - id: GET /api/v1/me
+      title: Get the current account
+      read-only: true
+      description: |
+        Returns the account behind the account API key, its plan, its waitlist allowance, and the key's own metadata.
+        Use it as the first call of any integration: a 200 means the key is live, and waitlists.can_create is a dry-
+        run of POST /api/v1/waitlists (it uses the same gate, so the two never disagree). Read-only and available on
+        **every plan**. Requires an account API key — a per-waitlist wl_ key returns 401.
+
+        api_key.last_used_at reflects the *previous* call: the timestamp is written asynchronously and races this
+        response.
+    - id: GET /api/v1/waitlists
+      title: List waitlists
+      read-only: true
+      description: Lists every waitlist the account owns, with signup and view totals. Requires an account API key.
+    - id: POST /api/v1/waitlists
+      title: Create a waitlist
+      read-only: false
+      description: |
+        Creates a waitlist with the same defaults as the dashboard. Requires an **account API key** (wl_acct_…).
+        Available on every plan within the plan's waitlist limit (403 with a clear message at the cap). Signups work
+        immediately via the returned form_action_url or the sign-up endpoint; pass a landing_page object to provision
+        the hosted page (draft) in the same request, or create it later via POST /api/v1/waitlist/key/landing-page.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /api/v1/waitlist/{waitlistKey}/stats
+      title: Get waitlist stats
+      read-only: true
+      description: |
+        Social-proof numbers straight from the waitlist's analytics counters — cheap enough to poll for "X people
+        waiting" widgets. Available on every plan with an account key; per-waitlist keys work on Growth+.
+      input-schema:
+        type: object
+        properties:
+          waitlistKey:
+            type: string
+            description: The waitlist key shown on the waitlist's Overview page.
+        required:
+          - waitlistKey
+    - id: GET /api/v1/waitlist/{waitlistKey}/landing-page
+      title: Get the landing page
+      read-only: true
+      description: |
+        Structured owner view of the waitlist's landing page: copy fields, status, theme, SEO, hosted URL (null until
+        published), and analytics. For AI-built pages (page_type: "ai"), copy fields reflect the generated page
+        metadata and an ai object carries credits_remaining and last_generated_at. Rate limit: 30/min (60/min on
+        Growth+).
+      input-schema:
+        type: object
+        properties:
+          waitlistKey:
+            type: string
+            description: The waitlist key shown on the waitlist's Overview page.
+        required:
+          - waitlistKey
+    - id: POST /api/v1/waitlist/{waitlistKey}/landing-page
+      title: Create the landing page (draft)
+      read-only: false
+      description: |
+        Creates the waitlist's landing page from structured fields, as a **draft** (nothing goes live until you call
+        …/publish). One page per waitlist — 409 if one already exists. headline is required (3–120 chars); all other
+        fields are optional. All text fields are plain text (no HTML). Rate limit: 5/min (10/min on Growth+).
+      input-schema:
+        type: object
+        properties:
+          waitlistKey:
+            type: string
+            description: The waitlist key shown on the waitlist's Overview page.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - waitlistKey
+    - id: PATCH /api/v1/waitlist/{waitlistKey}/landing-page
+      title: Update the landing page
+      read-only: false
+      description: |
+        Updates any subset of the structured fields. Unknown keys return 400 listing the allowed keys. On a
+        **published** page, changes go live immediately (the edge cache is purged). On an **AI-built page**,
+        copy/structure fields (headline, description, button_text, collect_name, collect_phone, background) return 409
+        — edit those via …/generate with is_edit: true; theme and seo still work. Rate limit: 5/min (10/min on
+        Growth+).
+      input-schema:
+        type: object
+        properties:
+          waitlistKey:
+            type: string
+            description: The waitlist key shown on the waitlist's Overview page.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - waitlistKey
+    - id: POST /api/v1/waitlist/{waitlistKey}/landing-page/publish
+      title: Publish (or unpublish) the landing page
+      read-only: false
+      description: |
+        Publishes the draft to (or the waitlist's active custom domain). Validates that the page has an email field
+        and submit button, and a headline of at least 3 characters. Publishing from the API skips the custom social-
+        share (OG) image — publish once from the dashboard to generate one. Pass "unpublish": true to take the page
+        offline. Rate limit: 3/min (5/min on Growth+).
+      input-schema:
+        type: object
+        properties:
+          waitlistKey:
+            type: string
+            description: The waitlist key shown on the waitlist's Overview page.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - waitlistKey
+    - id: POST /api/v1/waitlist/{waitlistKey}/landing-page/generate
+      title: AI-generate or AI-edit the landing page
+      read-only: false
+      description: |
+        Generates a complete custom landing page with the same AI the dashboard's page builder uses (same prompts,
+        guardrails, and quality bar), or edits the existing AI page when is_edit is true. **Uses the account's AI
+        credits** (1 per generation; 402 when out of credits — the balance is shared with the AI in the dashboard).
+        The result is saved as a **draft** — review it in the dashboard or publish via …/publish. **If the waitlist's
+        AI page is already live, the result replaces the live page immediately**, and the response's note says so.
+        Synchronous: typically 20–50s. Rate limit: 2/min.
+      input-schema:
+        type: object
+        properties:
+          waitlistKey:
+            type: string
+            description: The waitlist key shown on the waitlist's Overview page.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - waitlistKey
+  x-operations-source: https://waitlister.me/openapi.json

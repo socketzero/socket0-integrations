@@ -1,0 +1,175 @@
+vendor:
+  name: revioreputation
+  description: 'Revio Reputation. Category: marketing.'
+
+provider:
+  name: revioreputation
+  auth-type: api-key
+  description: |
+    The Revio Reputation public API for locations, customer reviews, replies and review requests, authenticated with
+    an API key sent as a Bearer token. Alpha: written from the vendor's public docs, not yet checked against the live
+    API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://revioreputation.com/api/v1/public
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API key
+        description: Server-side API key made in your Revio Reputation account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: Authorization
+      value: Bearer ${ref.api-key}
+  docs: https://revioreputation.com/developers
+  x-categories:
+    - marketing
+    - support
+  x-maturity: alpha
+  scopes:
+    - id: account.read
+      title: Read account
+      description: Read-only operations on the account behind the API key.
+      operations:
+        - GET /me
+    - id: locations.read
+      title: Read locations
+      description: Read-only operations on locations.
+      operations:
+        - GET /locations
+    - id: reviews.read
+      title: Read reviews
+      description: Read-only operations on reviews.
+      operations:
+        - GET /reviews
+        - GET /reviews/{id}
+    - id: reviews.write
+      title: Reply to reviews
+      description: Post replies to reviews.
+      operations:
+        - POST /reviews/{id}/reply
+    - id: review-requests.write
+      title: Send review requests
+      description: Ask customers to leave a review.
+      operations:
+        - POST /review-requests
+  operations:
+    - id: GET /me
+      title: Get the current account
+      read-only: true
+      description: Return details of the account that the API key belongs to.
+    - id: GET /locations
+      title: List locations
+      read-only: true
+      description: List the business locations the API key can see.
+    - id: GET /reviews
+      title: List reviews
+      read-only: true
+      description: List reviews, newest first, with filters for location, platform, status, rating and dates.
+      input-schema:
+        type: object
+        properties:
+          locationId:
+            type: string
+          platform:
+            type: string
+          status:
+            type: string
+            enum:
+              - new
+              - pending
+              - replied
+              - ignored
+              - archived
+          minRating:
+            type: integer
+            minimum: 1
+            maximum: 5
+          maxRating:
+            type: integer
+            minimum: 1
+            maximum: 5
+          createdAfter:
+            type: string
+            description: ISO 8601 timestamp.
+          reviewedAfter:
+            type: string
+            description: ISO 8601 timestamp.
+          limit:
+            type: integer
+            minimum: 1
+            maximum: 100
+          cursor:
+            type: string
+    - id: GET /reviews/{id}
+      title: Get a review
+      read-only: true
+      description: Return one review by its identifier.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: POST /reviews/{id}/reply
+      title: Reply to a review
+      read-only: false
+      description: Post a public reply to a review. An idempotency key can be sent to make retries safe.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+          text:
+            type: string
+            maxLength: 4096
+        required:
+          - id
+          - text
+    - id: POST /review-requests
+      title: Send a review request
+      read-only: false
+      description: Ask a customer to review a location, by phone or email. The customer must have given consent.
+      input-schema:
+        type: object
+        properties:
+          locationId:
+            type: string
+          customerName:
+            type: string
+          phone:
+            type: string
+            description: Phone number with country code.
+          email:
+            type: string
+          externalId:
+            type: string
+            maxLength: 200
+          customerConsent:
+            type: boolean
+          language:
+            type: string
+        required:
+          - locationId
+          - customerName
+          - customerConsent
+  x-operations-source: https://revioreputation.com/developers

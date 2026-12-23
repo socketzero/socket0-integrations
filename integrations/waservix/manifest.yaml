@@ -1,0 +1,438 @@
+vendor:
+  name: waservix
+  description: 'WAservix. Category: communication.'
+
+provider:
+  name: waservix
+  auth-type: api-key
+  description: |
+    The WAservix WhatsApp API, authenticated with a device API key sent as a Bearer token.
+    Alpha: written from the public docs of the vendor, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://tekservix.com/waservix/api
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: Device API key
+        description: Device key (starts with wpk_) of your WAservix account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: Authorization
+      value: Bearer ${ref.api-key}
+  docs: https://tekservix.com/waservix/docs/
+  x-categories:
+    - communication
+  x-maturity: alpha
+  scopes:
+    - id: status.read
+      title: Read status
+      description: Read-only operations on status.
+      operations:
+        - GET /status
+        - GET /user
+    - id: messages.write
+      title: Change messages
+      description: Create, change and delete operations on messages.
+      operations:
+        - POST /send-message
+        - PUT /messages/{id}
+        - DELETE /messages/{id}
+        - POST /messages/{id}/resend
+        - POST /messages/read
+        - POST /send-presence-update
+    - id: messages.read
+      title: Read messages
+      description: Read-only operations on messages.
+      operations:
+        - GET /messages/{id}/info
+    - id: contacts.read
+      title: Read contacts
+      description: Read-only operations on contacts.
+      operations:
+        - GET /on-whatsapp/{phone}
+        - GET /contacts
+        - GET /contacts/{phone}
+        - GET /contacts/{phone}/picture
+        - GET /lid-from-pn/{phone}
+        - GET /pn-from-lid/{lid}
+    - id: contacts.write
+      title: Change contacts
+      description: Create, change and delete operations on contacts.
+      operations:
+        - PUT /contacts
+        - POST /contacts/{phone}/block
+        - POST /contacts/{phone}/unblock
+    - id: groups.read
+      title: Read groups
+      description: Read-only operations on groups.
+      operations:
+        - GET /groups
+        - GET /groups/{groupJid}/metadata
+        - GET /groups/{groupJid}/participants
+        - GET /groups/{groupJid}/picture
+    - id: groups.write
+      title: Change groups
+      description: Create, change and delete operations on groups.
+      operations:
+        - POST /groups
+        - POST /groups/{groupJid}/participants/add
+        - POST /groups/{groupJid}/participants/remove
+        - PUT /groups/{groupJid}/participants/update
+        - PUT /groups/{groupJid}/settings
+        - POST /groups/{groupJid}/leave
+  operations:
+    - id: GET /status
+      title: Get connection status
+      read-only: true
+      description: Returns the connection state of the device linked to the key.
+    - id: GET /user
+      title: Get linked account
+      read-only: true
+      description: Returns the WhatsApp account linked to the device.
+    - id: POST /send-message
+      title: Send a message
+      read-only: false
+      description: Sends a text, media, contact, location or poll message to a number or group.
+      input-schema:
+        type: object
+        properties:
+          to:
+            type: string
+          text:
+            type: string
+          imageUrl:
+            type: string
+          videoUrl:
+            type: string
+          audioUrl:
+            type: string
+          documentUrl:
+            type: string
+          fileName:
+            type: string
+          mimeType:
+            type: string
+          replyTo:
+            type: string
+          mentions:
+            type: array
+            items:
+              type: string
+        required:
+          - to
+    - id: GET /messages/{id}/info
+      title: Get message info
+      read-only: true
+      description: Returns the delivery status, error and timestamps of a sent message.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: PUT /messages/{id}
+      title: Edit a message
+      read-only: false
+      description: Edits the text of a message you sent.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+          text:
+            type: string
+        required:
+          - id
+    - id: DELETE /messages/{id}
+      title: Delete a message
+      read-only: false
+      description: Deletes a message for everyone.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: POST /messages/{id}/resend
+      title: Resend a failed message
+      read-only: false
+      description: Puts a failed message back in the send queue.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: POST /messages/read
+      title: Mark a message as read
+      read-only: false
+      description: Marks an incoming message as read.
+      input-schema:
+        type: object
+        properties:
+          msgId:
+            type: string
+          jid:
+            type: string
+    - id: POST /send-presence-update
+      title: Send a presence update
+      read-only: false
+      description: Shows a typing, recording or online indicator to a chat.
+      input-schema:
+        type: object
+        properties:
+          jid:
+            type: string
+          type:
+            type: string
+            enum:
+              - typing
+              - recording
+              - paused
+              - available
+              - unavailable
+    - id: GET /on-whatsapp/{phone}
+      title: Check a number on WhatsApp
+      read-only: true
+      description: Checks whether a phone number has a WhatsApp account.
+      input-schema:
+        type: object
+        properties:
+          phone:
+            type: string
+        required:
+          - phone
+    - id: GET /contacts
+      title: List contacts
+      read-only: true
+      description: Lists synced and incoming contacts.
+    - id: GET /contacts/{phone}
+      title: Get a contact
+      read-only: true
+      description: Returns one contact by phone number.
+      input-schema:
+        type: object
+        properties:
+          phone:
+            type: string
+        required:
+          - phone
+    - id: PUT /contacts
+      title: Save a contact name
+      read-only: false
+      description: Stores a display name for a phone number.
+      input-schema:
+        type: object
+        properties:
+          phone:
+            type: string
+          name:
+            type: string
+    - id: GET /contacts/{phone}/picture
+      title: Get a contact picture
+      read-only: true
+      description: Returns the profile picture of a contact.
+      input-schema:
+        type: object
+        properties:
+          phone:
+            type: string
+        required:
+          - phone
+    - id: POST /contacts/{phone}/block
+      title: Block a contact
+      read-only: false
+      description: Blocks a contact.
+      input-schema:
+        type: object
+        properties:
+          phone:
+            type: string
+        required:
+          - phone
+    - id: POST /contacts/{phone}/unblock
+      title: Unblock a contact
+      read-only: false
+      description: Unblocks a contact.
+      input-schema:
+        type: object
+        properties:
+          phone:
+            type: string
+        required:
+          - phone
+    - id: GET /lid-from-pn/{phone}
+      title: Get a LID from a phone number
+      read-only: true
+      description: Converts a phone number to a WhatsApp LID.
+      input-schema:
+        type: object
+        properties:
+          phone:
+            type: string
+        required:
+          - phone
+    - id: GET /pn-from-lid/{lid}
+      title: Get a phone number from a LID
+      read-only: true
+      description: Converts a WhatsApp LID to a phone number.
+      input-schema:
+        type: object
+        properties:
+          lid:
+            type: string
+        required:
+          - lid
+    - id: GET /groups
+      title: List groups
+      read-only: true
+      description: Lists the groups of the linked account.
+    - id: POST /groups
+      title: Create a group
+      read-only: false
+      description: Creates a group with a subject and first members.
+      input-schema:
+        type: object
+        properties:
+          subject:
+            type: string
+          participants:
+            type: array
+            items:
+              type: string
+    - id: GET /groups/{groupJid}/metadata
+      title: Get group metadata
+      read-only: true
+      description: Returns the details of a group.
+      input-schema:
+        type: object
+        properties:
+          groupJid:
+            type: string
+        required:
+          - groupJid
+    - id: GET /groups/{groupJid}/participants
+      title: List group participants
+      read-only: true
+      description: Lists the members of a group.
+      input-schema:
+        type: object
+        properties:
+          groupJid:
+            type: string
+        required:
+          - groupJid
+    - id: GET /groups/{groupJid}/picture
+      title: Get a group picture
+      read-only: true
+      description: Returns the picture of a group.
+      input-schema:
+        type: object
+        properties:
+          groupJid:
+            type: string
+        required:
+          - groupJid
+    - id: POST /groups/{groupJid}/participants/add
+      title: Add group participants
+      read-only: false
+      description: Adds members to a group. Needs admin rights.
+      input-schema:
+        type: object
+        properties:
+          groupJid:
+            type: string
+          participants:
+            type: array
+            items:
+              type: string
+        required:
+          - groupJid
+    - id: POST /groups/{groupJid}/participants/remove
+      title: Remove group participants
+      read-only: false
+      description: Removes members from a group. Needs admin rights.
+      input-schema:
+        type: object
+        properties:
+          groupJid:
+            type: string
+          participants:
+            type: array
+            items:
+              type: string
+        required:
+          - groupJid
+    - id: PUT /groups/{groupJid}/participants/update
+      title: Promote or demote participants
+      read-only: false
+      description: Changes the admin role of group members.
+      input-schema:
+        type: object
+        properties:
+          groupJid:
+            type: string
+          participants:
+            type: array
+            items:
+              type: string
+          action:
+            type: string
+            enum:
+              - promote
+              - demote
+        required:
+          - groupJid
+    - id: PUT /groups/{groupJid}/settings
+      title: Update group settings
+      read-only: false
+      description: Changes the subject, description or posting rules of a group.
+      input-schema:
+        type: object
+        properties:
+          groupJid:
+            type: string
+          subject:
+            type: string
+          description:
+            type: string
+          announce:
+            type: boolean
+          restrict:
+            type: boolean
+        required:
+          - groupJid
+    - id: POST /groups/{groupJid}/leave
+      title: Leave a group
+      read-only: false
+      description: Leaves a group.
+      input-schema:
+        type: object
+        properties:
+          groupJid:
+            type: string
+        required:
+          - groupJid
+  x-operations-source: https://tekservix.com/waservix/docs/

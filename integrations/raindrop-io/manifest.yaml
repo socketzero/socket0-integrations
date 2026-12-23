@@ -1,0 +1,527 @@
+vendor:
+  name: raindrop
+  description: 'Raindrop.io. Category: productivity.'
+
+provider:
+  name: raindrop-io
+  auth-type: oauth2
+  description: |
+    The Raindrop.io API, authenticated with an OAuth 2.0 access token from the authorization-code flow.
+    Alpha: written from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.raindrop.io/rest/v1
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      access-token:
+        type: string
+        title: Access token
+        description: Written by the authorization flow, never typed. The relay presents it on every call.
+        x-sealed: true
+        x-scope: edge
+        x-source: oauth
+      refresh-token:
+        type: string
+        title: Refresh token
+        description: 'Broker scope: never compiled into a bundle. Used only to renew the access token.'
+        x-sealed: true
+        x-scope: broker
+        x-source: oauth
+      expires-at:
+        type: integer
+        title: Access token expiry
+        description: 'UNIX seconds. Not secret: the relay reads it to decide when to renew.'
+        x-sealed: false
+        x-scope: edge
+        x-source: oauth
+  filters:
+    - type: set
+      in: header
+      name: authorization
+      value: Bearer ${ref.access-token}
+  authorization-url: https://raindrop.io/oauth/authorize
+  token-url: https://raindrop.io/oauth/access_token
+  token-auth-method: client_secret_post
+  docs: https://developer.raindrop.io/v1/collections/methods
+  x-categories:
+    - productivity
+    - knowledge-base
+  x-maturity: alpha
+  scopes:
+    - id: collections.read
+      title: Read collections
+      description: Read-only operations on collections.
+      operations:
+        - GET /collections
+        - GET /collections/childrens
+        - GET /collection/{id}
+        - GET /user/stats
+    - id: collections.write
+      title: Change collections
+      description: Create, change and delete operations on collections.
+      operations:
+        - POST /collection
+        - PUT /collection/{id}
+        - DELETE /collection/{id}
+        - DELETE /collections
+        - PUT /collections/merge
+        - PUT /collections/clean
+    - id: filters.read
+      title: Read filters
+      description: Read-only operations on filters.
+      operations:
+        - GET /filters/{collectionId}
+    - id: highlights.read
+      title: Read highlights
+      description: Read-only operations on highlights.
+      operations:
+        - GET /highlights
+        - GET /highlights/{collectionId}
+    - id: raindrops.read
+      title: Read bookmarks
+      description: Read-only operations on bookmarks.
+      operations:
+        - GET /raindrop/{id}
+        - GET /raindrop/{id}/cache
+        - GET /raindrop/{id}/suggest
+        - GET /raindrops/{collectionId}
+    - id: raindrops.write
+      title: Change bookmarks
+      description: Create, change and delete operations on bookmarks.
+      operations:
+        - POST /raindrop
+        - PUT /raindrop/{id}
+        - DELETE /raindrop/{id}
+        - POST /raindrop/suggest
+        - POST /raindrops
+        - PUT /raindrops/{collectionId}
+        - DELETE /raindrops/{collectionId}
+    - id: tags.read
+      title: Read tags
+      description: Read-only operations on tags.
+      operations:
+        - GET /tags/{collectionId}
+    - id: tags.write
+      title: Change tags
+      description: Create, change and delete operations on tags.
+      operations:
+        - PUT /tags/{collectionId}
+        - DELETE /tags/{collectionId}
+    - id: user.read
+      title: Read the user
+      description: Read-only operations on the user.
+      operations:
+        - GET /user
+  operations:
+    - id: GET /collections
+      title: List root collections
+      read-only: true
+      description: Return the top-level collections of the signed-in user.
+    - id: GET /collections/childrens
+      title: List nested collections
+      read-only: true
+      description: Return the nested (child) collections of the signed-in user.
+    - id: GET /collection/{id}
+      title: Get a collection
+      read-only: true
+      description: Return one collection by its id.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+        required:
+          - id
+    - id: POST /collection
+      title: Create a collection
+      read-only: false
+      description: Create a new collection with a title, view, sort order and optional parent.
+      input-schema:
+        type: object
+        properties:
+          title:
+            type: string
+          view:
+            type: string
+          sort:
+            type: integer
+          public:
+            type: boolean
+          parent:
+            type: object
+          cover:
+            type: array
+    - id: PUT /collection/{id}
+      title: Update a collection
+      read-only: false
+      description: Change the title, view, sort order, visibility or parent of a collection.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+          title:
+            type: string
+          view:
+            type: string
+          sort:
+            type: integer
+          public:
+            type: boolean
+          expanded:
+            type: boolean
+          parent:
+            type: object
+          cover:
+            type: array
+        required:
+          - id
+    - id: DELETE /collection/{id}
+      title: Delete a collection
+      read-only: false
+      description: Delete a collection and its descendants. Their raindrops move to Trash.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+        required:
+          - id
+    - id: DELETE /collections
+      title: Delete several collections
+      read-only: false
+      description: Delete a list of collections by id.
+      input-schema:
+        type: object
+        properties:
+          ids:
+            type: array
+            items:
+              type: integer
+        required:
+          - ids
+    - id: PUT /collections/merge
+      title: Merge collections
+      read-only: false
+      description: Merge a list of collections into one target collection.
+      input-schema:
+        type: object
+        properties:
+          to:
+            type: integer
+          ids:
+            type: array
+            items:
+              type: integer
+        required:
+          - to
+          - ids
+    - id: PUT /collections/clean
+      title: Remove empty collections
+      read-only: false
+      description: Delete every collection that holds no raindrops.
+    - id: GET /user/stats
+      title: Get system collection counts
+      read-only: true
+      description: Return counts for the system collections such as Unsorted and Trash.
+    - id: GET /raindrop/{id}
+      title: Get a raindrop
+      read-only: true
+      description: Return one bookmark by its id.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: Raindrop id.
+        required:
+          - id
+    - id: POST /raindrop
+      title: Create a raindrop
+      read-only: false
+      description: Save a new bookmark from a link, with optional title, tags, note and collection.
+      input-schema:
+        type: object
+        properties:
+          link:
+            type: string
+          title:
+            type: string
+          excerpt:
+            type: string
+          note:
+            type: string
+          tags:
+            type: array
+            items:
+              type: string
+          important:
+            type: boolean
+          collection:
+            type: object
+          pleaseParse:
+            type: object
+        required:
+          - link
+    - id: PUT /raindrop/{id}
+      title: Update a raindrop
+      read-only: false
+      description: Change fields of one bookmark, such as title, tags, note or collection.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: Raindrop id.
+          title:
+            type: string
+          link:
+            type: string
+          excerpt:
+            type: string
+          note:
+            type: string
+          tags:
+            type: array
+            items:
+              type: string
+          important:
+            type: boolean
+          collection:
+            type: object
+          highlights:
+            type: array
+        required:
+          - id
+    - id: DELETE /raindrop/{id}
+      title: Delete a raindrop
+      read-only: false
+      description: Move one bookmark to Trash, or remove it for good when it is already there.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: Raindrop id.
+        required:
+          - id
+    - id: GET /raindrop/{id}/cache
+      title: Get the cached copy
+      read-only: true
+      description: Return the permanent cached copy of a bookmark, when one exists.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: Raindrop id.
+        required:
+          - id
+    - id: POST /raindrop/suggest
+      title: Suggest for a new link
+      read-only: false
+      description: Return suggested collections and tags for a link that is not saved yet.
+      input-schema:
+        type: object
+        properties:
+          link:
+            type: string
+        required:
+          - link
+    - id: GET /raindrop/{id}/suggest
+      title: Suggest for a raindrop
+      read-only: true
+      description: Return suggested collections and tags for a saved bookmark.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: Raindrop id.
+        required:
+          - id
+    - id: GET /raindrops/{collectionId}
+      title: List raindrops
+      read-only: true
+      description: List the bookmarks of a collection, with search, sort and paging.
+      input-schema:
+        type: object
+        properties:
+          collectionId:
+            type: integer
+            description: Collection id. 0 means all collections except Trash, -99 means Trash.
+          search:
+            type: string
+          sort:
+            type: string
+          page:
+            type: integer
+          perpage:
+            type: integer
+          nested:
+            type: boolean
+        required:
+          - collectionId
+    - id: POST /raindrops
+      title: Create many raindrops
+      read-only: false
+      description: Save up to 100 bookmarks in one call.
+      input-schema:
+        type: object
+        properties:
+          items:
+            type: array
+            items:
+              type: object
+        required:
+          - items
+    - id: PUT /raindrops/{collectionId}
+      title: Update many raindrops
+      read-only: false
+      description: Change tags, flags or collection for many bookmarks of a collection at once.
+      input-schema:
+        type: object
+        properties:
+          collectionId:
+            type: integer
+            description: Collection id. 0 means all collections except Trash, -99 means Trash.
+          nested:
+            type: boolean
+          ids:
+            type: array
+            items:
+              type: integer
+          important:
+            type: boolean
+          tags:
+            type: array
+            items:
+              type: string
+          collection:
+            type: object
+        required:
+          - collectionId
+    - id: DELETE /raindrops/{collectionId}
+      title: Delete many raindrops
+      read-only: false
+      description: Move many bookmarks of a collection to Trash.
+      input-schema:
+        type: object
+        properties:
+          collectionId:
+            type: integer
+            description: Collection id. 0 means all collections except Trash, -99 means Trash.
+          nested:
+            type: boolean
+          search:
+            type: string
+          ids:
+            type: array
+            items:
+              type: integer
+        required:
+          - collectionId
+    - id: GET /highlights
+      title: List all highlights
+      read-only: true
+      description: List the highlights of every bookmark, with paging.
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+          perpage:
+            type: integer
+    - id: GET /highlights/{collectionId}
+      title: List highlights in a collection
+      read-only: true
+      description: List the highlights of the bookmarks in one collection.
+      input-schema:
+        type: object
+        properties:
+          collectionId:
+            type: integer
+            description: Collection id. 0 means all collections except Trash, -99 means Trash.
+          page:
+            type: integer
+          perpage:
+            type: integer
+        required:
+          - collectionId
+    - id: GET /user
+      title: Get the signed-in user
+      read-only: true
+      description: Return the profile of the authenticated user.
+    - id: GET /tags/{collectionId}
+      title: List tags
+      read-only: true
+      description: List tags of one collection, or of all collections when the id is omitted.
+      input-schema:
+        type: object
+        properties:
+          collectionId:
+            type: integer
+        required:
+          - collectionId
+    - id: PUT /tags/{collectionId}
+      title: Rename or merge tags
+      read-only: false
+      description: Rename a tag, or merge several tags into one name.
+      input-schema:
+        type: object
+        properties:
+          collectionId:
+            type: string
+          replace:
+            type: string
+          tags:
+            type: array
+            items:
+              type: string
+        required:
+          - collectionId
+          - replace
+          - tags
+    - id: DELETE /tags/{collectionId}
+      title: Delete tags
+      read-only: false
+      description: Remove tags from bookmarks.
+      input-schema:
+        type: object
+        properties:
+          collectionId:
+            type: string
+          tags:
+            type: array
+            items:
+              type: string
+        required:
+          - collectionId
+          - tags
+    - id: GET /filters/{collectionId}
+      title: Get filters
+      read-only: true
+      description: Return counts of tags and types for a collection, used to filter bookmarks.
+      input-schema:
+        type: object
+        properties:
+          collectionId:
+            type: string
+          tagsSort:
+            type: string
+          search:
+            type: string
+        required:
+          - collectionId
+  x-operations-source: https://developer.raindrop.io/v1/collections/methods
