@@ -1,0 +1,129 @@
+vendor:
+  name: npr
+  description: 'NPR (National Public Radio). Category: media and audio.'
+
+provider:
+  name: npr-identity
+  auth-type: oauth2
+  description: |
+    The NPR Identity API, signed in with an OAuth 2.0 access token.
+    Alpha: written from the vendor's OpenAPI spec, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://identity.api.npr.org
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      access-token:
+        type: string
+        title: Access token
+        description: Written by the authorization flow, never typed. The relay presents it on every call.
+        x-sealed: true
+        x-scope: edge
+        x-source: oauth
+      refresh-token:
+        type: string
+        title: Refresh token
+        description: 'Broker scope: never compiled into a bundle. Used only to renew the access token.'
+        x-sealed: true
+        x-scope: broker
+        x-source: oauth
+      expires-at:
+        type: integer
+        title: Access token expiry
+        description: 'UNIX seconds. Not secret: the relay reads it to decide when to renew.'
+        x-sealed: false
+        x-scope: edge
+        x-source: oauth
+  filters:
+    - type: set
+      in: header
+      name: authorization
+      value: Bearer ${ref.access-token}
+  authorization-url: https://authorization.api.npr.org/v2/authorize
+  token-url: https://authorization.api.npr.org/v2/token
+  token-auth-method: client_secret_post
+  docs: https://dev.npr.org/api/
+  x-categories:
+    - productivity
+  x-maturity: alpha
+  scopes:
+    - id: identity.write
+      title: Change identity
+      description: Change favorite stations and followed programs, and copy listening data.
+      operations:
+        - POST /v2/following
+        - PUT /v2/stations
+        - POST /v2/user/inherit
+    - id: profile.read
+      title: Read user profile
+      description: |
+        Read the signed-in user profile, such as name, favorite stations and followed programs.
+        Grant with care: it holds personal data.
+      operations:
+        - GET /v2/user
+    - id: account.delete
+      title: Delete account
+      description: Start deletion of the signed-in user account, including removal of their personal data. Not reversible.
+      operations:
+        - DELETE /v2/user
+  operations:
+    - id: POST /v2/following
+      title: Update the following status of the logged-in user for a particular aggregation
+      read-only: false
+      description: After a successful call, this returns a User document with an updated list of affiliations.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: PUT /v2/stations
+      title: Update the logged-in user's favorite station(s)
+      read-only: false
+      description: |
+        Right now, only the primary station can be changed. Previously selected stations will not be deleted, but the
+        new station will be moved to first in the array.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v2/user
+      title: Get the latest state information about the logged-in user
+      read-only: true
+      description: |
+        After a successful login, the client should send a GET call approximately once an hour to refresh the user
+        data.
+    - id: DELETE /v2/user
+      title: Delete the user's account
+      read-only: false
+      description: |
+        Use with caution as some steps are irreverisble. Initiates the user account deletion process, including
+        removal of all user PII and account access.
+    - id: POST /v2/user/inherit
+      title: Copy listening data from a temporary user account to the logged-in user's…
+      read-only: false
+      description: |
+        This can and should only be used by clients who have access to the temporary_user grant type. Third-party
+        developers do not have access to this grant type by default, and will not need this endpoint.
+      input-schema:
+        type: object
+        properties:
+          temp_user:
+            type: integer
+            description: The temporary user's ID before the user registered or logged in
+        required:
+          - temp_user
+  x-operations-source: https://api.apis.guru/v2/specs/npr.org/identity/2/swagger.json
