@@ -1,0 +1,306 @@
+vendor:
+  name: camino-ai
+  description: 'Camino AI. Category: search.'
+
+provider:
+  name: camino-ai
+  auth-type: api-key
+  description: |
+    The Camino AI location intelligence API, authenticated with an API key. Alpha: written from the vendor's public
+    docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.getcamino.ai
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API Key
+        description: API key for your Camino AI account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: X-API-Key
+      value: ${ref.api-key}
+  docs: https://getcamino.ai/documentation
+  x-categories:
+    - search
+  x-maturity: alpha
+  scopes:
+    - id: query.read
+      title: Read query
+      description: Read-only operations on query.
+      operations:
+        - GET /query
+    - id: research.write
+      title: Change research
+      description: Create, change and delete operations on research.
+      operations:
+        - POST /report
+    - id: research.read
+      title: Read research
+      description: Read-only operations on research.
+      operations:
+        - GET /report/{job_id}
+    - id: routing.read
+      title: Read routing
+      description: Read-only operations on routing.
+      operations:
+        - GET /route
+    - id: search.write
+      title: Change search
+      description: Create, change and delete operations on search.
+      operations:
+        - POST /search
+    - id: spatial.write
+      title: Change spatial
+      description: Create, change and delete operations on spatial.
+      operations:
+        - POST /relationship
+        - POST /context
+        - POST /journey
+  operations:
+    - id: POST /search
+      title: Search for places using free-form or structured queries
+      read-only: false
+      description: |
+        Search for places using a free-form query, structured address components, or both. When both are supplied
+        they're merged into a single query, with the free-form query carrying the most weight. Many common parameter
+        names are accepted as aliases (e.g. address, location, name, place, q all map to query; zip / zipcode /
+        postal_code map to postalcode; region maps to state).
+      input-schema:
+        type: object
+        properties:
+          query:
+            type: string
+            description: |
+              Free-form search query (e.g., 'Eiffel Tower'). Can be combined with structured parameters; they will be merged
+              into one query.
+          q:
+            type: string
+            description: Alias for query.
+          address:
+            type: string
+            description: Alias for query.
+          location:
+            type: string
+            description: Alias for query.
+          name:
+            type: string
+            description: Alias for query.
+          place:
+            type: string
+            description: Alias for query.
+          amenity:
+            type: string
+            description: Name and/or type of POI (e.g., 'restaurant', 'Starbucks')
+          street:
+            type: string
+            description: Street name with optional housenumber (e.g., '123 Main Street')
+          city:
+            type: string
+            description: City name (e.g., 'Paris', 'New York')
+          county:
+            type: string
+            description: County name
+          state:
+            type: string
+            description: State or province name (e.g., 'California', 'Ontario')
+          country:
+            type: string
+            description: Country name (e.g., 'France', 'United States')
+          postalcode:
+            type: string
+            description: Postal/ZIP code (e.g., '10001', '75001')
+          zip:
+            type: string
+            description: Alias for postalcode.
+          zipcode:
+            type: string
+            description: Alias for postalcode.
+          postal_code:
+            type: string
+            description: Alias for postalcode.
+          region:
+            type: string
+            description: Alias for state.
+          limit:
+            type: integer
+            description: Maximum number of results to return
+          include_photos:
+            type: boolean
+            description: Include street-level imagery data from OpenStreetCam
+          photo_radius:
+            type: integer
+            description: Search radius for street photos in meters
+          mode:
+            type: string
+            description: 'Search mode: ''basic'' (free, OSM only) or ''advanced'' (web enrichment, AWS fallback)'
+    - id: GET /query
+      title: Query
+      read-only: true
+      description: |
+        Takes a natural language query and a location, converts it to an Overpass query, and returns matching points
+        of interest in a clean, AI-friendly format. Results are automatically ranked by relevance using AI.
+
+        Can also query specific OSM elements by ID using the osm_ids parameter.
+      input-schema:
+        type: object
+        properties:
+          query:
+            type: string
+            description: Natural language query, e.g., "coffee near me"
+          lat:
+            type: string
+            description: Latitude for the center of your search
+          lon:
+            type: string
+            description: Longitude for the center of your search
+          radius:
+            type: string
+            description: 'Search radius in meters (1-50000). Only used if lat/lon are provided (default: 1000).'
+          rank:
+            type: boolean
+            description: 'Use AI to rank results by relevance (default: true)'
+          limit:
+            type: integer
+            description: 'Maximum number of results to return (1-100, default: 20)'
+          offset:
+            type: integer
+            description: 'Number of results to skip for pagination (default: 0)'
+          answer:
+            type: boolean
+            description: 'Generate a human-readable answer summary (default: false)'
+          time:
+            type: string
+            description: 'Time parameter: ''2020-01-01'' (point), ''2020..'' (since), ''2020..2024'' (range)'
+          osm_ids:
+            type: string
+            description: Comma-separated OSM IDs (e.g., 'node/123,way/456' or just '123456789')
+          mode:
+            type: string
+            description: 'Query mode: ''basic'' (default) or ''advanced'' (adds Tavily web enrichment).'
+          engine:
+            type: string
+            description: |
+              Backend engine: 'overture' (Overture Maps via BigQuery, default) or 'osm' (Overpass). Note: 'osm' is required
+              for ID-based (osm_ids) or temporal (time) queries; if those parameters are present and engine is unset, the
+              server auto-routes to 'osm'.
+    - id: POST /relationship
+      title: Spatial Relationship
+      read-only: false
+      description: |
+        Straight-line distance, compass direction, routed walking and driving distance/duration (travel, each with its
+        source) and a one-sentence description between two points. field_notes explains the older flat fields.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /context
+      title: Place Context
+      read-only: false
+      description: |
+        Get context-aware information about a location including nearby places, area description, accessibility info,
+        and local context.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /journey
+      title: Journey Planner
+      read-only: false
+      description: |
+        Multi-waypoint journey planning: routed legs for the requested mode, totals that are the sum of the legs, a
+        time-budget check, and the fastest stop order (first stop fixed). Set optimize_order: true to visit the stops
+        in that order; keep_last_stop: true also keeps the last stop last.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /route
+      title: Get Route
+      read-only: true
+      description: |
+        Provides routing from a start to an end point: summary, readable instructions (street names where the map data
+        has them) and a matching structured steps list. Set include_geometry=true to get detailed route data for
+        mapping and visualization. Set include_imagery=true to get street-level photos at key waypoints along the
+        route.
+      input-schema:
+        type: object
+        properties:
+          start_lat:
+            type: number
+            description: Start latitude
+          start_lon:
+            type: number
+            description: Start longitude
+          end_lat:
+            type: number
+            description: End latitude
+          end_lon:
+            type: number
+            description: End longitude
+          mode:
+            type: string
+            description: Mode of transport
+          include_geometry:
+            type: boolean
+            description: 'Include detailed route geometry and waypoints for mapping (default: false)'
+          include_imagery:
+            type: boolean
+            description: 'Include street-level imagery at key waypoints along the route (default: false)'
+        required:
+          - start_lat
+          - start_lon
+          - end_lat
+          - end_lon
+    - id: POST /report
+      title: Submit a research report job
+      read-only: false
+      description: |
+        Submits a deep-research job to Tavily and returns a job_id immediately. The actual report takes 10-30s to
+        generate — poll GET /report/job_id for results. The job_id is the bearer credential for the GET; no additional
+        auth is required.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /report/{job_id}
+      title: Poll a report job for status and result
+      read-only: true
+      description: |
+        Returns the current status of a research job. While status is pending, keep polling (recommend 2-5s cadence).
+        When status becomes complete, the result field carries the full report. When failed, error carries a short
+        reason. No authentication is required — the job_id itself is the bearer credential.
+      input-schema:
+        type: object
+        properties:
+          job_id:
+            type: string
+        required:
+          - job_id
+  x-operations-source: https://api.getcamino.ai/openapi.json
