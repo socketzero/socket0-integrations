@@ -1,0 +1,283 @@
+vendor:
+  name: giftbit
+  description: 'Giftbit. Category: marketing.'
+
+provider:
+  name: giftbit
+  auth-type: api-key
+  description: |
+    The Giftbit API, authenticated with an API token sent as a Bearer header.
+    Alpha: written from the vendor's public docs,
+    not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.giftbit.com/papi/v1
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API token
+        description: API token from your Giftbit account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: authorization
+      value: Bearer ${ref.api-key}
+  docs: https://www.giftbit.com/developers/
+  x-categories:
+    - marketing
+  x-maturity: alpha
+  scopes:
+    - id: catalog.read
+      title: Read catalog
+      description: Read-only operations on brands, regions and the service status.
+      operations:
+        - GET /ping
+        - GET /brands
+        - GET /brands/{brand_code}
+        - GET /regions
+    - id: rewards.read
+      title: Read rewards
+      description: Read-only operations on reward orders, gifts and funds.
+      operations:
+        - GET /campaign/{id}
+        - GET /funds
+        - GET /gifts
+        - GET /gifts/{uuid}
+    - id: links-credentials.read
+      title: Read reward links
+      description: Read the link addresses that grant access to rewards.
+      operations:
+        - GET /links/{id}
+    - id: rewards.write
+      title: Change rewards
+      description: Create, resend and cancel rewards and add funds.
+      operations:
+        - POST /campaign
+        - POST /embedded
+        - POST /funds
+        - POST /direct_links
+        - PUT /gifts/{uuid}
+        - DELETE /gifts/{uuid}
+  operations:
+    - id: GET /ping
+      title: Test authentication
+      read-only: true
+      description: Checks that the API token is valid and the service is up.
+    - id: GET /brands
+      title: List brands
+      read-only: true
+      description: Lists reward brands available to the account, with optional region, price and search filters.
+      input-schema:
+        type: object
+        properties:
+          region:
+            type: string
+          search:
+            type: string
+          limit:
+            type: integer
+          offset:
+            type: integer
+    - id: GET /brands/{brand_code}
+      title: Get a brand
+      read-only: true
+      description: Returns the details of one reward brand.
+      input-schema:
+        type: object
+        properties:
+          brand_code:
+            type: string
+        required:
+          - brand_code
+    - id: GET /regions
+      title: List regions
+      read-only: true
+      description: Lists the regions that can filter the full brand catalog.
+    - id: GET /campaign/{id}
+      title: Get a campaign
+      read-only: true
+      description: Returns the status and details of a reward order, by client id or Giftbit uuid.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: GET /funds
+      title: Get funds
+      read-only: true
+      description: Returns the account balances by currency.
+    - id: GET /gifts
+      title: List gifts
+      read-only: true
+      description: Lists rewards with filters and paging.
+      input-schema:
+        type: object
+        properties:
+          campaign_id:
+            type: string
+          campaign_uuid:
+            type: string
+          status:
+            type: string
+          delivery_status:
+            type: string
+          limit:
+            type: integer
+          offset:
+            type: integer
+    - id: GET /gifts/{uuid}
+      title: Get a gift
+      read-only: true
+      description: Returns the details of one reward.
+      input-schema:
+        type: object
+        properties:
+          uuid:
+            type: string
+        required:
+          - uuid
+    - id: POST /campaign
+      title: Create a campaign
+      read-only: false
+      description: Creates a reward order that delivers by email or as shortlinks.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Your own unique order id.
+          price_in_cents:
+            type: integer
+          contacts:
+            type: array
+            items:
+              type: object
+          brand_codes:
+            type: array
+            items:
+              type: string
+          message:
+            type: string
+          subject:
+            type: string
+          delivery_type:
+            type: string
+          link_count:
+            type: integer
+        required:
+          - id
+          - price_in_cents
+    - id: POST /embedded
+      title: Create an embedded reward
+      read-only: false
+      description: Creates one in-app reward for a given brand and amount.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+          brand_code:
+            type: string
+          price_in_cents:
+            type: integer
+        required:
+          - id
+          - brand_code
+          - price_in_cents
+    - id: POST /funds
+      title: Add funds
+      read-only: false
+      description: Adds funds to the account by credit card.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+          currencyisocode:
+            type: string
+          fund_amount_in_cents:
+            type: integer
+        required:
+          - id
+          - currencyisocode
+          - fund_amount_in_cents
+    - id: POST /direct_links
+      title: Create direct links
+      read-only: false
+      description: Creates reward orders that return direct links.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+          price_in_cents:
+            type: integer
+          brand_codes:
+            type: array
+            items:
+              type: string
+          region:
+            type: string
+          expiry:
+            type: string
+          link_count:
+            type: integer
+        required:
+          - id
+          - price_in_cents
+    - id: PUT /gifts/{uuid}
+      title: Resend a gift
+      read-only: false
+      description: Resends a reward to its recipient.
+      input-schema:
+        type: object
+        properties:
+          uuid:
+            type: string
+          resend:
+            type: boolean
+        required:
+          - uuid
+          - resend
+    - id: DELETE /gifts/{uuid}
+      title: Cancel a gift
+      read-only: false
+      description: Cancels a reward that was not yet redeemed.
+      input-schema:
+        type: object
+        properties:
+          uuid:
+            type: string
+        required:
+          - uuid
+    - id: GET /links/{id}
+      title: Get reward links
+      read-only: true
+      description: Returns the shortlink or direct link URLs of a reward order. The links grant access to the rewards.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+  x-operations-source: https://raw.githubusercontent.com/Giftbit/Giftbit-API-Docs/main/apiary.apib

@@ -1,0 +1,186 @@
+vendor:
+  name: mysendingbox
+  description: 'MySendingBox. Category: communication.'
+
+provider:
+  name: mysendingbox
+  auth-type: basic
+  description: |
+    The MySendingBox API for sending postal and electronic letters, authenticated with an API key sent as the HTTP basic
+    user name. Alpha: written from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - username
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.mysendingbox.fr
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      username:
+        type: string
+        title: API key
+        description: Your MySendingBox API key, test or live. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+      password:
+        type: string
+        title: Password
+        description: Not used by MySendingBox; the edge sends an empty value.
+        x-sealed: true
+        x-scope: edge
+        x-source: derived
+        default: ''
+  docs: https://docs.mysendingbox.fr/
+  x-categories:
+    - communication
+    - marketing
+  x-maturity: alpha
+  scopes:
+    - id: letters.read
+      title: Read letters
+      description: Read-only operations on letters.
+      operations:
+        - GET /letters
+        - GET /letters/{id}
+    - id: letters.write
+      title: Send and cancel letters
+      description: Create and cancel letters.
+      operations:
+        - POST /letters
+        - POST /letters/price
+        - DELETE /letters/{id}
+    - id: invoices.read
+      title: Read invoices
+      description: Read-only operations on invoices.
+      operations:
+        - GET /invoices
+        - GET /invoices/{id}
+  operations:
+    - id: GET /letters
+      title: List letters
+      read-only: true
+      description: List the letters of your company, with optional filters on channel, mode, postage type and status.
+      input-schema:
+        type: object
+        properties:
+          offset:
+            type: integer
+            description: Number of letters to skip.
+          limit:
+            type: integer
+            description: Maximum number of letters to return.
+          channel:
+            type: string
+            description: Either `paper` or `electronic`.
+          mode:
+            type: string
+            description: Either `test` or `live`.
+          postage_type:
+            type: string
+            description: Filter by postage type, such as `ecopli` or `lr`.
+    - id: GET /letters/{id}
+      title: Get a letter
+      read-only: true
+      description: Fetch one letter by its identifier.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: POST /letters/price
+      title: Get the price of a letter
+      read-only: false
+      description: Compute the price of a letter from its postage type, page count and colour. Nothing is sent.
+      input-schema:
+        type: object
+        properties:
+          postage_type:
+            type: string
+            description: Postage type, such as `ecopli`, `prioritaire`, `lr` or `lrar`.
+          page_count:
+            type: number
+          color:
+            type: string
+            description: Either `bw` or `color`; needed for paper letters.
+          channel:
+            type: string
+            description: Either `paper` or `electronic`.
+        required:
+          - postage_type
+          - page_count
+    - id: POST /letters
+      title: Create and send a letter
+      read-only: false
+      description: Create a letter from a document source and send it to an address.
+      input-schema:
+        type: object
+        properties:
+          to:
+            type: object
+            description: Address object of the recipient.
+          from:
+            type: object
+            description: Address object of the sender; needed for `lr` and `lrar` postage.
+          color:
+            type: string
+            description: Either `bw` or `color`.
+          postage_type:
+            type: string
+            description: One of `ecopli`, `prioritaire`, `lr`, `lrar`.
+          source_file:
+            type: string
+            description: HTML, template identifier or remote PDF address, as set by `source_file_type`.
+          source_file_type:
+            type: string
+            description: One of `file`, `template_id`, `remote`, `html`.
+          description:
+            type: string
+          send_date:
+            type: string
+            description: Date to send on, as `YYYY-MM-DD`.
+        required:
+          - to
+          - color
+          - postage_type
+          - source_file
+          - source_file_type
+    - id: DELETE /letters/{id}
+      title: Cancel a letter
+      read-only: false
+      description: Cancel a letter that is still inside its cancellation window.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: GET /invoices
+      title: List invoices
+      read-only: true
+      description: List the invoices of the authenticated company.
+    - id: GET /invoices/{id}
+      title: Get an invoice
+      read-only: true
+      description: Fetch one invoice by its identifier.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+  x-operations-source: https://docs.mysendingbox.fr/

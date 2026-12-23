@@ -1,0 +1,550 @@
+vendor:
+  name: fathom-analytics
+  description: 'Fathom Analytics. Category: analytics.'
+
+provider:
+  name: fathom-analytics
+  auth-type: api-key
+  description: |
+    The Fathom Analytics API, authenticated with a personal API token. Alpha: written from the vendor's public docs,
+    not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.usefathom.com/v1
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API token
+        description: Personal API token created in your Fathom account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: Authorization
+      value: Bearer ${ref.api-key}
+  docs: https://usefathom.com/api
+  x-categories:
+    - analytics
+  x-maturity: alpha
+  scopes:
+    - id: account.read
+      title: Read account
+      description: Read-only operations on account.
+      operations:
+        - GET /account
+    - id: events.write
+      title: Change events
+      description: Create, change and delete operations on events.
+      operations:
+        - DELETE /sites/{site_id}/events
+        - POST /sites/{site_id}/events/currency
+    - id: events.read
+      title: Read events
+      description: Read-only operations on events.
+      operations:
+        - GET /sites/{site_id}/events
+    - id: milestones.write
+      title: Change milestones
+      description: Create, change and delete operations on milestones.
+      operations:
+        - POST /sites/{site_id}/milestones
+        - POST /sites/{site_id}/milestones/{milestone_id}
+        - DELETE /sites/{site_id}/milestones/{milestone_id}
+    - id: milestones.read
+      title: Read milestones
+      description: Read-only operations on milestones.
+      operations:
+        - GET /sites/{site_id}/milestones
+        - GET /sites/{site_id}/milestones/{milestone_id}
+    - id: reports.read
+      title: Read reports
+      description: Read-only operations on reports.
+      operations:
+        - GET /aggregations
+        - GET /current_visitors
+    - id: sites.write
+      title: Change sites
+      description: Create, change and delete operations on sites.
+      operations:
+        - POST /sites
+        - POST /sites/{site_id}
+        - DELETE /sites/{site_id}
+    - id: sites.read
+      title: Read sites
+      description: Read-only operations on sites.
+      operations:
+        - GET /sites
+        - GET /sites/{site_id}
+    - id: account-credentials.read
+      title: Read account credentials
+      description: Read keys, tokens or secrets of account. Grant with care.
+      operations:
+        - GET /token
+  operations:
+    - id: GET /account
+      title: Get account
+      read-only: true
+      description: |
+        Retrieve information about the account that owns the API key.
+
+        Permissions:** Requires a token with full account access (the * scope).
+
+        Returns:** An account object.
+    - id: GET /token
+      title: Get token
+      read-only: true
+      description: |
+        Retrieve metadata about the API token used to make the request, including its name, permissions (abilities),
+        token-format version and timestamps. Your secret token value is never returned.
+
+        Permissions:** Any valid API token.
+
+        Returns:** A token object.
+    - id: GET /sites
+      title: List sites
+      read-only: true
+      description: |
+        Return a list of all sites this API key owns. Sites are sorted by created_at ascending to allow you to
+        paginate with ease.
+
+        Permissions:** Requires read access to all sites (all-sites-readonly) or full account access.
+
+        Returns:** A list of site objects.
+      input-schema:
+        type: object
+        properties:
+          limit:
+            type: integer
+            description: A limit on the number of objects to be returned, between 1 and 100.
+          starting_after:
+            type: string
+            description: |
+              A cursor for use in pagination. starting_after is an object ID that defines your place in the list. For
+              example, if you make a list request and receive 10 objects ending with obj_foo, your subsequent call can
+              include starting_after=obj_foo to fetch the next page.
+          ending_before:
+            type: string
+            description: |
+              A cursor for use in pagination, working in the opposite direction to starting_after. ending_before is an
+              object ID that defines your place in the list.
+    - id: POST /sites
+      title: Create site
+      read-only: false
+      description: |
+        Create a site. If your account or team has reached its site limit, this returns 403 with an error message
+        explaining how to add more sites.
+
+        Permissions:** Requires full account access (*).
+
+        Returns:** A site object.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /sites/{site_id}
+      title: Get site
+      read-only: true
+      description: |
+        Return a single site.
+
+        Permissions:** Requires read access to the site (all-sites-readonly, read:site_id or manage:site_id).
+
+        Returns:** A site object.
+      input-schema:
+        type: object
+        properties:
+          site_id:
+            type: string
+            description: 'The ID of the site. This is the same string you use in your tracking code. Example: CDBUGS'
+        required:
+          - site_id
+    - id: POST /sites/{site_id}
+      title: Update site
+      read-only: false
+      description: |
+        Update a site. Send only the fields you want to change.
+
+        Permissions:** Requires write access to the site (manage:site_id).
+
+        Returns:** A site object.
+      input-schema:
+        type: object
+        properties:
+          site_id:
+            type: string
+            description: 'The ID of the site. This is the same string you use in your tracking code. Example: CDBUGS'
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - site_id
+    - id: DELETE /sites/{site_id}
+      title: Delete site
+      read-only: false
+      description: |
+        Delete a site. Careful: you can't undo this, and neither can we.
+
+        Permissions:** Requires full account access (*).
+
+        Returns:** Returns a deleted object on success. Otherwise, this call returns an error.
+      input-schema:
+        type: object
+        properties:
+          site_id:
+            type: string
+            description: 'The ID of the site. This is the same string you use in your tracking code. Example: CDBUGS'
+        required:
+          - site_id
+    - id: GET /sites/{site_id}/events
+      title: List events
+      read-only: true
+      description: |
+        Return a list of this site's events: every event name the site has tracked, plus any event you've set a
+        currency for. Events are sorted by name, up to 1,000 per response. limit is ignored on this endpoint.
+
+        Permissions:** Requires read access to the site (all-sites-readonly, read:site_id or manage:site_id).
+
+        Returns:** A list of event objects.
+
+        Identify events by name. Goal IDs were removed on 24 September 2026, so events no longer have an id. To page
+        through a site with more than 1,000 events, pass the last event's name as starting_after.
+
+        currency is the currency you set with Set event currency, or null when the event uses your site's default.
+        created_at is null for newer events.
+      input-schema:
+        type: object
+        properties:
+          site_id:
+            type: string
+            description: 'The ID of the site. This is the same string you use in your tracking code. Example: CDBUGS'
+          starting_after:
+            type: string
+            description: An event name. Returns the events that come after it. Only needed when has_more is true.
+          ending_before:
+            type: string
+            description: An event name. Returns the events that come before it. You can't send both starting_after and ending_before.
+        required:
+          - site_id
+    - id: DELETE /sites/{site_id}/events
+      title: Delete event
+      read-only: false
+      description: |
+        Remove the currency you set for an event, so it goes back to your site's default currency. This doesn't delete
+        the event's completion data, so the event still appears in List events while it has data. The call succeeds
+        even if the event has no currency set.
+
+        Permissions:** Requires write access to the site (manage:site_id).
+
+        Returns:** Returns a deleted object on success. Otherwise, this call returns an error.
+      input-schema:
+        type: object
+        properties:
+          site_id:
+            type: string
+            description: 'The ID of the site. This is the same string you use in your tracking code. Example: CDBUGS'
+          name:
+            type: string
+            description: 'The name of the event. Example: Purchase early access'
+        required:
+          - site_id
+          - name
+    - id: POST /sites/{site_id}/events/currency
+      title: Set event currency
+      read-only: false
+      description: |
+        Set the currency of an event by its name. You can set it before the event is tracked for the first time: the
+        currency applies as soon as the event arrives.
+
+        Permissions:** Requires write access to the site (manage:site_id).
+
+        Returns:** Returns an updated object on success. Otherwise, this call returns an error.
+      input-schema:
+        type: object
+        properties:
+          site_id:
+            type: string
+            description: 'The ID of the site. This is the same string you use in your tracking code. Example: CDBUGS'
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - site_id
+    - id: GET /sites/{site_id}/milestones
+      title: List milestones
+      read-only: true
+      description: |
+        Return a list of all milestones this site owns. Milestones are sorted by created_at ascending to allow you to
+        paginate with ease.
+
+        Permissions:** Requires read access to the site (all-sites-readonly, read:site_id or manage:site_id).
+
+        Returns:** A list of milestone objects.
+      input-schema:
+        type: object
+        properties:
+          site_id:
+            type: string
+            description: 'The ID of the site. This is the same string you use in your tracking code. Example: CDBUGS'
+          limit:
+            type: integer
+            description: A limit on the number of objects to be returned, between 1 and 100.
+          starting_after:
+            type: string
+            description: |
+              A cursor for use in pagination. starting_after is an object ID that defines your place in the list. For
+              example, if you make a list request and receive 10 objects ending with obj_foo, your subsequent call can
+              include starting_after=obj_foo to fetch the next page.
+          ending_before:
+            type: string
+            description: |
+              A cursor for use in pagination, working in the opposite direction to starting_after. ending_before is an
+              object ID that defines your place in the list.
+        required:
+          - site_id
+    - id: POST /sites/{site_id}/milestones
+      title: Create milestone
+      read-only: false
+      description: |
+        Create a milestone. Returns HTTP 201 Created on success.
+
+        Permissions:** Requires write access to the site (manage:site_id).
+
+        Returns:** A milestone object.
+      input-schema:
+        type: object
+        properties:
+          site_id:
+            type: string
+            description: 'The ID of the site. This is the same string you use in your tracking code. Example: CDBUGS'
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - site_id
+    - id: GET /sites/{site_id}/milestones/{milestone_id}
+      title: Get milestone
+      read-only: true
+      description: |
+        Return a single milestone.
+
+        Permissions:** Requires read access to the site (all-sites-readonly, read:site_id or manage:site_id).
+
+        Returns:** A milestone object.
+      input-schema:
+        type: object
+        properties:
+          site_id:
+            type: string
+            description: 'The ID of the site. This is the same string you use in your tracking code. Example: CDBUGS'
+          milestone_id:
+            type: string
+            description: The id (UUID) of the milestone you wish to retrieve.
+        required:
+          - site_id
+          - milestone_id
+    - id: POST /sites/{site_id}/milestones/{milestone_id}
+      title: Update milestone
+      read-only: false
+      description: |
+        Update a milestone. Both name and milestone_date are required.
+
+        Permissions:** Requires write access to the site (manage:site_id).
+
+        Returns:** A milestone object.
+      input-schema:
+        type: object
+        properties:
+          site_id:
+            type: string
+            description: 'The ID of the site. This is the same string you use in your tracking code. Example: CDBUGS'
+          milestone_id:
+            type: string
+            description: The id (UUID) of the milestone you wish to update.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - site_id
+          - milestone_id
+    - id: DELETE /sites/{site_id}/milestones/{milestone_id}
+      title: Delete milestone
+      read-only: false
+      description: |
+        Delete a milestone. Careful: you can't undo this, and neither can we.
+
+        Permissions:** Requires write access to the site (manage:site_id).
+
+        Returns:** Returns a deleted object on success. Otherwise, this call returns an error.
+      input-schema:
+        type: object
+        properties:
+          site_id:
+            type: string
+            description: 'The ID of the site. This is the same string you use in your tracking code. Example: CDBUGS'
+          milestone_id:
+            type: string
+            description: The id (UUID) of the milestone you wish to delete.
+        required:
+          - site_id
+          - milestone_id
+    - id: GET /aggregations
+      title: Aggregation
+      read-only: true
+      description: |
+        Build a custom report. Group and filter on the fields you care about.
+
+        Permissions:** Requires read access to the relevant site (all-sites-readonly, read:site_id or manage:site_id).
+
+        Returns:** Returns an array of objects. The properties of each object vary based on the aggregates and
+        groupings you've asked for. All numeric values are returned as strings.
+
+        This API endpoint is only accurate on data from March 2021 onwards. Before then, we did not tie browser,
+        country, pathname, etc. together, so we have no way to offer this advanced filtering on that data.
+
+        Grouped reports (field_grouping) default to 500 rows unless you set limit. The maximum is 1000, and this
+        endpoint has no pagination. BI tools such as Looker Studio / Data Studio that fire many aggregations at once
+        will hit the concurrency cap, not the row cap. Space those requests, cache one extract per period, or raise
+        the API plan.
+
+        Goal codes are deprecated:** Reporting on an event by its goal code (entity_id with entity=event) is
+        deprecated. It still works, but those responses include Deprecation and Sunset: Thu, 24 Sep 2026 23:59:59 GMT
+        headers. Report on events using site_id and entity_name instead. Pageview reporting, where entity_id is the
+        site id, is unaffected.
+
+        Filtering
+
+        Filters are supplied as a JSON array. Each filter is an object with a property, an operator and a string
+        value. You can add as many filters as you like; see the examples in the code panel.
+
+        We support the following operators:
+
+        is: exact match - is not: everything except an exact match - is like: contains the term (supports wildcards *)
+        - is not like: does not contain the term - matching: matches a regular expression (regex) pattern - not
+        matching: does not match a regex pattern
+
+        Operator availability depends on the field.** Text-style fields support all six operators; categorical fields
+        support only is and is not:
+
+        All six operators:** domain, hostname, pathname, entry_page, exit_page, referrer_hostname…
+      input-schema:
+        type: object
+        properties:
+          entity:
+            type: string
+            description: |
+              The entity you want to report on. Events are treated separately from pageviews. Supported values: pageview and
+              event.
+          entity_id:
+            type: string
+            description: |
+              When entity is pageview, this is the id of the site you want to aggregate on. When entity is event, a goal
+              code here is deprecated. Use site_id and entity_name instead. Pageview usage is unchanged.
+
+              Required when entity is "pageview".**
+          site_id:
+            type: string
+            description: |
+              The id of the site the event belongs to.
+
+              Required when entity is "event" and entity_id is omitted.**
+          entity_name:
+            type: string
+            description: |
+              The name of the event you want to report on. Example: purchase.
+
+              Required when entity is "event" and entity_id is omitted.**
+          aggregates:
+            type: string
+            description: |
+              The aggregates you wish to include, separated by a comma.
+
+              Supported values for **pageview** entities: visits, uniques, pageviews, avg_duration and bounce_rate. visits
+              and uniques return the same number: unique visitors for whatever you group or filter by. Both names are kept
+              so older integrations…
+          date_grouping:
+            type: string
+            description: |
+              By default, we don't do any date grouping and return total aggregations. Override this with hour, day, month
+              or year. Note: hour grouping is only supported for date ranges of up to 7 days.
+          field_grouping:
+            type: string
+            description: |
+              The fields you want to group by, separated by a comma (e.g. hostname,pathname). Supported values: hostname,
+              pathname, entry_page, exit_page, referrer_hostname, referrer_pathname, referrer_source, ai_source, browser,
+              country_code, city, state, region, device_type, operating_system, utm_campaign…
+          sort_by:
+            type: string
+            description: |
+              The field you want to sort by, in the format field:ascdesc. You can use any field present in aggregates or
+              field_grouping. When using date_grouping, you can also sort by timestamp:asc or timestamp:desc. Example:
+              pageviews:desc
+          date_from:
+            type: string
+            description: |
+              Timestamp (e.g. 2022-04-01 15:31:00). Should match the timezone you're reporting in. Defaults to the entity's
+              first recorded data.
+          date_to:
+            type: string
+            description: 'Timestamp (e.g. 2022-04-01 15:31:00). Should match the timezone you''re reporting in. Default: now.'
+          timezone:
+            type: string
+            description: |
+              Deprecated.** We now report using each site's configured timezone by default. If provided, this TZ database
+              name overrides the site's timezone for this request. We'll be removing this parameter in the future.
+          limit:
+            type: integer
+            description: |
+              Optional integer from 1 to 1000 inclusive.
+
+              Default.** When field_grouping is set and you omit limit, we return at most 500 rows. When field_grouping is
+              omitted, there is no default row cap. date_grouping alone does not trigger the 500 default.
+
+              Maximum.** A limit above 1000 returns HTTP 400 with…
+          filters:
+            type: string
+            description: |
+              A JSON-encoded array of filter objects. See the filtering reference below for the full list of supported
+              properties and operators. Each filter's value must be a string.
+        required:
+          - entity
+          - aggregates
+    - id: GET /current_visitors
+      title: Current visitors
+      read-only: true
+      description: |
+        Returns the total number of current visitors on a site. The detailed view also returns the top 150 pages and
+        top 150 referrers.
+
+        Permissions:** Requires read access to the site (all-sites-readonly, read:site_id or manage:site_id).
+
+        Returns:** The current visitor count, with an optional detailed breakdown.
+      input-schema:
+        type: object
+        properties:
+          site_id:
+            type: string
+            description: 'The id of the site. Example: CDBUGS'
+          detailed:
+            type: boolean
+            description: Set to true for a detailed breakdown of pages and referrers. Otherwise you'll only get a count.
+        required:
+          - site_id
+  x-operations-source: https://usefathom.com/api/openapi.json
