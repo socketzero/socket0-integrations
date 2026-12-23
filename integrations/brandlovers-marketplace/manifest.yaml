@@ -1,0 +1,728 @@
+vendor:
+  name: brandlovers
+  description: 'BrandLovers. Category: e-commerce.'
+
+provider:
+  name: brandlovers-marketplace
+  auth-type: api-key
+  description: |
+    The brandlovers-marketplace API, authenticated with an API key sent in the authorization header.
+    Alpha: written from the vendor's OpenAPI spec, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.brandlovers.com/marketplace/v1
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API Key
+        description: The full value of the authorization header, exactly as the vendor issues it. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: authorization
+      value: ${ref.api-key}
+  docs: https://github.com/brandlovers/marketplace-api-documentation
+  x-categories:
+    - e-commerce
+  x-maturity: alpha
+  scopes:
+    - id: order.write
+      title: Change order
+      description: Create, change and delete operations on order.
+      operations:
+        - POST /order/{orderId}/shipment/cancel
+        - POST /order/{orderId}/shipment/delivered
+        - POST /order/{orderId}/shipment/exchange
+        - POST /order/{orderId}/shipment/return
+        - POST /order/{orderId}/shipment/sent
+    - id: orders.write
+      title: Change orders
+      description: Create, change and delete operations on orders.
+      operations:
+        - POST /orders/shipments/delivered
+        - POST /orders/shipments/shipped
+    - id: orders.read
+      title: Read shipments
+      description: Read-only lists of shipments.
+      operations:
+        - GET /orders/shipments/delivered
+        - GET /orders/shipments/shipped
+    - id: orders-customer-data.read
+      title: Read orders with customer data
+      description: Read orders that include customer names, contacts and addresses. Grant with care.
+      operations:
+        - GET /order/{orderId}
+        - GET /orders
+        - GET /orders/status/approved
+        - GET /orders/status/delivered
+        - GET /orders/status/new
+        - GET /orders/status/partiallyDelivered
+        - GET /orders/status/partiallySent
+        - GET /orders/status/sent
+    - id: product.write
+      title: Change product
+      description: Create, change and delete operations on product.
+      operations:
+        - POST /product
+        - PUT /product/{skuSellerId}/prices
+        - PUT /product/{skuSellerId}/status
+        - PUT /product/{skuSellerId}/stock
+    - id: product.read
+      title: Read product
+      description: Read-only operations on product.
+      operations:
+        - GET /product/{skuSellerId}
+    - id: products.write
+      title: Change products
+      description: Create, change and delete operations on products.
+      operations:
+        - PUT /product/{skuSellerId}
+        - POST /products
+        - PUT /products/prices
+        - PUT /products/status
+        - PUT /products/stocks
+    - id: products.read
+      title: Read products
+      description: Read-only operations on products.
+      operations:
+        - GET /products
+        - GET /products/status
+        - GET /products/status/selling
+    - id: tickets.write
+      title: Change tickets
+      description: Create, change and delete operations on tickets.
+      operations:
+        - POST /ticket
+        - POST /ticket/{ticketId}/message
+        - PUT /ticket/{ticketId}/status
+    - id: tickets.read
+      title: Read tickets
+      description: Read-only operations on tickets.
+      operations:
+        - GET /ticket/{ticketId}/messages
+        - GET /tickets
+    - id: orders-customer-data.write
+      title: Change orders with customer data
+      description: Operations that change orders customer data data.
+      operations:
+        - GET /orders/status/canceled
+  operations:
+    - id: GET /order/{orderId}
+      title: Returns all details of a order
+      read-only: true
+      description: Returns all details of a single order, including last status, items shipped or not.
+      input-schema:
+        type: object
+        properties:
+          orderId:
+            type: string
+            description: Unique Id of this order.
+        required:
+          - orderId
+    - id: POST /order/{orderId}/shipment/cancel
+      title: Confirm shipment canceletion (when requested by the customer) or failure to…
+      read-only: false
+      description: Confirm shipment canceletion (when requested by the customer) or failure to deliver one shipment
+      input-schema:
+        type: object
+        properties:
+          orderId:
+            type: string
+            description: Unique Order Id
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - orderId
+    - id: POST /order/{orderId}/shipment/delivered
+      title: Confirms that a shipment was delivered
+      read-only: false
+      description: |
+        Confirms that a shipment was delivered. Must inform quantity of successfully deliverd items even if items
+        deliverd was less than the original order
+      input-schema:
+        type: object
+        properties:
+          orderId:
+            type: string
+            description: Unique Order Id
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - orderId
+    - id: POST /order/{orderId}/shipment/exchange
+      title: Confirm item exchange
+      read-only: false
+      description: |
+        This enpoint to confirm item exchange when failure to deliver or requested by the customer. All customer
+        requests are tracket via trouble tickets
+      input-schema:
+        type: object
+        properties:
+          orderId:
+            type: string
+            description: Unique Order Id
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - orderId
+    - id: POST /order/{orderId}/shipment/return
+      title: Confirm order item return and refund
+      read-only: false
+      description: |
+        Use this endpoint to return and refund items froma a order. In order to fully return an order list all items
+        and applicate quantity.
+      input-schema:
+        type: object
+        properties:
+          orderId:
+            type: string
+            description: Order unique Id
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - orderId
+    - id: POST /order/{orderId}/shipment/sent
+      title: Update new order to include shipment information
+      read-only: false
+      description: |
+        Updates order to include shipment shiped information. This endpoint can be used to include a single or
+        multiple shipments for any give order. In order to inform that all items of a order where shipped list all of
+        them, including applicable quantities in the payload.
+      input-schema:
+        type: object
+        properties:
+          orderId:
+            type: string
+            description: Unique Order Id
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - orderId
+    - id: GET /orders
+      title: Returns orders details
+      read-only: true
+      description: Retuns a list of orders associated with this seller. The list is ordered by dateCreated.
+      input-schema:
+        type: object
+        properties:
+          offset:
+            type: integer
+            description: |
+              Number or items to skip when executing query. List starts at zero. If omitted will default to zero. Use this
+              conjuction with limit to paginate across the results.
+          limit:
+            type: integer
+            description: |
+              Number or items to return when executing query. Defaults to 10. Use this conjuction with offset to paginate
+              across the results.
+    - id: GET /orders/shipments/delivered
+      title: Returns list of shipments
+      read-only: true
+      description: |
+        Returns list of shipments. By default this will return list of the last shipments ordered by dateCreated,
+        folowed by last update date.
+      input-schema:
+        type: object
+        properties:
+          status:
+            type: string
+            description: Query by shippment status.
+          offset:
+            type: integer
+            description: |
+              Number or items to skip when executing query. List starts at zero. If omitted will default to zero. Use this
+              conjuction with limit to paginate across the results.
+          limit:
+            type: integer
+            description: |
+              Number or items to return when executing query. Defaults to 10. Use this conjuction with offset to paginate
+              across the results.
+    - id: POST /orders/shipments/delivered
+      title: Bulk update of order shipments
+      read-only: false
+      description: Bulk update of order shipments status. This alows to inform multiple shipments status
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /orders/shipments/shipped
+      title: Returns a list of shipments shipped
+      read-only: true
+      description: Returns a list of shipments shipped. By Default returns items ordered by dateCreated folowed by last update
+      input-schema:
+        type: object
+        properties:
+          status:
+            type: string
+            description: Product status.
+          offset:
+            type: integer
+            description: |
+              Number or items to skip when executing query. List starts at zero. If omitted will default to zero. Use this
+              conjuction with limit to paginate across the results.
+          limit:
+            type: integer
+            description: |
+              Number or items to return when executing query. Defaults to 10. Use this conjuction with offset to paginate
+              across the results.
+    - id: POST /orders/shipments/shipped
+      title: Bulk update of order shipments
+      read-only: false
+      description: Allows bulk updates of orders shippments.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /orders/status/approved
+      title: Return list of approved orders
+      read-only: true
+      description: Returns a list of approved orders. Orders in the approved state must be fullfiled imediadetelly.
+      input-schema:
+        type: object
+        properties:
+          offset:
+            type: integer
+            description: |
+              Number or items to skip when executing query. List starts at zero. If omitted will default to zero. Use this
+              conjuction with limit to paginate across the results.
+          limit:
+            type: integer
+            description: |
+              Number or items to return when executing query. Defaults to 100, max 200. Use this in conjuction with offset
+              to paginate across the results.
+    - id: GET /orders/status/canceled
+      title: Returns lists of canceled orders
+      read-only: false
+      description: Returns a list with canceled orders. Canceled orders should not be fullfiled.
+      input-schema:
+        type: object
+        properties:
+          offset:
+            type: integer
+            description: |
+              Number or items to skip when executing query. List starts at zero. If omitted will default to zero. Use this
+              conjuction with limit to paginate across the results.
+          limit:
+            type: integer
+            description: |
+              Number or items to return when executing query. Default 100, max 250. Use this conjuction with offset to
+              paginate across the results.
+    - id: GET /orders/status/delivered
+      title: Returns a list of orders successfully delivered associated with this seller.
+      read-only: true
+      description: Returns a list of orders successfully delivered associated with this seller.
+      input-schema:
+        type: object
+        properties:
+          offset:
+            type: integer
+            description: |
+              Number or items to skip when executing query. List starts at zero. If omitted will default to zero. Use this
+              conjuction with limit to paginate across the results.
+          limit:
+            type: integer
+            description: |
+              Number or items to return when executing query. Defaults to 10. Use this conjuction with offset to paginate
+              across the results.
+    - id: GET /orders/status/new
+      title: Returns a list of orders flagged as new.
+      read-only: true
+      description: |
+        Returns a list of orders flagged as new. New orders should not be fullfiled until marketplace flags them as
+        approved.
+      input-schema:
+        type: object
+        properties:
+          offset:
+            type: integer
+            description: |
+              Number or items to skip when executing query. List starts at zero. If omitted will default to zero. Use this
+              conjuction with limit to paginate across the results.
+          limit:
+            type: integer
+            description: |
+              Number or items to return when executing query. Defaults to 100. Max 250. Use this conjuction with offset to
+              paginate across the results.
+    - id: GET /orders/status/partiallyDelivered
+      title: Returns a list of partially deliverd orders
+      read-only: true
+      description: |
+        Returns a list of partially deliverd orders. This is a list of orders with items shipped but with not all
+        items ackwlodged as deliverd
+      input-schema:
+        type: object
+        properties:
+          offset:
+            type: integer
+            description: |
+              Number or items to skip when executing query. List starts at zero. If omitted will default to zero. Use this
+              conjuction with limit to paginate across the results.
+          limit:
+            type: integer
+            description: |
+              Number or items to return when executing query. Defaults to 100. Max 250. Use this conjuction with offset to
+              paginate across the results.
+    - id: GET /orders/status/partiallySent
+      title: Returns a list of orders partially fullfiled
+      read-only: true
+      description: |
+        Returns a list of orders that contain one (or more) items that where not shipped. This will list the entire
+        order as well the items with peding shipment. Use this service to track orders that need to be fullfiled.
+      input-schema:
+        type: object
+        properties:
+          offset:
+            type: integer
+            description: |
+              Number or items to skip when executing query. List starts at zero. If omitted will default to zero. Use this
+              conjuction with limit to paginate across the results.
+          limit:
+            type: integer
+            description: |
+              Number or items to return when executing query. Defaults to 100. Use this conjuction with offset to paginate
+              across the results.
+    - id: GET /orders/status/sent
+      title: Returns a list with orders fully sent
+      read-only: true
+      description: |
+        Returns a list with orders completely fullfiled, this means orders with all items sent. Orders will ordered by
+        dateCreated fowllowed by last update
+      input-schema:
+        type: object
+        properties:
+          offset:
+            type: integer
+            description: |
+              Number or items to skip when executing query. List starts at zero. If omitted will default to zero. Use this
+              conjuction with limit to paginate across the results.
+          limit:
+            type: integer
+            description: |
+              Number or items to return when executing query. Defaults to 10. Use this conjuction with offset to paginate
+              across the results.
+    - id: POST /product
+      title: Create a new product to the marketplace
+      read-only: false
+      description: |
+        Use this enpoint to create a single new product to the Marketplace. This enpoint expects a json document with
+        one product. If you whant to upload multiple products in a single API call use POST /products method. The
+        server will load each product as an individual item that can be manipulated using your own skuSellerId. This
+        system is idenpontent, this means that once a skuSellerId is created it cannot be re-created using this tool.
+        In order to update, edit a product use the PUT method with the correct reference to your skuSellerId
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /product/{skuSellerId}
+      title: Returns details of a single product using the seller skuSellerId
+      read-only: true
+      description: |
+        Returns detailed information of a single product with the seller skuSellerId. This service will return a json
+        document with product detail, status, price, invetory among other infomarion availble in the Brand Lovers
+        marketplace
+      input-schema:
+        type: object
+        properties:
+          skuSellerId:
+            type: string
+            description: SKU ID do Lojista.
+        required:
+          - skuSellerId
+    - id: PUT /product/{skuSellerId}
+      title: Update product details
+      read-only: false
+      description: |
+        Update a single product information such as name, brand, attribute, dimension, etc. Please note that data from
+        your request will be merged with existing data. This allows you to easliy update only certain fields without
+        the need to re-inform the other unchanged fields. For example in order to update just the field title simply
+        send just this field with new information, remaining fields will not be changed. In order to erase an item the
+        field must be informed as its default value, for example in order to erase the videos field must be sent as
+        videos:. The skuSellerId field is always mandatory in the path and in the product json Object.
+      input-schema:
+        type: object
+        properties:
+          skuSellerId:
+            type: string
+            description: Unique Product Id (SKU) in the seller system that will be updated.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - skuSellerId
+    - id: PUT /product/{skuSellerId}/prices
+      title: Allows seller to update prices of a single SKU
+      read-only: false
+      description: |
+        Allows seller to set the SKU prices (MSRP and/or offer price). All prices must be informed in cents. No commas
+        or periods are accepeted. For example one dollar should be informed as 100. Same as $1,2345.67 must be
+        informed solely as 1234567
+      input-schema:
+        type: object
+        properties:
+          skuSellerId:
+            type: string
+            description: Product SKU
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - skuSellerId
+    - id: PUT /product/{skuSellerId}/status
+      title: Enable/disable a single product in the Marketplace
+      read-only: false
+      description: Update product status in the Marketplace. Set to true to enable, false to disable sale.
+      input-schema:
+        type: object
+        properties:
+          skuSellerId:
+            type: string
+            description: Unique Product Id (SKU) in the seller system
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - skuSellerId
+    - id: PUT /product/{skuSellerId}/stock
+      title: Update a single product stock
+      read-only: false
+      description: Update a single product inventory information. Products with zero stock will not be eligible for sale.
+      input-schema:
+        type: object
+        properties:
+          skuSellerId:
+            type: string
+            description: Unique Product Id (SKU) in the seller system that will be updated
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - skuSellerId
+    - id: GET /products
+      title: Returns a list of products loaded into BrandLovers Marketplace
+      read-only: true
+      description: |
+        Get a list of my products loaded into the Marketplace. This dosen't means that products are eligible for sale,
+        just that they are loaded in the database.
+      input-schema:
+        type: object
+        properties:
+          offset:
+            type: integer
+            description: |
+              Number or items to skip when executing query. List starts at zero. If omitted will default to zero. Use this
+              conjuction with limit to paginate across the results.
+          limit:
+            type: integer
+            description: |
+              Number of items to retun. Defaults to 100. Max alowed is 200. Use this conjuction with offset to paginate
+              across the results.
+    - id: POST /products
+      title: Allows new products from the seller to be loaded into the marketplace
+      read-only: false
+      description: |
+        This enpoint to creates new products in the Marketplace using skuSellerId as a primary key. This enpoint
+        expects a json document with array of products. The server will load each product as an individual item that
+        can be manipulated using your own skuSellerId. All requests to This endpoint are idenpontent with respect of
+        the skuSellerId, this means that once a skuSellerId is created it cannot be re-created using this tool. In
+        order to update use the PUT method with the correct skuSellerId. You can also use the POST /product to create
+        a single product per request
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: PUT /products/prices
+      title: Allows bulk update of product prices.
+      read-only: false
+      description: |
+        Allows bulk update of product prices. This endpoint expects a json document with an array of products with the
+        skuSellerId and the new price. Server will process each new product update individually and will ackwlodge as
+        much updates as possible, even if a single product update fails. After this request you can query product
+        final status with GET /product/status
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /products/status
+      title: Returns seller products status in the marketplace
+      read-only: true
+      description: |
+        Returns a list with seller products status. Please note that this endpoint will not return all details of each
+        product, just the skuSellerId and status. Also please note that this endpoint will return 250 products per
+        call. For full details of a given procuct use GET /product/skuSellerId
+      input-schema:
+        type: object
+        properties:
+          offset:
+            type: integer
+            description: |
+              Number or items to skip when executing query. List starts at zero. If omitted will default to zero. Use this
+              conjuction with limit to paginate across the results.
+          limit:
+            type: integer
+            description: |
+              Number of items to return in this query. Defaults to 250. Maximum 1000. Use this conjuction with offset to
+              paginate across the results.
+    - id: PUT /products/status
+      title: Bulk enable/disable products in the marketplace
+      read-only: false
+      description: |
+        Bulk enable/disable products in the marketplace. This endpoint requires an array of objects with the seller
+        SKU skuSellerId and boolean value that defines if the product is enabled or not for sale. This endpoint can be
+        used to set a single product or many products.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /products/status/selling
+      title: Returns products that are successfully listed for sale.
+      read-only: true
+      description: Returns products that are successfully listed for sale.
+      input-schema:
+        type: object
+        properties:
+          offset:
+            type: integer
+            description: |
+              Number or items to skip when executing query. List starts at zero. If omitted will default to zero. Use this
+              conjuction with limit to paginate across the results.
+          limit:
+            type: integer
+            description: |
+              Number or items to return when executing query. Defaults to 10. Use this conjuction with offset to paginate
+              across the results.
+    - id: PUT /products/stocks
+      title: Bulk product stock update
+      read-only: false
+      description: Bulk product stock update. This endpoint expect a array of products skuSellerId with new inventory data
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /ticket
+      title: Creates a new trouble ticket
+      read-only: false
+      description: |
+        Use this service to create a new trouble ticket. Use this to include relevant information about the order,
+        comunicate with the customer or marketplace team. Whenever possible message will be pushed to Mobile first.
+        This is the primary mean of comunicaiton with the customer regarding orders, shippments, shippments status.
+        New tickets will be automatically be set to 'OPEN'. Trouble tickets need to be associated with a orderId or
+        customer. New tickets can optionally include a new message.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /ticket/{ticketId}/message
+      title: Add new message to trouble ticket
+      read-only: false
+      description: |
+        Add a new message to this trouble ticket. Messages can be CUSTOMER (customer will be able to see it) or
+        INTERNAL.
+      input-schema:
+        type: object
+        properties:
+          ticketId:
+            type: string
+            description: Trouble ticket ID.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - ticketId
+    - id: GET /ticket/{ticketId}/messages
+      title: Get trouble ticket messages
+      read-only: true
+      description: |
+        Returns trouble ticket history with all messages exchanged. Only tickets related to your seller will be
+        returned. Attempt to read other tickets will return 403 (acess denied).
+      input-schema:
+        type: object
+        properties:
+          ticketId:
+            type: string
+            description: Trouble ticket ID.
+          offset:
+            type: integer
+            description: |
+              Number or items to skip when executing query. List starts at zero. If omitted will default to zero. Use this
+              conjuction with limit to paginate across the results.
+          limit:
+            type: integer
+            description: |
+              Number or items to return when executing query. Defaults to 10. Use this conjuction with offset to paginate
+              across the results.
+        required:
+          - ticketId
+    - id: PUT /ticket/{ticketId}/status
+      title: Update trouble ticket status
+      read-only: false
+      description: Alows the seller to update the status of a trouble ticket
+      input-schema:
+        type: object
+        properties:
+          ticketId:
+            type: string
+            description: Trouble ticket unique identification
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - ticketId
+    - id: GET /tickets
+      title: Get customers trouble tickets
+      read-only: true
+      description: Allows seller to receive and status, queries, requests and complaints from customers. As well related messages
+      input-schema:
+        type: object
+        properties:
+          status:
+            type: string
+            description: Query by trouble ticket status
+          offset:
+            type: integer
+            description: |
+              Number or items to skip when executing query. List starts at zero. If omitted will default to zero. Use this
+              conjuction with limit to paginate across the results.
+          limit:
+            type: integer
+            description: |
+              Number or items to return when executing query. Defaults to 10. Use this conjuction with offset to paginate
+              across the results.
+  x-operations-source: https://api.apis.guru/v2/specs/brandlovers.com/1.0.0/swagger.json
