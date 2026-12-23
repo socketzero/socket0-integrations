@@ -1,0 +1,354 @@
+vendor:
+  name: simplescraper
+  description: 'Simplescraper. Category: dev-tools.'
+
+provider:
+  name: simplescraper
+  auth-type: api-key
+  description: |
+    The Simplescraper API, authenticated with an API key sent as a Bearer token.
+    Alpha: written from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.simplescraper.io/v1
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API Key
+        description: API key from your Simplescraper account page. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: Authorization
+      value: Bearer ${ref.api-key}
+  docs: https://simplescraper.io/docs/api-guide
+  x-categories:
+    - dev-tools
+    - analytics
+  x-maturity: alpha
+  scopes:
+    - id: recipes.read
+      title: Read recipes and results
+      description: Read-only operations on recipes, schedules and results.
+      operations:
+        - GET /recipes
+        - GET /recipes/{recipeId}
+        - GET /recipes/{recipeId}/results-latest
+        - GET /recipes/{recipeId}/results-history
+        - GET /results/{resultsId}
+        - GET /recipes/{recipeId}/schedule
+        - GET /smart-extract/{extractId}
+    - id: recipes.write
+      title: Change recipes and run extractions
+      description: Create, change and run recipes, schedules and extractions.
+      operations:
+        - POST /recipes
+        - PUT /recipes/{recipeId}
+        - POST /recipes/{recipeId}/run
+        - POST /recipes/{recipeId}/batch/urls
+        - PUT /recipes/{recipeId}/schedule
+        - DELETE /recipes/{recipeId}/schedule
+        - POST /extract
+        - POST /smart-extract
+  operations:
+    - id: GET /recipes
+      title: List recipes
+      read-only: true
+      description: List the recipes in the account, with optional search, host filter, ordering and paging.
+      input-schema:
+        type: object
+        properties:
+          q:
+            type: string
+            description: Search text.
+          host:
+            type: string
+            description: Filter by site host.
+          orderBy:
+            type: string
+          order:
+            type: string
+          limit:
+            type: integer
+          offset:
+            type: integer
+    - id: POST /recipes
+      title: Create a recipe
+      read-only: false
+      description: Create a recipe from a name, a start page address and a list of named selectors.
+      input-schema:
+        type: object
+        properties:
+          name:
+            type: string
+          url:
+            type: string
+          selectors:
+            type: array
+            items:
+              type: object
+            description: Selectors, each with a name and a selector.
+        required:
+          - name
+          - url
+          - selectors
+    - id: GET /recipes/{recipeId}
+      title: Get a recipe
+      read-only: true
+      description: Get one recipe with its settings and selectors.
+      input-schema:
+        type: object
+        properties:
+          recipeId:
+            type: string
+            description: The recipe id.
+        required:
+          - recipeId
+    - id: PUT /recipes/{recipeId}
+      title: Update a recipe
+      read-only: false
+      description: Change a recipe name, address or selectors. update_mode picks replace or merge for the selectors.
+      input-schema:
+        type: object
+        properties:
+          recipeId:
+            type: string
+            description: The recipe id.
+          name:
+            type: string
+          url:
+            type: string
+          selectors:
+            type: array
+            items:
+              type: object
+          update_mode:
+            type: string
+            description: replace or merge.
+        required:
+          - recipeId
+    - id: POST /recipes/{recipeId}/run
+      title: Run a recipe
+      read-only: false
+      description: Run a recipe now, either waiting for the data or asynchronously to get a results id back.
+      input-schema:
+        type: object
+        properties:
+          recipeId:
+            type: string
+            description: The recipe id.
+          sourceUrl:
+            type: string
+          runAsync:
+            type: boolean
+          extractMarkdown:
+            type: boolean
+          cursor:
+            type: string
+          useCrawler:
+            type: boolean
+          urls:
+            type: array
+            items:
+              type: string
+            description: Up to 5000 addresses.
+        required:
+          - recipeId
+    - id: GET /recipes/{recipeId}/results-latest
+      title: Get latest results
+      read-only: true
+      description: Get the data from the most recent run of a recipe, with cursor paging.
+      input-schema:
+        type: object
+        properties:
+          recipeId:
+            type: string
+            description: The recipe id.
+          limit:
+            type: integer
+          cursor:
+            type: string
+          orderBy:
+            type: string
+            description: index or timestamp.
+        required:
+          - recipeId
+    - id: GET /recipes/{recipeId}/results-history
+      title: List past runs
+      read-only: true
+      description: List earlier runs of a recipe, newest first.
+      input-schema:
+        type: object
+        properties:
+          recipeId:
+            type: string
+            description: The recipe id.
+          limit:
+            type: integer
+            description: 1 to 200.
+          cursor:
+            type: string
+            description: A results id.
+        required:
+          - recipeId
+    - id: GET /results/{resultsId}
+      title: Get results by id
+      read-only: true
+      description: Get the data, screenshots, errors and status of one run by its results id.
+      input-schema:
+        type: object
+        properties:
+          resultsId:
+            type: string
+          limit:
+            type: integer
+          cursor:
+            type: string
+          orderBy:
+            type: string
+        required:
+          - resultsId
+    - id: POST /recipes/{recipeId}/batch/urls
+      title: Set batch addresses
+      read-only: false
+      description: Add to, or replace, the list of addresses a recipe scrapes in bulk.
+      input-schema:
+        type: object
+        properties:
+          recipeId:
+            type: string
+            description: The recipe id.
+          batch_urls:
+            type: array
+            items:
+              type: string
+          batch_mode:
+            type: string
+            description: append or replace.
+        required:
+          - recipeId
+          - batch_urls
+    - id: GET /recipes/{recipeId}/schedule
+      title: Get a recipe schedule
+      read-only: true
+      description: Get the run schedule of a recipe.
+      input-schema:
+        type: object
+        properties:
+          recipeId:
+            type: string
+            description: The recipe id.
+        required:
+          - recipeId
+    - id: PUT /recipes/{recipeId}/schedule
+      title: Set a recipe schedule
+      read-only: false
+      description: Create or change how often a recipe runs.
+      input-schema:
+        type: object
+        properties:
+          recipeId:
+            type: string
+            description: The recipe id.
+          frequency:
+            type: string
+            description: 30m, hourly, daily, weekly or custom.
+          time:
+            type: string
+          day:
+            type: string
+          cron:
+            type: string
+          timezone:
+            type: string
+          paused:
+            type: boolean
+        required:
+          - recipeId
+          - frequency
+    - id: DELETE /recipes/{recipeId}/schedule
+      title: Delete a recipe schedule
+      read-only: false
+      description: Remove the run schedule of a recipe.
+      input-schema:
+        type: object
+        properties:
+          recipeId:
+            type: string
+            description: The recipe id.
+        required:
+          - recipeId
+    - id: POST /extract
+      title: Extract from a page
+      read-only: false
+      description: Load one page and return its content as markdown, HTML, a screenshot or selector data.
+      input-schema:
+        type: object
+        properties:
+          url:
+            type: string
+          markdown:
+            type: boolean
+          html:
+            type: boolean
+          screenshot:
+            type: boolean
+          selectors:
+            type: array
+            items:
+              type: object
+          recipeId:
+            type: string
+          proxy:
+            type: string
+          timeout:
+            type: integer
+          waitForSelector:
+            type: string
+        required:
+          - url
+    - id: POST /smart-extract
+      title: Start a smart extract
+      read-only: false
+      description: Start an AI extraction of a page into a given schema. Returns an id to poll.
+      input-schema:
+        type: object
+        properties:
+          url:
+            type: string
+          schema:
+            type: object
+          recipeId:
+            type: string
+        required:
+          - url
+          - schema
+    - id: GET /smart-extract/{extractId}
+      title: Get a smart extract
+      read-only: true
+      description: Get the status and result of a smart extract.
+      input-schema:
+        type: object
+        properties:
+          extractId:
+            type: string
+        required:
+          - extractId
+  x-operations-source: https://simplescraper.io/docs/api-guide

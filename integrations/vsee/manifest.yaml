@@ -1,0 +1,366 @@
+vendor:
+  name: vsee
+  description: 'VSee, a telehealth platform for clinics. Category: healthcare.'
+
+provider:
+  name: vsee
+  auth-type: api-key
+  description: |
+    The VSee Clinic Visit API, signed in with the clinic account code and the clinic admin API token.
+    Alpha: written from the vendor public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - account-code
+      - api-token
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.vsee.me/api_v3
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      account-code:
+        type: string
+        title: Account code
+        description: Account code of your VSee Clinic, issued during onboarding. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+      api-token:
+        type: string
+        title: Clinic admin API token
+        description: Clinic admin API token from the Developers section of the admin dashboard. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 2
+  filters:
+    - type: set
+      in: header
+      name: X-AccountCode
+      value: ${ref.account-code}
+    - type: set
+      in: header
+      name: X-ApiToken
+      value: ${ref.api-token}
+  docs: https://developers.vsee.com/api/visit-api
+  x-categories:
+    - healthcare
+  x-maturity: alpha
+  scopes:
+    - id: appointments.write
+      title: Change appointments
+      description: Create, change and delete operations on appointments.
+      operations:
+        - POST /visits
+        - POST /visits/close
+        - POST /visits/delete
+    - id: appointments.read
+      title: Read patient visits and appointments (health data)
+      description: Read-only operations on patient visits and provider availability. Grant with care.
+      operations:
+        - GET /availability
+        - GET /visits
+        - GET /visits/{id}
+        - GET /visits/current
+    - id: e-consult-visits.write
+      title: Change e consult visits
+      description: Create, change and delete operations on e consult visits.
+      operations:
+        - POST /visits/add_econsult
+    - id: intakes.write
+      title: Change intakes
+      description: Create, change and delete operations on intakes.
+      operations:
+        - POST /intakes
+        - POST /intakes/{id}
+    - id: intakes.read
+      title: Read patient intake data (health data)
+      description: Read-only operations on patient intake records. Grant with care.
+      operations:
+        - GET /intakes/{id}
+    - id: visit-export.read
+      title: Read patient visit summaries (health data)
+      description: Read-only export of patient visit summaries. Grant with care.
+      operations:
+        - GET /visits/{id}/exports/visit_summary
+    - id: walk-in-visits.write
+      title: Change walk in visits
+      description: Create, change and delete operations on walk in visits.
+      operations:
+        - POST /visits/add_walkin
+  operations:
+    - id: POST /intakes
+      title: Create intake data object
+      read-only: false
+      description: Create a new intake object. Supports custom JSON field-value pairs.
+      input-schema:
+        type: object
+        properties:
+          provider_id:
+            type: integer
+            description: The ID of the provider who is being visited (optional)
+          reason_for_visit:
+            type: string
+            description: Reason for visit (optional)
+          type:
+            type: integer
+            description: 'Visit type: 1=walkin, 2=schedule (optional)'
+          member_id:
+            type: string
+            description: Patient's code ID (optional)
+          room_code:
+            type: string
+            description: Room's code
+          location:
+            type: string
+            description: State location code like CA, AL (optional)
+          phone:
+            type: string
+            description: Patient phone number (optional)
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - room_code
+    - id: GET /intakes/{id}
+      title: Get intake data object
+      read-only: true
+      description: Retrieve a selected intake data object
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Intake ID
+        required:
+          - id
+    - id: POST /intakes/{id}
+      title: Update intake data object
+      read-only: false
+      description: Update an existing intake object
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Intake ID
+          provider_id:
+            type: integer
+            description: The ID of the provider (optional)
+          reason_for_visit:
+            type: string
+            description: Reason for visit (optional)
+          location:
+            type: string
+            description: State location code (optional)
+          phone:
+            type: string
+            description: Patient phone number (optional)
+        required:
+          - id
+    - id: POST /visits/add_walkin
+      title: Create a walk-in visit
+      read-only: false
+      description: Create a new walk-in visit for a patient
+      input-schema:
+        type: object
+        properties:
+          provider_id:
+            type: string
+            description: The ID of the provider (optional)
+          intake_id:
+            type: string
+            description: The ID of the intake
+          visit_data_id:
+            type: string
+            description: The ID of a scheduled appointment
+          visit_id:
+            type: string
+            description: The ID of a scheduled appointment (optional)
+          user_code:
+            type: string
+            description: Patient's code ID (optional)
+          room_code:
+            type: string
+            description: Current room's code
+        required:
+          - intake_id
+          - visit_data_id
+          - room_code
+    - id: POST /visits/add_econsult
+      title: Create an asynchronous e-consult visit
+      read-only: false
+      description: |
+        Create an asynchronous e-consult. The e-consult will be created without scheduling, and providers will see it
+        on their dashboards to accept.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /availability
+      title: Get provider's available slots
+      read-only: true
+      description: Retrieve available appointment slots for providers based on search criteria
+      input-schema:
+        type: object
+        properties:
+          room_code:
+            type: string
+            description: Room code (optional if using intake_id)
+          start:
+            type: integer
+            description: UNIX timestamp - search for available slots from this start time
+          end:
+            type: integer
+            description: UNIX timestamp - search for available slots up to this end time
+          duration:
+            type: integer
+            description: Duration in seconds - search for available slots during this duration (optional)
+          provider_id:
+            type: string
+            description: Provider ID - pick only this provider's slots (optional)
+          intake_id:
+            type: string
+            description: Intake ID - should be passed when patient is choosing a slot (optional)
+          consultation_id:
+            type: string
+            description: Consultation ID - helps determine slot duration (optional)
+          location:
+            type: string
+            description: Location code like AL, CA (optional - for filtering by state)
+        required:
+          - start
+          - end
+    - id: GET /visits
+      title: List visits
+      read-only: true
+      description: Get the visits list of the patient. Upcoming appointments have start current timestamp.
+      input-schema:
+        type: object
+        properties:
+          room_code:
+            type: string
+            description: Filter visits by room code
+          start_time:
+            type: integer
+            description: Filter visits starting after this UNIX timestamp
+          end_time:
+            type: integer
+            description: Filter visits ending before this UNIX timestamp
+          status:
+            type: string
+            description: 'Filter by visit status. Values: 10 (Pending), 20 (Confirmed), 25 (In-progress), 30 (Completed), 40 (Cancelled)'
+          fields:
+            type: string
+            description: Comma-separated field names to return. Include recordings to receive recording objects for each visit.
+          with_recordings_only:
+            type: integer
+            description: |
+              Set to 1 to filter out visits without recordings. When fields includes recordings, this flag includes the
+              recordings object in each visit.
+    - id: POST /visits
+      title: Create an appointment
+      read-only: false
+      description: Create a new scheduled appointment for a patient with a provider
+      input-schema:
+        type: object
+        properties:
+          member_id:
+            type: string
+            description: The ID of the visiting patient (optional)
+          slot_start:
+            type: integer
+            description: UNIX timestamp of appointment beginning
+          slot_end:
+            type: integer
+            description: UNIX timestamp of appointment ending
+          room_code:
+            type: string
+            description: Room code (required)
+          type:
+            type: integer
+            description: 'Visit type: 2=scheduling'
+          intake_id:
+            type: string
+            description: The ID of the intake
+          provider_id:
+            type: string
+            description: The ID of the provider (optional)
+        required:
+          - slot_start
+          - slot_end
+          - room_code
+          - type
+          - intake_id
+    - id: GET /visits/{id}
+      title: Get visit detail
+      read-only: true
+      description: |
+        Get detailed information for a specific visit or appointment
+
+        Returns full visit details including members, intake data, meeting info, and (optionally) recordings.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Visit ID
+        required:
+          - id
+    - id: POST /visits/close
+      title: Close or cancel a visit
+      read-only: false
+      description: Close, cancel, or end a visit or appointment
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The ID of the visit/appointment
+          reason:
+            type: string
+            description: |
+              Reason for closing. Options: patient_end_call, patient_exit_room, call_ended, patient_cancel_appointment,
+              max_waiting_time_reached
+        required:
+          - id
+    - id: POST /visits/delete
+      title: Force cancel a visit
+      read-only: false
+      description: Force cancel an existing visit. Requires admin token.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The ID of the visit/appointment
+        required:
+          - id
+    - id: GET /visits/current
+      title: Get current visit in progress
+      read-only: true
+      description: Get the visit that is currently in progress for the authenticated user
+    - id: GET /visits/{id}/exports/visit_summary
+      title: Export visit summary
+      read-only: true
+      description: Retrieve a PDF visit summary for a specific visit
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Visit ID
+        required:
+          - id
+  x-operations-source: https://developers.vsee.com/specs/visit_api_openapi.json

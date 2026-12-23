@@ -1,0 +1,698 @@
+vendor:
+  name: screenshotbase
+  description: 'Screenshotbase. Category: dev-tools.'
+
+provider:
+  name: screenshotbase
+  auth-type: api-key
+  description: |
+    The Screenshotbase API, authenticated with an API key sent in the apikey header. Alpha: written from the
+    vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.screenshotbase.com
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API Key
+        description: API key for your Screenshotbase account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: apikey
+      value: ${ref.api-key}
+  docs: https://screenshotbase.com/docs
+  x-categories:
+    - dev-tools
+  x-maturity: alpha
+  scopes:
+    - id: devices.read
+      title: Read devices
+      description: Read-only operations on devices.
+      operations:
+        - GET /v1/devices
+    - id: jobs.write
+      title: Change jobs
+      description: Create, change and delete operations on jobs.
+      operations:
+        - DELETE /v1/jobs/{job_id}
+    - id: jobs.read
+      title: Read jobs
+      description: Read-only operations on jobs.
+      operations:
+        - GET /v1/jobs
+        - GET /v1/jobs/{job_id}
+        - GET /v1/jobs/{job_id}/result
+    - id: metadata.read
+      title: Read metadata
+      description: Read-only operations on metadata.
+      operations:
+        - GET /v1/status
+    - id: screenshots.write
+      title: Change screenshots
+      description: Create, change and delete operations on screenshots.
+      operations:
+        - POST /v1/take
+        - GET /v1/take
+  operations:
+    - id: GET /v1/take
+      title: Take a screenshot, PDF or markdown of a URL
+      read-only: false
+      description: |
+        Renders the given URL and returns a screenshot image, with format=pdf a PDF, or with format=markdown the
+        page's content as markdown (text/markdown, or JSON with response_type=json). By default the result is returned
+        directly; pass upload=true to store it and receive a JSON object with its public URL instead, or async=true to
+        receive a job at once and fetch the result later (GET /v1/jobs/job_id). Through the MCP server a screenshot
+        arrives as image content and a PDF as an embedded resource, up to 3 MB and 8,000 px a side; a larger file
+        needs upload=true. Markdown arrives as text. Every render must be finished within 110 seconds of the start of
+        the request (a tool call of the MCP server within about 12 seconds); a slower render answers 408 and is not
+        billed. The renders an account runs at the same time are limited by its plan (X-Concurrency-Limit). To render
+        HTML instead of a URL, use POST /v1/take. Parameters outside their range answer 422 before anything is
+        rendered; parameters sent empty take their default. Every response carries an X-Request-Id header, and every
+        error an error.code; errors the API answers also carry the request_id in the body (a missing or invalid API
+        key and the 429s of the per-minute limit and of a used-up quota come from the gateway and have the header
+        only).
+      input-schema:
+        type: object
+        properties:
+          url:
+            type: string
+            description: |
+              The URL of the page to capture. Only http and https URLs of public hosts are rendered; see the 422 response
+              for what is refused.
+          format:
+            type: string
+            description: |
+              Output format. Images: jpg (jpeg is accepted as an alias), png, gif (a single-frame image of at most 256
+              colors, made from a PNG capture), webp, avif (at most 16,384 px a side) and svg (the screenshot as a PNG
+              inside an SVG of its size, no vectors, at most 16,384 px a side). pdf prints the page as…
+          quality:
+            type: integer
+            description: Image quality, 0-100 (jpg, webp and avif; png, gif and svg ignore it).
+          full_page:
+            type: boolean
+            description: |
+              Capture the full scrollable page instead of just the viewport (images only; a PDF follows its paper size). The
+              page is scrolled first so lazy content loads (full_page_scroll), a page that scrolls inside an element of its
+              own is expanded, and up to 20,000 CSS px of it are captured (100,000 with…
+          viewport_width:
+            type: integer
+            description: |
+              Viewport width in pixels (1-7680). Width x height x device_scale_factor² is at most 74,649,600 device pixels
+              (3840 x 2160 at 3).
+          viewport_height:
+            type: integer
+            description: Viewport height in pixels (1-16384), within the device pixel limit of viewport_width.
+          device_scale_factor:
+            type: number
+            description: |
+              Device scale factor (device pixel ratio) used when rendering the page. Use 2 to emulate a retina/high-DPI
+              display: the viewport size stays the same but the returned image contains twice as many pixels in each
+              dimension.
+          full_page_scroll:
+            type: boolean
+            description: |
+              With full_page: scroll the page down before the capture so that lazy-loaded images and content load, then back
+              to the top. Bounded by full_page_max_height and the time limit of the render.
+          full_page_scroll_delay:
+            type: integer
+            description: Milliseconds to wait after each scroll step (0-5000).
+          full_page_scroll_by:
+            type: integer
+            description: CSS pixels per scroll step (100-16384); by default the viewport's height.
+          full_page_max_height:
+            type: integer
+            description: |
+              The most of the page captured, in CSS pixels: 1-20000, 1-100000 with async=true (the default is the maximum).
+              A longer page is cut there and the response carries X-Full-Page-Truncated: true, unless
+              full_page_overflow=error.
+          full_page_scroll_container:
+            type: string
+            description: |
+              A CSS selector of the element the page scrolls in, for pages laid out as an app shell (html and body as tall
+              as the window). It is expanded to its content before the capture. Without it the largest such element is found
+              by itself.
+          fix_sticky:
+            type: boolean
+            description: |
+              With full_page: bars fixed to the bottom of the window are drawn at the end of the page instead of in the
+              middle of the image, and sticky elements where the page puts them.
+          freeze_viewport_units:
+            type: boolean
+            description: Keeps elements sized in viewport units (vh, svh, dvh, ...) at the window's size during the capture.
+          full_page_overflow:
+            type: string
+            description: |
+              What happens to a full page larger than its format holds (WebP 16,383 px a side, AVIF and SVG 16,384, JPEG
+              65,500, GIF 65,535 and 25 megapixels, in device pixels): scale captures it smaller to fit (X-Full-Page-Scaled
+              gives the scale), png returns it as a PNG instead, error answers 422…
+          ip_country_code:
+            type: string
+            description: |
+              Capture from an exit IP in the given country (ISO 3166-1 alpha-2). Only a subset of countries with datacenter
+              presence is supported. Codes must be lowercase — the value is case-sensitive, so use us, not US. Included in
+              every paid plan; a free account can make 5 such renders in any 5 days (a…
+          viewport_device:
+            type: string
+            description: |
+              A device to emulate, by the id GET /v1/devices lists (or its name, e.g. iPhone 15 Pro): its viewport, device
+              scale factor (at most 3), mobile and touch emulation, and its browser's user agent. viewport_width,
+              viewport_height, device_scale_factor, viewport_mobile and viewport_has_touch replace the…
+          viewport_mobile:
+            type: boolean
+            description: |
+              Emulate a mobile browser (the page's meta viewport is applied). Default the device's with viewport_device,
+              else false.
+          viewport_has_touch:
+            type: boolean
+            description: 'Emulate a touch screen (pointer: coarse, touch events). Default the device''s with viewport_device, else false.'
+          viewport_landscape:
+            type: boolean
+            description: |
+              Landscape: a device's viewport is turned (width and height swapped) and the screen orientation is landscape. A
+              viewport you set yourself is not turned.
+          dark_mode:
+            type: boolean
+            description: |
+              true renders the page with prefers-color-scheme: dark, false with prefers-color-scheme: light. Not set: the
+              browser's default (light).
+          reduce_motion:
+            type: boolean
+            description: |
+              Renders the page with prefers-reduced-motion: reduce and holds it still for the capture: animations and
+              transitions end (endless ones pause), videos pause and GIFs show their first frame.
+          media_type:
+            type: string
+            description: |
+              The CSS media type of a screenshot or markdown: print applies the page's print styles. PDFs use
+              pdf_media_type.
+          block_trackers:
+            type: boolean
+            description: Block the requests of known trackers (the host rules of EasyPrivacy) before they are sent.
+          block_requests:
+            type: array
+            items:
+              type: string
+            description: |
+              URL patterns of requests to block, at most 100 of at most 2048 characters. A pattern matches the whole URL in
+              any case; * stands for any characters (*.css, *google-analytics.com*). Repeat the parameter for several
+              (block_requests=*.css&block_requests=*.woff2). The page itself is never blocked.
+          block_resources:
+            type: array
+            items:
+              type: string
+            description: |
+              Kinds of requests to block, as a list or comma separated (block_resources=image,font). document blocks
+              iframes; the page itself is never blocked.
+          proxy:
+            type: string
+            description: |
+              Render through your own proxy: with the scheme http, https (TLS to the proxy, its certificate verified),
+              socks5 (host names resolve on our side, the proxy gets the address) or socks5h (host names resolve at the
+              proxy). Without a port, 80, 443 or 1080. Percent-encode @, : and / in the user name and…
+          proxy_bypass_hosts:
+            type: array
+            items:
+              type: string
+            description: |
+              Hosts that do not go through proxy but are loaded directly, with the same checks as without a proxy: a host
+              name or IP address (that host only), or *. and a domain (every host below it, not the domain itself). Repeat
+              the parameter for several…
+          delay:
+            type: integer
+            description: |
+              Seconds to wait after load before capturing (0-30), for every format and for HTML input. Through the MCP
+              server at most 7, so a tool call fits its time limit of about 12 seconds.
+          timeout:
+            type: integer
+            description: |
+              Navigation timeout in seconds (5-105). Every render through the API must finish within 110 seconds of the
+              start of the request, whatever this value: a longer timeout is cut to what is left. Through the MCP server at
+              most 60, and a tool call must finish within about 12 seconds.
+          wait_until:
+            type: string
+            description: |
+              The navigation lifecycle event to wait for before capturing (case-insensitive), or a list of 1 to 4 of them,
+              comma separated (load,networkidle0) or as wait_until=: the render waits for all of them, also after a
+              navigation of the page's own.
+          platform_profile:
+            type: string
+            description: |
+              The platform the page sees (case-insensitive). desktop: Chrome on Windows 11, in the user agent,
+              navigator.platform and the user agent client hints of the page, its iframes and its workers, with the font
+              names of Windows (Segoe UI, Calibri, Cambria, Consolas, Microsoft YaHei, ...) drawn with…
+          selector:
+            type: string
+            description: |
+              Capture the first element this selector matches instead of the viewport (images only). CSS, to cross into
+              shadow roots (app .chart) and pierce/ (pierce/.chart, any shadow root). The element is waited for up to 5
+              seconds; without one the viewport is captured, or 422 selector_not_found…
+          selector_scroll_into_view:
+            type: boolean
+            description: Scroll the element of selector into view before capturing it.
+          error_on_selector_not_found:
+            type: boolean
+            description: |
+              Answer 422 selector_not_found (the first 25 a day free, then billed 1) when no element matches selector,
+              instead of capturing the viewport.
+          clip_x:
+            type: integer
+            description: Left edge of the region to capture, in CSS pixels of the page (images only).
+          clip_y:
+            type: integer
+            description: Top edge of the region to capture, in CSS pixels of the page.
+          clip_width:
+            type: integer
+            description: |
+              Width of the region to capture; with clip_height (and optionally clip_x, clip_y) the image is that region of
+              the page. Not with full_page or selector.
+          clip_height:
+            type: integer
+            description: |
+              Height of the region to capture. clip_width x clip_height x device_scale_factor² must be at most 74,649,600
+              device pixels.
+          omit_background:
+            type: boolean
+            description: |
+              Capture without the browser's white background, so a page without a background of its own comes out
+              transparent. PNG and WebP; other formats ignore it.
+          wait_for_selector:
+            type: string
+            description: |
+              Wait until this selector matches (CSS, , pierce/) before capturing, within timeout. A wait that runs out
+              answers 408 target_timeout (the first 25 a day free, then billed 1).
+          wait_for_selector_count:
+            type: integer
+            description: Wait until at least this many elements match wait_for_selector.
+          navigation_timeout:
+            type: integer
+            description: |
+              Timeout in seconds of the navigation alone (until wait_until); timeout stays the timeout of the other waits. A
+              value longer than what is left of the render's time limit is cut to it. Default: timeout.
+          fail_if_content_contains:
+            type: array
+            items:
+              type: string
+            description: |
+              Answer 422 content_condition_failed (the first 25 a day free, then billed 1) when the text the page shows
+              contains any of these (case and white space do not count). At most 20 texts of 1000 characters; repeat the
+              parameter for more.
+          fail_if_content_missing:
+            type: array
+            items:
+              type: string
+            description: |
+              Answer 422 content_condition_failed (the first 25 a day free, then billed 1) when the text the page shows
+              lacks any of these.
+          fail_if_request_failed:
+            type: array
+            items:
+              type: string
+            description: |
+              Answer 424 request_failed (the first 25 a day free, then billed 1) when a request of the page whose URL
+              matches one of these patterns failed: a network error, or an HTTP status of 400 or more. A pattern matches the
+              whole URL, * for any characters ( *.css).
+          actions:
+            type: string
+            description: |
+              Steps to run on the page before it is captured, in order: a JSON array of at most 20 step objects (or
+              actions0type=click&actions0selector=%23accept). Long lists fit better into the POST body. Each step has a type
+              (click, hover, type, press, select, scroll, wait_for_selector, wait…
+          scripts:
+            type: string
+            description: |
+              JavaScript to run in the page after the actions, as the body of an async function (it may await; what it
+              returns is dropped). At most 50 KB. A script that throws answers 422 action_failed; once they ran, any failure
+              that is not ours is billed 1. Never logged.
+          scripts_wait_until:
+            type: array
+            items:
+              type: string
+            description: |
+              Only with scripts: the events to wait for after them, one or a list (load,networkidle0): in the page they
+              navigated to, else in the one they ran in.
+          block_cookie_banners:
+            type: boolean
+            description: |
+              Attempt to hide cookie-consent banners before capturing. Default false, except for format=markdown (true; pass
+              false to switch it off).
+          block_ads:
+            type: boolean
+            description: |
+              Attempt to block ads before capturing. Default false, except for format=markdown (true; pass false to switch
+              it off).
+          block_chats:
+            type: boolean
+            description: Attempt to hide chat widgets before capturing.
+          hide_selectors:
+            type: array
+            items:
+              type: string
+            description: |
+              CSS selectors of elements to hide before capturing (at most 50). Repeat the parameter for multiple selectors
+              (hide_selectors=.foo&hide_selectors=.bar, or with after the name); a single value is one selector.
+          styles:
+            type: string
+            description: Custom CSS to inject before capturing (max 10000 chars).
+          pdf_paper_format:
+            type: string
+            description: |
+              Paper size of a PDF (case-insensitive): A0 to A6, Letter, Legal, Tabloid (11 x 17 in) or Ledger (17 x 11 in);
+              pdf_width and pdf_height set any other size.
+          pdf_landscape:
+            type: boolean
+            description: Print a PDF in landscape orientation.
+          pdf_margin:
+            type: string
+            description: |
+              PDF page margin as a CSS length in mm, cm, in or px (a bare number is px), at most 4in per side, or 2 to 4
+              lengths as in the CSS margin shorthand (10mm 20mm = top and bottom 10mm, left and right 20mm). pdf_margin_top,
+              pdf_margin_right, pdf_margin_bottom and pdf_margin_left override single sides.
+          pdf_margin_top:
+            type: string
+            description: Top margin of a PDF page (a CSS length, see pdf_margin).
+          pdf_margin_right:
+            type: string
+            description: Right margin of a PDF page (a CSS length, see pdf_margin).
+          pdf_margin_bottom:
+            type: string
+            description: Bottom margin of a PDF page (a CSS length, see pdf_margin).
+          pdf_margin_left:
+            type: string
+            description: Left margin of a PDF page (a CSS length, see pdf_margin).
+          pdf_print_background:
+            type: boolean
+            description: Print background colors and images in a PDF.
+          pdf_media_type:
+            type: string
+            description: |
+              CSS media type a PDF is printed with: print uses the page's print stylesheet (like "Save as PDF" in a
+              browser), screen prints the page as it looks on screen.
+          pdf_scale:
+            type: number
+            description: Scale of the page rendering in a PDF.
+          pdf_page_ranges:
+            type: string
+            description: |
+              Pages of a PDF to include, such as 1-3,5,8- (pages count from 1; 8- = page 8 to the end). A PDF has at most
+              200 pages: ranges are cut at page 200, and longer documents end there (X-Pdf-Truncated: pages). A selection
+              with no page among the first 200, or with no page of the rendered document…
+          pdf_fit_one_page:
+            type: boolean
+            description: |
+              Print the whole page on a single PDF page as wide as the paper (pdf_paper_format, turned by pdf_landscape) and
+              as tall as the content, at most 200 inches; anything below is cut (X-Pdf-Truncated: height). pdf_page_ranges
+              does not apply: its pages are not checked.
+          pdf_width:
+            type: string
+            description: |
+              Page width of a PDF as a CSS length in mm, cm, in or px (a bare number is px), more than 0 and at most 200in;
+              replaces the width of pdf_paper_format (pdf_landscape still turns the page). The margins must leave at least
+              1in of the page each way.
+          pdf_height:
+            type: string
+            description: Page height of a PDF as a CSS length, like pdf_width; replaces the height of pdf_paper_format.
+          pdf_prefer_css_page_size:
+            type: boolean
+            description: |
+              Print a PDF in the page size the page's own CSS sets (@page size ) instead of pdf_paper_format,
+              pdf_width/pdf_height and pdf_landscape. Without it, a page size or orientation the request sets wins over the
+              page's CSS, and so do margins it sets (also those raised for a template). Does not apply…
+          pdf_outline:
+            type: boolean
+            description: |
+              Add a document outline (the bookmarks a PDF viewer shows) built from the page's headings. Needs a tagged PDF
+              (pdf_tagged).
+          pdf_tagged:
+            type: boolean
+            description: |
+              Write a tagged PDF: its structure (headings, paragraphs, tables) for screen readers and text extraction. false
+              writes a smaller file.
+          markdown_main_content_only:
+            type: boolean
+            description: |
+              For markdown: only the main content (the article, without navigation, sidebars, headers, footers and banners).
+              false converts the whole page body; hidden elements and consent dialogs are left out either way.
+          response_type:
+            type: string
+            description: |
+              json answers JSON instead of the file (case-insensitive). For markdown: text returns text/markdown; json
+              returns a JSON object with url, title, description and markdown, and does not apply with upload=true. For
+              every other format the file is stored as with upload=true and the answer is url, width…
+          attachment_name:
+            type: string
+            description: |
+              Filename (without extension) for the downloaded file; the extension of the format is appended (.md for
+              markdown). Markdown text is returned inline unless this is set. Not used for JSON responses (upload=true, or
+              markdown with response_type=json). /, and control characters in the name are replaced…
+          upload:
+            type: boolean
+            description: |
+              When true, stores the result (markdown as a .md file) and returns a JSON object with its public URL instead;
+              response_type does not apply then. Without it the result is only returned, never stored. Every render costs
+              the same with and without upload. A value that is no boolean (true/false, 1/0…
+          image_width:
+            type: integer
+            description: |
+              Width of the returned image in pixels (1-16384), images only. Alone, the height follows the aspect ratio; with
+              image_height the image is scaled to cover both and cropped from the top.
+          image_height:
+            type: integer
+            description: Height of the returned image in pixels (1-16384), images only; see image_width.
+          max_file_size:
+            type: integer
+            description: |
+              The most bytes the image may have (1024-52428800). jpg, webp and avif lower the quality first (the quality
+              used is in the X-Final-Quality header), png and gif the colors; then the image gets smaller, down to a quarter
+              of its size. If nothing fits, 422 max_file_size_unreachable, not billed.
+          png_compression:
+            type: integer
+            description: 'zlib compression level of png (and the PNG inside an svg), 0-9: higher is smaller and slower. Default 6.'
+          png_palette:
+            type: boolean
+            description: |
+              png (and svg) with a palette of at most 256 colors (png_colors): much smaller for pages of flat colors and
+              text.
+          png_colors:
+            type: integer
+            description: |
+              The most colors of the palette (2-256; implies png_palette). Palettes have 2, 4, 16 or 256 entries; a number
+              in between rounds up.
+          preset:
+            type: string
+            description: |
+              Sets the parameters of a common image the request does not set itself: og (Open Graph, 1200 x 630), x_card
+              (X's large card, 1200 x 600), linkedin (1200 x 627), each jpg at most 300,000 bytes, and thumbnail (a 1280 x
+              800 page as a 400 x 250 jpg of at most 50,000 bytes): viewport…
+          show_url:
+            type: boolean
+            description: |
+              Images only: a strip on top of the image with the page's URL (after redirects; none for HTML input). The image
+              gets 28 px taller, times device_scale_factor.
+          show_timestamp:
+            type: boolean
+            description: 'Images only: the time of the capture (UTC, to the second) in the strip on top of the image (see show_url).'
+          async:
+            type: boolean
+            description: |
+              When true, the request answers 202 at once with a job instead of the result, and the page is rendered in the
+              background with a time limit of 300 seconds from the start of its render (timeout up to 295; on the free plan
+              120 seconds, timeout up to 115). Poll GET /v1/jobs/job_id (free) or pass…
+          webhook_url:
+            type: string
+            description: |
+              Only with async=true: an https URL of a public host that gets a signed POST (screenshot.completed or
+              screenshot.failed, the job as GET /v1/jobs/job_id shows it) when the job is done. Signed with your webhook
+              signing secret (dashboard, Webhooks) in X-Screenshotbase-Signature; retried for about 2.6…
+          external_identifier:
+            type: string
+            description: |
+              Only with async=true: your own reference (printable ASCII), returned with the job, as X-External-Identifier
+              and in the webhook (also as X-Screenshotbase-External-Identifier).
+          diagnostics:
+            type: boolean
+            description: |
+              When true, the response is the render's diagnostics as JSON (RenderDiagnosticsResult) instead of the file: its
+              status, the target's HTTP status and final URL, the time of each stage, request, console and network counts,
+              whether a cookie banner was on screen, and a signed link (24 hours) to a HAR…
+          best_attempt:
+            type: boolean
+            description: |
+              When true, a page that does not finish loading (or whose waits do not end) within timeout or the time limit is
+              captured as it is once it has started to arrive, instead of failing with 408: the response then carries
+              X-Render-Status: partial and is billed like any render. The last 5 seconds of the…
+          ignore_host_errors:
+            type: boolean
+            description: |
+              Whether a target that answers with a bot challenge or block page (Cloudflare, Akamai, PerimeterX, DataDome,
+              Imperva, AWS WAF, Kasada, Sucuri, Vercel or a CAPTCHA wall) or with an HTTP error status (400 or more) is
+              captured anyway (true, the default) or fails the request (false): with 424 and the…
+          headers:
+            type: array
+            items:
+              type: string
+            description: |
+              Extra request headers, each as Name: value (headers=X-Api-Key: abc; headersX-Api-Key=abc works too), at most
+              50 and 8 KB together. Sent to the origin of url only, unless headers_scope=all. Hop-by-hop headers, Host,
+              Proxy-*, Content-Length and Expect are refused; use cookies (also for Cookie…
+          headers_scope:
+            type: string
+            description: |
+              Which requests get headers: target (the origin of url: same scheme, host and port) or all (every request the
+              page makes, third parties included). authorization goes to the target only either way.
+          cookies:
+            type: array
+            items:
+              type: string
+            description: |
+              Cookies the browser has before it loads url, each as a Set-Cookie value (session=abc; Path=/; Secure;
+              HttpOnly; SameSite=Lax; cookiessession=abc works too), at most 50 of at most 4 KB each. Without Domain a
+              cookie is for the host of url only; a Domain must be that host or a parent domain of it.…
+          authorization:
+            type: string
+            description: |
+              An Authorization header for the origin of url only, sent with the first request (never as an answer to a 401,
+              and never to a redirect target on another origin): Basic or Bearer . Wrong credentials answer 424 with
+              ERR_INVALID_AUTH_CREDENTIALS, an invalid certificate 424 with ERR_CERT_*. With…
+          user_agent:
+            type: string
+            description: |
+              The browser's user agent, sent as given (printable ASCII); client hints (Sec-CH-UA-*) follow it for a Chrome
+              user agent.
+          time_zone:
+            type: string
+            description: The browser's time zone, an IANA name such as Europe/Berlin or UTC.
+          locale:
+            type: string
+            description: |
+              The browser's locale (Intl, navigator.language), a language tag such as de-DE. Without accept_language it sets
+              that too (de-DE,de).
+          accept_language:
+            type: string
+            description: |
+              The languages of the Accept-Language header and navigator.languages, in order (de-DE,de;q=0.9,en;q=0.8); the
+              browser sets the weights.
+          geolocation_latitude:
+            type: number
+            description: |
+              The position the page's geolocation API returns, with geolocation_longitude (both or neither). The origin of
+              url gets the permission; Chrome grants it to https pages only.
+          geolocation_longitude:
+            type: number
+            description: The longitude of the position, with geolocation_latitude.
+          geolocation_accuracy:
+            type: number
+            description: The accuracy of the position in meters, with the latitude and longitude.
+          bypass_csp:
+            type: boolean
+            description: Ignore the page's Content-Security-Policy, so that what it forbids (inline scripts, injected styles) runs.
+        required:
+          - url
+    - id: POST /v1/take
+      title: Take a screenshot, PDF or markdown of HTML or a URL
+      read-only: false
+      description: |
+        Same as GET /v1/take, with the options in a JSON body, plus html and markdown. Send exactly one of url, html
+        (at most 10 MB, 50 MB with async=true) and markdown (at most 1 MB, rendered as an HTML page with a readable
+        default style). The HTML is rendered as an https page whose relative URLs do not resolve: use absolute URLs, a
+        base element, or data: URLs. Everything it references is loaded under the same rules as a page from a URL, so
+        internal and private addresses are never fetched; images are upgraded to https and other resources are blocked
+        as mixed content. A render of HTML must finish within 110 seconds of the start of the request (a tool call of
+        the MCP server within about 12 seconds; 408, not billed), and every successful one is billed, upload=true
+        included. The HTML is not kept, and the result of a render of HTML is stored only with upload=true (with
+        async=true, encrypted until the job is deleted). With url instead of html, the request works like GET /v1/take
+        with the same options. Through the MCP server a screenshot arrives as image content and a PDF as an embedded
+        resource, up to 3 MB and 8,000 px a side; a larger file needs upload=true. Markdown arrives as text.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v1/status
+      title: Account quota status
+      read-only: true
+      description: |
+        Returns your current monthly and grace quota usage and the plan of your API key's account. Requests to this
+        endpoint do not count against your quota or rate limit.
+    - id: GET /v1/devices
+      title: List the devices of viewport_device
+      read-only: true
+      description: Every device viewport_device accepts, with the viewport and user agent a render gets for it. Free.
+    - id: GET /v1/jobs
+      title: List your async jobs
+      read-only: true
+      description: |
+        Your account's jobs, newest first, a page at a time; jobs of a sandbox key with a sandbox key, the others with
+        a live key. Free.
+      input-schema:
+        type: object
+        properties:
+          limit:
+            type: integer
+          before:
+            type: string
+            description: The job_id of the last job of the previous page.
+          status:
+            type: string
+    - id: GET /v1/jobs/{job_id}
+      title: Get an async job
+      read-only: true
+      description: |
+        The job's status, its result's URL once completed, or its error once failed. Free; poll it about once a second
+        at most, or use webhook_url.
+      input-schema:
+        type: object
+        properties:
+          job_id:
+            type: string
+            description: The job's id (job_id of the 202).
+        required:
+          - job_id
+    - id: DELETE /v1/jobs/{job_id}
+      title: Cancel and delete an async job
+      read-only: false
+      description: |
+        A queued job is deleted and refunded; a finished one is deleted with its result. A job being rendered answers
+        202 and is deleted, refunded, when its render ends; its result is never delivered. A job that runs your code
+        in the page (scripts, an evaluate action) keeps 1 unit then, as that code ran. Free.
+      input-schema:
+        type: object
+        properties:
+          job_id:
+            type: string
+            description: The job's id (job_id of the 202).
+        required:
+          - job_id
+    - id: GET /v1/jobs/{job_id}/result
+      title: Download an async job's result
+      read-only: true
+      description: |
+        The result as the request without async would have answered it: the image or PDF, markdown, JSON, or "url" for
+        upload=true. Free. Kept for 7 days after the job finished.
+      input-schema:
+        type: object
+        properties:
+          job_id:
+            type: string
+            description: The job's id (job_id of the 202).
+        required:
+          - job_id
+  x-operations-source: https://screenshotbase.com/docs/openapi.yaml

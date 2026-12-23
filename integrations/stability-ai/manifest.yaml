@@ -1,0 +1,157 @@
+vendor:
+  name: stability-ai
+  description: 'Stability AI. Category: design.'
+
+provider:
+  name: stability-ai
+  auth-type: api-key
+  description: |
+    The Stability AI API, authenticated with an API key sent as a bearer token. Alpha: written from the vendor's
+    public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.stability.ai
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API Key
+        description: API key for your Stability AI account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: Authorization
+      value: Bearer ${ref.api-key}
+  docs: https://docs.stability.ai/api-reference
+  x-categories:
+    - design
+  x-maturity: alpha
+  scopes:
+    - id: account.read
+      title: Read account
+      description: Read-only operations on the account and its credit balance.
+      operations:
+        - GET /v1/user/account
+        - GET /v1/user/balance
+    - id: audio.write
+      title: Generate audio
+      description: Start audio generation jobs.
+      operations:
+        - POST /v2beta/audio/stable-audio-2/text-to-audio
+    - id: audio.read
+      title: Read audio results
+      description: Read-only operations on audio generation results.
+      operations:
+        - GET /v2beta/audio/results/{id}
+    - id: fine-tuning.read
+      title: Read signature models
+      description: Read-only operations on signature models.
+      operations:
+        - GET /v2/fine-tuning
+        - GET /v2/fine-tuning/{id}
+  operations:
+    - id: GET /v1/user/account
+      title: Get account details
+      read-only: true
+      description: Return the account owner, its organizations and roles.
+    - id: GET /v1/user/balance
+      title: Get account balance
+      read-only: true
+      description: Return the remaining credit balance of the account.
+    - id: POST /v2beta/audio/stable-audio-2/text-to-audio
+      title: Generate audio from text
+      read-only: false
+      description: Start generating audio from a text prompt. Sent as multipart form data.
+      input-schema:
+        type: object
+        properties:
+          prompt:
+            type: string
+            description: Describes the audio to generate.
+          duration:
+            type: number
+            description: Length of the audio in seconds, from 1 to 190.
+          seed:
+            type: number
+            description: Randomness seed. Zero or omitted means random.
+          steps:
+            type: integer
+            description: Number of sampling steps.
+          cfg_scale:
+            type: number
+            description: How closely the result follows the prompt, from 1 to 25.
+          model:
+            type: string
+            enum:
+              - stable-audio-2.5
+              - stable-audio-2
+          output_format:
+            type: string
+            enum:
+              - mp3
+              - wav
+        required:
+          - prompt
+    - id: GET /v2beta/audio/results/{id}
+      title: Fetch an audio result
+      read-only: true
+      description: Fetch the result of an audio generation job by its id. Returns 202 while the job is running.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: GET /v2/fine-tuning
+      title: List signature models
+      read-only: true
+      description: List signature models, with optional status filters and cursor paging.
+      input-schema:
+        type: object
+        properties:
+          status:
+            type: string
+            description: Comma-separated statuses to include.
+          profile_status:
+            type: string
+            enum:
+              - running
+              - passed
+              - blocked
+              - failed
+              - stale
+          limit:
+            type: integer
+            description: Models per page, from 1 to 100.
+          cursor:
+            type: string
+            description: The next_cursor value from the previous page.
+    - id: GET /v2/fine-tuning/{id}
+      title: Get a signature model
+      read-only: true
+      description: Return one signature model by its id.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+  x-operations-source: https://docs.stability.ai/api-reference
