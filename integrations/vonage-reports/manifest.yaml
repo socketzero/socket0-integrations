@@ -1,0 +1,204 @@
+vendor:
+  name: vonage
+  description: 'Vonage. Category: communication.'
+
+provider:
+  name: vonage-reports
+  auth-type: basic
+  description: |
+    The Vonage Reports API, authenticated with the account API key and secret as HTTP basic authentication.
+    Alpha: written from the vendor's OpenAPI spec, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - username
+      - password
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.nexmo.com
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      username:
+        type: string
+        title: API Key
+        description: API key of your Vonage account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+      password:
+        type: string
+        title: API Secret
+        description: API secret of your Vonage account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 2
+  docs: https://developer.vonage.com/en/api/reports
+  x-categories:
+    - communication
+  x-maturity: alpha
+  scopes:
+    - id: v2.write
+      title: Change v2
+      description: Create, change and delete operations on v2.
+      operations:
+        - POST /v2/reports
+        - DELETE /v2/reports/{report_id}
+    - id: v2.read
+      title: Read v2
+      description: Read-only operations on v2.
+      operations:
+        - GET /v2/reports
+        - GET /v2/reports/{report_id}
+    - id: records.read
+      title: Read report records
+      description: Read message and call records of customers and the downloadable report files. Grant with care.
+      operations:
+        - GET /v2/reports/records
+        - GET /v3/media/{file_id}
+  operations:
+    - id: GET /v2/reports
+      title: List reports
+      read-only: true
+      description: List reports created by the specified account based on filtered provided.
+      input-schema:
+        type: object
+        properties:
+          account_id:
+            type: string
+            description: The account for which the list of reports will be queried.
+          status:
+            type: string
+            description: |
+              A comma-separated list of report status values. Reports with any of the statuses specified are returned. The
+              values in the comma-seperated list specified for status can be any of PENDING, PROCESSING, SUCCESS, ABORTED,
+              FAILED, TRUNCATED.
+          date_from:
+            type: string
+            description: |
+              ISO-8601 extended time zone offset or ISO-8601 UTC zone offset formatted date from which the list of reports
+              will be queried. Format yyyy-mm-ddThh:mm:ss.sss±hh:mm or yyyy-mm-ddThh:mm:ss.sssZ.
+          date_to:
+            type: string
+            description: |
+              ISO-8601 extended time zone offset or ISO-8601 UTC zone offset formatted date until which the list of reports
+              will be queried. Format yyyy-mm-ddThh:mm:ss.sss±hh:mm or yyyy-mm-ddThh:mm:ss.sssZ.
+        required:
+          - account_id
+          - status
+    - id: POST /v2/reports
+      title: Create an asynchronous report
+      read-only: false
+      description: Request a report on your account activity
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v2/reports/records
+      title: Load records synchronously
+      read-only: true
+      description: Fetch usage data synchronously
+      input-schema:
+        type: object
+        properties:
+          account_id:
+            type: string
+            description: The account for which the list of reports will be queried.
+          product:
+            type: string
+            description: The product to return records for
+          direction:
+            type: string
+            description: |
+              Direction of the communication, either inbound (received by our services), or outbound (originated from our
+              services). Required for products SMS and MESSAGES. Optional for VOICE-CALL. Invalid for IN-APP-VOICE,
+              CONVERSATIONS, NUMBER-INSIGHT, VERIFY-API.
+          id:
+            type: string
+            description: |
+              The UUID of the message or call to be searched for. You can specify a comma-separated list of UUIDs. If UUIDs
+              are not found they are listed in the response in the ids_not_found field.
+
+              If you specify id, you must not specify status, date_start or date_end.
+          date_start:
+            type: string
+            description: |
+              ISO-8601 extended time zone offset or ISO-8601 UTC zone offset formatted date (format yyyy-mm-
+              ddThh:mm:ss.sss±hh:mm or yyyy-mm-ddThh:mm:ss.sssZ) for when reports should begin.
+
+              It filters on the time the API call was received by Vonage and corresponds to the field date_received
+              (date_start for…
+          date_end:
+            type: string
+            description: |
+              Must be no more than 24 hours later than date_start**
+
+              ISO-8601 extended time zone offset or ISO-8601 UTC zone offset formatted date (format yyyy-mm-
+              ddThh:mm:ss.sss±hh:mm or yyyy-mm-ddThh:mm:ss.sssZ) for when report should end.
+
+              It is exclusive, i.e. the provided value is strictly greater than…
+          include_message:
+            type: boolean
+            description: |
+              Include the message contents in the records. Only applicable for use with products SMS and MESSAGES, where it
+              is optional.
+          show_concatenated:
+            type: boolean
+            description: Indicates whether the SMS was split up into multiple parts (due to its length).
+          status:
+            type: string
+            description: The SMS status to search for. Optional where product is SMS.
+        required:
+          - account_id
+          - product
+    - id: GET /v2/reports/{report_id}
+      title: Get status of report
+      read-only: true
+      description: Retrieve status and metadata about a requested report.
+      input-schema:
+        type: object
+        properties:
+          report_id:
+            type: string
+            description: UUID of the report request (request_id in response).
+        required:
+          - report_id
+    - id: DELETE /v2/reports/{report_id}
+      title: Cancel the execution of a report
+      read-only: false
+      description: Cancel the execution of a pending or processing report.
+      input-schema:
+        type: object
+        properties:
+          report_id:
+            type: string
+            description: UUID of the report
+        required:
+          - report_id
+    - id: GET /v3/media/{file_id}
+      title: Get report data
+      read-only: true
+      description: |
+        Download a zipped archive of the rendered report. The file is available for download for 72 hours. The zip
+        file will be named _ .zip The csv file in the zip archive will be named as report_ _ _ .csv the date will be
+        formatted as yyyyMMdd.
+      input-schema:
+        type: object
+        properties:
+          file_id:
+            type: string
+            description: UUID of the file.
+        required:
+          - file_id
+  x-operations-source: https://api.apis.guru/v2/specs/nexmo.com/reports/2.2.2/openapi.json

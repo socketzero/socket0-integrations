@@ -1,0 +1,775 @@
+vendor:
+  name: put-io
+  description: 'Put.io. Category: storage.'
+
+provider:
+  name: put-io
+  auth-type: oauth2
+  description: |
+    The Put.io API, authenticated with an OAuth 2.0 access token from the authorization-code flow. Alpha: written
+    from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.put.io/v2
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      access-token:
+        type: string
+        title: Access token
+        description: Written by the authorization flow, never typed. The relay presents it on every call.
+        x-sealed: true
+        x-scope: edge
+        x-source: oauth
+      refresh-token:
+        type: string
+        title: Refresh token
+        description: 'Broker scope: never compiled into a bundle. Used only to renew the access token.'
+        x-sealed: true
+        x-scope: broker
+        x-source: oauth
+      expires-at:
+        type: integer
+        title: Access token expiry
+        description: 'UNIX seconds. Not secret: the relay reads it to decide when to renew.'
+        x-sealed: false
+        x-scope: edge
+        x-source: oauth
+  filters:
+    - type: set
+      in: header
+      name: authorization
+      value: Bearer ${ref.access-token}
+  authorization-url: https://api.put.io/v2/oauth2/authenticate
+  token-url: https://api.put.io/v2/oauth2/access_token
+  token-auth-method: client_secret_post
+  docs: https://app.swaggerhub.com/apis-docs/putio/putio
+  x-categories:
+    - storage
+  x-maturity: alpha
+  scopes:
+    - id: account.read
+      title: Read account
+      description: Read-only operations on account.
+      operations:
+        - GET /account/info
+        - GET /account/settings
+    - id: config.write
+      title: Change config
+      description: Create, change and delete operations on config.
+      operations:
+        - PUT /config
+        - PUT /config/{key}
+        - DELETE /config/{key}
+    - id: config.read
+      title: Read config
+      description: Read-only operations on config.
+      operations:
+        - GET /config
+        - GET /config/{key}
+    - id: events.write
+      title: Change events
+      description: Create, change and delete operations on events.
+      operations:
+        - POST /events/delete
+    - id: events.read
+      title: Read events
+      description: Read-only operations on events.
+      operations:
+        - GET /events/list
+    - id: files.write
+      title: Change files
+      description: Create, change and delete operations on files.
+      operations:
+        - POST /files/list/continue
+        - POST /files/search/continue
+        - POST /files/create-folder
+        - POST /files/rename
+        - POST /files/move
+        - POST /files/{id}/mp4
+        - POST /files/delete
+        - POST /files/upload
+        - POST /files/extract
+        - POST /files/{id}/start-from
+        - POST /files/{id}/start-from/delete
+        - GET /files/{id}/start-from
+    - id: files.read
+      title: Read files
+      description: Read-only operations on files.
+      operations:
+        - GET /files/list
+        - GET /files/search
+        - GET /files/{id}/mp4
+        - GET /files/{id}/subtitles
+        - GET /files/{id}/subtitles/{key}
+        - GET /files/{id}/hls/media.m3u8
+        - GET /files/extract
+    - id: friends.write
+      title: Change friends
+      description: Create, change and delete operations on friends.
+      operations:
+        - POST /friends/{username}/request
+        - POST /friends/{username}/approve
+        - POST /friends/{username}/deny
+        - POST /friends/{username}/unfriend
+    - id: friends.read
+      title: Read friends
+      description: Read-only operations on friends.
+      operations:
+        - GET /friends/list
+        - GET /friends/waiting-requests
+    - id: rss.write
+      title: Change rss
+      description: Create, change and delete operations on rss.
+      operations:
+        - POST /rss/{id}
+        - POST /rss/create
+        - POST /rss/{id}/pause
+        - POST /rss/{id}/resume
+        - POST /rss/{id}/delete
+    - id: rss.read
+      title: Read rss
+      description: Read-only operations on rss.
+      operations:
+        - GET /rss/list
+        - GET /rss/{id}
+    - id: shares.write
+      title: Change shares
+      description: Create, change and delete operations on shares.
+      operations:
+        - POST /files/share
+        - POST /files/{id}/unshare
+    - id: shares.read
+      title: Read shares
+      description: Read-only operations on shares.
+      operations:
+        - GET /files/shared
+        - GET /files/{id}/shared-with
+    - id: transfers.write
+      title: Change transfers
+      description: Create, change and delete operations on transfers.
+      operations:
+        - POST /transfers/add
+        - POST /transfers/retry
+        - POST /transfers/cancel
+        - POST /transfers/clean
+        - POST /transfers/remove
+    - id: transfers.read
+      title: Read transfers
+      description: Read-only operations on transfers.
+      operations:
+        - GET /transfers/list
+        - GET /transfers/{id}
+    - id: zips.write
+      title: Change zips
+      description: Create, change and delete operations on zips.
+      operations:
+        - POST /zips/create
+    - id: zips.read
+      title: Read zips
+      description: Read-only operations on zips.
+      operations:
+        - GET /zips/list
+        - GET /zips/{id}
+  operations:
+    - id: GET /account/info
+      title: Get account info
+      read-only: true
+      description: Get account info
+    - id: GET /account/settings
+      title: Get account settings
+      read-only: true
+      description: Get account settings
+    - id: GET /transfers/list
+      title: List all transfers
+      read-only: true
+      description: List all transfers
+    - id: GET /transfers/{id}
+      title: Get transfer details
+      read-only: true
+      description: Get transfer details
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+        required:
+          - id
+    - id: POST /transfers/add
+      title: Add new transfer from URI
+      read-only: false
+      description: |
+        We may update some of the fields (e.g. name and type) after adding a transfer. You may use /transfers/id
+        endpoint to get up-to-date values.
+
+        If you want to upload a torrent file, use /files/upload endpoint.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /transfers/retry
+      title: Retry failed transfer
+      read-only: false
+      description: Retry failed transfer
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+        required:
+          - id
+    - id: POST /transfers/cancel
+      title: Cancel or remove transfers
+      read-only: false
+      description: If transfer is in SEEDING state, stops seeding. Else, removes transfer entry. Does not remove their files.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /transfers/clean
+      title: Clean finished transfers
+      read-only: false
+      description: Only removes transfer entries, does not remove files.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /transfers/remove
+      title: Remove transfers
+      read-only: false
+      description: Remove transfers
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /files/list
+      title: List files and their properties
+      read-only: true
+      description: List files and their properties
+      input-schema:
+        type: object
+        properties:
+          parent_id:
+            type: integer
+            description: |
+              List files under a folder. If not specified, files at root folder will be listed. Listing is not recursive.
+              However, if you pass "-1", all files of the user will be returned. If you pass "-1", make sure that you also
+              specify per_page param to make use of cursor.
+          per_page:
+            type: integer
+            description: |
+              Number of files to be returned in response. If not specified cursor will always be null and no more than 1000
+              items will be returned.
+          sort_by:
+            type: string
+            description: Sort order of files in response. If not specified, the value saved in user settings will be used.
+          content_type:
+            type: string
+            description: Filter files by content type.
+          file_type:
+            type: array
+            items:
+              type: string
+            description: Filter files by file type.
+          stream_url:
+            type: boolean
+            description: Include stream_url in files array.
+          stream_url_parent:
+            type: boolean
+            description: Include stream_url in parent object.
+          mp4_stream_url:
+            type: boolean
+            description: Include mp4_stream_url in files array.
+          mp4_stream_url_parent:
+            type: boolean
+            description: Include mp4_stream_url in parent object.
+          hidden:
+            type: boolean
+            description: |
+              Folders such as "Your friends files" at root and folders in it are hidden by default if they are empty. If you
+              want to include them in response, you can pass true.
+          mp4_status:
+            type: boolean
+            description: Include mp4_size and need_convert fileds in response.
+    - id: POST /files/list/continue
+      title: Fetch remaining files via cursor
+      read-only: false
+      description: Fetch remaining files via cursor
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /files/search
+      title: Search your and your friends' files
+      read-only: true
+      description: Search your and your friends' files
+      input-schema:
+        type: object
+        properties:
+          query:
+            type: string
+            description: The keyword to search.
+          per_page:
+            type: integer
+            description: Number of files to be returned in response.
+        required:
+          - query
+    - id: POST /files/search/continue
+      title: Fetch rest of the search results
+      read-only: false
+      description: Fetch rest of the search results
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /files/create-folder
+      title: Create new folder
+      read-only: false
+      description: Create new folder
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /files/rename
+      title: Rename file
+      read-only: false
+      description: Rename file
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /files/move
+      title: Move files
+      read-only: false
+      description: Move files
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /files/{id}/mp4
+      title: Get MP4 conversion status
+      read-only: true
+      description: Get MP4 conversion status
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: ID of the file to be converted.
+        required:
+          - id
+    - id: POST /files/{id}/mp4
+      title: Convert file to MP4
+      read-only: false
+      description: Convert file to MP4
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: ID of the file to be converted.
+        required:
+          - id
+    - id: GET /files/{id}/subtitles
+      title: List available subtitles
+      read-only: true
+      description: |
+        Lists available subtitles for user’s preferred language. User must select “Default Subtitle Language” from
+        settings page.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: File id
+        required:
+          - id
+    - id: GET /files/{id}/subtitles/{key}
+      title: Download subtitle file
+      read-only: true
+      description: Download subtitle file
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+          key:
+            type: string
+          format:
+            type: string
+        required:
+          - id
+          - key
+    - id: GET /files/{id}/hls/media.m3u8
+      title: Download HLS playlist for video file
+      read-only: true
+      description: Download HLS playlist for video file
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: File id
+          subtitle_key:
+            type: string
+            description: Subtitle key for the file. Use “all” as key to get available subtitles for user’s preferred languages.
+        required:
+          - id
+          - subtitle_key
+    - id: POST /files/share
+      title: Shares files with friends
+      read-only: false
+      description: Shares files with friends
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /files/shared
+      title: List your shared files
+      read-only: true
+      description: List your shared files
+    - id: GET /files/{id}/shared-with
+      title: List users that the file is shared with
+      read-only: true
+      description: Each result item contains a share id which can be used for unsharing.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: File id
+        required:
+          - id
+    - id: POST /files/{id}/unshare
+      title: Unshare file
+      read-only: false
+      description: Unshare file
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: File id
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: GET /events/list
+      title: List events
+      read-only: true
+      description: List events
+    - id: POST /events/delete
+      title: Clear events
+      read-only: false
+      description: Clear events
+    - id: POST /files/delete
+      title: Delete files
+      read-only: false
+      description: Delete files
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /files/upload
+      title: Upload file
+      read-only: false
+      description: |
+        If the uploaded file is a torrent file, starts it as a transfer. **This endpoint must be used with
+        upload.put.io domain.**
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /files/extract
+      title: List active extractions
+      read-only: true
+      description: List active extractions
+    - id: POST /files/extract
+      title: Extract ZIP and RAR archives
+      read-only: false
+      description: Extract ZIP and RAR archives
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /files/{id}/start-from
+      title: Get video position
+      read-only: false
+      description: Get video position
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+        required:
+          - id
+    - id: POST /files/{id}/start-from
+      title: Set video position
+      read-only: false
+      description: Set video position
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: File id
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: POST /files/{id}/start-from/delete
+      title: Delete video position
+      read-only: false
+      description: Delete video position
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: File id
+        required:
+          - id
+    - id: GET /config
+      title: Read config object
+      read-only: true
+      description: Read config object
+    - id: PUT /config
+      title: Write config object
+      read-only: false
+      description: |
+        Whole config object must be sent. The maximum size allowed for the whole config object should not exceed 16
+        megabytes.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /config/{key}
+      title: Get single config value
+      read-only: true
+      description: Get single config value
+      input-schema:
+        type: object
+        properties:
+          key:
+            type: string
+        required:
+          - key
+    - id: PUT /config/{key}
+      title: Set single config value
+      read-only: false
+      description: Set single config value
+      input-schema:
+        type: object
+        properties:
+          key:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - key
+    - id: DELETE /config/{key}
+      title: Delete single config value
+      read-only: false
+      description: Delete single config value
+      input-schema:
+        type: object
+        properties:
+          key:
+            type: string
+        required:
+          - key
+    - id: POST /zips/create
+      title: Create a ZIP link
+      read-only: false
+      description: Create a ZIP link
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /zips/list
+      title: List active zipping jobs
+      read-only: true
+      description: List active zipping jobs
+    - id: GET /zips/{id}
+      title: Get zipping job details
+      read-only: true
+      description: |
+        Gives detailed information about the give zip file id. Check the zip creation process status with your zip_id.
+        When the process is done, you will get url value along with size and missing_files. You might need to poll
+        this end point until you get an url value. missing_files is an array of file names which are not included into
+        the zip file for some reason.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+        required:
+          - id
+    - id: GET /rss/list
+      title: List RSS feeds
+      read-only: true
+      description: List RSS feeds
+    - id: GET /rss/{id}
+      title: Get feed properties
+      read-only: true
+      description: Get feed properties
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+        required:
+          - id
+    - id: POST /rss/{id}
+      title: Update RSS feed
+      read-only: false
+      description: Updates an RSS feed with the given parameters. The updated feed object is returned.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: POST /rss/create
+      title: Create RSS feed
+      read-only: false
+      description: Creates an RSS feed with the given parameters. The created feed object is returned.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /rss/{id}/pause
+      title: Pause feed
+      read-only: false
+      description: Pauses the RSS feed, so that it is not polled for new items anymore.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+        required:
+          - id
+    - id: POST /rss/{id}/resume
+      title: Resume feed
+      read-only: false
+      description: Resumes the RSS feed, so that it starts being polled for new items again.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+        required:
+          - id
+    - id: POST /rss/{id}/delete
+      title: Delete RSS feed
+      read-only: false
+      description: Delete RSS feed
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+        required:
+          - id
+    - id: GET /friends/list
+      title: List friends
+      read-only: true
+      description: List friends
+    - id: GET /friends/waiting-requests
+      title: List incoming friend requests
+      read-only: true
+      description: List incoming friend requests
+    - id: POST /friends/{username}/request
+      title: Send friend request
+      read-only: false
+      description: Send friend request
+      input-schema:
+        type: object
+        properties:
+          username:
+            type: string
+        required:
+          - username
+    - id: POST /friends/{username}/approve
+      title: Approves friend request
+      read-only: false
+      description: Approves friend request
+      input-schema:
+        type: object
+        properties:
+          username:
+            type: string
+        required:
+          - username
+    - id: POST /friends/{username}/deny
+      title: Deny friend request
+      read-only: false
+      description: Deny friend request
+      input-schema:
+        type: object
+        properties:
+          username:
+            type: string
+        required:
+          - username
+    - id: POST /friends/{username}/unfriend
+      title: Remove friend
+      read-only: false
+      description: Files shared with all friends will be automatically removed from old friend’s directory.
+      input-schema:
+        type: object
+        properties:
+          username:
+            type: string
+        required:
+          - username
+  x-operations-source: https://api.swaggerhub.com/apis/putio/putio/2.8.13
