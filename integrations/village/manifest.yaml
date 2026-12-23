@@ -1,0 +1,1061 @@
+vendor:
+  name: village
+  description: 'Village. Category: crm.'
+
+provider:
+  name: village
+  auth-type: api-key
+  description: |
+    The Village relationship intelligence API, authenticated with a personal API token sent as a bearer token. Alpha:
+    written from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.village.ai
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API key
+        description: Personal API token from Village under Settings, API Token.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: Authorization
+      value: Bearer ${ref.api-key}
+  docs: https://docs.village.ai/api-reference/introduction
+  x-categories:
+    - crm
+  x-maturity: alpha
+  scopes:
+    - id: companies.write
+      title: Change companies
+      description: Create, change and delete operations on companies.
+      operations:
+        - POST /v2/companies/paths
+        - POST /v2/companies/paths/check
+        - POST /v2/companies/paths/check/bulk
+        - POST /v2/companies/sort
+        - POST /v2/companies
+        - POST /v2/companies/enrich
+        - POST /v2/companies/enrich/bulk
+        - POST /v2/companies/search
+    - id: lists.write
+      title: Change lists
+      description: Create, change and delete operations on lists.
+      operations:
+        - POST /v2/lists
+        - POST /v2/lists/check-membership
+        - PATCH /v2/lists/{id}
+        - DELETE /v2/lists/{id}
+        - POST /v2/lists/{id}/refresh
+        - POST /v2/lists/{id}/items
+        - DELETE /v2/lists/{id}/items
+    - id: lists.read
+      title: Read lists
+      description: Read-only operations on lists.
+      operations:
+        - GET /v2/lists
+        - GET /v2/lists/{id}
+    - id: people.write
+      title: Change people
+      description: Create, change and delete operations on people.
+      operations:
+        - POST /v2/people
+        - POST /v2/people/search
+        - POST /v2/people/paths
+        - POST /v2/people/paths/bulk
+        - POST /v2/people/sort
+        - POST /v2/people/enrich
+        - POST /v2/people/enrich/bulk
+        - POST /v2/people/enrich/by-email
+        - POST /v2/people/posts
+        - POST /v2/people/employees
+        - POST /v2/people/decision-makers
+        - POST /v2/people/hiring-managers
+        - POST /v2/people/recruiters
+        - POST /v2/people/founders
+        - POST /v2/people/former-employees
+        - POST /v2/people/students
+        - POST /v2/people/alumni
+        - POST /v2/people/colleagues
+        - POST /v2/people/overlap
+        - POST /v2/people/find
+    - id: sequence-activities.write
+      title: Change sequence activities
+      description: Create, change and delete operations on sequence activities.
+      operations:
+        - POST /v2/sequences/activities
+        - POST /v2/sequences/activities/{activity_id}/regenerate
+    - id: sequence-activities.read
+      title: Read sequence activities
+      description: Read-only operations on sequence activities.
+      operations:
+        - GET /v2/sequences/activities
+    - id: sequence-leads.write
+      title: Change sequence leads
+      description: Create, change and delete operations on sequence leads.
+      operations:
+        - POST /v2/sequences/{sequence_id}/leads
+        - PUT /v2/sequences/{sequence_id}/leads/bulk
+        - PUT /v2/sequences/{sequence_id}/leads/{lead_id}
+        - DELETE /v2/sequences/leads/{lead_id}
+        - DELETE /v2/sequences/email_outgoing/{id}
+        - PATCH /v2/sequences/activities/{activity_id}
+        - PUT /v2/sequences/{sequence_id}/drafts/sender
+    - id: sequence-leads.read
+      title: Read sequence leads
+      description: Read-only operations on sequence leads.
+      operations:
+        - GET /v2/sequences/{sequence_id}/leads
+        - GET /v2/sequences/{sequence_id}/emails
+    - id: sequences.write
+      title: Change sequences
+      description: Create, change and delete operations on sequences.
+      operations:
+        - POST /v2/sequences
+        - PUT /v2/sequences/{id}
+        - DELETE /v2/sequences/{id}
+        - PUT /v2/sequences/{id}/outreach_approach
+    - id: sequences.read
+      title: Read sequences
+      description: Read-only operations on sequences.
+      operations:
+        - GET /v2/sequences/system_email_templates
+        - GET /v2/sequences
+        - GET /v2/sequences/{id}
+    - id: user.write
+      title: Change user
+      description: Create, change and delete operations on user.
+      operations:
+        - POST /v2/user/relationships
+        - POST /v2/user/relationships/import-from-list
+    - id: user.read
+      title: Read user
+      description: Read-only operations on user.
+      operations:
+        - GET /v2/user/me
+        - GET /v2/user/status
+        - GET /v2/user/work-overlaps
+        - GET /v2/user/work-overlaps/stats
+  operations:
+    - id: POST /v2/people
+      title: List People
+      read-only: false
+      description: |
+        Get your network contacts ranked by warmth score. Returns a paginated list with enrichment data for each
+        person. Supports cursor-based pagination and optional connection degree filtering.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /v2/people/search
+      title: Search People
+      read-only: false
+      description: |
+        Search for people using natural language queries. Pass your search text in the "prompt" field (not "query").
+        Use this to find professionals matching specific criteria like job titles, companies, industries, or skills.
+        Examples: "engineers at Google", "investors in fintech", "product managers in San Francisco". By default this
+        searches only the caller’s own network; pass scope: "global" to search everyone. Returns matching profiles
+        with relevance scores. Supports cursor-based pagination for large result sets. Expect this to be slow: complex
+        searches usually take 20-60 seconds. Wait for it to finish rather than retrying or assuming it failed. When
+        you already know the criteria (company, job title, seniority, department, location, school), send them as
+        filters to people/find instead: it answers in under a second.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /v2/people/paths
+      title: Get Person Paths
+      read-only: false
+      description: |
+        Find introduction paths to reach a specific person through your professional network. Use this when you want
+        to connect with someone and need to find who can introduce you. Provide a LinkedIn URL and get back: direct
+        connections, mutual contacts who can make introductions, and warmth scores. Higher scores indicate stronger,
+        more reliable paths. Warmth score, open-ended (higher is warmer): Excellent 10+, Very Good 7.5+, Good 4+, Okay
+        1+, Maybe 0.1+, below that Not enough data.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /v2/people/paths/bulk
+      title: Get Person Paths (Bulk)
+      read-only: false
+      description: |
+        Find introduction paths to multiple people in a single request. Use this for batch processing, such as scoring
+        leads in a sales sequence or prioritizing outreach targets. Provide up to 100 LinkedIn IDs and get connection
+        paths for each. Returns the same path information as get_person_paths but optimized for bulk operations.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /v2/people/sort
+      title: Sort People
+      read-only: false
+      description: |
+        Rank a list of people by how well-connected you are to them. Use this to prioritize outreach by focusing on
+        people you have the strongest connections to. Provide LinkedIn URLs and get them sorted by warmth score
+        (highest first). Each result includes: score, score_label (e.g., "Excellent", "Good", "Not enough data"), and
+        the original URL. Warmth score, open-ended (higher is warmer): Excellent 10+, Very Good 7.5+, Good 4+, Okay
+        1+, Maybe 0.1+, below that Not enough data.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /v2/people/enrich
+      title: Enrich Person
+      read-only: false
+      description: |
+        Get detailed profile information for a person. Use this to look up professional details when you have a
+        LinkedIn URL. Returns: full name, headline, current title and company, location, profile photo URL, and
+        LinkedIn URL. On a cache miss the profile is fetched live from HarvestAPI (public LinkedIn data) and saved to
+        Village. Useful for enriching CRM records or preparing for outreach. People can have their data removed using
+        the form at
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /v2/people/enrich/bulk
+      title: Enrich Person (Bulk)
+      read-only: false
+      description: |
+        Get detailed profile information for multiple people in a single request. Use this for batch enrichment of
+        contact lists or CRM records. Provide up to 10 LinkedIn URLs. Returns the same profile data as enrich_person
+        for each. Partial results are returned if some lookups fail - check each result for success/error status.
+        Profiles not already in Village are fetched live from HarvestAPI (public LinkedIn data) and saved to Village.
+        People can have their data removed using the form at
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /v2/people/enrich/by-email
+      title: Reverse Lookup by Email
+      read-only: false
+      description: |
+        Reverse email lookup: find out who an email address belongs to. If Village does not already know the address,
+        it is sent to Apollo.io to identify its owner, and the match is saved to Village; a profile Village does not
+        have yet is then fetched from HarvestAPI and saved too. Use this when a signup, inbound reply, or CRM row
+        gives you only an email and you need the person behind it. Returns the same profile data as enrich_person —
+        full name, headline, current title and company, location, profile photo URL, and LinkedIn URL. People can have
+        their data removed using the form at
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /v2/people/posts
+      title: Get Person LinkedIn Posts
+      read-only: false
+      description: |
+        Fetch a person's recent LinkedIn activity. Use this to see what someone is talking about before reaching out,
+        or to pull talking points for a personalised message. Returns posts newest-first with content, author,
+        engagement, mentions and links. IMPORTANT: the feed mixes the person's own posts with posts they reshared from
+        others — check author and reposted_by before attributing anything to them. Pass pagination.cursor back as
+        cursor for older posts, and limit (default 20, max 50) to change how many come back per call.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /v2/people/employees
+      title: Find Employees
+      read-only: false
+      description: |
+        List the people who work at a company now, from its website domain or LinkedIn URL. Filter by job title,
+        department, seniority or location. Use when asked "who works at Stripe?" or "find engineers at stripe.com".
+        For senior contacts only, use decision-makers. For people who left, use former-employees. If you only have the
+        company name, find its domain with companies/search first. Free when nobody matches.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /v2/people/decision-makers
+      title: Find Decision Makers
+      read-only: false
+      description: |
+        Find the senior people at a company: directors, heads, VPs, C-level, partners, founders and owners. Use when
+        asked "who should I contact at Stripe?" or "who runs marketing at stripe.com?". For the manager behind an open
+        job, use hiring-managers. Free when nobody matches.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /v2/people/hiring-managers
+      title: Find Hiring Managers
+      read-only: false
+      description: |
+        Find the managers who run a department at a company, the likely boss for a job there. Use when asked "who is
+        the hiring manager for this sales job?". Inferred from title and department, not from the job post. For
+        recruiters and talent teams, use recruiters. Free when nobody matches.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /v2/people/recruiters
+      title: Find Recruiters
+      read-only: false
+      description: |
+        Find a company's recruiters and talent acquisition staff. Use when asked "who recruits for Stripe?" or "who do
+        I send my CV to?". For the manager of the role, use hiring-managers. Free when nobody matches.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /v2/people/founders
+      title: Find Founders
+      read-only: false
+      description: |
+        Find the founders and owners working at a company now. Use when asked "who founded Acme?" or "find the owner
+        of acme.com". Founders who left are not included; use former-employees. Free when nobody matches.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /v2/people/former-employees
+      title: Find Former Employees
+      read-only: false
+      description: |
+        Find people who used to work at a company and have left, with where they work now. Use when asked "who left
+        Stripe?" or "find ex-Google engineers". For current staff, use employees. Free when nobody matches.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /v2/people/students
+      title: Find Students
+      read-only: false
+      description: |
+        Find current college and university students by school, major, degree or graduation year. Use when asked "find
+        computer science students at MIT" or "who graduates from Stanford in 2027?". For graduates and former
+        students, use alumni. Free when nobody matches. People can remove their profile at
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /v2/people/alumni
+      title: Find Alumni
+      read-only: false
+      description: |
+        Find a school's graduates and former students, and where they work now. Filter by major, graduation year, job
+        title or current company. Use when asked "MIT alumni at Stripe" or "Stanford graduates in New York". For
+        people still studying, use students. Free when nobody matches.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /v2/people/colleagues
+      title: Find Colleagues
+      read-only: false
+      description: |
+        Find a person's current colleagues and coworkers, from their LinkedIn URL, with how long both have been at the
+        company. Use when asked "who does she work with?". To check two specific people, use overlap. Free when nobody
+        matches.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /v2/people/overlap
+      title: Check Overlap
+      read-only: false
+      description: |
+        Check whether two people worked at the same company or attended the same school at the same time, with dates
+        and months together. Use when asked "did these two work together?". Shows shared time, not a personal
+        relationship. Free when there is no overlap.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /v2/people/find
+      title: Find People
+      read-only: false
+      description: |
+        Find people by structured filters: company, job title, seniority, department, location, school, industry,
+        company size and more. Fast and exact. Use when you know the criteria, for example "VPs of sales at
+        stripe.com" as "companyDomain": "stripe.com", "seniority": "VP", "department": "Sales" . For a question in a
+        sentence, use people/search. Free when nobody matches.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /v2/companies/paths
+      title: Get Company Paths
+      read-only: false
+      description: |
+        Find introduction paths to people at a specific company. Use this when targeting a company for sales,
+        recruiting, or partnerships. Provide a company domain or LinkedIn URL and get: employees you can reach through
+        your network, potential introducers for each person, and warmth scores. Returns up to 50 employees ranked by
+        how well-connected you are.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /v2/companies/paths/check
+      title: Check Company Paths
+      read-only: false
+      description: |
+        Quickly check if you have connections to a company without fetching full details. Use this for fast previews
+        in lists or search results before calling get_company_paths. Returns: whether paths exist, overall connection
+        score, count of reachable people, avatar thumbnails, and the reachable people themselves (name, avatar,
+        initials, LinkedIn URL; warmest first, max 10) for a facepile. Much faster than get_company_paths.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /v2/companies/paths/check/bulk
+      title: Check Company Paths (Bulk)
+      read-only: false
+      description: |
+        Run check_company_paths for up to 100 companies in one call, e.g. to draw a facepile on every row of a list.
+        Returns one check per company, in the order you sent them, each with the company as you sent it in input.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /v2/companies/sort
+      title: Sort Companies
+      read-only: false
+      description: |
+        Rank a list of companies by how well-connected you are to people there. Use this to prioritize target accounts
+        by focusing on companies where you have the strongest network. Provide LinkedIn URLs or domains (up to 100)
+        and get them sorted by warmth score (highest first). Each result includes: score, score_label, LinkedIn URL,
+        and domain. Warmth score, open-ended (higher is warmer): Excellent 10+, Very Good 7.5+, Good 4+, Okay 1+,
+        Maybe 0.1+, below that Not enough data.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /v2/companies
+      title: List Companies
+      read-only: false
+      description: |
+        Get your top-connected companies ranked by warmth score. Use this to discover which companies you have the
+        best access to through your professional network. Returns a paginated list with: connection score,
+        score_label, LinkedIn URL, and domain for each company. Supports cursor-based pagination and optional
+        connection degree filtering.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /v2/companies/enrich
+      title: Enrich Company
+      read-only: false
+      description: |
+        Get detailed information about a company. Use this to look up company details when you have a domain, LinkedIn
+        URL, or any URL. Returns: company name, website, LinkedIn URL, logo, employee count, industry, founded year,
+        and description. On a cache miss the company is fetched live from HarvestAPI (LinkedIn data), or, for a domain
+        Village does not know, read from the company's public website via ScrapingBee, and saved to Village. Useful
+        for enriching CRM records or researching target accounts. People can have their data removed using the form at
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /v2/companies/enrich/bulk
+      title: Enrich Company (Bulk)
+      read-only: false
+      description: |
+        Get detailed information for multiple companies in a single request. Use this for batch enrichment of account
+        lists or CRM records. Provide up to 10 domains, LinkedIn URLs, or URLs. Returns the same company data as
+        enrich_company for each. Partial results are returned if some lookups fail - check each result for company
+        data or error status. Companies not already in Village are fetched live from HarvestAPI (LinkedIn data), or,
+        for a domain Village does not know, read from the company's public website via ScrapingBee, and saved to
+        Village. People can have their data removed using the form at
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /v2/companies/search
+      title: Search Companies
+      read-only: false
+      description: |
+        Search for companies using natural language queries. Pass your search text in the "prompt" field (not
+        "query"). Use this to find companies matching specific criteria like industry, location, funding stage, or
+        technology. Examples: "AI startups in San Francisco", "Series B fintech companies", "healthcare companies
+        using Python". By default this searches only companies connected to the caller’s own network; pass scope:
+        "global" to search everyone. Returns matching companies with relevance scores and warmth scores. Supports
+        cursor-based pagination for large result sets. Expect this to be slow: complex searches usually take 20-60
+        seconds. Wait for it to finish rather than retrying or assuming it failed.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v2/lists
+      title: Get all lists
+      read-only: true
+      description: |
+        Get all your saved lists. Use this to see your collections of people or companies. Supports pagination (page,
+        limit), filtering by type (people or company), and searching by title. Each list includes: id, title, type,
+        description, item_count, and timestamps. Set include_summary=true to also get each list’s screening status,
+        criteria and match counts, a preview of its members, and its import state.
+      input-schema:
+        type: object
+        properties:
+          cursor:
+            type: string
+          limit:
+            type: string
+          type:
+            type: string
+          search:
+            type: string
+          include_summary:
+            type: string
+    - id: POST /v2/lists
+      title: Create a list
+      read-only: false
+      description: |
+        Create a new list to organize people or companies. Use this to start building collections for outreach,
+        tracking, or organization. Provide: title (required), type (people or company), and optional description. The
+        creator becomes the list owner. List creation may be limited based on your subscription plan.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /v2/lists/check-membership
+      title: Check list membership
+      read-only: false
+      description: |
+        Check which lists contain the given entities. Accepts an array of entity IDs and returns a map of entity_id to
+        the lists that contain it. Entities not in any list are omitted from the response. Use entity_id (not the
+        legacy graph_id naming) to reference people or companies.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v2/lists/{id}
+      title: Get a list
+      read-only: true
+      description: |
+        Get a list with all its items. Accepts EITHER the numeric list id or the list's public identifier (e.g.
+        "fintech-8f3k2"), and what comes back follows which one you used. Numeric id: the owner view — every field,
+        and you must own the list. Public identifier: the published view, readable by anyone once the owner has
+        published it, but never connection paths, introducer identities, contact details or warmth. On a public read,
+        id is null unless you own the list, and item ids are absent. Items are sorted by warmth score on the owner
+        view. Supports cursor pagination via cursor and limit.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+          cursor:
+            type: string
+          limit:
+            type: string
+        required:
+          - id
+    - id: PATCH /v2/lists/{id}
+      title: Update a list
+      read-only: false
+      description: |
+        Update a list's metadata. Use this to rename a list, change its description, or toggle notifications_enabled
+        (opt the list into the daily new-search-results email). Provide at least one field to change. The list type
+        cannot be changed after creation. Returns the updated list with new timestamps.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: DELETE /v2/lists/{id}
+      title: Delete a list
+      read-only: false
+      description: |
+        Permanently delete a list and all its items. Use this to remove lists you no longer need. This action cannot
+        be undone. All items in the list will also be removed.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: POST /v2/lists/{id}/refresh
+      title: Refresh a list from its saved search
+      read-only: false
+      description: |
+        Re-run the saved search behind a list and append any new matches. Only lists created from a search can be
+        refreshed — manual and imported lists have no query to re-run. The refresh runs in the background: poll
+        get_list until the run completes. Existing items are never removed and email notification state is not
+        affected. Refreshes are throttled per list; a 429 tells you how many seconds to wait. Pass add to top the list
+        up by a specific number of people instead ("add more") — that variant also screens the new arrivals against
+        the criteria already on the list, and is not throttled. The caller pays for the new rows with their credits:
+        the run stops at what the balance covers, and a 402 means none are affordable.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: POST /v2/lists/{id}/items
+      title: Add items to list
+      read-only: false
+      description: |
+        Add people or companies to a list. Use this to populate your lists with contacts or accounts. Provide an array
+        of identifiers (LinkedIn URLs, company domains, or Village IDs, the graph_id other tools return). Each
+        identifier is resolved and added to the list. Returns detailed results for each item: successful additions
+        include the created item, failures include error codes and messages. Duplicates are detected and reported.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: DELETE /v2/lists/{id}/items
+      title: Remove items from list
+      read-only: false
+      description: |
+        Remove items from a list by their item IDs. Use this to clean up lists by removing people or companies you no
+        longer want to track. Provide an array of item_ids (obtained from get_list). Returns the count of successfully
+        removed items.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: GET /v2/user/me
+      title: Get Current User
+      read-only: true
+      description: |
+        Get profile information for the authenticated user. Use this to verify authentication is working and check
+        sync status. Returns: external user id, email, name, account creation date, and sync completion status
+        (is_sync_complete). The is_sync_complete flag indicates whether the user's network data is ready for queries.
+        Two fields describe the partner-app link, not the user: is_active is false and id is an empty string whenever
+        the caller is a direct Village user rather than a partner application. That is normal — it does not mean the
+        account is inactive or unidentified. Identify the user by email and ignore both fields.
+    - id: GET /v2/user/status
+      title: Get User Status
+      read-only: true
+      description: |
+        Check whether Village can serve this user yet. Call it before other calls, and poll it while status is
+        syncing. It never returns 404: a valid token for a user who has not connected Village, or whose link was
+        cancelled, returns 200 with status not_connected. Statuses: not_connected — no Village user is linked yet, or
+        the user has no network yet: they have no data source to sync or their first sync stopped before it finished,
+        and Village has not built paths from contacts they added (after POST /v2/user/relationships that takes a few
+        minutes); send the user through the connect flow. With no linked user (email is null), only people and company
+        search and enrichment work. syncing — a source is importing (the first sync, a new source, or a resync); calls
+        work, but network results may be partial, and paths endpoints return 409 network_not_synced until the user has
+        a network. ready — every endpoint works: the first sync finished, or Village built paths from contacts the
+        user added. needs_attention — every endpoint works, but a source in integrations needs the user to reconnect
+        it, so the network stops updating. Free and read-only.
+    - id: POST /v2/user/relationships
+      title: Import Relationships
+      read-only: false
+      description: |
+        Import manual relationships to expand your network graph. Use this to add people you know but aren't connected
+        to digitally. Provide email addresses or LinkedIn URLs with optional relationship scores (0-10, defaulting to
+        5). Higher scores indicate stronger relationships. Maximum 1000 people per request. Returns: summary counts
+        and individual results showing created, updated, or failed imports.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /v2/user/relationships/import-from-list
+      title: Import Relationships From List
+      read-only: false
+      description: |
+        Queue a backend relationship import from a people SearchList. The list is used as the durable import scope,
+        and job state is exposed on search_lists.import_metadata.relationship_import. Use this for large imports
+        instead of sending client-side batches.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v2/user/work-overlaps
+      title: List Work Overlaps
+      read-only: true
+      description: |
+        Get people you (scope=own) or your 1st-degree connections (scope=network) overlapped with at past companies,
+        ordered by warmth score. Each entry includes the shared company, the window you were both there, and the
+        person’s current role.
+      input-schema:
+        type: object
+        properties:
+          cursor:
+            type: string
+          limit:
+            type: integer
+          scope:
+            type: string
+    - id: GET /v2/user/work-overlaps/stats
+      title: Work Overlap Stats
+      read-only: true
+      description: |
+        Headline counts for the Work Overlaps feed: how many people you overlapped with directly, and how many your
+        1st-degree connections overlapped with (second-degree discovery). Cached server-side.
+    - id: GET /v2/sequences/system_email_templates
+      title: Get system email templates
+      read-only: true
+      description: |
+        Returns every canonical system email template registered for a use_case (e.g. intro_request, sales,
+        recruiting). Each template carries an audience stamp ('warm' = asks a mutual for an intro, 'cold_referral' =
+        emails the target naming the mutual, 'cold' = pure direct); copy templates verbatim into submit_plan steps
+        INCLUDING their name, use_case, and audience, and copy every set the use_case ships — the runtime journey
+        needs all of them, whichever outreach_approach was chosen. A follow-up subject of '-' means it rides the
+        thread; keep it. Part of the project-planning flow — the plan_a_project prompt orchestrates create_project →
+        get_planner_skills → get_email_template → submit_plan; start there when the user wants to run outreach.
+      input-schema:
+        type: object
+        properties:
+          use_case:
+            type: string
+    - id: GET /v2/sequences/activities
+      title: Get outgoing email activities
+      read-only: true
+      description: |
+        List outgoing email activities across ALL of the user's sequences (not scoped to one), optionally filtered by
+        decision status (e.g. approved / rejected / pending). Use this to review or triage everything the AI has
+        drafted or queued across campaigns. Returns activities — each with its decision and AI confidence, the parent
+        sequence and lead, the person, and the outgoing email (subject, status, scheduled/sent times, body).
+      input-schema:
+        type: object
+        properties:
+          decision:
+            type: string
+    - id: POST /v2/sequences/activities
+      title: Create sequence activity
+      read-only: false
+      description: Create a new sequence activity (note) and update the associated lead
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v2/sequences
+      title: List sequences
+      read-only: true
+      description: |
+        List the user's outreach sequences (the campaigns a project produces), newest-first, with pagination and
+        optional status filtering. Use this to find a sequence's id and see its name and status before drilling into
+        its leads, emails, or activities. Returns a paginated list of sequence summaries (id, name, status).
+      input-schema:
+        type: object
+        properties:
+          status:
+            type: string
+          limit:
+            type: integer
+          cursor:
+            type: integer
+          search:
+            type: string
+          sequence_id:
+            type: string
+          standalone:
+            type: string
+    - id: POST /v2/sequences
+      title: Create sequence
+      read-only: false
+      description: Create a new sequence for the authenticated user
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v2/sequences/{id}
+      title: Get sequence
+      read-only: true
+      description: |
+        Get one sequence by its encrypted ID — the outreach campaign a project plan produces. Returns the sequence
+        steps and status. Use to show the user what will actually be sent.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: PUT /v2/sequences/{id}
+      title: Update sequence
+      read-only: false
+      description: Update an existing sequence by its encrypted ID
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: DELETE /v2/sequences/{id}
+      title: Archive sequence
+      read-only: false
+      description: Archive a specific sequence by its encrypted ID (sets status to archived)
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: PUT /v2/sequences/{id}/outreach_approach
+      title: Change outreach approach and regenerate templates
+      read-only: false
+      description: |
+        Change the sequence's primary strategy (ask for intro / direct naming a mutual / pure cold) and regenerate its
+        email templates for that order. New leads start on it and leads waiting on a draft move onto it; pending
+        drafts are dropped and rewritten. Approved and sent emails are untouched.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: GET /v2/sequences/{sequence_id}/leads
+      title: Get sequence leads
+      read-only: true
+      description: |
+        List the people (leads) enrolled in a specific sequence — paginated, with optional status filtering. Provide
+        the sequence_id. Use this to see who is in a campaign and each lead's status. Returns a paginated array of
+        leads. When a lead replies, Village finishes the lead automatically (status 'finished', pending drafts
+        deleted, no further sends); the reply's content is not exposed through any tool here — it lives in the user's
+        own mailbox, so read and answer it there. A finished lead can also mean the journey ran out of steps or it was
+        finished by hand.
+      input-schema:
+        type: object
+        properties:
+          sequence_id:
+            type: string
+          status:
+            type: string
+          cursor:
+            type: string
+          limit:
+            type: string
+        required:
+          - sequence_id
+    - id: POST /v2/sequences/{sequence_id}/leads
+      title: Add leads to sequence
+      read-only: false
+      description: Add multiple leads to a sequence by their lead identifiers (person IDs)
+      input-schema:
+        type: object
+        properties:
+          sequence_id:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - sequence_id
+    - id: GET /v2/sequences/{sequence_id}/emails
+      title: Get sequence emails
+      read-only: true
+      description: |
+        List the outgoing emails for a specific sequence, optionally filtered by status (e.g. drafted / scheduled /
+        sent). Provide the sequence_id. Use this to see exactly what has been drafted or sent in a campaign. Returns
+        emails — each with subject, from, body content, status, scheduled_at/sent_at, to_email + recipient (who it is
+        addressed to: the lead, or a mutual contact asked for an intro), and person (the sequence lead the email is
+        about). OUTGOING only: an incoming reply is matched to its lead (finishing it — see get_sequence_leads) but no
+        tool here returns reply content; replies live in the user's own mailbox.
+      input-schema:
+        type: object
+        properties:
+          sequence_id:
+            type: string
+          status:
+            type: string
+        required:
+          - sequence_id
+    - id: PUT /v2/sequences/{sequence_id}/leads/bulk
+      title: Bulk update all leads in sequence
+      read-only: false
+      description: Update all leads in a sequence with the same introducer configuration (e.g., for cold email conversion)
+      input-schema:
+        type: object
+        properties:
+          sequence_id:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - sequence_id
+    - id: PUT /v2/sequences/{sequence_id}/leads/{lead_id}
+      title: Update sequence lead
+      read-only: false
+      description: Update a specific lead in a sequence
+      input-schema:
+        type: object
+        properties:
+          sequence_id:
+            type: string
+          lead_id:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - sequence_id
+          - lead_id
+    - id: DELETE /v2/sequences/leads/{lead_id}
+      title: Delete sequence lead
+      read-only: false
+      description: Delete a specific sequence lead (sets status to deleted)
+      input-schema:
+        type: object
+        properties:
+          lead_id:
+            type: string
+        required:
+          - lead_id
+    - id: DELETE /v2/sequences/email_outgoing/{id}
+      title: Cancel outgoing email
+      read-only: false
+      description: Cancel a specific outgoing email (sets status to canceled)
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: PATCH /v2/sequences/activities/{activity_id}
+      title: Update activity decision
+      read-only: false
+      description: Update activity decision and associated email status
+      input-schema:
+        type: object
+        properties:
+          activity_id:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - activity_id
+    - id: PUT /v2/sequences/{sequence_id}/drafts/sender
+      title: Change the sender on the drafts waiting for approval
+      read-only: false
+      description: |
+        Point every not-yet-approved outgoing draft of a sequence at another connected Gmail (user_integration_id) so
+        it sends from that mailbox. Approved drafts already queued to send are left alone and counted in
+        skipped_approved. A follow-up that continues a Gmail thread stays on the mailbox that owns the thread
+        (skipped_threaded), and a draft whose mailbox was disconnected stays put because nobody can vouch for the
+        signature it carries (skipped_unknown_signer); regenerate either to move it. The mailbox must belong to a
+        member of the active workspace, be able to send, and be owned by the same person whose name and signature the
+        drafts carry.
+      input-schema:
+        type: object
+        properties:
+          sequence_id:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - sequence_id
+    - id: POST /v2/sequences/activities/{activity_id}/regenerate
+      title: Regenerate a sequence email activity
+      read-only: false
+      description: |
+        Delete a pending email activity and re-run the AI planner so the email is redrafted with the latest sequence
+        instructions/templates. Does not trigger learning.
+      input-schema:
+        type: object
+        properties:
+          activity_id:
+            type: string
+        required:
+          - activity_id
+  x-operations-source: https://api.village.do/v2/docs/openapi.json

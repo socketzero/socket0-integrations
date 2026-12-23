@@ -1,0 +1,252 @@
+vendor:
+  name: zoho-bookings
+  description: 'Zoho Bookings. Category: productivity.'
+
+provider:
+  name: zoho-bookings
+  auth-type: oauth2
+  description: |
+    The Zoho Bookings API for appointments, authenticated with an OAuth 2.0 access token from the
+    authorization-code flow, on the US data center. Alpha: written from the vendor's public docs, not yet checked
+    against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://www.zohoapis.com/bookings/v1/json
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      access-token:
+        type: string
+        title: Access token
+        description: Written by the authorization flow, never typed. The relay presents it on every call.
+        x-sealed: true
+        x-scope: edge
+        x-source: oauth
+      refresh-token:
+        type: string
+        title: Refresh token
+        description: 'Broker scope: never compiled into a bundle. Used only to renew the access token.'
+        x-sealed: true
+        x-scope: broker
+        x-source: oauth
+      expires-at:
+        type: integer
+        title: Access token expiry
+        description: 'UNIX seconds. Not secret: the relay reads it to decide when to renew.'
+        x-sealed: false
+        x-scope: edge
+        x-source: oauth
+  filters:
+    - type: set
+      in: header
+      name: authorization
+      value: Zoho-oauthtoken ${ref.access-token}
+  authorization-url: https://accounts.zoho.com/oauth/v2/auth
+  token-url: https://accounts.zoho.com/oauth/v2/token
+  token-auth-method: client_secret_post
+  default-scopes:
+    - zohobookings.data.CREATE
+  docs: https://www.zoho.com/bookings/help/api/v1/
+  x-categories:
+    - productivity
+  x-maturity: alpha
+  scopes:
+    - id: bookings.read
+      title: Read bookings data
+      description: Read-only operations on workspaces, services, staff, resources, slots and appointments.
+      operations:
+        - GET /workspaces
+        - GET /services
+        - GET /staffs
+        - GET /resources
+        - GET /availableslots
+        - GET /getappointment
+    - id: bookings.write
+      title: Change bookings
+      description: Book, list, reschedule and update appointments. The list call is a POST.
+      operations:
+        - POST /fetchappointment
+        - POST /appointment
+        - POST /rescheduleappointment
+        - POST /updateappointment
+  operations:
+    - id: GET /workspaces
+      title: Get workspaces
+      read-only: true
+      description: Returns the workspaces of the account, or one workspace when its id is given.
+      input-schema:
+        type: object
+        properties:
+          workspace_id:
+            type: string
+    - id: GET /services
+      title: Get services
+      read-only: true
+      description: Returns the services of a workspace, optionally narrowed to one service or staff member.
+      input-schema:
+        type: object
+        properties:
+          workspace_id:
+            type: string
+          service_id:
+            type: string
+          staff_id:
+            type: string
+        required:
+          - workspace_id
+    - id: GET /staffs
+      title: Get staff
+      read-only: true
+      description: Returns staff details for a workspace, optionally filtered by staff, service or email text.
+      input-schema:
+        type: object
+        properties:
+          workspace_id:
+            type: string
+          staff_id:
+            type: string
+          service_id:
+            type: string
+          staff_email:
+            type: string
+        required:
+          - workspace_id
+    - id: GET /resources
+      title: Get resources
+      read-only: true
+      description: Returns bookable resources, optionally filtered by resource or service.
+      input-schema:
+        type: object
+        properties:
+          resource_id:
+            type: string
+          service_id:
+            type: string
+    - id: GET /availableslots
+      title: Get available slots
+      read-only: true
+      description: Returns open time slots for a service on a date, for a staff member, group or resource.
+      input-schema:
+        type: object
+        properties:
+          service_id:
+            type: string
+          staff_id:
+            type: string
+          group_id:
+            type: string
+          resource_id:
+            type: string
+          selected_date:
+            type: string
+            description: Date in dd-MMM-yyyy format.
+        required:
+          - service_id
+          - selected_date
+    - id: GET /getappointment
+      title: Get an appointment
+      read-only: true
+      description: Returns one booked appointment by its booking id.
+      input-schema:
+        type: object
+        properties:
+          booking_id:
+            type: string
+        required:
+          - booking_id
+    - id: POST /fetchappointment
+      title: Fetch appointments
+      read-only: false
+      description: Lists appointments in a time range, filtered by service, staff, resource, status or customer.
+      input-schema:
+        type: object
+        properties:
+          service_id:
+            type: string
+          staff_id:
+            type: string
+          resource_id:
+            type: string
+          from_time:
+            type: string
+            description: Format dd-MMM-yyyy HH:mm:ss.
+          to_time:
+            type: string
+            description: Format dd-MMM-yyyy HH:mm:ss.
+          status:
+            type: string
+          page:
+            type: integer
+          per_page:
+            type: integer
+    - id: POST /appointment
+      title: Book an appointment
+      read-only: false
+      description: Books an appointment for a customer on a service at a chosen start time.
+      input-schema:
+        type: object
+        properties:
+          service_id:
+            type: string
+          staff_id:
+            type: string
+          resource_id:
+            type: string
+          group_id:
+            type: string
+          from_time:
+            type: string
+            description: Format dd-MMM-yyyy HH:mm:ss.
+          to_time:
+            type: string
+          timezone:
+            type: string
+        required:
+          - service_id
+          - from_time
+    - id: POST /rescheduleappointment
+      title: Reschedule an appointment
+      read-only: false
+      description: Moves a booked appointment to a new time or to a different staff member or group.
+      input-schema:
+        type: object
+        properties:
+          booking_id:
+            type: string
+          staff_id:
+            type: string
+          group_id:
+            type: string
+          start_time:
+            type: string
+            description: Format dd-MMM-yyyy HH:mm:ss.
+        required:
+          - booking_id
+    - id: POST /updateappointment
+      title: Update an appointment
+      read-only: false
+      description: Sets an appointment to completed, cancelled or no-show, or edits its notes and custom fields.
+      input-schema:
+        type: object
+        properties:
+          booking_id:
+            type: string
+          action:
+            type: string
+            description: One of completed, cancel, noshow, edit_appointment_info.
+          data:
+            type: string
+        required:
+          - booking_id
+          - action
+  x-operations-source: https://www.zoho.com/bookings/help/api/v1/fetch-appointment.html

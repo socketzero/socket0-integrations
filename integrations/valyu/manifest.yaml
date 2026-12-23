@@ -1,0 +1,936 @@
+vendor:
+  name: valyu
+  description: 'Valyu. Category: dev-tools.'
+
+provider:
+  name: valyu
+  auth-type: api-key
+  description: |
+    The Valyu search and research API, authenticated with an API key. Alpha: written from the vendor's public docs,
+    not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.valyu.ai
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API key
+        description: API key from the Valyu platform.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: X-API-Key
+      value: ${ref.api-key}
+  docs: https://docs.valyu.ai
+  x-categories:
+    - dev-tools
+  x-maturity: alpha
+  scopes:
+    - id: batches.write
+      title: Change batches
+      description: Create, change and delete operations on batches.
+      operations:
+        - POST /v1/deepresearch/batches
+        - POST /v1/deepresearch/batches/{id}/tasks
+        - POST /v1/deepresearch/batches/{id}/cancel
+    - id: batches.read
+      title: Read batches
+      description: Read-only operations on batches.
+      operations:
+        - GET /v1/deepresearch/batches
+        - GET /v1/deepresearch/batches/{id}
+        - GET /v1/deepresearch/batches/{id}/tasks
+    - id: contents.write
+      title: Change contents
+      description: Create, change and delete operations on contents.
+      operations:
+        - POST /v1/contents
+    - id: contents.read
+      title: Read contents
+      description: Read-only operations on contents.
+      operations:
+        - GET /v1/contents/jobs/{job_id}
+    - id: datasources.read
+      title: Read datasources
+      description: Read-only operations on datasources.
+      operations:
+        - GET /v1/datasources
+        - GET /v1/datasources/categories
+        - GET /v1/datasources/search
+    - id: deep-research.write
+      title: Change deep research
+      description: Create, change and delete operations on deep research.
+      operations:
+        - POST /v1/deepresearch/tasks
+        - POST /v1/deepresearch/tasks/{id}/update
+        - POST /v1/deepresearch/tasks/{id}/cancel
+        - DELETE /v1/deepresearch/tasks/{id}/delete
+        - POST /v1/deepresearch/tasks/{id}/public
+        - POST /v1/deepresearch/tasks/{id}/edit
+        - POST /v1/deepresearch/tasks/{id}/versions/{n}/restore
+        - POST /v1/deepresearch/tasks/{id}/respond
+    - id: deep-research.read
+      title: Read deep research
+      description: Read-only operations on deep research.
+      operations:
+        - GET /v1/deepresearch/tasks/{id}/status
+        - GET /v1/deepresearch/list
+        - GET /v1/deepresearch/tasks/{id}/share
+        - GET /v1/deepresearch/tasks/{id}/edits
+        - GET /v1/deepresearch/tasks/{id}/edits/{edit_id}
+        - GET /v1/deepresearch/tasks/{id}/versions
+    - id: monitor.write
+      title: Change monitor
+      description: Create, change and delete operations on monitor.
+      operations:
+        - POST /v1/monitor
+        - PATCH /v1/monitor/{id}
+        - DELETE /v1/monitor/{id}
+        - POST /v1/monitor/{id}/webhook/test
+        - POST /v1/monitor/alerts/{id}/feedback
+        - DELETE /v1/monitor/alerts/{id}/feedback
+    - id: monitor.read
+      title: Read monitor
+      description: Read-only operations on monitor.
+      operations:
+        - GET /v1/monitor
+        - GET /v1/monitor/{id}
+        - GET /v1/monitor/alerts
+        - GET /v1/monitor/alerts/{id}
+        - GET /v1/monitor/alerts/{id}/feedback
+        - GET /v1/monitor/{id}/feedback
+    - id: search.write
+      title: Change search
+      description: Create, change and delete operations on search.
+      operations:
+        - POST /v1/search
+    - id: workflows.write
+      title: Change workflows
+      description: Create, change and delete operations on workflows.
+      operations:
+        - POST /v1/workflows
+        - PATCH /v1/workflows/{slug}
+        - DELETE /v1/workflows/{slug}
+        - POST /v1/workflows/{slug}/preview
+    - id: workflows.read
+      title: Read workflows
+      description: Read-only operations on workflows.
+      operations:
+        - GET /v1/workflows
+        - GET /v1/workflows/{slug}
+        - GET /v1/workflows/{slug}/versions
+        - GET /v1/workflows/{slug}/versions/{n}
+    - id: access-control.write
+      title: Access control write
+      description: Change users, roles, groups, invitations or sharing. Changes who can act in the account.
+      operations:
+        - POST /v1/deepresearch/tasks/{id}/share
+  operations:
+    - id: POST /v1/search
+      title: Search across web and proprietary data sources
+      read-only: false
+      description: |
+        Search web pages and available academic, financial and specialist datasets. Returns ranked results with source
+        URLs and extracted content for your application. Use source controls to choose the retrieval scope and inspect
+        the catalog for source availability.
+
+        Use Search when you control downstream reasoning. Use DeepResearch when you want to delegate an investigation
+        and receive a report.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /v1/contents
+      title: Extract clean, structured content from URLs
+      read-only: false
+      description: |
+        Extract content from URLs, with optional summaries, structured extraction and screenshots. Access or
+        extraction can fail for individual URLs.
+
+        Synchronous:** Submit up to 10 URLs and receive results directly. - **Asynchronous:** Set async: true for up
+        to 50 URLs, save the returned job_id and poll the job endpoint. Requests with more than 10 URLs must use
+        async: true. - **Partial success:** Inspect the result for each URL rather than treating the request as all-
+        or-nothing.
+
+        Pricing:** 0.2 credits per successfully extracted URL. When summary is enabled (text summary or structured
+        extraction), the price is 0.6 credits per URL in total. This applies to synchronous and async requests. Failed
+        URLs are free. total_cost_dollars is the amount charged.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v1/contents/jobs/{job_id}
+      title: Poll async content extraction job status
+      read-only: true
+      description: Check the status and retrieve results of an async content extraction job.
+      input-schema:
+        type: object
+        properties:
+          job_id:
+            type: string
+            description: The job ID returned by the async contents request.
+        required:
+          - job_id
+    - id: POST /v1/deepresearch/tasks
+      title: Create a DeepResearch task
+      read-only: false
+      description: |
+        Start an asynchronous investigation that retrieves information and produces a cited report, with optional
+        generated files. Provide the research question, source controls and output requirements.
+
+        Save the returned task ID and poll the status endpoint or configure a completion webhook. Execution time
+        depends on the mode and task; handle queued, running and terminal states rather than relying on a fixed
+        duration.
+
+        Billing.** When the task is created, its mode's base price is held against your balance. The hold is released
+        when the task is charged, or when it ends without a charge. If your balance, minus amounts held for your other
+        queued and running tasks, is below the price, or the charge would exceed your monthly usage limit, the request
+        returns 402 and no task is created. If billing can't be checked, it returns 503 with no task created; retry
+        with backoff.
+
+        Completed tasks are charged the mode price plus tool add-ons. Failed tasks are free. Cancelling a running or
+        awaiting_input task charges the full mode price; cancelling a queued or paused task is free.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v1/deepresearch/tasks/{id}/status
+      title: Get DeepResearch task status and results
+      read-only: true
+      description: |
+        Retrieve the current status, progress, and results of a DeepResearch task. Poll this endpoint to track
+        research progress and retrieve the final output.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: DeepResearch task ID.
+          version:
+            type: integer
+            description: |
+              Optional version number to retrieve. Returns that version's output, sources, pdf_url, and deliverables, plus
+              is_latest. Only the task owner can read a non-head version.
+        required:
+          - id
+    - id: GET /v1/deepresearch/list
+      title: List DeepResearch tasks
+      read-only: true
+      description: Retrieve a list of all DeepResearch tasks for the authenticated API key.
+      input-schema:
+        type: object
+        properties:
+          limit:
+            type: integer
+            description: Maximum number of tasks to return.
+    - id: POST /v1/deepresearch/tasks/{id}/update
+      title: Add a follow-up instruction to a running task
+      read-only: false
+      description: |
+        Send a follow-up instruction to a running DeepResearch task. The instruction can only be added before the
+        writing phase begins. Use this to steer the research in a specific direction based on intermediate findings.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: DeepResearch task ID.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: POST /v1/deepresearch/tasks/{id}/cancel
+      title: Cancel a running or queued task
+      read-only: false
+      description: |
+        Cancel a DeepResearch task that is running, queued, awaiting_input or paused. Completed, failed or already
+        cancelled tasks cannot be cancelled.
+
+        Billing:** cancelling a running or awaiting_input task charges the full mode price. Cancelling a queued or
+        paused task is free.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: DeepResearch task ID.
+        required:
+          - id
+    - id: DELETE /v1/deepresearch/tasks/{id}/delete
+      title: Delete a completed, failed, or cancelled task
+      read-only: false
+      description: |
+        Permanently delete a DeepResearch task and its associated data (output, sources, PDF, images). Running or
+        queued tasks must be cancelled first.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: DeepResearch task ID.
+        required:
+          - id
+    - id: POST /v1/deepresearch/tasks/{id}/public
+      title: Toggle public access for a task
+      read-only: false
+      description: |
+        Toggle the public visibility of a DeepResearch task. When set to true, the task results become accessible via
+        a public share link without authentication. Only the task owner can modify the public flag.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: DeepResearch task ID.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: GET /v1/deepresearch/tasks/{id}/share
+      title: Get who a task is shared with
+      read-only: true
+      description: |
+        List the people and company domains a DeepResearch report is shared with, with the share link and whether the
+        report is public. Only the API key that created the task can call this endpoint.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: DeepResearch task ID.
+        required:
+          - id
+    - id: POST /v1/deepresearch/tasks/{id}/share
+      title: Share a task with specific people
+      read-only: false
+      description: |
+        Add or remove people and company domains who can open a DeepResearch report. The report stays private: only
+        the people and domains it is shared with, and members of your organization, can open it after signing in to
+        Valyu with a verified email address. Additions and removals apply together or not at all. Each person you add
+        is emailed a link unless notify is false; domains are never emailed. A report can be shared with up to 100
+        people and domains. Only the API key that created the task can call this endpoint.
+
+        Sharing is independent of the public flag set with Toggle public access.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: DeepResearch task ID.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: POST /v1/deepresearch/tasks/{id}/edit
+      title: Edit a completed report or deliverable
+      read-only: false
+      description: |
+        Submit a small, targeted natural-language edit to a completed DeepResearch markdown report or one of its
+        generated deliverable files. Edits apply exact replacements so untouched text stays byte-for-byte identical,
+        and new citations only point to sources the task already gathered.
+
+        Set wait_seconds (0 to 20) to wait inline: if the edit finishes in time, this endpoint returns 200 with the
+        full edit record; otherwise it returns 202 and you poll Get edit. Send an Idempotency-Key header so retries
+        return the same edit.
+
+        Only the task owner can submit edits. The task must be completed and must be a markdown report (not a
+        structured JSON-schema output). Only one edit or restore runs at a time per task.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: DeepResearch task ID.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: GET /v1/deepresearch/tasks/{id}/edits
+      title: List edits for a task
+      read-only: true
+      description: List edit records submitted for a DeepResearch task. Only the task owner can list edits.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: DeepResearch task ID.
+        required:
+          - id
+    - id: GET /v1/deepresearch/tasks/{id}/edits/{edit_id}
+      title: Get an edit record
+      read-only: true
+      description: |
+        Retrieve the status and full record of a single DeepResearch edit. Poll this endpoint after POST
+        /v1/deepresearch/tasks/id/edit returns 202 until status is applied, declined, or failed. Only the task owner
+        can read edit records.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: DeepResearch task ID.
+          edit_id:
+            type: string
+            description: Edit ID returned by POST /v1/deepresearch/tasks/id/edit.
+        required:
+          - id
+          - edit_id
+    - id: GET /v1/deepresearch/tasks/{id}/versions
+      title: List task versions
+      read-only: true
+      description: |
+        List all versions of a DeepResearch task (original, edit, and restore) along with the current head version
+        number. Read a specific version's full output, sources, PDF, and files with GET
+        /v1/deepresearch/tasks/id/status?version=N. Only the task owner can list versions.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: DeepResearch task ID.
+        required:
+          - id
+    - id: POST /v1/deepresearch/tasks/{id}/versions/{n}/restore
+      title: Restore an earlier version
+      read-only: false
+      description: |
+        Synchronously restore a completed DeepResearch task to a previous version n with no model call. Creates a new
+        head version equal to version n; version history is never deleted. Only the task owner can restore versions,
+        and only one edit or restore can run at a time per task.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: DeepResearch task ID.
+          n:
+            type: integer
+            description: Version number to restore.
+        required:
+          - id
+          - n
+    - id: POST /v1/deepresearch/tasks/{id}/respond
+      title: Respond to a HITL checkpoint
+      read-only: false
+      description: |
+        Respond to a human-in-the-loop checkpoint. The task must be in awaiting_input or paused status. Pass the
+        interaction_id from the task's interaction field along with the response data matching the checkpoint type.
+
+        A paused task needs enough balance to cover its mode price when it resumes. If the balance no longer covers
+        it, the task ends as failed and is not charged.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: DeepResearch task ID.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: GET /v1/deepresearch/batches
+      title: List all batches
+      read-only: true
+      description: Retrieve all batches for the authenticated API key.
+      input-schema:
+        type: object
+        properties:
+          limit:
+            type: integer
+            description: |
+              Maximum number of batches to return, from 1 to 100. Send limit in every request. Without it, the API returns
+              every batch. This default is deprecated. A later version will return 20 batches.
+    - id: POST /v1/deepresearch/batches
+      title: Create a new batch
+      read-only: false
+      description: |
+        Create a batch for running multiple DeepResearch tasks with shared configuration. After creation, add tasks
+        with the Add Tasks endpoint. The batch transitions from open to processing when tasks are added.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v1/deepresearch/batches/{id}
+      title: Get batch status
+      read-only: true
+      description: Retrieve the current status, task counts, and aggregated cost of a batch.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Batch ID.
+        required:
+          - id
+    - id: GET /v1/deepresearch/batches/{id}/tasks
+      title: List tasks in a batch
+      read-only: true
+      description: |
+        Retrieve tasks within a batch with optional status filtering and cursor-based pagination. Use
+        include_output=true to get full output, sources, images, and cost for each task. When include_output is false
+        (default), returns a lightweight listing with status only.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Batch ID.
+          status:
+            type: string
+            description: Filter tasks by status.
+          limit:
+            type: integer
+            description: Maximum number of tasks to return.
+          last_key:
+            type: string
+            description: |
+              Pagination cursor. Omit on first request. Pass the last_key value from a previous response to fetch the next
+              page.
+          include_output:
+            type: boolean
+            description: |
+              Include full output, sources, images, and cost for each task. When false (default), returns lightweight task
+              listing with status only.
+        required:
+          - id
+    - id: POST /v1/deepresearch/batches/{id}/tasks
+      title: Add tasks to a batch
+      read-only: false
+      description: |
+        Add up to 100 research tasks to an existing batch. The batch must be in open or processing status.
+
+        Billing.** The mode price for every task in the request is held against your balance in one all-or-nothing
+        step. If the balance (minus amounts held for your other tasks) can't cover all of them, or the monthly usage
+        limit would be exceeded, the request returns 402 and no tasks are added. If billing can't be checked, it
+        returns 503 and nothing is added. A task that waits in the queue for more than 48 hours needs balance again
+        when it starts; if the balance no longer covers it, the task ends as failed and is not charged.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Batch ID.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: POST /v1/deepresearch/batches/{id}/cancel
+      title: Cancel a batch
+      read-only: false
+      description: Cancel all queued and running tasks in a batch. The batch must be in open or processing status.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Batch ID.
+        required:
+          - id
+    - id: GET /v1/datasources
+      title: List available data sources
+      read-only: true
+      description: |
+        Discover all data sources available through Valyu's search API. Each datasource includes metadata, example
+        queries (optimized for few-shot prompting), pricing information, and response schemas.
+
+        Use this endpoint to build dynamic tool manifests for AI agents instead of hardcoding knowledge of available
+        datasets.
+      input-schema:
+        type: object
+        properties:
+          category:
+            type: string
+            description: Filter datasources by category. Use the categories endpoint to discover available categories.
+    - id: GET /v1/datasources/categories
+      title: List datasource categories
+      read-only: true
+      description: |
+        Retrieve all available datasource categories. Use these to filter the datasources endpoint.
+
+        Categories include: research, healthcare, markets, company, economic, predictions, transportation, legal,
+        politics, patents.
+    - id: GET /v1/datasources/search
+      title: Search datasources
+      read-only: true
+      description: |
+        Find datasets by describing what you need in natural language, e.g. Wiley medical literature, FDA drug labels,
+        insider transactions, CPI inflation. Ranking is semantic (embedding similarity) blended with exact-term
+        matching, so both descriptive phrases and terse acronyms work.
+
+        Use the returned id values as included_sources on the Search API. Results are ranked best-first with a
+        relevance_score in the range 0-1; a query matching nothing in the catalog returns an empty list rather than a
+        weak guess.
+
+        Only datasets your key can search are returned (the same visibility rules as GET /v1/datasources).
+      input-schema:
+        type: object
+        properties:
+          q:
+            type: string
+            description: Natural-language description of the data you want. query is accepted as an alias.
+          limit:
+            type: integer
+            description: Maximum number of datasets to return. Values above 100 are capped at 100.
+        required:
+          - q
+    - id: GET /v1/workflows
+      title: List workflows (Beta)
+      read-only: true
+      description: |
+        Beta.** List workflows visible to your organization. Includes both your org's private workflows and curated
+        Valyu workflows. Run a workflow by passing its slug as workflow_id to POST /v1/deepresearch/tasks.
+      input-schema:
+        type: object
+        properties:
+          vertical:
+            type: string
+            description: Filter by vertical (e.g. finance, life-sciences).
+          scope:
+            type: string
+            description: 'Which workflows to return: valyu (curated only), org (your org only), or all (both, default).'
+          q:
+            type: string
+            description: Free-text search across title, subtitle, and description.
+          tags:
+            type: string
+            description: Comma-separated tags to filter by.
+          limit:
+            type: integer
+            description: Maximum number of workflows to return (max 100).
+          expand:
+            type: string
+            description: |
+              Comma-separated list of fields to expand. Pass version to include the full current version row for each
+              workflow.
+    - id: POST /v1/workflows
+      title: Create an organization workflow (Beta)
+      read-only: false
+      description: |
+        Beta.** Create a private workflow owned by your organization. Subject to your org's workflow quota (default
+        100). Returns 409 workflow_quota_exceeded when the quota is reached.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v1/workflows/{slug}
+      title: Get a workflow (Beta)
+      read-only: true
+      description: |
+        Beta.** Retrieve a single workflow with its resolved version. By default returns the current version; pass
+        version to fetch a specific one.
+      input-schema:
+        type: object
+        properties:
+          slug:
+            type: string
+            description: The workflow slug.
+          version:
+            type: integer
+            description: Version to return. Defaults to the current version.
+        required:
+          - slug
+    - id: PATCH /v1/workflows/{slug}
+      title: Edit a workflow / publish a new version (Beta)
+      read-only: false
+      description: |
+        Beta.** Edit an organization workflow, publishing a new immutable version. A changelog is required
+        (changelog_required otherwise). Valyu-curated workflows are read-only and return 403
+        cannot_edit_valyu_workflow.
+      input-schema:
+        type: object
+        properties:
+          slug:
+            type: string
+            description: The workflow slug.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - slug
+    - id: DELETE /v1/workflows/{slug}
+      title: Delete a workflow (Beta)
+      read-only: false
+      description: |
+        Beta.** Soft-delete an organization workflow. Valyu-curated workflows cannot be deleted and return 403
+        cannot_delete_valyu_workflow.
+      input-schema:
+        type: object
+        properties:
+          slug:
+            type: string
+            description: The workflow slug.
+        required:
+          - slug
+    - id: GET /v1/workflows/{slug}/versions
+      title: List workflow versions (Beta)
+      read-only: true
+      description: Beta.** List all immutable versions of a workflow, newest first.
+      input-schema:
+        type: object
+        properties:
+          slug:
+            type: string
+            description: The workflow slug.
+        required:
+          - slug
+    - id: GET /v1/workflows/{slug}/versions/{n}
+      title: Get a specific workflow version (Beta)
+      read-only: true
+      description: |
+        Beta.** Retrieve a workflow resolved at a specific immutable version. Returns the same flat workflow object as
+        GET /v1/workflows/slug?version=n.
+      input-schema:
+        type: object
+        properties:
+          slug:
+            type: string
+            description: The workflow slug.
+          n:
+            type: integer
+            description: The version number.
+        required:
+          - slug
+          - n
+    - id: POST /v1/workflows/{slug}/preview
+      title: Preview a resolved workflow (Beta)
+      read-only: false
+      description: |
+        Beta.** Resolve a workflow's prompt template against supplied workflow_params without running it. Returns the
+        resolved prompt, research strategy, report format, deliverables, recommended mode, and tools - exactly what a
+        run would use. Useful for validating parameters before incurring a DeepResearch cost.
+      input-schema:
+        type: object
+        properties:
+          slug:
+            type: string
+            description: The workflow slug.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - slug
+    - id: GET /v1/monitor
+      title: List the organisation's monitors, newest first
+      read-only: true
+      description: List the organisation's monitors, newest first
+      input-schema:
+        type: object
+        properties:
+          limit:
+            type: integer
+            description: Page size. Default 50, at most 100.
+          offset:
+            type: integer
+            description: Number of results to skip. Use it with limit and has_more to page.
+    - id: POST /v1/monitor
+      title: Create a monitor
+      read-only: false
+      description: |
+        A monitor has three optional features, each off (null) by default: digest (batch matches into a scheduled
+        digest), deep_research (run DeepResearch per match or per digest run) and extract (return JSON from each
+        match). extract cannot be combined with the other two.
+
+        The response carries webhook_secret when webhook_url is set. It is not shown again. When deep_research is set,
+        DeepResearch checks the task a match would start before the monitor is saved.
+
+        Any API key can create a monitor, including a budget-capped key. Every charge of the monitor (its daily source
+        credits, JSON output and the DeepResearch tasks it starts) counts against the cap of the key that creates it.
+        An active monitor is created only if a day of it (pricing.daily_credits) fits what is left of that cap and the
+        organisation's balance; otherwise the request returns 402.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v1/monitor/{id}
+      title: Read one monitor
+      read-only: true
+      description: Read one monitor
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The monitor ID.
+        required:
+          - id
+    - id: PATCH /v1/monitor/{id}
+      title: Change a monitor (partial)
+      read-only: false
+      description: |
+        Only the fields sent change. "digest": null or "deep_research": null turns that feature off. Sending an object
+        turns it on, or merges the keys sent into the stored ones; deep_research.settings is replaced whole. Turning
+        research off keeps its mode, query and settings, so "deep_research": later turns it back on with them; turning
+        the digest off keeps its schedule in the same way. Setting webhook_url to a different URL returns a new
+        webhook_secret (the old one stops working); null removes the webhook and its secret. A change to deep_research
+        is checked by DeepResearch as on create.
+
+        "active": true on a paused monitor resumes it only if a day of it fits what is left of the budget cap of the
+        key that created it and the organisation's balance; otherwise it returns 402 and nothing changes. Any request
+        that sends active clears paused_reason.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The monitor ID.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: DELETE /v1/monitor/{id}
+      title: Delete a monitor
+      read-only: false
+      description: Its alerts stay listed, with monitor_id null.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The monitor ID.
+        required:
+          - id
+    - id: POST /v1/monitor/{id}/webhook/test
+      title: Send a signed test event to the monitor's webhook now
+      read-only: false
+      description: |
+        POSTs "type": "monitor.test", "monitor_id", "sent_at" , signed like every event, and reports how the receiver
+        answered. A receiver that fails is still a 200, with delivered: false.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The monitor ID.
+        required:
+          - id
+    - id: GET /v1/monitor/alerts
+      title: List matched items, newest first
+      read-only: true
+      description: List matched items, newest first
+      input-schema:
+        type: object
+        properties:
+          monitor_id:
+            type: string
+            description: Only alerts of this monitor.
+          status:
+            type: string
+            description: Only alerts with this status.
+          since:
+            type: string
+            description: Inclusive. ISO 8601 date or date-time; no offset means UTC.
+          until:
+            type: string
+            description: Exclusive. Must be after since.
+          limit:
+            type: integer
+            description: Page size. Default 50, at most 100.
+          offset:
+            type: integer
+            description: Number of results to skip. Use it with limit and has_more to page.
+    - id: GET /v1/monitor/alerts/{id}
+      title: Read one alert
+      read-only: true
+      description: Read one alert
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The alert ID.
+        required:
+          - id
+    - id: GET /v1/monitor/alerts/{id}/feedback
+      title: Read the feedback given for one alert
+      read-only: true
+      description: Read the feedback given for one alert
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The alert ID.
+        required:
+          - id
+    - id: POST /v1/monitor/alerts/{id}/feedback
+      title: Say how a match did
+      read-only: false
+      description: |
+        One entry per alert, stored on the alert: submitting feedback again replaces it. A monitor uses up to its 5
+        most recent entries when scoring future items.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The alert ID.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: DELETE /v1/monitor/alerts/{id}/feedback
+      title: Remove the feedback given for one alert
+      read-only: false
+      description: Remove the feedback given for one alert
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The alert ID.
+        required:
+          - id
+    - id: GET /v1/monitor/{id}/feedback
+      title: List a monitor's feedback, newest first
+      read-only: true
+      description: One entry per alert that has feedback, newest first. Not part of the monitor object, which stays small.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The monitor ID.
+          limit:
+            type: integer
+            description: Page size. Default 100, at most 1,000.
+        required:
+          - id
+  x-operations-source: https://docs.valyu.ai/api-reference/openapi.json
