@@ -1,0 +1,1194 @@
+vendor:
+  name: foreplay
+  description: 'Foreplay. Category: marketing.'
+
+provider:
+  name: foreplay
+  auth-type: api-key
+  description: |
+    The Foreplay public API, authenticated with an API key sent as a Bearer token. Alpha: written from the
+    vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://public.api.foreplay.co
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API key
+        description: API key from the Foreplay API settings page. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: authorization
+      value: Bearer ${ref.api-key}
+  docs: https://public.api.foreplay.co/docs
+  x-categories:
+    - marketing
+    - analytics
+  x-maturity: alpha
+  scopes:
+    - id: ad.read
+      title: Read ad
+      description: Read-only operations on ad.
+      operations:
+        - GET /api/ad
+        - GET /api/ad/{ad_id}
+        - GET /api/ad/duplicates/{ad_id}
+    - id: board.read
+      title: Read board
+      description: Read-only operations on board.
+      operations:
+        - GET /api/board/brands
+        - GET /api/board/ads
+    - id: boards.read
+      title: Read boards
+      description: Read-only operations on boards.
+      operations:
+        - GET /api/boards
+    - id: brand.read
+      title: Read brand
+      description: Read-only operations on brand.
+      operations:
+        - GET /api/brand/getAdsByBrandId
+        - GET /api/brand/getAdsByPageId
+        - GET /api/brand/getBrandsByDomain
+        - GET /api/brand/analytics
+    - id: discovery.read
+      title: Read discovery
+      description: Read-only operations on discovery.
+      operations:
+        - GET /api/discovery/ads
+        - GET /api/discovery/brands
+        - GET /api/discovery/brands/explore
+    - id: lens.read
+      title: Read lens
+      description: Read-only operations on lens.
+      operations:
+        - GET /api/lens/reporting
+    - id: spyder.read
+      title: Read spyder
+      description: Read-only operations on spyder.
+      operations:
+        - GET /api/spyder/brands
+        - GET /api/spyder/brand
+        - GET /api/spyder/brand/ads
+        - GET /api/spyder/brand/rankings/{page_id}/top-overview
+        - GET /api/spyder/brand/partners
+        - GET /api/spyder/brand/rankings/{page_id}/list
+    - id: swipe-file.read
+      title: Read swipe file
+      description: Read-only operations on swipe file.
+      operations:
+        - GET /api/swipefile/ads
+    - id: usage.read
+      title: Read usage
+      description: Read-only operations on usage.
+      operations:
+        - GET /api/usage
+  operations:
+    - id: GET /api/swipefile/ads
+      title: Get user's swipefile ads, all saved ads in swipefile
+      read-only: true
+      description: |
+        List every ad the user has saved to their swipefile. Each result is a full ad object (media URLs,
+        transcription, brand, etc.) — that's why this stays per-item rather than flat-rate like the boards listing.
+
+        Credit cost:** 1 credit per ad returned. Empty / error responses are free.
+
+        Viewing ads on Foreplay:** Each ad in the response includes a foreplay_url field — the canonical platform URL
+        for that ad, computed server-side from its internal id. When you reference a specific ad in a reply, render
+        foreplay_url directly as a markdown link (e.g. See in Foreplay). Do this proactively, not only when asked.
+        NEVER invent alternate paths like /discover/ad/id — that path does not exist; only resolves.
+      input-schema:
+        type: object
+        properties:
+          start_date:
+            type: string
+            description: |
+              Start date (inclusive). Format: 'YYYY-MM-DD', 'YYYY-MM-DDTHH:MM:SS', or 'YYYY-MM-DD HH:MM:SS'. If you provide
+              only the date (e.g. '2024-11-12'), it will be interpreted as '2024-11-12 00:00:00'. To get all ads from a
+              specific day, set end_date to 'YYYY-MM-DD 23:59:59' or to the next day at…
+          end_date:
+            type: string
+            description: |
+              End date (inclusive). Format: 'YYYY-MM-DD', 'YYYY-MM-DDTHH:MM:SS', or 'YYYY-MM-DD HH:MM:SS'. If you provide
+              only the date (e.g. '2024-11-12'), it will be interpreted as '2024-11-12 00:00:00'. To include all results for
+              a given day, set end_date to 'YYYY-MM-DD 23:59:59' or to the next day at…
+          live:
+            type: string
+            description: |
+              Filter ads by live status. true means currently active ads, false means inactive ads. Leave empty to include
+              both.
+          display_format:
+            type: string
+            description: |
+              Filter ads by display format. Multiple formats can be specified. Available formats: video, image, carousel,
+              dco, story, reels.
+
+              Example: ?display_format=video&display_format=carousel
+          publisher_platform:
+            type: string
+            description: |
+              Filter ads by publisher platform. Multiple platforms can be specified. Available platforms: facebook,
+              instagram, audience_network, messenger.
+
+              Example: ?publisher_platform=facebook&publisher_platform=instagram
+          niches:
+            type: string
+            description: |
+              Filter ads by niche/category. Multiple niches can be specified. Available niches: travel, fashion, food,
+              technology, sports, beauty, etc.
+
+              Example: ?niches=travel&niches=fashion
+          market_target:
+            type: string
+            description: |
+              Filter ads by market target. Multiple targets can be specified. Available targets: b2b, b2c.
+
+              Example: ?market_target=b2b
+          languages:
+            type: string
+            description: |
+              Filter ads by language. Multiple languages can be specified. Available languages: en, fr, es, de, it, pt, etc.
+
+              Example: ?languages=en&languages=fr
+          video_duration_min:
+            type: string
+            description: Filter ads by minimum video duration in seconds. Only applies to video ads.
+          video_duration_max:
+            type: string
+            description: Filter ads by maximum video duration in seconds. Only applies to video ads.
+          running_duration_min_days:
+            type: string
+            description: Filter ads by minimum running duration in days. Must be a positive integer.
+          running_duration_max_days:
+            type: string
+            description: Filter ads by maximum running duration in days. Must be a positive integer.
+          offset:
+            type: integer
+            description: Pagination offset. Use in conjunction with limit to paginate results. Default is 0.
+          limit:
+            type: integer
+            description: Pagination limit (max 250). Controls the number of ads returned per request.
+          order:
+            type: string
+            description: |
+              Order of results: 'saved_newest' (default), 'newest', 'oldest', 'longest_running', or 'most_relevant'. Sorts
+              ads by creation date, or by longest running duration, or by relevance to search query, or by saved date in
+              swipefile.
+    - id: GET /api/boards
+      title: List the authenticated user's boards (optionally with folders)
+      read-only: true
+      description: |
+        Return the boards the authenticated user has access to.
+
+        Two response shapes, picked by the folders query parameter.
+
+        ──── folders=false (default) ──────────────────────────────────── Returns a flat list of boards. limit
+        controls page size: • limit omitted → ALL boards for the user/team in one response • limit set → paginated
+        (offset/limit honoured)
+
+        Example response:
+
+        "data": "id": "b1", "name": "Competitor analysis", "description": "", "created_at": 1737912010 , "id": "b2",
+        "name": "Inspiration", "description": "", "created_at": 1738000000 , "metadata": "success": true,
+        "status_code": 200
+
+        ──── folders=true ────────────────────────────────────────────── Returns a NESTED TREE — every folder carries
+        its boards inline. Folders are sorted with the synthesised DEFAULT folder always first (it holds boards not
+        assigned to any user-created folder, and is always emitted even when empty), then user folders alphabetically
+        by name, case-insensitive.
+
+        Folder objects expose name, is_default, created_at, created_by, team_id, and boards. NO folder id is exposed:
+        consumers identify folders by name (or by is_default=true for the default one).
+
+        A board can belong to multiple user folders (the Firestore relation is folders.boardIds: string). When that
+        happens the board appears in each parent folder's boards array — no dedup, consumer handles it if needed.
+        Boards that belong to at least one user folder are NOT also placed in the default folder; default only holds
+        the unassigned ones.
+
+        offset / limit are silently ignored on this path; the tree is always returned in full.
+
+        Example response:
+
+        "data": "folders": "name": "Default", "is_default": true, "created_at": null, "created_by": null, "team_id":
+        null, "boards": "id": "b3", "name": "Quick saves", "description": "", "created_at": ...
+
+        , "name": "AG1 launch", "is_default": false, "created_at": 1737912010, "created_by": "...", "team_id": null,
+        "boards": "id": "b1", "name": "...", "description": "", "created_at": ...
+
+        , "name"…
+      input-schema:
+        type: object
+        properties:
+          folders:
+            type: boolean
+            description: |
+              When false (default), the response is a flat array of boards. When true, the response is a nested tree:
+              folders: ...folder, boards: ..., unfiled_boards: ... — each folder carries its full boards inline (no client-
+              side join needed) and boards that don't belong to any folder are exposed as…
+          offset:
+            type: integer
+            description: Offset for pagination. Only used when limit is also set and folders=false. Ignored otherwise.
+          limit:
+            type: string
+            description: |
+              Page size when folders=false. Omit (or pass nothing) to return ALL boards for the user/team. Ignored when
+              folders=true (the tree is always full).
+    - id: GET /api/board/brands
+      title: Get all brands for a specific board
+      read-only: true
+      description: |
+        Retrieve every brand associated with a board the caller already owns. Returns brand metadata (id, name,
+        domain, logo) — for the per-board AD content see /api/board/ads.
+
+        Pagination supported via offset and limit query parameters.
+
+        Credit cost:** 1 credit per call, flat-rate — regardless of how many brands the board contains. Listing your
+        own library is one operation. Empty / error responses are free.
+      input-schema:
+        type: object
+        properties:
+          board_id:
+            type: string
+            description: The ID of the board to retrieve brands from.
+          offset:
+            type: string
+            description: The offset for pagination. (int)
+          limit:
+            type: integer
+            description: Pagination limit (max 10). (int)
+        required:
+          - board_id
+    - id: GET /api/board/ads
+      title: Get Ads by board id and Filters
+      read-only: true
+      description: |
+        Retrieve ads associated with a specific board ID, applying the supplied filters. Pagination via cursor-based
+        navigation.
+
+        Credit cost:** 1 credit per ad returned. Each ad in the response is a full creative asset (media URLs,
+        transcription, metadata). Empty / error responses are free.
+
+        Viewing ads on Foreplay:** Each ad in the response includes a foreplay_url field — the canonical platform URL
+        for that ad, computed server-side from its internal id. When you reference a specific ad in a reply, render
+        foreplay_url directly as a markdown link (e.g. See in Foreplay). Do this proactively, not only when asked.
+        NEVER invent alternate paths like /discover/ad/id — that path does not exist; only resolves.
+      input-schema:
+        type: object
+        properties:
+          board_id:
+            type: string
+            description: Board ID to search for
+          start_date:
+            type: string
+            description: |
+              Start date (inclusive). Format: 'YYYY-MM-DD', 'YYYY-MM-DDTHH:MM:SS', or 'YYYY-MM-DD HH:MM:SS'. If you provide
+              only the date (e.g. '2024-11-12'), it will be interpreted as '2024-11-12 00:00:00'. To get all ads from a
+              specific day, set end_date to 'YYYY-MM-DD 23:59:59' or to the next day at…
+          end_date:
+            type: string
+            description: |
+              End date (inclusive). Format: 'YYYY-MM-DD', 'YYYY-MM-DDTHH:MM:SS', or 'YYYY-MM-DD HH:MM:SS'. If you provide
+              only the date (e.g. '2024-11-12'), it will be interpreted as '2024-11-12 00:00:00'. To include all results for
+              a given day, set end_date to 'YYYY-MM-DD 23:59:59' or to the next day at…
+          live:
+            type: string
+            description: Filter ads by live status. true means currently active, false means not live.
+          display_format:
+            type: string
+            description: 'Filter by one or more display formats. Example: ?display_format=video&display_format=carousel'
+          publisher_platform:
+            type: string
+            description: 'Filter by one or more publisher platforms. Example: ?publisher_platform=facebook&publisher_platform=instagram'
+          niches:
+            type: string
+            description: 'Filter by one or more niches. Example: ?niche=travel&niche=other'
+          market_target:
+            type: string
+            description: 'Filter by market target. Example: ?market_target=b2b'
+          languages:
+            type: string
+            description: Filter by languages. Accepts values like 'french', 'FR', 'romanian', 'ro', etc.
+          video_duration_min:
+            type: string
+            description: Filter ads by minimum video duration in seconds. Only applies to video ads.
+          video_duration_max:
+            type: string
+            description: Filter ads by maximum video duration in seconds. Only applies to video ads.
+          running_duration_min_days:
+            type: string
+            description: Filter ads by minimum running duration in days. Must be a positive integer.
+          running_duration_max_days:
+            type: string
+            description: Filter ads by maximum running duration in days. Must be a positive integer.
+          cursor:
+            type: string
+            description: |
+              Cursor for pagination. Use the cursor value from the previous response's metadata to get the next page of
+              results.
+          limit:
+            type: integer
+            description: Pagination limit (max 250).
+          order:
+            type: string
+            description: |
+              Order of results: 'newest' (default), 'oldest', 'longest_running', 'most_relevant', or 'saved_newest'. Sorts
+              ads by creation date, by longest running duration, or, with 'saved_newest', by the date they were saved to the
+              board, most recent first. Use 'saved_newest' to sync a board: read pages until…
+        required:
+          - board_id
+    - id: GET /api/spyder/brands
+      title: Get User's Spyder tracked Brands
+      read-only: true
+      description: |
+        List the brands the authenticated user is tracking in Spyder. Returns brand metadata (name, domain, avatar,
+        last-checked) — for the per-brand ad CONTENT see /api/spyder/brand/ads.
+
+        Credit cost:** 1 credit per call, flat-rate — regardless of how many brands you track. Empty / error responses
+        are free.
+      input-schema:
+        type: object
+        properties:
+          offset:
+            type: string
+            description: The offset for pagination. Use 0 for the first page, then increment by limit for subsequent pages.
+          limit:
+            type: integer
+            description: Pagination limit (max 10). Controls the number of brands returned per request.
+    - id: GET /api/spyder/brand
+      title: Get Specific Spyder Brand
+      read-only: true
+      description: |
+        Retrieve details for one tracked brand from the user's Spyder watchlist.
+
+        Credit cost:** 1 credit per successful lookup. Errors are free.
+      input-schema:
+        type: object
+        properties:
+          brand_id:
+            type: string
+            description: The ID of the brand to retrieve. User must have access to this brand.
+        required:
+          - brand_id
+    - id: GET /api/spyder/brand/ads
+      title: Get Brand Ads in Spyder
+      read-only: true
+      description: |
+        Retrieve ads for one tracked brand from the user's Spyder watchlist. Each result is a full ad object — that's
+        why this stays per-item rather than flat-rate like the watchlist listing.
+
+        Credit cost:** 1 credit per ad returned. Empty / error responses are free.
+
+        Viewing ads on Foreplay:** Each ad in the response includes a foreplay_url field — the canonical platform URL
+        for that ad, computed server-side from its internal id. When you reference a specific ad in a reply, render
+        foreplay_url directly as a markdown link (e.g. See in Foreplay). Do this proactively, not only when asked.
+        NEVER invent alternate paths like /discover/ad/id — that path does not exist; only resolves.
+      input-schema:
+        type: object
+        properties:
+          brand_id:
+            type: string
+            description: Brand ID to search for. User must have access to this brand.
+          start_date:
+            type: string
+            description: |
+              Start date (inclusive). Format: 'YYYY-MM-DD', 'YYYY-MM-DDTHH:MM:SS', or 'YYYY-MM-DD HH:MM:SS'. If you provide
+              only the date (e.g. '2024-11-12'), it will be interpreted as '2024-11-12 00:00:00'. To get all ads from a
+              specific day, set end_date to 'YYYY-MM-DD 23:59:59' or to the next day at…
+          end_date:
+            type: string
+            description: |
+              End date (inclusive). Format: 'YYYY-MM-DD', 'YYYY-MM-DDTHH:MM:SS', or 'YYYY-MM-DD HH:MM:SS'. If you provide
+              only the date (e.g. '2024-11-12'), it will be interpreted as '2024-11-12 00:00:00'. To include all results for
+              a given day, set end_date to 'YYYY-MM-DD 23:59:59' or to the next day at…
+          live:
+            type: string
+            description: |
+              Filter ads by live status. true means currently active ads, false means inactive ads. Leave empty to include
+              both.
+          display_format:
+            type: string
+            description: |
+              Filter by one or more display formats. Available formats: video, carousel, image, dco, dpa, multi_images,
+              multi_videos, multi_medias, event, text Example: ?display_format=video&display_format=carousel
+          publisher_platform:
+            type: string
+            description: |
+              Filter by one or more publisher platforms. Available platforms: facebook, instagram, audience_network,
+              messenger, linkedin Example: ?publisher_platform=facebook&publisher_platform=instagram
+          niches:
+            type: string
+            description: |
+              Filter by one or more niches. Available niches: travel, food, fashion, beauty, health, technology, automotive,
+              finance, education, entertainment, sports, home, pets, business, other Example: ?niches=travel&niches=fashion
+          market_target:
+            type: string
+            description: |
+              Filter by market target. Available targets: b2b (business-to-business), b2c (business-to-consumer) Example:
+              ?market_target=b2b
+          languages:
+            type: string
+            description: |
+              Filter by languages. Accepts various language formats: 'french', 'FR', 'romanian', 'ro', 'english', 'en', etc.
+              Example: ?languages=en&languages=fr
+          video_duration_min:
+            type: string
+            description: Filter ads by minimum video duration in seconds. Only applies to video ads.
+          video_duration_max:
+            type: string
+            description: Filter ads by maximum video duration in seconds. Only applies to video ads.
+          running_duration_min_days:
+            type: string
+            description: Filter ads by minimum running duration in days. Must be a positive integer.
+          running_duration_max_days:
+            type: string
+            description: Filter ads by maximum running duration in days. Must be a positive integer.
+          cursor:
+            type: string
+            description: |
+              Cursor for pagination. Use the cursor value from the previous response's metadata to get the next page of
+              results.
+          limit:
+            type: integer
+            description: Pagination limit (max 250). Controls the number of ads returned per request.
+          order:
+            type: string
+            description: |
+              Order of results: 'newest' (default), 'oldest', 'longest_running', or 'most_relevant'. Sorts ads by creation
+              date, or by longest running duration.
+        required:
+          - brand_id
+    - id: GET /api/spyder/brand/rankings/{page_id}/top-overview
+      title: Get Spyder Top-Ranked Ads for a Page
+      read-only: true
+      description: |
+        Return the top-ranked ads for a Spyder-tracked page, comparing current ranks against a prior date. Only works
+        for pages the authenticated user has in their Spyder watchlist.
+
+        USE THIS WHEN THE USER ASKS:** "top ads for X", "best performing ads for X", "what's ranking for X right now",
+        "which ads are up/down for X", "winning ads for brand X", "which ads climbed the ranking". Prefer this over
+        get_ads_by_brand_ids for any performance/ranking question — that endpoint returns ads in
+        chronological/relevance order, NOT ranked by performance.
+
+        Each ad in the response includes: id (Foreplay internal ad id), ad_id (Meta ad_archive_id), current rank,
+        previous_rank from the compare window, days_running, a bucket category (e.g. evergreen), and the primary media
+        URL / type.
+
+        handling — page not tracked:** If the response is 403 "You are not subscribed to this page", tell the user to
+        add the page to their Spyder watchlist in the Foreplay app ( → add brand). This tool only works after the user
+        is tracking the page.
+
+        Credit cost:** 1 credit per successful call. Empty / error responses are free.
+      input-schema:
+        type: object
+        properties:
+          page_id:
+            type: string
+          date:
+            type: string
+            description: Anchor date for the ranking window (YYYY-MM-DD).
+          compareDaysAgo:
+            type: integer
+            description: How many days back to compare previous_rank against.
+        required:
+          - page_id
+          - date
+    - id: GET /api/spyder/brand/partners
+      title: Get Spyder Related Brands (Partners) for a Page
+      read-only: true
+      description: |
+        Return related pages/brands frequently seen alongside a Spyder-tracked page — useful for lookalike research
+        and competitor mapping. Only works for pages the authenticated user has in their Spyder watchlist.
+
+        USE THIS WHEN THE USER ASKS:** "who is similar to X", "related brands to X", "competitors of X", "lookalike
+        brands for X", "who's advertising alongside X", "partner pages of X".
+
+        Each result includes: page_id, page_name, profile_uri, profile_pic_url, categories, entity_type, like_count,
+        ads_count, live_ads_count, first_seen_at, last_seen_at, plus the Foreplay brand_id when known.
+
+        handling — page not tracked:** If the response is 403 "You are not subscribed to this page", tell the user to
+        add the page to their Spyder watchlist in the Foreplay app ( → add brand). This tool only works after the user
+        is tracking the page.
+
+        Credit cost:** 1 credit per successful call. Empty / error responses are free.
+      input-schema:
+        type: object
+        properties:
+          pageId:
+            type: string
+            description: Meta page id to look up related pages/brands for.
+          limit:
+            type: integer
+            description: Maximum number of related pages to return.
+        required:
+          - pageId
+    - id: GET /api/spyder/brand/rankings/{page_id}/list
+      title: Get Spyder Ranked Ads (Paginated List) for a Page
+      read-only: true
+      description: |
+        Return a paginated feed of ranked ads for a Spyder-tracked page, filtered by a bucket category. Only works for
+        pages the authenticated user has in their Spyder watchlist.
+
+        USE THIS WHEN THE USER ASKS:** "show me breakout ads for X", "evergreen ads for X", "long-running ads for X",
+        "which ads are consistently performing for X", "newly-hot ads for X", "performance leaderboard for X", or
+        wants a PAGINATED list of ranked ads (use this over get_spyder_page_top_overview when they need more than the
+        top handful, or want to filter by breakout vs evergreen).
+
+        Categories:** - all — every ranked ad (default) - breakout — fast-risers (large rank jump vs previous window)
+        - evergreen — long-running consistent performers
+
+        Response shape:** the wrapper carries page_id, date, compare_days_ago, window_days, category, pagination
+        (offset, limit, total, has_more), counts (per-bucket totals for the current window), previous_counts (same for
+        the compare window), and ads — each entry is a full ad object with a nested ranking sub-object (rank,
+        previous_rank, days_running, category, asset, type, peak_rank, total_ads).
+
+        handling — page not tracked:** If the response is 403 "You are not subscribed to this page", tell the user to
+        add the page to their Spyder watchlist in the Foreplay app ( → add brand). This tool only works after the user
+        is tracking the page.
+
+        Credit cost:** 1 credit per successful call. Empty / error responses are free.
+      input-schema:
+        type: object
+        properties:
+          page_id:
+            type: string
+          category:
+            type: string
+            description: 'Bucket filter: all (default), breakout (fast risers), or evergreen (long-running consistent performers).'
+          limit:
+            type: integer
+            description: Page size (max 100).
+          offset:
+            type: integer
+            description: Pagination offset (number of rows to skip).
+        required:
+          - page_id
+    - id: GET /api/ad
+      title: Get ad details
+      read-only: true
+      description: |
+        Retrieve a single ad by its public Foreplay ad id.
+
+        Credit cost:** 1 credit per successful lookup. Errors are free.
+
+        Viewing ads on Foreplay:** Each ad in the response includes a foreplay_url field — the canonical platform URL
+        for that ad, computed server-side from its internal id. When you reference a specific ad in a reply, render
+        foreplay_url directly as a markdown link (e.g. See in Foreplay). Do this proactively, not only when asked.
+        NEVER invent alternate paths like /discover/ad/id — that path does not exist; only resolves.
+      input-schema:
+        type: object
+        properties:
+          ad_id:
+            type: string
+        required:
+          - ad_id
+    - id: GET /api/ad/{ad_id}
+      title: Get ad details by ID
+      read-only: true
+      description: |
+        Retrieve a single ad by its Foreplay internal id.
+
+        Credit cost:** 1 credit per successful lookup. Errors are free.
+
+        Viewing ads on Foreplay:** Each ad in the response includes a foreplay_url field — the canonical platform URL
+        for that ad, computed server-side from its internal id. When you reference a specific ad in a reply, render
+        foreplay_url directly as a markdown link (e.g. See in Foreplay). Do this proactively, not only when asked.
+        NEVER invent alternate paths like /discover/ad/id — that path does not exist; only resolves.
+      input-schema:
+        type: object
+        properties:
+          ad_id:
+            type: string
+        required:
+          - ad_id
+    - id: GET /api/ad/duplicates/{ad_id}
+      title: Get group of ads using same image or video by ad ID
+      read-only: true
+      description: |
+        Find every ad in the index that shares the image or video of the given ad — i.e. the same creative reused
+        across multiple ad placements / brands.
+
+        Credit cost:** 1 credit per duplicate returned (each duplicate is a full ad object). Empty / error responses
+        are free.
+
+        Viewing ads on Foreplay:** Each ad in the response includes a foreplay_url field — the canonical platform URL
+        for that ad, computed server-side from its internal id. When you reference a specific ad in a reply, render
+        foreplay_url directly as a markdown link (e.g. See in Foreplay). Do this proactively, not only when asked.
+        NEVER invent alternate paths like /discover/ad/id — that path does not exist; only resolves.
+      input-schema:
+        type: object
+        properties:
+          ad_id:
+            type: string
+        required:
+          - ad_id
+    - id: GET /api/brand/getAdsByBrandId
+      title: Get Ads by Brand IDs and Filters
+      read-only: true
+      description: |
+        Retrieve ads for one or more brand IDs, applying the supplied filters. Each result is a full ad object.
+
+        Credit cost:** 1 credit per ad returned. Empty / error responses are free.
+
+        Empty results?** Pass collect=true to kick off a best-effort live fetch from Meta for the brands' Facebook
+        pages and wait up to ~30 seconds. May still return empty if a brand has no Meta page on file, the page is
+        restricted/deleted, or it's simply not running ads. Not perfect — use as a fallback, not a default.
+
+        Need fresher data?** force=true requests a live collection even when cached ads exist, waits briefly, then
+        returns whatever is available.
+
+        Viewing ads on Foreplay:** Each ad in the response includes a foreplay_url field — the canonical platform URL
+        for that ad, computed server-side from its internal id. When you reference a specific ad in a reply, render
+        foreplay_url directly as a markdown link (e.g. See in Foreplay). Do this proactively, not only when asked.
+        NEVER invent alternate paths like /discover/ad/id — that path does not exist; only resolves.
+      input-schema:
+        type: object
+        properties:
+          brand_ids:
+            type: array
+            items:
+              type: string
+            description: Brand ID(s) to search for. Can be a single ID or multiple IDs separated by commas.
+          live:
+            type: string
+            description: |
+              Filter ads by live status. true means currently active ads, false means inactive ads. Leave empty to include
+              both.
+          display_format:
+            type: string
+            description: |
+              Filter by one or more display formats. Available formats: video, carousel, image, dco, dpa, multi_images,
+              multi_videos, multi_medias, event, text Example: ?display_format=video&display_format=carousel
+          publisher_platform:
+            type: string
+            description: |
+              Filter by one or more publisher platforms. Available platforms: facebook, instagram, audience_network,
+              messenger Example: ?publisher_platform=facebook&publisher_platform=instagram
+          niches:
+            type: string
+            description: |
+              Filter by one or more niches. Available niches: travel, food, fashion, beauty, health, technology, automotive,
+              finance, education, entertainment, sports, home, pets, business, other Example: ?niches=travel&niches=fashion
+          market_target:
+            type: string
+            description: |
+              Filter by market target. Available targets: b2b (business-to-business), b2c (business-to-consumer) Example:
+              ?market_target=b2b
+          languages:
+            type: string
+            description: |
+              Filter by languages. Accepts various language formats: 'french', 'FR', 'romanian', 'ro', 'english', 'en', etc.
+              Example: ?languages=en&languages=fr
+          video_duration_min:
+            type: string
+            description: Filter ads by minimum video duration in seconds. Only applies to video ads.
+          video_duration_max:
+            type: string
+            description: Filter ads by maximum video duration in seconds. Only applies to video ads.
+          running_duration_min_days:
+            type: string
+            description: Filter ads by minimum running duration in days. Must be a positive integer.
+          running_duration_max_days:
+            type: string
+            description: Filter ads by maximum running duration in days. Must be a positive integer.
+          start_date:
+            type: string
+            description: |
+              Start date (inclusive). Format: 'YYYY-MM-DD', 'YYYY-MM-DDTHH:MM:SS', or 'YYYY-MM-DD HH:MM:SS'. If you provide
+              only the date (e.g. '2024-11-12'), it will be interpreted as '2024-11-12 00:00:00'. To get all ads from a
+              specific day, set end_date to 'YYYY-MM-DD 23:59:59' or to the next day at…
+          end_date:
+            type: string
+            description: |
+              End date (inclusive). Format: 'YYYY-MM-DD', 'YYYY-MM-DDTHH:MM:SS', or 'YYYY-MM-DD HH:MM:SS'. If you provide
+              only the date (e.g. '2024-11-12'), it will be interpreted as '2024-11-12 00:00:00'. To include all results for
+              a given day, set end_date to 'YYYY-MM-DD 23:59:59' or to the next day at…
+          order:
+            type: string
+            description: |
+              Order of results: 'newest' (default), 'oldest', 'longest_running', or 'most_relevant'. Sorts ads by creation
+              date, or by longest running duration.
+          cursor:
+            type: string
+            description: |
+              Cursor for pagination. Use the cursor value from the previous response's metadata to get the next page of
+              results.
+          limit:
+            type: integer
+            description: Pagination limit (max 250). Controls the number of ads returned per request.
+          collect:
+            type: string
+            description: |
+              Best-effort live fallback. If the cached results are empty and collect=true, the API translates each brand id
+              to its Meta page id (adlibraryid), kicks off a live fetch through our Spyder pipeline, and polls for ~30
+              seconds. Returns whatever is available at the end of the window — may still be…
+          force:
+            type: string
+            description: |
+              Force a best-effort live collection from Meta even when cached ads exist. Implies collect. The request waits
+              briefly for fresh ads, then returns whatever is available.
+        required:
+          - brand_ids
+    - id: GET /api/brand/getAdsByPageId
+      title: Get Ads by Page ID and Filters
+      read-only: true
+      description: |
+        Retrieve ads for a Facebook page id, applying the supplied filters. Each result is a full ad object.
+
+        Empty response? Try collect=true.** If the default call comes back with no ads, it means we don't have cached
+        data for this page yet. Re-issue the SAME request with collect=true to kick off a best-effort live fetch from
+        Meta. The request will block for up to ~30 seconds while a background collector tries to pull the page's ads
+        and then the endpoint returns whatever it found.
+
+        This is best-effort — it is NOT guaranteed:** - Collection may still return empty if the page can't be fetched
+        (deleted, restricted, not on Meta, blocked by the ad library, region-locked, etc.). - The ~30s budget may run
+        out before any ads arrive. - Even when ads come back, the set may be PARTIAL — only what the collector grabbed
+        inside the window. A second call later may show more. - Adds significant latency. Only set collect=true AFTER
+        you've already confirmed an empty response without it. Don't set it on every call.
+
+        Need fresher data?** force=true requests a live collection even when cached ads exist, waits briefly, then
+        returns whatever is available.
+
+        Credit cost:** 1 credit per ad returned. Empty / error responses are free, including an empty collect=true
+        response.
+
+        Viewing ads on Foreplay:** Each ad in the response includes a foreplay_url field — the canonical platform URL
+        for that ad, computed server-side from its internal id. When you reference a specific ad in a reply, render
+        foreplay_url directly as a markdown link (e.g. See in Foreplay). Do this proactively, not only when asked.
+        NEVER invent alternate paths like /discover/ad/id — that path does not exist; only resolves.
+      input-schema:
+        type: object
+        properties:
+          page_id:
+            type: string
+            description: Facebook page ID to search for. This should be the numeric ID of the Facebook page.
+          start_date:
+            type: string
+            description: |
+              Start date (inclusive). Format: 'YYYY-MM-DD', 'YYYY-MM-DDTHH:MM:SS', or 'YYYY-MM-DD HH:MM:SS'. If you provide
+              only the date (e.g. '2024-11-12'), it will be interpreted as '2024-11-12 00:00:00'. To get all ads from a
+              specific day, set end_date to 'YYYY-MM-DD 23:59:59' or to the next day at…
+          end_date:
+            type: string
+            description: |
+              End date (inclusive). Format: 'YYYY-MM-DD', 'YYYY-MM-DDTHH:MM:SS', or 'YYYY-MM-DD HH:MM:SS'. If you provide
+              only the date (e.g. '2024-11-12'), it will be interpreted as '2024-11-12 00:00:00'. To include all results for
+              a given day, set end_date to 'YYYY-MM-DD 23:59:59' or to the next day at…
+          order:
+            type: string
+            description: |
+              Order of results: 'newest' (default), 'oldest', 'longest_running', or 'most_relevant'. Sorts ads by creation
+              date, or by longest running duration.
+          live:
+            type: string
+            description: |
+              Filter ads by live status. true means currently active ads, false means inactive ads. Leave empty to include
+              both.
+          display_format:
+            type: string
+            description: |
+              Filter by one or more display formats. Available formats: video, carousel, image, dco, dpa, multi_images,
+              multi_videos, multi_medias, event, text Example: ?display_format=video&display_format=carousel
+          publisher_platform:
+            type: string
+            description: |
+              Filter by one or more publisher platforms. Available platforms: facebook, instagram, audience_network,
+              messenger Example: ?publisher_platform=facebook&publisher_platform=instagram
+          niches:
+            type: string
+            description: |
+              Filter by one or more niches. Available niches: travel, food, fashion, beauty, health, technology, automotive,
+              finance, education, entertainment, sports, home, pets, business, other Example: ?niches=travel&niches=fashion
+          market_target:
+            type: string
+            description: |
+              Filter by market target. Available targets: b2b (business-to-business), b2c (business-to-consumer) Example:
+              ?market_target=b2b
+          languages:
+            type: string
+            description: |
+              Filter by languages. Accepts various language formats: 'french', 'FR', 'romanian', 'ro', 'english', 'en', etc.
+              Example: ?languages=en&languages=fr
+          video_duration_min:
+            type: string
+            description: Filter ads by minimum video duration in seconds. Only applies to video ads.
+          video_duration_max:
+            type: string
+            description: Filter ads by maximum video duration in seconds. Only applies to video ads.
+          running_duration_min_days:
+            type: string
+            description: Filter ads by minimum running duration in days. Must be a positive integer.
+          running_duration_max_days:
+            type: string
+            description: Filter ads by maximum running duration in days. Must be a positive integer.
+          cursor:
+            type: string
+            description: |
+              Cursor for pagination. Use the cursor value from the previous response's metadata to get the next page of
+              results.
+          limit:
+            type: integer
+            description: Pagination limit (max 250). Controls the number of ads returned per request.
+          collect:
+            type: string
+            description: |
+              Best-effort live collection. Only meaningful when the default response is empty. Set to true to trigger a
+              background fetch of this page's ads from Meta; the request blocks for up to ~30 seconds while polling, then
+              returns whatever the collector grabbed. May still return empty, may return a partial…
+          force:
+            type: string
+            description: |
+              Force a best-effort live collection from Meta even when cached ads exist. Implies collect. The request waits
+              briefly for fresh ads, then returns whatever is available.
+        required:
+          - page_id
+    - id: GET /api/brand/getBrandsByDomain
+      title: Get Brands by Domain
+      read-only: true
+      description: |
+        Find brands that advertise from a given domain. This is DISCOVERY — you don't need to already track or own the
+        brands to find them this way.
+
+        Credit cost:** 1 credit per successful call, regardless of how many brands are returned. Empty / error
+        responses are free.
+      input-schema:
+        type: object
+        properties:
+          domain:
+            type: string
+            description: |
+              Domain name to search for. This can be a full URL (e.g., ' or just the domain (e.g., 'example.com'). The
+              system will automatically format and clean the domain. This endpoint looks up candidate brands based on the
+              provided domain. The returned brands are potential matches and are not guaranteed to…
+          limit:
+            type: integer
+            description: Pagination limit (max 10). Controls the number of brands returned per request.
+          order:
+            type: string
+            description: 'Order of results: ''most_ranked'' (default) or ''least_ranked''. Sorts brands by relevance ranking.'
+        required:
+          - domain
+    - id: GET /api/brand/analytics
+      title: Get Brand Analytics by Brand ID or Page ID, gives running ads distribution and…
+      read-only: true
+      description: |
+        Get analytics for a brand (running-ads distribution, creative velocity). Returns a series of analytics rows.
+
+        When the date range includes today, today's row is computed live from the latest collected data. Pass
+        force=true to request a best-effort live collection first; the request waits briefly for today's data, then
+        returns whatever is available.
+
+        Credit cost:** 1 credit per successful call, regardless of how many analytics rows are returned. Empty / error
+        responses are free.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: |
+              Page ID or Brand ID. Brand IDs are 20-25 character alphanumeric strings with mixed case. Page IDs are numeric
+              Facebook page identifiers.
+          start_date:
+            type: string
+            description: |
+              Start date (inclusive). Format: 'YYYY-MM-DD', 'YYYY-MM-DDTHH:MM:SS', or 'YYYY-MM-DD HH:MM:SS'. If you provide
+              only the date (e.g. '2024-11-12'), it will be interpreted as '2024-11-12 00:00:00'. To get all ads from a
+              specific day, set end_date to 'YYYY-MM-DD 23:59:59' or to the next day at…
+          end_date:
+            type: string
+            description: |
+              End date (inclusive). Format: 'YYYY-MM-DD', 'YYYY-MM-DDTHH:MM:SS', or 'YYYY-MM-DD HH:MM:SS'. If you provide
+              only the date (e.g. '2024-11-12'), it will be interpreted as '2024-11-12 00:00:00'. To include all results for
+              a given day, set end_date to 'YYYY-MM-DD 23:59:59' or to the next day at…
+          order:
+            type: string
+            description: |
+              Order of results: 'newest' (default), 'oldest', 'longest_running', or 'relevance'. Sorts ads by creation date,
+              or by longest running duration.
+          force:
+            type: string
+            description: |
+              Force a best-effort live collection from Meta for this page. If today's data isn't available yet, the request
+              waits briefly for it, then returns whatever is available.
+        required:
+          - id
+    - id: GET /api/discovery/ads
+      title: Search and Filter Ads
+      read-only: true
+      description: |
+        Search across the Foreplay ad index with text query + filters. Each result is a full ad object — image/video
+        URLs, transcription, brand metadata, targeting, etc.
+
+        Credit cost:** 1 credit per ad returned. Empty / error responses are free.
+
+        Viewing ads on Foreplay:** Each ad in the response includes a foreplay_url field — the canonical platform URL
+        for that ad, computed server-side from its internal id. When you reference a specific ad in a reply, render
+        foreplay_url directly as a markdown link (e.g. See in Foreplay). Do this proactively, not only when asked.
+        NEVER invent alternate paths like /discover/ad/id — that path does not exist; only resolves.
+      input-schema:
+        type: object
+        properties:
+          query:
+            type: string
+            description: Search text for ad name or description. Leave empty to search all ads with filters only.
+          start_date:
+            type: string
+            description: |
+              Start date (inclusive). Format: 'YYYY-MM-DD', 'YYYY-MM-DDTHH:MM:SS', or 'YYYY-MM-DD HH:MM:SS'. If you provide
+              only the date (e.g. '2024-11-12'), it will be interpreted as '2024-11-12 00:00:00'. To get all ads from a
+              specific day, set end_date to 'YYYY-MM-DD 23:59:59' or to the next day at…
+          end_date:
+            type: string
+            description: |
+              End date (inclusive). Format: 'YYYY-MM-DD', 'YYYY-MM-DDTHH:MM:SS', or 'YYYY-MM-DD HH:MM:SS'. If you provide
+              only the date (e.g. '2024-11-12'), it will be interpreted as '2024-11-12 00:00:00'. To include all results for
+              a given day, set end_date to 'YYYY-MM-DD 23:59:59' or to the next day at…
+          live:
+            type: string
+            description: |
+              Filter ads by live status. true means currently active ads, false means inactive ads. Leave empty to include
+              both.
+          display_format:
+            type: string
+            description: |
+              Filter by one or more display formats. Available formats: video, carousel, image, dco, dpa, multi_images,
+              multi_videos, multi_medias, event, text Example: ?display_format=video&display_format=carousel
+          publisher_platform:
+            type: string
+            description: |
+              Filter by one or more publisher platforms. Available platforms: facebook, instagram, audience_network,
+              messenger Example: ?publisher_platform=facebook&publisher_platform=instagram
+          niches:
+            type: string
+            description: |
+              Filter by one or more niches. Available niches: accessories, app/software, beauty, business/professional,
+              education, entertainment, fashion, food/drink, health/wellness, home/garden, jewelry/watches, other,
+              parenting, pets, real estate, service business, medical, charity/nfp, kids/baby…
+          market_target:
+            type: string
+            description: |
+              Filter by market target. Available targets: b2b (business-to-business), b2c (business-to-consumer) Example:
+              ?market_target=b2b
+          languages:
+            type: string
+            description: |
+              Filter by languages. Accepts various language formats: 'french', 'FR', 'romanian', 'ro', 'english', 'en', etc.
+              Example: ?languages=en&languages=fr
+          video_duration_min:
+            type: string
+            description: Filter ads by minimum video duration in seconds. Only applies to video ads.
+          video_duration_max:
+            type: string
+            description: Filter ads by maximum video duration in seconds. Only applies to video ads.
+          running_duration_min_days:
+            type: string
+            description: Filter ads by minimum running duration in days. Must be a positive integer.
+          running_duration_max_days:
+            type: string
+            description: Filter ads by maximum running duration in days. Must be a positive integer.
+          cursor:
+            type: string
+            description: |
+              Cursor for pagination. Use the cursor value from the previous response's metadata to get the next page of
+              results.
+          limit:
+            type: integer
+            description: Pagination limit (max 250). Controls the number of ads returned per request.
+          order:
+            type: string
+            description: |
+              Order of results: 'newest' (default), 'oldest', 'longest_running', or 'most_relevant'. Sorts ads by creation
+              date, or by longest running duration.
+    - id: GET /api/discovery/brands
+      title: Search Brands by Name
+      read-only: true
+      description: |
+        Search the brand index by name (text query). Each result is a brand object — useful to resolve a brand name
+        into the IDs needed for /api/brand/getAdsByBrandId etc.
+
+        Ad counts:** Every result includes ads_count (total ads indexed for the brand) and active_ads_count (currently
+        running). Counts are computed live from the ads index — no extra credit cost.
+
+        Empty-brand filter:** By default, brands with zero indexed ads are hidden (matches the app's search behavior —
+        reduces 'brands with no ads' noise). Pass include_empty=true to see them.
+
+        Ad-count filters:** min_ads / max_ads restrict results to brands within that ad-count range. Applied AFTER the
+        search ranks by relevance, so the returned set may be smaller than limit when filters are set.
+
+        Credit cost:** 1 credit per successful call, regardless of how many brands are returned. Empty / error
+        responses are free.
+      input-schema:
+        type: object
+        properties:
+          query:
+            type: string
+            description: |
+              Search input for brand name. Multi-strategy match: exact phrase name-starts-with-query any-token-contains,
+              each tier's results re-ranked by popularity so real brands surface above short/inactive namesakes.
+          limit:
+            type: integer
+            description: Pagination limit (max 100). Controls the number of brands returned per request.
+          include_empty:
+            type: boolean
+            description: |
+              Include brands with zero indexed ads. Default False — hides brand shells that have no ad data (matches the
+              app's default search UX).
+          min_ads:
+            type: string
+            description: Only return brands with at least this many indexed ads.
+          max_ads:
+            type: string
+            description: Only return brands with at most this many indexed ads.
+        required:
+          - query
+    - id: GET /api/discovery/brands/explore
+      title: Discover Brands by Ads
+      read-only: true
+      description: |
+        Find brands by characteristics of their ads (e.g. discover brands running a particular hook style or in a
+        niche). Each result is a brand object.
+
+        Credit cost:** 1 credit per successful call, regardless of how many brands are returned. Empty / error
+        responses are free.
+      input-schema:
+        type: object
+        properties:
+          start_date:
+            type: string
+            description: |
+              Start date (inclusive). Format: 'YYYY-MM-DD', 'YYYY-MM-DDTHH:MM:SS', or 'YYYY-MM-DD HH:MM:SS'. If you provide
+              only the date (e.g. '2024-11-12'), it will be interpreted as '2024-11-12 00:00:00'. To get all ads from a
+              specific day, set end_date to 'YYYY-MM-DD 23:59:59' or to the next day at…
+          end_date:
+            type: string
+            description: |
+              End date (inclusive). Format: 'YYYY-MM-DD', 'YYYY-MM-DDTHH:MM:SS', or 'YYYY-MM-DD HH:MM:SS'. If you provide
+              only the date (e.g. '2024-11-12'), it will be interpreted as '2024-11-12 00:00:00'. To include all results for
+              a given day, set end_date to 'YYYY-MM-DD 23:59:59' or to the next day at…
+          live:
+            type: string
+            description: |
+              Filter ads by live status. true means currently active ads, false means inactive ads. Leave empty to include
+              both.
+          display_format:
+            type: string
+            description: |
+              Filter by one or more display formats. Available formats: video, carousel, image, dco, dpa, multi_images,
+              multi_videos, multi_medias, event, text Example: ?display_format=video&display_format=carousel
+          publisher_platform:
+            type: string
+            description: |
+              Filter by one or more publisher platforms. Available platforms: facebook, instagram, audience_network,
+              messenger Example: ?publisher_platform=facebook&publisher_platform=instagram
+          niches:
+            type: string
+            description: |
+              Filter by one or more niches. Available niches: accessories, app/software, beauty, business/professional,
+              education, entertainment, fashion, food/drink, health/wellness, home/garden, jewelry/watches, other,
+              parenting, pets, real estate, service business, medical, charity/nfp, kids/baby…
+          market_target:
+            type: string
+            description: |
+              Filter by market target. Available targets: b2b (business-to-business), b2c (business-to-consumer) Example:
+              ?market_target=b2b
+          languages:
+            type: string
+            description: |
+              Filter by languages. Accepts various language formats: 'french', 'FR', 'romanian', 'ro', 'english', 'en', etc.
+              Example: ?languages=en&languages=fr
+          video_duration_min:
+            type: string
+            description: Filter ads by minimum video duration in seconds. Only applies to video ads.
+          video_duration_max:
+            type: string
+            description: Filter ads by maximum video duration in seconds. Only applies to video ads.
+          limit:
+            type: integer
+            description: Pagination limit (max 10000). Controls the number of brands returned per request.
+    - id: GET /api/usage
+      title: Get user usage information
+      read-only: true
+      description: |
+        Retrieve the authenticated user's account usage state — remaining credits, total credits, billing-cycle
+        window.
+
+        Credit cost:** Free. Since it's an account-state read and is not billed.
+    - id: GET /api/lens/reporting
+      title: Get reporting data from a lens
+      read-only: true
+      description: |
+        Retrieve export-style reporting data for a specific lens.
+
+        Credit cost:** 1 credit per successful call, regardless of how many rows are returned.
+
+        Required query params:** lens_id, from, to, breakdown_type, provider.
+
+        Breakdown types:** 'overall', 'country', 'age,gender', 'user_segment_key',
+        'publisher_platform,platform_position'.
+
+        Pagination:** page defaults to 1. limit defaults to 10 and cannot exceed 10.
+
+        Response shape:** breakdown columns vary by breakdown_type, while core_metrics, actions, and action_values
+        remain nested objects in each row.
+
+        Additional filters:** the public API forwards extra exact-match filters and *_ct / *_nct string filters to the
+        lens backend as-is.
+      input-schema:
+        type: object
+        properties:
+          lens_id:
+            type: string
+            description: Lens ID to query.
+          from:
+            type: string
+            description: 'Start date for the report. Format: YYYY-MM-DD.'
+          to:
+            type: string
+            description: 'End date for the report. Format: YYYY-MM-DD.'
+          breakdown_type:
+            type: string
+            description: |
+              Breakdown to query. Valid values: 'overall', 'country', 'age,gender', 'user_segment_key',
+              'publisher_platform,platform_position'.
+          provider:
+            type: string
+            description: 'Advertising provider. Valid values: ''facebook'' or ''tiktok''.'
+          attr_click:
+            type: string
+            description: 'Click attribution window. Valid values: ''1d'', ''7d'', ''28d''. Defaults to ''7d''.'
+          attr_view:
+            type: string
+            description: |
+              View attribution window. Valid value: '1d'. Defaults to '1d'. Meta stopped returning 7d and 28d view
+              conversions.
+          page:
+            type: integer
+            description: based page number. Defaults to 1.
+          limit:
+            type: integer
+            description: Pagination limit (max 10). Defaults to 10.
+        required:
+          - lens_id
+          - from
+          - to
+          - breakdown_type
+          - provider
+  x-operations-source: https://public.api.foreplay.co/openapi.json

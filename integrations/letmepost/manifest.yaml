@@ -1,0 +1,349 @@
+vendor:
+  name: letmepost
+  description: 'letmepost. Category: social.'
+
+provider:
+  name: letmepost
+  auth-type: api-key
+  description: |
+    The letmepost social publishing API, authenticated with a bearer API key. Alpha: written from the vendor's
+    public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.letmepost.dev
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API key
+        description: API key minted in the letmepost dashboard. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: Authorization
+      value: Bearer ${ref.api-key}
+  docs: https://docs.letmepost.dev
+  x-categories:
+    - social
+  x-maturity: alpha
+  scopes:
+    - id: accounts.write
+      title: Change accounts
+      description: Create, change and delete operations on accounts.
+      operations:
+        - DELETE /v1/accounts/{id}
+        - POST /v1/accounts/connect/{platform}
+        - POST /v1/accounts/connect/{platform}/complete
+        - POST /v1/accounts/{id}/pinterest/boards
+        - PATCH /v1/accounts/{id}/pinterest/default-board
+    - id: accounts.read
+      title: Read accounts
+      description: Read-only operations on accounts.
+      operations:
+        - GET /v1/accounts
+        - GET /v1/accounts/{id}
+        - GET /v1/accounts/{id}/pinterest/boards
+    - id: media.write
+      title: Change media
+      description: Create, change and delete operations on media.
+      operations:
+        - POST /v1/media
+    - id: media.read
+      title: Read media
+      description: Read-only operations on media.
+      operations:
+        - GET /v1/media
+    - id: posts.write
+      title: Change posts
+      description: Create, change and delete operations on posts.
+      operations:
+        - POST /v1/posts
+        - PATCH /v1/posts/{id}
+        - DELETE /v1/posts/{id}
+    - id: posts.read
+      title: Read posts
+      description: Read-only operations on posts.
+      operations:
+        - GET /v1/posts
+        - GET /v1/posts/{id}
+  operations:
+    - id: GET /v1/posts
+      title: List posts (post log)
+      read-only: true
+      description: |
+        Cursor-paginated post log scoped to the caller's organization (and profile, when the key is profile-scoped).
+        Filters compose. Array filters (platform, status, errorCode) accept either repeated query params or comma-
+        separated single values.
+      input-schema:
+        type: object
+        properties:
+          profileId:
+            type: string
+          platform:
+            type: array
+            items:
+              type: string
+          status:
+            type: array
+            items:
+              type: string
+          errorCode:
+            type: array
+            items:
+              type: string
+          q:
+            type: string
+            description: Case-insensitive substring match on the post body. Wildcard characters are matched literally.
+          after:
+            type: string
+            description: ISO-8601 lower bound on createdAt (exclusive).
+          before:
+            type: string
+            description: ISO-8601 upper bound on createdAt (exclusive).
+          limit:
+            type: integer
+          cursor:
+            type: string
+    - id: POST /v1/posts
+      title: Publish or schedule a multi-target post
+      read-only: false
+      description: |
+        Publish a single body to up to 25 connected accounts in one call, or schedule the whole batch for a future
+        time.
+
+        Multi-target only:** the v1 wire shape requires targets. The legacy account: single-target shape is no longer
+        accepted. - **Idempotent:** include Idempotency-Key. Replays within 24 hours return the original response. -
+        **Preflight:** every documented platform constraint runs locally before the upstream call. Cheap shape
+        preflight is atomic across the batch — if any target fails the synchronous checks the whole call is rejected
+        as 400 preflight_failed. Deep checks (URL reachability, MIME sniffing, byte caps) run per target and surface
+        inside resultsi.error, producing a partial_failed batch rather than a 400. - **Errors:** failures use the
+        stable error envelope — code, rule, platformResponse, remediation, docUrl, ruleUrl.
+
+        For per-platform payload differences, see the platforms guides.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v1/posts/{id}
+      title: Fetch a single post with its publish attempts
+      read-only: true
+      description: |
+        Returns the post row plus every publish attempt (start/finish, success flag, upstream response, error code).
+        Use the postId returned in CreatePostResponse.results as id.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: PATCH /v1/posts/{id}
+      title: Reschedule a queued post
+      read-only: false
+      description: |
+        Move a scheduled post to a new firing time. Only allowed when status=queued AND scheduledAt is still in the
+        future — once a post enters publishing or any terminal state, the window closes and the request returns 409.
+
+        The operation is atomic: the API replaces the BullMQ job (removes the old delayed job, enqueues a new one at
+        the updated delay) and only persists the new scheduledAt if the queue swap succeeded. A post.rescheduled
+        webhook fires on success, carrying both the old and new timestamps.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: DELETE /v1/posts/{id}
+      title: Cancel a queued scheduled post
+      read-only: false
+      description: |
+        Cancel a scheduled post before it fires. Only allowed when status=queued AND scheduledAt is still in the
+        future — same window as PATCH. Removes the BullMQ job and transitions the row to status=canceled. A
+        post.canceled webhook fires on success.
+
+        If a worker is already processing the job when cancellation lands, the worker's conditional UPDATE … WHERE
+        status IN ('queued','validated') short-circuits and the publish never happens.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: GET /v1/media
+      title: List uploaded media
+      read-only: true
+      description: |
+        Cursor-paginated. Scoped to the caller's organization, and (when the key is profile-scoped) to that profile.
+        Org-wide keys may narrow with ?profileId=.
+      input-schema:
+        type: object
+        properties:
+          profileId:
+            type: string
+          limit:
+            type: integer
+          cursor:
+            type: string
+    - id: POST /v1/media
+      title: Upload media (multipart)
+      read-only: false
+      description: |
+        Stream a single file part to S3 and get back a med_… id to reference from post bodies as media: kind, mediaId
+        .
+
+        The per-file ceiling is 200 MB. Optional ?profileId= lands the media inside that profile (org-wide keys only —
+        profile-scoped keys are pinned to their profile).
+      input-schema:
+        type: object
+        properties:
+          profileId:
+            type: string
+            description: |
+              Place the upload under this profile. Org-wide keys only — profile-scoped keys must omit this and inherit their
+              own profile.
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /v1/accounts
+      title: List connected accounts
+      read-only: true
+      description: |
+        Lists every connected platform account in the caller's organization. No secrets ever leak — display name,
+        platform identifiers, and lifecycle timestamps only.
+      input-schema:
+        type: object
+        properties:
+          profileId:
+            type: string
+            description: |
+              Narrow to a single profile. Malformed values match nothing rather than 400 (preserves the dashboard's profile-
+              switcher contract).
+    - id: GET /v1/accounts/{id}
+      title: Fetch a connected account
+      read-only: true
+      description: Fetch a connected account
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: DELETE /v1/accounts/{id}
+      title: Disconnect (hard delete)
+      read-only: false
+      description: |
+        Dashboard session only — programmatic keys cannot disconnect accounts. Hard delete: the platform_accounts row
+        is removed and any persisted token is destroyed.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: POST /v1/accounts/connect/{platform}
+      title: Start a connect flow
+      read-only: false
+      description: |
+        Dashboard session only. Returns a ConnectDescriptor describing how to finish the connect — an OAuth
+        authorization URL for OAuth platforms, or a credentials form schema for Bluesky. Programmatic API keys cannot
+        mint OAuth state.
+      input-schema:
+        type: object
+        properties:
+          platform:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - platform
+    - id: POST /v1/accounts/connect/{platform}/complete
+      title: Finish a connect flow
+      read-only: false
+      description: |
+        Dashboard session only. Completes the handshake started by POST /v1/accounts/connect/platform — for OAuth
+        platforms this is invoked from the redirect callback flow; for credentials platforms (Bluesky) it carries the
+        credentials in the body. Upserts the platform_accounts row (re-connecting the same account rotates the stored
+        token rather than 409-ing).
+      input-schema:
+        type: object
+        properties:
+          platform:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - platform
+    - id: GET /v1/accounts/{id}/pinterest/boards
+      title: List Pinterest boards on a connected account
+      read-only: true
+      description: |
+        Proxy to Pinterest's /v5/boards using the stored token. Used by the dashboard's default-board picker so a user
+        can see their actual boards.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: POST /v1/accounts/{id}/pinterest/boards
+      title: Create a Pinterest board
+      read-only: false
+      description: |
+        Creates a board on the user's Pinterest account without sending them off-site. Optional setAsDefault lifts the
+        new board id into the account's default in one round-trip. Optional upsert: true returns the existing board
+        (with existing: true) on duplicate-name instead of 409-ing.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: PATCH /v1/accounts/{id}/pinterest/default-board
+      title: Set the default Pinterest board for publishes
+      read-only: false
+      description: |
+        Persists the supplied boardId as the account's default — used when a POST /v1/posts body omits options.boardId
+        for a Pinterest target. The board is validated against the account's own boards list before persisting.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+  x-operations-source: https://docs.letmepost.dev/api-reference/openapi.json

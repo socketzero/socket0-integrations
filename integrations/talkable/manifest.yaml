@@ -1,0 +1,226 @@
+vendor:
+  name: talkable
+  description: 'Talkable. Category: marketing.'
+
+provider:
+  name: talkable
+  auth-type: api-key
+  description: |
+    The Talkable referral marketing API, authenticated with the private site API key sent as a Bearer
+    token. Alpha: written from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://www.talkable.com/api/v2
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API key
+        description: Private API key of your Talkable site. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: Authorization
+      value: Bearer ${ref.api-key}
+  docs: https://docs.talkable.com/api_v2/intro/
+  x-categories:
+    - marketing
+    - e-commerce
+  x-maturity: alpha
+  scopes:
+    - id: campaigns.read
+      title: Read campaigns
+      description: Read-only operations on campaigns.
+      operations:
+        - GET /campaigns
+    - id: origins.write
+      title: Record origins
+      description: Record purchases, events and referral program joins.
+      operations:
+        - POST /origins/affiliate_member
+        - POST /origins/purchase
+        - POST /origins/event
+        - POST /origins/{origin_slug}/refund
+    - id: referrals.write
+      title: Change referrals
+      description: Approve or void referrals.
+      operations:
+        - PUT /origins/{origin_slug}/referral
+    - id: offers.write
+      title: Record shares
+      description: Record offer shares.
+      operations:
+        - POST /offers/{short_url_code}/shares/social
+        - POST /offers/{short_url_code}/shares/email
+    - id: people.write
+      title: Change people
+      description: Record activity for people.
+      operations:
+        - POST /people/{email}/custom_activities
+  operations:
+    - id: GET /campaigns
+      title: List campaigns
+      read-only: true
+      description: List the referral campaigns of a site.
+      input-schema:
+        type: object
+        properties:
+          site_slug:
+            type: string
+            description: Identifier of the Talkable site.
+        required:
+          - site_slug
+    - id: POST /origins/affiliate_member
+      title: Create an advocate offer
+      read-only: false
+      description: Record a person joining the referral program and return their offer.
+      input-schema:
+        type: object
+        properties:
+          site_slug:
+            type: string
+            description: Identifier of the Talkable site.
+          data:
+            type: object
+            description: Fields such as email, campaign_tags, ip_address, traffic_source and sharing_channels.
+        required:
+          - site_slug
+          - data
+    - id: POST /origins/purchase
+      title: Report a purchase
+      read-only: false
+      description: Record a purchase so referral rewards can be decided.
+      input-schema:
+        type: object
+        properties:
+          site_slug:
+            type: string
+            description: Identifier of the Talkable site.
+          data:
+            type: object
+            description: Fields such as email, order_number, subtotal, coupon_code, uuid and currency_iso_code.
+        required:
+          - site_slug
+          - data
+    - id: POST /origins/event
+      title: Report an event
+      read-only: false
+      description: Record a non-purchase action, such as a payment or a signup.
+      input-schema:
+        type: object
+        properties:
+          site_slug:
+            type: string
+            description: Identifier of the Talkable site.
+          data:
+            type: object
+            description: Fields such as event_category, event_number, email and uuid.
+        required:
+          - site_slug
+          - data
+    - id: POST /origins/{origin_slug}/refund
+      title: Refund an origin
+      read-only: false
+      description: Mark a purchase or event as refunded, fully or in part.
+      input-schema:
+        type: object
+        properties:
+          site_slug:
+            type: string
+            description: Identifier of the Talkable site.
+          origin_slug:
+            type: string
+            description: Order number, or category:number for an event.
+          data:
+            type: object
+            description: Optional refund_subtotal for a partial refund.
+        required:
+          - origin_slug
+          - site_slug
+    - id: PUT /origins/{origin_slug}/referral
+      title: Set referral status
+      read-only: false
+      description: Approve or void the referral tied to an origin while it is pending or flagged.
+      input-schema:
+        type: object
+        properties:
+          site_slug:
+            type: string
+            description: Identifier of the Talkable site.
+          origin_slug:
+            type: string
+            description: The friend's order number, or category:number for an event.
+          data:
+            type: object
+            description: 'Holds status: approved or voided.'
+        required:
+          - origin_slug
+          - site_slug
+          - data
+    - id: POST /offers/{short_url_code}/shares/social
+      title: Record a social share
+      read-only: false
+      description: Record that an advocate shared an offer on a social channel.
+      input-schema:
+        type: object
+        properties:
+          short_url_code:
+            type: string
+          channel:
+            type: string
+            description: Channel such as other, sms or whatsapp.
+        required:
+          - short_url_code
+          - channel
+    - id: POST /offers/{short_url_code}/shares/email
+      title: Send an email share
+      read-only: false
+      description: Share an offer by email with a list of recipients.
+      input-schema:
+        type: object
+        properties:
+          short_url_code:
+            type: string
+          recipients:
+            type: string
+            description: Comma-separated email addresses.
+        required:
+          - short_url_code
+          - recipients
+    - id: POST /people/{email}/custom_activities
+      title: Track a custom activity
+      read-only: false
+      description: Record a custom activity for a person, with an idempotency key for safe retries.
+      input-schema:
+        type: object
+        properties:
+          site_slug:
+            type: string
+            description: Identifier of the Talkable site.
+          email:
+            type: string
+            description: URL-encoded email of the person.
+          data:
+            type: object
+            description: Fields key, idempotency_key and optional offer, campaign, role, quantity and properties.
+        required:
+          - email
+          - site_slug
+          - data
+  x-operations-source: https://docs.talkable.com/api_v2/intro/

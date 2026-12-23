@@ -1,0 +1,998 @@
+vendor:
+  name: timelines
+  description: 'TimelinesAI, a WhatsApp shared inbox and CRM sync platform. Category: communication, crm.'
+
+provider:
+  name: timelines-ai
+  auth-type: api-key
+  description: |
+    The TimelinesAI Public API, authenticated with the workspace API token sent as a Bearer token.
+    Alpha: written from the vendor public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://app.timelines.ai/integrations/api
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API token
+        description: Public API token of your TimelinesAI workspace. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: Authorization
+      value: Bearer ${ref.api-key}
+  docs: https://timelines.ai/docs/public-api-reference/overview
+  x-categories:
+    - communication
+    - crm
+  x-maturity: alpha
+  scopes:
+    - id: calls.read
+      title: Read calls
+      description: Read-only operations on calls.
+      operations:
+        - GET /calls/{call_id}
+    - id: chats.write
+      title: Change chats
+      description: Create, change and delete operations on chats.
+      operations:
+        - PATCH /chats/{chat_id}
+        - DELETE /chats/{chat_id}
+        - POST /chats/{chat_id}/read
+        - POST /chats/{chat_id}/typing
+        - POST /chats/{chat_id}/messages
+        - POST /chats/{chat_id}/voice_message
+        - POST /chats/{chat_id}/notes
+        - POST /chats/{chat_id}/labels
+        - PUT /chats/{chat_id}/labels
+    - id: chats.read
+      title: Read chats
+      description: Read-only operations on chats.
+      operations:
+        - GET /chats
+        - GET /chats/{chat_id}
+        - GET /chats/{chat_id}/messages
+        - GET /chats/{chat_id}/labels
+    - id: files.write
+      title: Change files
+      description: Create, change and delete operations on files.
+      operations:
+        - POST /files
+        - DELETE /files/{file_uid}
+    - id: files.read
+      title: Read files
+      description: Read-only operations on files.
+      operations:
+        - GET /files
+    - id: files-upload.write
+      title: Change files upload
+      description: Create, change and delete operations on files upload.
+      operations:
+        - POST /files_upload
+    - id: messages.write
+      title: Change messages
+      description: Create, change and delete operations on messages.
+      operations:
+        - POST /messages/{message_uid}/comments
+        - PATCH /messages/{message_uid}/comments/{comment_id}
+        - DELETE /messages/{message_uid}/comments/{comment_id}
+        - POST /messages
+        - POST /messages/to_jid
+        - PATCH /messages/{message_uid}/reactions
+    - id: messages.read
+      title: Read messages
+      description: Read-only operations on messages.
+      operations:
+        - GET /messages/{message_uid}
+        - GET /messages/{message_uid}/status_history
+        - GET /messages/{message_uid}/comments
+        - GET /messages/{message_uid}/reactions
+    - id: search.read
+      title: Read search
+      description: Read-only operations on search.
+      operations:
+        - GET /search
+    - id: webhooks.write
+      title: Change webhooks
+      description: Create, change and delete operations on webhooks.
+      operations:
+        - POST /webhooks
+        - PUT /webhooks/{webhook_id}
+        - DELETE /webhooks/{webhook_id}
+    - id: whatsapp-accounts.write
+      title: Change whatsapp accounts
+      description: Create, change and delete operations on whatsapp accounts.
+      operations:
+        - DELETE /whatsapp_accounts/{whatsapp_account_id}
+    - id: whatsapp-accounts.read
+      title: Read whatsapp accounts
+      description: Read-only operations on whatsapp accounts.
+      operations:
+        - GET /whatsapp_accounts
+    - id: workspace.read
+      title: Read workspace
+      description: Read-only operations on workspace.
+      operations:
+        - GET /workspace
+        - GET /workspace/teammates
+    - id: webhooks-credentials.read
+      title: Read webhooks credentials
+      description: Read keys, tokens or secrets of webhooks. Grant with care.
+      operations:
+        - GET /webhooks
+        - GET /webhooks/{webhook_id}
+    - id: downloads-credentials.read
+      title: Read download links
+      description: Read call recordings, transcripts and uploaded files through temporary download links.
+      operations:
+        - GET /calls/{call_id}/recording
+        - GET /calls/{call_id}/transcript
+        - GET /files/{file_uid}
+    - id: access-control.write
+      title: Access control write
+      description: Change users, roles, groups, invitations or sharing. Changes who can act in the account.
+      operations:
+        - POST /workspace/invitations
+        - DELETE /workspace/invitations/{user_id}
+        - PATCH /workspace/teammates/{user_id}
+        - DELETE /workspace/teammates/{user_id}
+  operations:
+    - id: GET /chats
+      title: Get full or filtered list of all chats in the Workspace.
+      read-only: true
+      description: |
+        Leave filtering parameters empty to get the unfiltered list. When multiple filtering parameters are specified,
+        logical AND operation is applied. The result is paginated, the page length is page_size, default 50, maximum
+        100. The result is ordered first by the timestamp of the most recent message in a chat (descending), then by
+        the name of the chat (alphabetically, ascending). Chats with no messages come after all chats that have one.
+      input-schema:
+        type: object
+        properties:
+          label:
+            type: string
+            description: filters chats having at least one of specified labels (comma-separated)
+          whatsapp_account_id:
+            type: string
+            description: filters chats belonging to one of the specified WhatsApp accounts (in wid format, comma-separated)
+          group:
+            type: boolean
+            description: filters chats that are either group chats (true) or direct chats (false)
+          responsible:
+            type: string
+            description: filters chats assigned to specific users (denoted by email address, comma-separated)
+          name:
+            type: string
+            description: |
+              filter chats that contain any of specified strings (case-insensitive, comma-separated). Note: a string
+              containing a whitespace will be matched as exact substring without being split to words.
+          phone:
+            type: string
+            description: |
+              Filter direct (non-group) chats by a single phone number. Phone is sanitized in the same way as for sending
+              messages. If sanitized value starts with '+', the match is exact. Otherwise, leading zeroes are removed and
+              the number is matched as a substring of the stored phone. Group chats are always…
+          read:
+            type: boolean
+            description: filter chats that are either read (true) or unread (false)
+          closed:
+            type: boolean
+            description: filter chats that are either closed (true) or open (false)
+          chatgpt_autoresponse_enabled:
+            type: boolean
+            description: filter chats where chatgpt auto-response is enabled (true) or disabled (false)
+          chat_sync:
+            type: boolean
+            description: |
+              filter chats with Message Sync on (true) or off (false). A chat with chat_sync null is returned for neither
+              value
+          page:
+            type: integer
+            description: |
+              specify the page of results (each page contains up to page_size items), starting with 1. Check "has more page"
+              response value to see if more pages are available.
+          page_size:
+            type: integer
+            description: Number of items per page. Defaults to 50. Minimum 1. Maximum 100.
+          created_after:
+            type: string
+            description: filter chats that were created after this timestamp, can be specified with created_before
+          created_before:
+            type: string
+            description: filter chats that were created before this timestamp, can be specified with created_after
+          last_message_after:
+            type: string
+            description: |
+              filter chats whose most recent message (including internal notes) is at or after this timestamp, can be
+              specified with last_message_before. Include the timezone offset; a value without one is read in the server
+              timezone. Chats without messages are excluded when this parameter is set.
+          last_message_before:
+            type: string
+            description: |
+              filter chats whose most recent message (including internal notes) is at or before this timestamp, can be
+              specified with last_message_after. Include the timezone offset; a value without one is read in the server
+              timezone. Chats without messages are excluded when this parameter is set.
+          whatsapp_phone:
+            type: string
+            description: |
+              Filter chats by contact phone number(s) (comma-separated). Each number is matched both against the direct
+              chat's phone (tolerating a leading 0 in place of the country code, or an already-international number) and
+              against group membership, so groups containing a matching member are included too.
+          with_msg:
+            type: boolean
+            description: |
+              when true, include the full last_message object (in addition to last_message_uid / last_message_timestamp) for
+              each chat.
+    - id: GET /chats/{chat_id}
+      title: Get details of a chat
+      read-only: true
+      description: Get details of a chat
+      input-schema:
+        type: object
+        properties:
+          chat_id:
+            type: integer
+            description: |
+              an id of the chat as appears in TimelinesAI (can be found in the URL of the chat page, or in the payload of
+              outbound webhook). _Supports sending messages to a group._
+        required:
+          - chat_id
+    - id: PATCH /chats/{chat_id}
+      title: Update chat
+      read-only: false
+      description: |
+        Update chat's name, assign responsible (by email), close / re-open, or turn Message Sync off / on (chat_sync).
+        A WABA chat returns not_supported; use PATCH /waba/chats/chat_id.
+      input-schema:
+        type: object
+        properties:
+          chat_id:
+            type: integer
+            description: |
+              an id of the chat as appears in TimelinesAI (can be found in the URL of the chat page, or in the payload of
+              outbound webhook). _Supports sending messages to a group._
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - chat_id
+    - id: DELETE /chats/{chat_id}
+      title: Delete a chat.
+      read-only: false
+      description: |
+        Deletes one chat. unsync defaults to false. A workspace token may delete any chat in the workspace. A user
+        token may delete a chat only when that member could delete it in the product. A teammate or team supervisor
+        can delete a chat they own. An admin or the owner can delete any chat. An agent or collaborator cannot delete
+        a chat. Assignment to the chat does not allow deleting it.
+      input-schema:
+        type: object
+        properties:
+          chat_id:
+            type: integer
+            description: |
+              an id of the chat as appears in TimelinesAI (can be found in the URL of the chat page, or in the payload of
+              outbound webhook). _Supports sending messages to a group._
+          unsync:
+            type: boolean
+            description: |
+              Defaults to false. false: the chat is deleted and will reappear when a new message is received. true: the chat
+              is deleted and will not reappear in the system. New messages will not be processed. This does not prevent
+              starting the chat again by sending an outbound message.
+        required:
+          - chat_id
+    - id: POST /chats/{chat_id}/read
+      title: Mark a chat as read.
+      read-only: false
+      description: |
+        Marks a regular WhatsApp chat as read, as opening the chat in the web app does. The Timelines read flag is the
+        inbox; the WhatsApp read status is what the other person sees. PATCH /chats/chat_id with read changes only the
+        Timelines flag. This endpoint marks the chat read in Timelines and, when the workspace sends read receipts,
+        marks the incoming messages read on WhatsApp the same way opening the chat does. When the workspace does not
+        send read receipts, only the Timelines flag changes. A group chat gets the read receipt opening that chat
+        sends. Calling it on a chat that is already read returns success. The request has no body. Requires the
+        chats:write scope.
+
+        Errors**
+
+        Checks run in this order and the first one that fails is returned. A refused call leaves the chat as it was.
+
+        Order error_code HTTP message When --------------- 1 not_found 404 Chat not found. No such chat in this
+        workspace, or the token cannot open it 2 not_supported 405 This is a WABA chat. Use /waba/chats/chat_id/read.
+        The chat is a WABA chat 3 account_inactive 409 This chat is not connected to a WhatsApp account. The chat's
+        WhatsApp account is gone 4 account_inactive 409 This WhatsApp account is suspended. The account is suspended
+        (Paused or Sync paused on the accounts page) 5 account_inactive 409 This WhatsApp account is disconnected. The
+        account is disconnected, paused, banned, blocked, needs payment, or in any other inactive state
+
+        An account that is active, online, or offline is not refused.
+      input-schema:
+        type: object
+        properties:
+          chat_id:
+            type: integer
+            description: |
+              an id of the chat as appears in TimelinesAI (can be found in the URL of the chat page, or in the payload of
+              outbound webhook). _Supports sending messages to a group._
+        required:
+          - chat_id
+    - id: POST /chats/{chat_id}/typing
+      title: Show the contact that you are typing.
+      read-only: false
+      description: |
+        Sends one composing pulse to a regular WhatsApp chat, the same typing indicator the web app sends while a
+        person types. One call sends one pulse. It lasts 8 seconds, then the indicator clears on its own. There is no
+        duration and no way to stop a pulse early. To keep the indicator up, call again after the pulse has cleared. A
+        call made while a pulse is still showing sends nothing: it does not extend that pulse and does not cancel it.
+        The workspace setting for presence signals does not apply to this endpoint. The request has no body. Requires
+        the chats:write scope.
+
+        Errors**
+
+        Checks run in this order and the first one that fails is returned. A refused call sends no pulse.
+
+        Order error_code HTTP message When --------------- 1 not_found 404 Chat not found. No such chat in this
+        workspace, or the token cannot open it 2 not_supported 405 Typing is not supported in WABA chats. The chat is
+        a WABA chat 3 account_inactive 409 This chat is not connected to a WhatsApp account. The chat's WhatsApp
+        account is gone 4 account_inactive 409 This WhatsApp account is suspended. The account is suspended (Paused or
+        Sync paused on the accounts page) 5 account_inactive 409 This WhatsApp account is disconnected. The account is
+        disconnected, paused, banned, blocked, needs payment, or in any other inactive state
+
+        An account that is active, online, or offline is not refused.
+      input-schema:
+        type: object
+        properties:
+          chat_id:
+            type: integer
+            description: |
+              an id of the chat as appears in TimelinesAI (can be found in the URL of the chat page, or in the payload of
+              outbound webhook). _Supports sending messages to a group._
+        required:
+          - chat_id
+    - id: GET /chats/{chat_id}/messages
+      title: Get filtered chat history (messages only) of the chat
+      read-only: true
+      description: |
+        Leave filtering parameters empty to get the unfiltered list of all messages in the specified chat. When
+        multiple filtering parameters are specified, logical AND operation is applied. The result is paginated, page
+        size is 50 records. The result is ordered the timestamp of messages (descending).
+      input-schema:
+        type: object
+        properties:
+          chat_id:
+            type: integer
+            description: |
+              an id of the chat as appears in TimelinesAI (can be found in the URL of the chat page, or in the payload of
+              outbound webhook). _Supports sending messages to a group._
+          from_me:
+            type: boolean
+            description: |
+              specify true to filter messages sent from my WhatsApp account (from any session), false to filter messages
+              received from other WhatsApp users.
+          after:
+            type: string
+            description: can specify date or datetime in ISO format to filter out messages created AFTER the specified date (inclusive)
+          before:
+            type: string
+            description: |
+              can specify date or datetime in ISO format to filter out messages created BEFORE the specified date
+              (inclusive)
+          after_message:
+            type: string
+            description: |
+              can specify message uid to filter out messages created after the specified message (excluding the specified
+              message itself)
+          before_message:
+            type: string
+            description: |
+              can specify message uid to filter out messages created before the specified message (excluding the specified
+              message itself)
+          sorting_order:
+            type: string
+            description: 'order messages by timestamp, according to possible values: asc, desc'
+        required:
+          - chat_id
+    - id: POST /chats/{chat_id}/messages
+      title: Send message in existing chat
+      read-only: false
+      description: |
+        Send message into existing WhatsApp chat (or group) specified by chat_id. No need to specify WhatsApp Account,
+        as each chat is already connected to a specific WhatsApp account in the TimelinesAI workspace. A message may
+        contain a plaintext body or an attachment or both.
+      input-schema:
+        type: object
+        properties:
+          chat_id:
+            type: integer
+            description: |
+              an id of the chat as appears in TimelinesAI (can be found in the URL of the chat page, or in the payload of
+              outbound webhook). _Supports sending messages to a group._
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - chat_id
+    - id: GET /messages/{message_uid}
+      title: Get the details of a message specified by the message's UID.
+      read-only: true
+      description: Get the details of a message specified by the message's UID.
+      input-schema:
+        type: object
+        properties:
+          message_uid:
+            type: string
+            description: |
+              a UID of a message, that is unique for TimelinesAI workspace. Can be used to lookup a message or its sending
+              status.
+        required:
+          - message_uid
+    - id: GET /messages/{message_uid}/status_history
+      title: Get the sending history of a message, specified by the message's UID.
+      read-only: true
+      description: Get the sending history of a message, specified by the message's UID.
+      input-schema:
+        type: object
+        properties:
+          message_uid:
+            type: string
+            description: |
+              a UID of a message, that is unique for TimelinesAI workspace. Can be used to lookup a message or its sending
+              status.
+        required:
+          - message_uid
+    - id: GET /search
+      title: Search messages by text across the workspace.
+      read-only: true
+      description: |
+        Finds messages whose text or comment contains every word of text, the same match as the Messages search in the
+        app. Words match whole; the last word also matches as a prefix, so "dalto ne" finds "Dalto Neto". The sender,
+        the recipient and the chat name are not searched. Only chats available to the token are searched. The result
+        is paginated, page size is 20 messages, ordered from the newest. To get the next page, pass the uid of the
+        last message of the previous page as before_message.
+      input-schema:
+        type: object
+        properties:
+          text:
+            type: string
+            description: 'words to search for. Any characters are accepted; punctuation such as &, , !, quotes, : and + is not an error'
+          before_message:
+            type: string
+            description: |
+              uid of the last message of the previous page, to get the next page (excluding the specified message itself).
+              Omit it or leave it blank for the first page
+        required:
+          - text
+    - id: GET /messages/{message_uid}/comments
+      title: List the comments on a message.
+      read-only: true
+      description: Returns every comment on the message, oldest first. Not paginated. Comments written in the app are included.
+      input-schema:
+        type: object
+        properties:
+          message_uid:
+            type: string
+            description: |
+              a UID of a message, that is unique for TimelinesAI workspace. Can be used to lookup a message or its sending
+              status.
+        required:
+          - message_uid
+    - id: POST /messages/{message_uid}/comments
+      title: Add a comment to a message.
+      read-only: false
+      description: |
+        Adds a comment that shows on the message in the app. text is cleaned the way the app cleans a typed comment. A
+        br becomes a new line followed by a space. A plain line break in text is removed; send to start a new line. A
+        span is kept only as a mention, with a numeric user-id or an email in user-email; its other attributes are
+        dropped. Other tags are removed and their text stays. The text is HTML-escaped, so &, and quotes come back as
+        entities. A bare http or https URL becomes a link that opens in a new tab. A user token records that user as
+        the author. A workspace token records the workspace owner. Mentions do not send email.
+      input-schema:
+        type: object
+        properties:
+          message_uid:
+            type: string
+            description: |
+              a UID of a message, that is unique for TimelinesAI workspace. Can be used to lookup a message or its sending
+              status.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - message_uid
+    - id: PATCH /messages/{message_uid}/comments/{comment_id}
+      title: Change the text of a comment on a message.
+      read-only: false
+      description: |
+        Replaces text, cleaned the same way as on create. A workspace token may change any comment on a message it can
+        read. A user token may change only a comment whose author is that user.
+      input-schema:
+        type: object
+        properties:
+          message_uid:
+            type: string
+            description: |
+              a UID of a message, that is unique for TimelinesAI workspace. Can be used to lookup a message or its sending
+              status.
+          comment_id:
+            type: integer
+            description: an id of a comment on the message, as returned by the comments list.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - message_uid
+          - comment_id
+    - id: DELETE /messages/{message_uid}/comments/{comment_id}
+      title: Delete a comment on a message.
+      read-only: false
+      description: |
+        Deletes one comment. A workspace token may delete any comment on a message it can read. A user token may
+        delete only a comment whose author is that user.
+      input-schema:
+        type: object
+        properties:
+          message_uid:
+            type: string
+            description: |
+              a UID of a message, that is unique for TimelinesAI workspace. Can be used to lookup a message or its sending
+              status.
+          comment_id:
+            type: integer
+            description: an id of a comment on the message, as returned by the comments list.
+        required:
+          - message_uid
+          - comment_id
+    - id: POST /messages
+      title: Send message to phone number
+      read-only: false
+      description: |
+        Send message to a WhatsApp phone number (doesn't require to have previous chat or contact with the recipient).
+        Optionally specify WhatsApp Account to use for sending. If omitted, will use the most recently connected
+        WhatsApp account in the workspace. A message may contain a plaintext body or an attachment or both.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /messages/to_jid
+      title: Send message to jid
+      read-only: false
+      description: |
+        Send message to WhatsApp chat (or group) specified by jid (doesn't require to have previous chat or contact
+        with the recipient). Optionally specify WhatsApp Account to use for sending. If omitted, will use the most
+        recently connected WhatsApp account in the workspace. A message may contain a plaintext body or an attachment
+        or both.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /chats/{chat_id}/voice_message
+      title: Send voice note in existing chat
+      read-only: false
+      description: |
+        Send voice note into existing WhatsApp chat (or group) specified by chat_id. Ogg audio files can be used as
+        attachment.
+      input-schema:
+        type: object
+        properties:
+          chat_id:
+            type: integer
+            description: |
+              an id of the chat as appears in TimelinesAI (can be found in the URL of the chat page, or in the payload of
+              outbound webhook). _Supports sending messages to a group._
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - chat_id
+    - id: POST /chats/{chat_id}/notes
+      title: Add a note to existing chat
+      read-only: false
+      description: Add a note to existing chat
+      input-schema:
+        type: object
+        properties:
+          chat_id:
+            type: integer
+            description: |
+              an id of the chat as appears in TimelinesAI (can be found in the URL of the chat page, or in the payload of
+              outbound webhook). _Supports sending messages to a group._
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - chat_id
+    - id: GET /calls/{call_id}
+      title: Get one call by id.
+      read-only: true
+      description: |
+        The call with its recording and transcript status. 404 not_found when the call does not exist, has no chat, or
+        its chat is deleted; 403 permission_denied when it sits in a chat the caller cannot see. WhatsApp calling must
+        be enabled for the workspace; otherwise the request returns 403 plan_feature_unavailable.
+      input-schema:
+        type: object
+        properties:
+          call_id:
+            type: integer
+            description: our id of a WhatsApp call, as returned in CallInfo.id.
+        required:
+          - call_id
+    - id: GET /calls/{call_id}/recording
+      title: Get a fresh download link for one call's recording.
+      read-only: true
+      description: |
+        only while the call's recording_status is ready, otherwise 404 not_found. Every request mints a new 15-minute
+        link, so a queued event with an expired link is never a dead end. channels is stereo: left is the TimelinesAI
+        agent, right is the customer. WhatsApp calling must be enabled for the workspace; otherwise the request
+        returns 403 plan_feature_unavailable.
+      input-schema:
+        type: object
+        properties:
+          call_id:
+            type: integer
+            description: our id of a WhatsApp call, as returned in CallInfo.id.
+        required:
+          - call_id
+    - id: GET /calls/{call_id}/transcript
+      title: Get one call's transcript as text.
+      read-only: true
+      description: |
+        only while the call's transcript_status is ready, otherwise 404 not_found (including the skipped_* states).
+        text is inline; temporary_download_url is the same text as a .txt file, minted fresh (15 minutes) on every
+        request. WhatsApp calling must be enabled for the workspace; otherwise the request returns 403
+        plan_feature_unavailable.
+      input-schema:
+        type: object
+        properties:
+          call_id:
+            type: integer
+            description: our id of a WhatsApp call, as returned in CallInfo.id.
+        required:
+          - call_id
+    - id: GET /messages/{message_uid}/reactions
+      title: Get the current reactions map for a message.
+      read-only: true
+      description: Get the current reactions map for a message.
+      input-schema:
+        type: object
+        properties:
+          message_uid:
+            type: string
+            description: |
+              a UID of a message, that is unique for TimelinesAI workspace. Can be used to lookup a message or its sending
+              status.
+        required:
+          - message_uid
+    - id: PATCH /messages/{message_uid}/reactions
+      title: Update reactions for a message.
+      read-only: false
+      description: |
+        Add or remove reactions for a message. To add a reaction, include it in the "add" list. To remove a reaction,
+        include it in the "remove" list. Reactions are represented by their Unicode emoji characters.
+      input-schema:
+        type: object
+        properties:
+          message_uid:
+            type: string
+            description: |
+              a UID of a message, that is unique for TimelinesAI workspace. Can be used to lookup a message or its sending
+              status.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - message_uid
+    - id: GET /files
+      title: List files uploaded in your TimelinesAI workspace
+      read-only: true
+      description: List files uploaded in your TimelinesAI workspace
+      input-schema:
+        type: object
+        properties:
+          filename:
+            type: string
+            description: |
+              a filename or any part of it (for example, extension), case insensitive . Leave empty to get unfiltered list
+              of all uploaded files.
+    - id: POST /files
+      title: Upload a file using a publicly accessible URL.
+      read-only: false
+      description: Filename and mime-type will be automatically detected, but can be overridden by optional parameters.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /files_upload
+      title: Upload a file in x-form encoded HTTP request
+      read-only: false
+      description: Upload a file in x-form encoded HTTP request
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /files/{file_uid}
+      title: Get details and temporary download URL for a specified uploaded file.
+      read-only: true
+      description: Get details and temporary download URL for a specified uploaded file.
+      input-schema:
+        type: object
+        properties:
+          file_uid:
+            type: string
+            description: |
+              A UID for an uploaded file, unique within the TimelinesAI workspace, which can be used to reference the file
+              in Public API methods for sending messages with attachments.
+        required:
+          - file_uid
+    - id: DELETE /files/{file_uid}
+      title: Delete the specified uploaded file.
+      read-only: false
+      description: Delete the specified uploaded file.
+      input-schema:
+        type: object
+        properties:
+          file_uid:
+            type: string
+            description: |
+              A UID for an uploaded file, unique within the TimelinesAI workspace, which can be used to reference the file
+              in Public API methods for sending messages with attachments.
+        required:
+          - file_uid
+    - id: GET /chats/{chat_id}/labels
+      title: List labels for the specified chat.
+      read-only: true
+      description: List labels for the specified chat.
+      input-schema:
+        type: object
+        properties:
+          chat_id:
+            type: integer
+            description: |
+              an id of the chat as appears in TimelinesAI (can be found in the URL of the chat page, or in the payload of
+              outbound webhook). _Supports sending messages to a group._
+        required:
+          - chat_id
+    - id: POST /chats/{chat_id}/labels
+      title: Replaces labels for the chat.
+      read-only: false
+      description: |
+        Replaces the chat's entire label set with the supplied list. Label names that do not exist in the workspace
+        are created automatically.
+      input-schema:
+        type: object
+        properties:
+          chat_id:
+            type: integer
+            description: |
+              an id of the chat as appears in TimelinesAI (can be found in the URL of the chat page, or in the payload of
+              outbound webhook). _Supports sending messages to a group._
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - chat_id
+    - id: PUT /chats/{chat_id}/labels
+      title: Adds labels for the chat.
+      read-only: false
+      description: |
+        Adds the supplied labels to the chat, keeping any already applied. Label names that do not exist in the
+        workspace are created automatically.
+      input-schema:
+        type: object
+        properties:
+          chat_id:
+            type: integer
+            description: |
+              an id of the chat as appears in TimelinesAI (can be found in the URL of the chat page, or in the payload of
+              outbound webhook). _Supports sending messages to a group._
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - chat_id
+    - id: GET /whatsapp_accounts
+      title: List WhatsApp accounts connected in your TimelinesAI workspace.
+      read-only: true
+      description: List WhatsApp accounts connected in your TimelinesAI workspace.
+    - id: DELETE /whatsapp_accounts/{whatsapp_account_id}
+      title: Disconnect a WhatsApp account.
+      read-only: false
+      description: |
+        Disconnects a WhatsApp account, as the Disconnect button in the web app does. The account stays in the
+        workspace, and GET /whatsapp_accounts then reports its status as disconnected; for a connected account that
+        takes a few seconds, while WhatsApp ends the session. A suspended account is disconnected too, and a later
+        seat or plan change does not resume it. An account that is already disconnected is left as it is, and the call
+        returns the same success body. Requires the accounts:write scope.
+
+        Who can disconnect**
+
+        Legacy workspace token: any account in the workspace. - User-scoped token: the caller's own account if the
+        role can connect WhatsApp accounts (agent and above), an account of a teammate, agent or collaborator on the
+        caller's team if the role can manage team WhatsApp accounts (team supervisor and above), and any account if
+        the role can manage all WhatsApp accounts (admin and owner). Members with no team share the default team. Any
+        other account returns 403 permission_denied.
+
+        Errors**
+
+        error_code HTTP message When ------------ not_found 404 WhatsApp account not found. No account with this id in
+        the workspace permission_denied 403 You do not have permission to disconnect this WhatsApp account. The
+        caller's role does not allow disconnecting this account
+      input-schema:
+        type: object
+        properties:
+          whatsapp_account_id:
+            type: string
+            description: The id of the WhatsApp account, as returned by GET /whatsapp_accounts.
+        required:
+          - whatsapp_account_id
+    - id: GET /workspace
+      title: Workspace info and all current quotas and utilization stats.
+      read-only: true
+      description: |
+        Returns workspace identity (ID, name, plan) together with current seat allocation, messaging quota, API call
+        quota, and non-recurring balance. This endpoint supersedes the legacy /workspace/quotas endpoint.
+    - id: GET /workspace/teammates
+      title: List all teammates in the workspace.
+      read-only: true
+      description: List all teammates in the workspace.
+    - id: POST /workspace/invitations
+      title: Invite new teammate to the workspace.
+      read-only: false
+      description: |
+        Sends an invitation to the specified email address. The invitation is auto-approved and the user receives a
+        setup email. If the email belongs to a teammate who has not joined yet, their invitation, role and team are
+        updated to match the request. A teammate who has already joined (active or suspended) is rejected with 409 and
+        is not changed; change their role and team with PATCH /workspace/teammates/user_id. While the person is still
+        being removed from this workspace, usually for a few minutes, the call is refused with 409 and
+        member_removal_in_progress; retry later.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: DELETE /workspace/invitations/{user_id}
+      title: Revoke a pending invitation.
+      read-only: false
+      description: |
+        Removes a teammate whose status is still "invited". The invitation record and the placeholder user account are
+        deleted. Returns 404 if the user is not found in the workspace, or 409 if the user has already accepted the
+        invitation.
+      input-schema:
+        type: object
+        properties:
+          user_id:
+            type: string
+            description: Numeric user ID of the teammate, as returned by GET /workspace/teammates.
+        required:
+          - user_id
+    - id: PATCH /workspace/teammates/{user_id}
+      title: Change a teammate's role and team.
+      read-only: false
+      description: |
+        Changes the role, the team, or both, of a teammate who has joined the workspace. At least one of role and
+        team_title is required. Requires MANAGE_MEMBERS (admin and owner) when called with a personal token. A caller
+        with a personal token cannot change their own role (403); their own team can still be changed. Nobody else can
+        change the owner's role or team (403). A teammate who has not joined yet is rejected with 400; set the role
+        and team of an invite with POST /workspace/invitations. Returns 404 if the teammate or the team is not found.
+      input-schema:
+        type: object
+        properties:
+          user_id:
+            type: string
+            description: Numeric user ID of the teammate, as returned by GET /workspace/teammates.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - user_id
+    - id: DELETE /workspace/teammates/{user_id}
+      title: Remove a teammate from the workspace.
+      read-only: false
+      description: |
+        Removes a teammate who has joined the workspace (active or suspended). They lose access to the workspace, and
+        a pending invitation for them is removed too. Requires MANAGE_MEMBERS (admin and owner) when called with a
+        personal token. A caller with a personal token cannot remove their own user (403). The owner cannot be
+        removed. A teammate with a connected WhatsApp (QR) account is not removed until that account is disconnected;
+        a disconnected account does not block the removal. A WABA account does not block the removal; it stays in the
+        workspace and is no longer assigned to the teammate. A teammate who has not joined yet is rejected with 400;
+        revoke the invitation with DELETE /workspace/invitations/user_id. Returns 404 if the teammate is not found.
+      input-schema:
+        type: object
+        properties:
+          user_id:
+            type: string
+            description: Numeric user ID of the teammate, as returned by GET /workspace/teammates.
+        required:
+          - user_id
+    - id: GET /webhooks
+      title: List webhooks
+      read-only: true
+      description: Returns a list of webhook subscriptions for the current workspace, ordered by **id** ascending.
+    - id: POST /webhooks
+      title: Create webhook
+      read-only: false
+      description: |
+        Creates a webhook subscription for a specified event. You can optionally include the enabled parameter to
+        control whether the webhook is initially active or disabled. A full list of supported events is available in
+        the Webhooks events documentation.
+
+        This endpoint is **idempotent** on the combination of event_type and url within a workspace. Posting the same
+        event_type and url more than once does not create a duplicate subscription:
+
+        If no matching subscription exists, a new one is created. - If a matching subscription already exists and is
+        active, the request is a no-op and returns the existing subscription. - If a matching subscription exists but
+        is disabled, it is re-enabled. - If a matching subscription was previously deleted, it is restored and
+        enabled.
+
+        In all cases the response is 200 and returns the subscription's existing id, so repeated calls are safe to
+        retry. Subscriptions are scoped per workspace: an identical url in a different workspace is independent.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /webhooks/{webhook_id}
+      title: Get webhook
+      read-only: true
+      description: Retrieves the webhook subscription identified by **webhook_id**.
+      input-schema:
+        type: object
+        properties:
+          webhook_id:
+            type: string
+            description: an ID of webhook
+        required:
+          - webhook_id
+    - id: PUT /webhooks/{webhook_id}
+      title: Update webhook
+      read-only: false
+      description: |
+        Updates fields of the webhook subscription identified by **webhook_id**. Only properties supplied in the
+        request body are changed.
+      input-schema:
+        type: object
+        properties:
+          webhook_id:
+            type: string
+            description: an ID of webhook
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - webhook_id
+    - id: DELETE /webhooks/{webhook_id}
+      title: Delete webhook
+      read-only: false
+      description: Permanently deletes the webhook subscription identified by **webhook_id**. Deliveries stop immediately.
+      input-schema:
+        type: object
+        properties:
+          webhook_id:
+            type: string
+            description: an ID of webhook
+        required:
+          - webhook_id
+  x-operations-source: https://timelines.ai/docs/llms.txt
