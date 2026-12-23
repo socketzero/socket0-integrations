@@ -1,0 +1,287 @@
+vendor:
+  name: generated-photos
+  description: Generated Photos, a gallery of AI-generated faces and people with a public HTTP API.
+
+provider:
+  name: generated-photos
+  auth-type: api-key
+  description: |
+    The Generated Photos API, authenticated with an API key. Alpha: written from the vendor's public docs, not yet
+    checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.generated.photos/api/v1
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API Key
+        description: API key for your Generated Photos account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: authorization
+      value: API-Key ${ref.api-key}
+  docs: https://developers.generated.photos/docs
+  x-categories:
+    - design
+  x-maturity: alpha
+  scopes:
+    - id: account.read
+      title: Read account
+      description: Read-only operations on account.
+      operations:
+        - GET /account
+    - id: filters.read
+      title: Read filters
+      description: Read-only operations on filters.
+      operations:
+        - GET /filters
+    - id: images.write
+      title: Change images
+      description: Create, change and delete operations on images.
+      operations:
+        - POST /images/similars
+    - id: images.read
+      title: Read images
+      description: Read-only operations on images.
+      operations:
+        - GET /images
+        - GET /images/similars
+        - GET /images/{id}
+        - GET /images/{id}/similar
+  operations:
+    - id: GET /account
+      title: Get the account
+      read-only: true
+      description: |
+        The plan of the key, the balance in US dollars, the quota left and the prices of a request. Read it before a
+        paid call: it is free. With image_id it also tells what GET /v1/images/id of that image would cost now.
+      input-schema:
+        type: object
+        properties:
+          image_id:
+            type: string
+            description: 'An image id from images.id: adds image to the answer.'
+    - id: GET /filters
+      title: List filters
+      read-only: true
+      description: |
+        Every filter of the gallery with its values and the number of images for each value. Pass the same filters to
+        narrow the counts: ?gender=female answers how many female faces each age, emotion or hair color has. With
+        type=human the filters and counts are those of the humans, with type=identity those of the identities: gender,
+        age (by band) and ethnicity.
+      input-schema:
+        type: object
+        properties:
+          type:
+            type: string
+            description: |
+              What to look for: face - a portrait (the default), human - a person in full height, identity - one synthetic
+              person in 16 frames (a portrait, an office persona, a uniform persona and more). Humans and identities have
+              their own filter values: take them from GET /v1/filters?type=human or…
+          version:
+            type: string
+            description: Gallery version. Faces only.
+          confidence:
+            type: number
+            description: 'Highest allowed probability of a defect in the face, 0.0-1.0: a lower value keeps cleaner faces. Faces only.'
+          emotion:
+            type: string
+            description: 'Emotion, e.g. joy, neutral, surprise. All values: GET /v1/filters.'
+          gender:
+            type: string
+            description: 'Gender: male or female. All values: GET /v1/filters.'
+          age:
+            type: string
+            description: |
+              Age. Faces and humans by word, e.g. young-adult, adult, elderly; identities by band: 16-19, 20-29, 30-44,
+              45-59 or 60+. All values: GET /v1/filters.
+          ethnicity:
+            type: string
+            description: 'Ethnicity, e.g. white, latino, asian, black. All values: GET /v1/filters.'
+          eye_color:
+            type: string
+            description: 'Eye color, e.g. brown, blue, gray, green. All values: GET /v1/filters.'
+          hair_color:
+            type: string
+            description: 'Hair color, e.g. brown, blond, black, gray, red. All values: GET /v1/filters.'
+          hair_length:
+            type: string
+            description: 'Hair length: short, medium or long. All values: GET /v1/filters.'
+          body_type:
+            type: string
+            description: 'Body type, e.g. Average, Slim. Humans only. All values: GET /v1/filters?type=human.'
+          pose_type:
+            type: string
+            description: 'Pose, e.g. front view. Humans only. All values: GET /v1/filters?type=human.'
+          head_pose:
+            type: string
+            description: 'Where the face looks. Faces only. All values: GET /v1/filters.'
+    - id: GET /images
+      title: Search images
+      read-only: true
+      description: |
+        Images that match all the given filters, a page at a time: faces, people in full height with type=human, or
+        identities with type=identity: each person once, by the frontal portrait, with all 16 frames in frames.
+        Without filters the whole gallery of that type is listed. total is the number of matching images; walk the
+        pages with page and per_page.
+      input-schema:
+        type: object
+        properties:
+          type:
+            type: string
+            description: |
+              What to look for: face - a portrait (the default), human - a person in full height, identity - one synthetic
+              person in 16 frames (a portrait, an office persona, a uniform persona and more). Humans and identities have
+              their own filter values: take them from GET /v1/filters?type=human or…
+          version:
+            type: string
+            description: Gallery version. Faces only.
+          confidence:
+            type: number
+            description: 'Highest allowed probability of a defect in the face, 0.0-1.0: a lower value keeps cleaner faces. Faces only.'
+          emotion:
+            type: string
+            description: 'Emotion, e.g. joy, neutral, surprise. All values: GET /v1/filters.'
+          gender:
+            type: string
+            description: 'Gender: male or female. All values: GET /v1/filters.'
+          age:
+            type: string
+            description: |
+              Age. Faces and humans by word, e.g. young-adult, adult, elderly; identities by band: 16-19, 20-29, 30-44,
+              45-59 or 60+. All values: GET /v1/filters.
+          ethnicity:
+            type: string
+            description: 'Ethnicity, e.g. white, latino, asian, black. All values: GET /v1/filters.'
+          eye_color:
+            type: string
+            description: 'Eye color, e.g. brown, blue, gray, green. All values: GET /v1/filters.'
+          hair_color:
+            type: string
+            description: 'Hair color, e.g. brown, blond, black, gray, red. All values: GET /v1/filters.'
+          hair_length:
+            type: string
+            description: 'Hair length: short, medium or long. All values: GET /v1/filters.'
+          body_type:
+            type: string
+            description: 'Body type, e.g. Average, Slim. Humans only. All values: GET /v1/filters?type=human.'
+          pose_type:
+            type: string
+            description: 'Pose, e.g. front view. Humans only. All values: GET /v1/filters?type=human.'
+          head_pose:
+            type: string
+            description: 'Where the face looks. Faces only. All values: GET /v1/filters.'
+          order_by:
+            type: string
+            description: |
+              Order of the results: diversity (default) - the best images first; latest / oldest - the best images first,
+              each group by the date the image was added; random - a new order on every request.
+          page:
+            type: integer
+            description: 'Page number. page × per_page reaches at most 3000000 results: a page past it answers 422.'
+          per_page:
+            type: integer
+            description: 'Results per page. Max: 100'
+    - id: GET /images/similars
+      title: Find images similar to a photo URL
+      read-only: true
+      description: |
+        The API downloads the photo and answers with the gallery images that look most alike, the closest first:
+        faces, or humans with type=human.
+      input-schema:
+        type: object
+        properties:
+          type:
+            type: string
+            description: |
+              What to look for: face - a portrait (the default), human - a person in full height. Humans have their own
+              filter values: take them from GET /v1/filters?type=human.
+          image_url:
+            type: string
+            description: An http(s) URL of a JPEG, PNG or WEBP photo of a person.
+          page:
+            type: integer
+            description: 'Page number. page × per_page reaches at most 9999 results: a page past it answers 422.'
+          per_page:
+            type: integer
+            description: |
+              Results per page. Max: 100. A page of similar faces can hold fewer images than per_page, or none: the search
+              leaves out a match the gallery does not serve. total counts every match of the search, those included, so it
+              is not the number of images you can page through
+        required:
+          - image_url
+    - id: POST /images/similars
+      title: Find images similar to an uploaded photo
+      read-only: false
+      description: The same search as by URL, for a photo you send as a file in a multipart form.
+      input-schema:
+        type: object
+        properties:
+          type:
+            type: string
+            description: |
+              What to look for: face - a portrait (the default), human - a person in full height. Humans have their own
+              filter values: take them from GET /v1/filters?type=human.
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /images/{id}
+      title: Get an image
+      read-only: true
+      description: |
+        One image of the gallery, a face, a human or an identity, by its id, with the URLs and the meta. It is the one
+        answer with the 512 and 1024 px sizes, so it costs the price of a large image: 1.00 USD the first time, from
+        the balance with a subscription too; 0.01 USD for an image paid for before, or one request of the
+        subscription. An unknown id is free. Read the price of an image first with GET /v1/account?image_id=. An
+        identity frame is requested by its id from frames: the answer is that frame with urls.medium and urls.large,
+        and only that frame is charged.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The image id from images.id.
+        required:
+          - id
+    - id: GET /images/{id}/similar
+      title: Find images similar to an image
+      read-only: true
+      description: |
+        Gallery images that look like the given one, the closest first: faces for a face, humans for a human. Use it
+        to show "more like this" next to an image. An identity is not covered and answers 404.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The image id from images.id.
+          page:
+            type: integer
+            description: 'Page number. page × per_page reaches at most 9999 results: a page past it answers 422.'
+          per_page:
+            type: integer
+            description: |
+              Results per page. Max: 100. A page of similar faces can hold fewer images than per_page, or none: the search
+              leaves out a match the gallery does not serve. total counts every match of the search, those included, so it
+              is not the number of images you can page through
+        required:
+          - id
+  x-operations-source: https://api.generated.photos/api/v1/swagger_doc

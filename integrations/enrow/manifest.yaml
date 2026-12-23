@@ -1,0 +1,374 @@
+vendor:
+  name: enrow
+  description: 'Enrow. Category: marketing.'
+
+provider:
+  name: enrow
+  auth-type: api-key
+  description: |
+    The Enrow API, authenticated with an API key. Alpha: written from the vendor's public docs, not yet checked
+    against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.enrow.io
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API Key
+        description: API key from your Enrow account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: x-api-key
+      value: ${ref.api-key}
+  docs: https://docs.enrow.io
+  x-categories:
+    - marketing
+  x-maturity: alpha
+  scopes:
+    - id: account.read
+      title: Read account
+      description: Read-only operations on account.
+      operations:
+        - GET /account/info
+    - id: email-finder.write
+      title: Change email finder
+      description: Create, change and delete operations on email finder.
+      operations:
+        - POST /email/find/single
+        - POST /email/find/bulk
+    - id: email-finder.read
+      title: Read email finder
+      description: Read-only operations on email finder.
+      operations:
+        - GET /email/find/single
+        - GET /email/find/bulk
+    - id: email-verifier.write
+      title: Change email verifier
+      description: Create, change and delete operations on email verifier.
+      operations:
+        - POST /email/verify/single
+        - POST /email/verify/bulk
+    - id: email-verifier.read
+      title: Read email verifier
+      description: Read-only operations on email verifier.
+      operations:
+        - GET /email/verify/single
+        - GET /email/verify/bulk
+    - id: phone-finder.write
+      title: Change phone finder
+      description: Create, change and delete operations on phone finder.
+      operations:
+        - POST /phone/single
+        - POST /phone/bulk
+    - id: phone-finder.read
+      title: Read phone finder
+      description: Read-only operations on phone finder.
+      operations:
+        - GET /phone/single
+        - GET /phone/bulk
+  operations:
+    - id: GET /email/find/single
+      title: Get Single Email Result
+      read-only: true
+      description: |
+        Returns the result of a single email search, from the id returned by POST /email/find/single. While the search
+        runs, the endpoint answers 202 with qualification: ongoing: poll again shortly, or use a webhook to skip this
+        call.
+
+        On a name and company search, the result gives the email found, the binary qualification and the contact
+        information in info. If the email found is on your suppression list, it is withheld: the result reads invalid,
+        without email or info, and costs 1 credit, like a found email.
+
+        A search from a LinkedIn profile URL keeps the binary qualification and adds linkedin_status, which tells you
+        how the search ended, and linkedin_url, the URL you sent. When the email is found, info gives the name and the
+        company read from the profile: firstname, lastname, company_name and company_domain, plus gender when
+        retrieve_gender is true. In every other case, the response has no email and no info: it never says who the
+        profile belongs to. If the email or the profile is on your suppression list, the email found is withheld: the
+        result reads email_not_found and costs 1 credit, like a found email.
+
+        This endpoint checks the API key at the gateway: a request without the x-api-key header or without the id
+        parameter gets 401, and a key that is not valid gets 403.
+
+        Cost.** Retrieving a result costs no credits. credits_used gives the final cost of the search.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The id returned by the POST request.
+        required:
+          - id
+    - id: POST /email/find/single
+      title: Find Single Email
+      read-only: false
+      description: |
+        Starts a search for a person's professional email address. The search needs either:
+
+        a full name and a company: fullname with company_domain or company_name; - or the URL of the person's LinkedIn
+        profile in linkedin_url.
+
+        If both are present, the search runs on the name and the company. The response gives the search id: get the
+        result with GET /email/find/single, or receive it on your webhook with the single_search_finished event. A
+        webhook passed in settings is notified in addition to the default webhook of your account (once if they are
+        the same). For more than one search, use POST /email/find/bulk.
+
+        Enrow performs determinist verifications that verify even catch-all emails, so the emails found don't need a
+        debouncer.
+
+        Search from a LinkedIn profile URL.** Enrow reads the profile, identifies the person's current company, then
+        finds and verifies their professional email there. The search runs from the profile when linkedin_url is given
+        and the request is not a complete name and company search: fullname is missing, blank or a single character,
+        or neither company_domain nor company_name is given. The name and the company then come from the profile. When
+        several positions are current, Enrow takes the first one listed, and it skips entries that are not an
+        employer, such as self-employed, freelance or student. This search works for single searches only, and may not
+        be available on every account: without it, a request with only a linkedin_url gets the usual validation error,
+        such as missing fullname. Contact (address removed) if you need it.
+
+        Cost.** Launching the search debits 1 credit (credits_used: 1). Once the search ends, the difference is
+        refunded: the search costs 1 credit when an email is found, and nothing when none is found. A search from a
+        LinkedIn profile URL costs 1 credit when an email is found, and nothing when none is found or when it fails
+        because of an issue on our side. An account whose success rate stays abnormally low pays, after a warning,
+        0.25…
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /email/find/bulk
+      title: Get Bulk Email Results
+      read-only: true
+      description: |
+        Returns the state of a bulk email search, from the id returned by POST /email/find/bulk, and every result once
+        the batch is completed. While the batch runs, the endpoint answers 200 with general.status: ongoing and the
+        finished and requested counts. Poll until general.status is completed, or wait for the bulk_search_finished
+        webhook.
+
+        Each result gives its index (its position in the searches array), the binary qualification, the email when
+        found, info for valid results, the raw_params you sent and the custom value of the search. A search whose
+        email is on your suppression list comes back invalid, without the email.
+
+        Cost.** Retrieving results costs no credits. stats.credits_cost gives the credits initially charged, refunded
+        and final.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The id returned by the POST request.
+        required:
+          - id
+    - id: POST /email/find/bulk
+      title: Find Bulk Emails
+      read-only: false
+      description: |
+        Starts up to 5,000 email searches in one request. Each search takes a fullname with a company_domain or a
+        company_name. A search from a LinkedIn profile URL is not available in bulk. The response gives the batch id:
+        when the bulk_search_finished webhook arrives, or by polling, get the results with GET /email/find/bulk. A
+        webhook passed in settings is notified in addition to the default webhook of your account (once if they are
+        the same).
+
+        Enrow performs determinist verifications that verify even catch-all emails, so the emails found don't need a
+        debouncer.
+
+        Cost.** Launching the batch debits 1 credit per search (credits_used). Each search that finds no email is
+        refunded, so a batch costs 1 credit per email found, the same as single searches. An account whose success
+        rate stays abnormally low pays, after a warning, 0.25 credit per search without a result. In the results,
+        stats.credits_cost gives the credits initially charged, refunded and final. A bulk POST counts as one request
+        against the rate limit. See Credits & billing.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /email/verify/single
+      title: Get Single Verification
+      read-only: true
+      description: |
+        Returns the result of a single verification, from the id returned by POST /email/verify/single. While the
+        verification runs, the endpoint answers 202 with qualification: ongoing: poll again shortly, or use a webhook
+        to skip this call. The result gives the email, its binary qualification and your custom data.
+
+        Cost.** Retrieving a result costs no credits: only the verification itself does.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The id returned by the POST request.
+        required:
+          - id
+    - id: POST /email/verify/single
+      title: Verify Single Email
+      read-only: false
+      description: |
+        Starts the verification of one email address. The response gives the verification id: get the result with GET
+        /email/verify/single, or receive it on your webhook with the verification_finished event. A webhook passed in
+        settings replaces the default webhook of your account for this verification. For more than one address, use
+        POST /email/verify/bulk.
+
+        The result is binary: valid (deliverable) or invalid (not deliverable). Enrow performs determinist
+        verifications that verify even catch-all emails, so the results don't need a debouncer.
+
+        Cost.** 0.25 credit per check, debited when the verification starts (credits_used). See Credits & billing.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /email/verify/bulk
+      title: Get Bulk Verifications
+      read-only: true
+      description: |
+        Returns the state of a bulk verification, from the id returned by POST /email/verify/bulk, and every result
+        once the batch is completed. While the batch runs, the endpoint answers 200 with general.status: ongoing and
+        the finished and requested counts. Poll until general.status is completed, or wait for the
+        bulk_verification_finished webhook.
+
+        Each result gives the email, its index (a unique identifier of the verification in the batch) and its binary
+        qualification.
+
+        Cost.** Retrieving results costs no credits. stats.credits_cost gives the cost of the batch.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The id returned by the POST request.
+        required:
+          - id
+    - id: POST /email/verify/bulk
+      title: Verify Bulk Emails
+      read-only: false
+      description: |
+        Starts up to 5,000 email verifications in one request. The response gives the batch id: when the
+        bulk_verification_finished webhook arrives, or by polling, get the results with GET /email/verify/bulk. A
+        webhook passed in settings replaces the default webhook of your account for this batch.
+
+        The results are binary: valid (deliverable) or invalid (not deliverable). Enrow performs determinist
+        verifications that verify even catch-all emails, so the results don't need a debouncer.
+
+        Cost.** 0.25 credit per address, debited when the batch starts (credits_used). A bulk POST counts as one
+        request against the rate limit. See Credits & billing.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /phone/single
+      title: Get Single Phone Result
+      read-only: true
+      description: |
+        Returns the result of a single phone search, from the id returned by POST /phone/single. While the search
+        runs, the endpoint answers 202 with qualification: ongoing: poll again shortly, or use a webhook to skip this
+        call.
+
+        A found result gives the number, its country, the params you sent and your custom value. A not_found result
+        gives params and custom. If the number found is on your suppression list, the result reads not_found only.
+
+        Cost.** Retrieving a result costs no credits: credits are charged when the search is launched, and refunded
+        when no number is found.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The id returned by the POST request.
+        required:
+          - id
+    - id: POST /phone/single
+      title: Find Single Phone
+      read-only: false
+      description: |
+        Starts a search for a person's direct number and its country. The search needs either:
+
+        the URL of the person's LinkedIn profile in linkedin_url (recommended); - or firstname, lastname and
+        company_domain or company_name.
+
+        The LinkedIn URL is always used first when both are present, as it is the best way to tell a single person
+        apart. If it returns no number, the search is retried with the individual information. The response gives the
+        search id: get the result with GET /phone/single, or receive it on your webhook with the
+        single_phone_search_finished event. A webhook passed in settings replaces the default webhook of your account
+        for this search. For more than one search, use POST /phone/bulk.
+
+        Cost.** 40 credits by default, 50 with legacy plans. They are debited when the search starts (credits_used)
+        and refunded if no number is found. See Credits & billing.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /phone/bulk
+      title: Get Bulk Phone Results
+      read-only: true
+      description: |
+        Returns the state of a bulk phone search, from the id returned by POST /phone/bulk, and every result once the
+        batch is completed. While the batch runs, the endpoint answers 200 with general.status: ongoing and the
+        finished and requested counts. Poll until general.status is completed, or wait for the
+        bulk_phone_search_finished webhook.
+
+        Each result gives its index (its position in the searches array), its qualification, the number and its
+        country when found, and params, the search as you sent it, with its custom value when you gave one. A row
+        without a number has an empty number. A row whose number is on your suppression list comes back not_found,
+        with index and params only.
+
+        Cost.** Retrieving results costs no credits. stats.credits_cost gives the credits debited, and
+        stats.credits_to_refund the credits refunded for searches without a number.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The id returned by the POST request.
+        required:
+          - id
+    - id: POST /phone/bulk
+      title: Find Bulk Phones
+      read-only: false
+      description: |
+        Starts up to 3,000 phone searches in one request. Each search needs either a linkedin_url (recommended), or
+        firstname, lastname and company_domain or company_name. The LinkedIn URL is always used first when both are
+        present. If it returns no number, the search is retried with the individual information. The response gives
+        the batch id: when the bulk_phone_search_finished webhook arrives, or by polling, get the results with GET
+        /phone/bulk. A webhook passed in settings replaces the default webhook of your account for this batch.
+
+        Cost.** Launching the batch debits the cost of a search for each row: 40 credits by default, 50 with legacy
+        plans (credits_used). Searches that find no number are refunded, and stats.credits_to_refund in the results
+        gives the amount. A bulk POST counts as one request against the rate limit. See Credits & billing.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /account/info
+      title: Get Account Info
+      read-only: true
+      description: |
+        Returns your current credit balance and the webhook URLs registered on your account. No body is needed: the
+        account comes from the API key. This endpoint answers right away.
+
+        Cost.** This call costs no credits.
+  x-operations-source: https://docs.enrow.io/openapi.json
