@@ -1,0 +1,371 @@
+vendor:
+  name: open-states
+  description: 'Open States. Category: dev-tools.'
+
+provider:
+  name: open-states-api-key
+  auth-type: api-key
+  description: |
+    The Open States API v3 (legislators, bills, jurisdictions), authenticated with an API key in the X-API-KEY
+    header. Alpha: written from the vendor's OpenAPI spec, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://v3.openstates.org
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API Key
+        description: Open States API key. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: X-API-KEY
+      value: ${ref.api-key}
+  docs: https://docs.openstates.org/api-v3/
+  x-categories:
+    - dev-tools
+  x-maturity: alpha
+  scopes:
+    - id: bills.read
+      title: Read bills
+      description: Read-only operations on bills.
+      operations:
+        - GET /bills
+        - GET /bills/ocd-bill/{openstates_bill_id}
+        - GET /bills/{jurisdiction}/{session}/{bill_id}
+    - id: committees.read
+      title: Read committees
+      description: Read-only operations on committees.
+      operations:
+        - GET /committees
+        - GET /committees/{committee_id}
+    - id: events.read
+      title: Read events
+      description: Read-only operations on events.
+      operations:
+        - GET /events
+        - GET /events/{event_id}
+    - id: jurisdictions.read
+      title: Read jurisdictions
+      description: Read-only operations on jurisdictions.
+      operations:
+        - GET /jurisdictions
+        - GET /jurisdictions/{jurisdiction_id}
+    - id: metrics.read
+      title: Read metrics
+      description: Read-only operations on metrics.
+      operations:
+        - GET /metrics
+    - id: people.read
+      title: Read people
+      description: Read-only operations on people.
+      operations:
+        - GET /people
+        - GET /people.geo
+  operations:
+    - id: GET /bills
+      title: Bills Search
+      read-only: true
+      description: |
+        Search for bills matching given criteria.
+
+        Must either specify a jurisdiction or a full text query (q). Additional parameters will futher restrict bills
+        returned.
+      input-schema:
+        type: object
+        properties:
+          jurisdiction:
+            type: string
+            description: Filter by jurisdiction name or ID.
+          session:
+            type: string
+            description: Filter by session identifier.
+          chamber:
+            type: string
+            description: Filter by chamber of origination.
+          identifier:
+            type: array
+            items:
+              type: string
+            description: Filter to only include bills with this identifier.
+          classification:
+            type: string
+            description: Filter by classification, e.g. bill or resolution
+          subject:
+            type: array
+            items:
+              type: string
+            description: Filter by one or more subjects.
+          updated_since:
+            type: string
+            description: Filter to only include bills with updates since a given date.
+          created_since:
+            type: string
+            description: Filter to only include bills created since a given date.
+          action_since:
+            type: string
+            description: Filter to only include bills with an action since a given date.
+          sort:
+            type: string
+            description: Desired sort order for bill results.
+          sponsor:
+            type: string
+            description: Filter to only include bills sponsored by a given name or person ID.
+          sponsor_classification:
+            type: string
+            description: Filter matched sponsors to only include particular types of sponsorships.
+          q:
+            type: string
+            description: Filter by full text search term.
+          include:
+            type: array
+            items:
+              type: string
+            description: Additional information to include in response.
+          page:
+            type: integer
+          per_page:
+            type: integer
+    - id: GET /bills/ocd-bill/{openstates_bill_id}
+      title: Bill Detail By Id
+      read-only: true
+      description: Obtain bill information by internal ID in the format ocd-bill/*uuid*.
+      input-schema:
+        type: object
+        properties:
+          openstates_bill_id:
+            type: string
+          include:
+            type: array
+            items:
+              type: string
+        required:
+          - openstates_bill_id
+    - id: GET /bills/{jurisdiction}/{session}/{bill_id}
+      title: Bill Detail
+      read-only: true
+      description: Obtain bill information based on (state, session, bill_id).
+      input-schema:
+        type: object
+        properties:
+          jurisdiction:
+            type: string
+          session:
+            type: string
+          bill_id:
+            type: string
+          include:
+            type: array
+            items:
+              type: string
+        required:
+          - jurisdiction
+          - session
+          - bill_id
+    - id: GET /committees
+      title: Committee List
+      read-only: true
+      description: Committee List
+      input-schema:
+        type: object
+        properties:
+          jurisdiction:
+            type: string
+            description: Filter by jurisdiction name or ID.
+          classification:
+            type: string
+          parent:
+            type: string
+            description: ocd-organization ID of parent committee.
+          chamber:
+            type: string
+            description: Chamber of committee, generally upper or lower.
+          include:
+            type: array
+            items:
+              type: string
+            description: Additional includes for the Committee response.
+          page:
+            type: integer
+          per_page:
+            type: integer
+    - id: GET /committees/{committee_id}
+      title: Committee Detail
+      read-only: true
+      description: Get details on a single committee by ID.
+      input-schema:
+        type: object
+        properties:
+          committee_id:
+            type: string
+          include:
+            type: array
+            items:
+              type: string
+            description: Additional includes for the Committee response.
+        required:
+          - committee_id
+    - id: GET /events
+      title: Event List
+      read-only: true
+      description: Event List
+      input-schema:
+        type: object
+        properties:
+          jurisdiction:
+            type: string
+            description: Filter by jurisdiction name or ID.
+          deleted:
+            type: boolean
+            description: Return events marked as deleted?
+          before:
+            type: string
+            description: Limit results to those starting before a given datetime.
+          after:
+            type: string
+            description: Limit results to those starting before a given datetime.
+          require_bills:
+            type: boolean
+            description: Limit results to events with associated bills.
+          include:
+            type: array
+            items:
+              type: string
+            description: Additional includes for the Event response.
+          page:
+            type: integer
+          per_page:
+            type: integer
+    - id: GET /events/{event_id}
+      title: Event Detail
+      read-only: true
+      description: Get details on a single event by ID.
+      input-schema:
+        type: object
+        properties:
+          event_id:
+            type: string
+          include:
+            type: array
+            items:
+              type: string
+            description: Additional includes for the Event response.
+        required:
+          - event_id
+    - id: GET /jurisdictions
+      title: Jurisdiction List
+      read-only: true
+      description: Get list of supported Jurisdictions, a Jurisdiction is a state or municipality.
+      input-schema:
+        type: object
+        properties:
+          classification:
+            type: string
+            description: Filter returned jurisdictions by type.
+          include:
+            type: array
+            items:
+              type: string
+            description: Additional information to include in response.
+          page:
+            type: integer
+          per_page:
+            type: integer
+    - id: GET /jurisdictions/{jurisdiction_id}
+      title: Jurisdiction Detail
+      read-only: true
+      description: Get details on a single Jurisdiction (e.g. state or municipality).
+      input-schema:
+        type: object
+        properties:
+          jurisdiction_id:
+            type: string
+          include:
+            type: array
+            items:
+              type: string
+            description: Additional includes for the Jurisdiction response.
+        required:
+          - jurisdiction_id
+    - id: GET /metrics
+      title: Metrics
+      read-only: true
+      description: Endpoint that serves Prometheus metrics.
+    - id: GET /people
+      title: People Search
+      read-only: true
+      description: |
+        Get list of people matching selected criteria.
+
+        Must provide either **jurisdiction**, **name**, or one or more **id** parameters.
+      input-schema:
+        type: object
+        properties:
+          jurisdiction:
+            type: string
+            description: Filter by jurisdiction name or id.
+          name:
+            type: string
+            description: Filter by name, case-insensitive match.
+          id:
+            type: array
+            items:
+              type: string
+            description: Filter by id, can be specified multiple times for multiple people.
+          org_classification:
+            type: string
+            description: Filter by current role.
+          district:
+            type: string
+            description: Filter by district name.
+          include:
+            type: array
+            items:
+              type: string
+            description: Additional information to include in response.
+          page:
+            type: integer
+          per_page:
+            type: integer
+    - id: GET /people.geo
+      title: People Geo
+      read-only: true
+      description: |
+        Get list of people currently representing a given location.
+
+        Note:** Currently limited to state legislators and US Congress. Governors & mayors are not included.
+      input-schema:
+        type: object
+        properties:
+          lat:
+            type: number
+            description: Latitude of point.
+          lng:
+            type: number
+            description: Longitude of point.
+          include:
+            type: array
+            items:
+              type: string
+            description: Additional information to include in the response.
+        required:
+          - lat
+          - lng
+  x-operations-source: https://api.apis.guru/v2/specs/openstates.org/2021.11.12/openapi.json

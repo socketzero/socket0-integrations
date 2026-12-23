@@ -1,0 +1,443 @@
+vendor:
+  name: bulksms
+  description: 'BulkSMS. Category: communication.'
+
+provider:
+  name: bulksms-basic
+  auth-type: basic
+  description: |
+    The BulkSMS JSON REST API, authenticated with a user name (or API token ID) and password (or API token secret)
+    sent as HTTP basic authentication. Alpha: written from the vendor's OpenAPI spec, not yet checked against the
+    live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - username
+      - password
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.bulksms.com/v1
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      username:
+        type: string
+        title: Username or token ID
+        description: Your BulkSMS user name, or the ID of an API token. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+      password:
+        type: string
+        title: Password or token secret
+        description: Your BulkSMS password, or the secret of an API token. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 2
+  docs: https://www.bulksms.com/developer/json/v1/
+  x-categories:
+    - communication
+  x-maturity: alpha
+  scopes:
+    - id: attachments.write
+      title: Change attachments
+      description: Create, change and delete operations on attachments.
+      operations:
+        - POST /rmm/pre-sign-attachment
+    - id: blocked-numbers.write
+      title: Change blocked numbers
+      description: Create, change and delete operations on blocked numbers.
+      operations:
+        - POST /blocked-numbers
+    - id: blocked-numbers.read
+      title: Read blocked numbers
+      description: Read-only operations on blocked numbers.
+      operations:
+        - GET /blocked-numbers
+    - id: credits.write
+      title: Change credits
+      description: Create, change and delete operations on credits.
+      operations:
+        - POST /credit/transfer
+    - id: message.write
+      title: Change message
+      description: Create, change and delete operations on message.
+      operations:
+        - POST /messages
+        - GET /messages/send
+    - id: message.read
+      title: Read message
+      description: Read-only operations on message.
+      operations:
+        - GET /messages
+        - GET /messages/{id}
+        - GET /messages/{id}/relatedReceivedMessages
+    - id: profile.read
+      title: Read profile
+      description: Read-only operations on profile.
+      operations:
+        - GET /profile
+    - id: webhooks.write
+      title: Change webhooks
+      description: Create, change and delete operations on webhooks.
+      operations:
+        - POST /webhooks
+        - POST /webhooks/{id}
+        - DELETE /webhooks/{id}
+    - id: webhooks-credentials.read
+      title: Read webhooks credentials
+      description: Read keys, tokens or secrets of webhooks. Grant with care.
+      operations:
+        - GET /webhooks
+        - GET /webhooks/{id}
+  operations:
+    - id: GET /blocked-numbers
+      title: List blocked numbers
+      read-only: true
+      description: List blocked numbers
+      input-schema:
+        type: object
+        properties:
+          min-id:
+            type: integer
+            description: |
+              Records with an id that is greater or equal to min-id will be returned. The default value is 0. You can add 1
+              to an id that you previously retrieved, to return subsequent records.
+          limit:
+            type: integer
+            description: The maximum number of records to return. The default value is 10000. The value cannot be greater than 10000.
+    - id: POST /blocked-numbers
+      title: Create a blocked number
+      read-only: false
+      description: |
+        Blocked numbers are phone numbers to which your account is not permitted to send messages. The numbers can be
+        created via this API, by a recipient replying with a STOP message to one of your previous SENT messages, or by
+        a BulkSMS administrator.
+
+        Sending a message to a blocked number will result in the message being assigned a status of FAILED.BLOCKED.
+        Messages sent to blocked numbers are billed to your account.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /credit/transfer
+      title: Transfer credits to another account
+      read-only: false
+      description: |
+        Before you can use the transfer credits endpoint, the _credit-transfer facility_ must be activated for your
+        account. You can request activation from (address removed).
+
+        The recipient must be an enabled account that uses the same currency as your account.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /messages
+      title: Retrieve Messages
+      read-only: true
+      description: |
+        Retrieve the messages you have sent or received.
+
+        Scheduled messages are available for retrieval only after the delivery date.
+
+        All the parameters are optional. If a value is not supplied for filter, the messages are not filtered.
+
+        Messages can be filtered by supplying query clauses in the filter parameter. Each clause has the form
+        name=value where name is the name of a filter field and value is a valid value for that field. A value for a
+        field is optional. Include a clause for a field in the filter only when there is a need to fetch messages that
+        match some value for that field. For a numeric filter field, you can also use the less than operator ( ) to
+        fetch messages that are older (or newer) than those that are already fetched. filter=id filter=type%3DSENT
+        submission.id String filter=submission.id%3D1-00000000000522347562 status.type String ACCEPTED, SENT,
+        DELIVERED, FAILED See the message status.type field for more information. filter=status.type%3DDELIVERED
+        status.id String See the message status.id field for more information. filter=status.id%3DFAILED.EXPIRED
+        submission.date String Formatted Date A fully specified date (e.g. 2017-01-01T10:00:00+01:00). Use this field
+        with or = to limit the values. filter=submission.date%3E%3D2017-01-01T10%3A00%3A00%2B01%3A00 userSuppliedId
+        String Use a string value you specified in the userSuppliedId property when you sent the message. Only SENT
+        messages will be retrieved. filter=userSuppliedId%3Dacc009876
+      input-schema:
+        type: object
+        properties:
+          limit:
+            type: number
+            description: |
+              The maximum number of messages that are returned. The default is 1000. The value of limit is not a guarantee
+              that a specific number of messages will be in the response, even if there are more messages available.
+              Consider the case where you have 150 messages and you specify limit=50. It is possible…
+          filter:
+            type: string
+            description: See the message filtering for more information.
+          sortOrder:
+            type: string
+            description: |
+              The default value is DESCENDING
+
+              If the sortOrder is DESCENDING, the newest messages be first in the result. ASCENDING places the oldest
+              messages on top of the response.
+    - id: POST /messages
+      title: Send Messages
+      read-only: false
+      description: |
+        Send messages to one or more recipients.
+
+        You can post up to 30 000 messages in a batch. But note that the deduplication-id is set per submission, so it
+        is recommended that you use a smaller number, like 4000 per submission in order to make resubmissions on
+        network failures more practical.
+
+        Repliability
+
+        When a sent message is _repliable_, the BulkSMS system can process an SMS response sent by your recipient.
+
+        The message sent by your customer is called a mobile originating (MO) message and would be available under
+        RECEIVED messages. You can obtain a list of MOs using the retrieve messages API call. In addition you can also
+        get a list of the MOs that are associated with a specific sent message (see the list related messages API
+        call).
+
+        If you use a specific _sender id_ in the from property of the send message, the message will not be repliable.
+        If you want a message to be repliable, you need to specify REPLIABLE in the from.type property.
+
+        If you do not set the from property, your account settings are considered to determine whether or not the
+        message is repliable. If the _default repliable_ setting on your account is _yes_ then the message will be
+        repliable. If this setting is _no_, the message will not be repliable.
+
+        Body templates
+
+        When sending a message you can use template fields to customise the message text.
+
+        Field based templates* allow you to create a message with place-holders for custom fields. Fields are
+        identified by a zero based index; the first field is F0, the second is F1 and so on.
+
+        For example, let's say you want to send a daily SMS message to all your clients that tell them what their
+        current balance is. The body of the message could look something like this
+
+        Good morning F0, your balance is F1
+
+        In this message, the first field, F0, is the name of the customer and he second field F1 is the balance for
+        that customer. The used to specify the maximum length of the field. Note that the maximum length allowed for
+        the value includes the space taken…
+      input-schema:
+        type: object
+        properties:
+          deduplication-id:
+            type: integer
+            description: |
+              Safeguards against the possibility of sending the same messages more than once.
+
+              If a communication failure occurs during a submission, you cannot be sure that the submission was processed;
+              therefore you would have to submit it again. When you post the retry, you must use the deduplication-id of…
+          auto-unicode:
+            type: boolean
+            description: |
+              Specifies how to deal with message text that contains characters not present in the GSM 03.38 character set.
+
+              Messages that contain only GSM 03.38 characters are not affected by this setting. If the value is true then a
+              message containing non-GSM 03.38 characters will be transmitted as a Unicode…
+          schedule-date:
+            type: string
+            description: |
+              Allows you to send a message in the future.
+
+              An example value is 2019-02-18T13:00:00+02:00. It encodes to 2019-02-18T13%3A00%3A00%2B02%3A00. Credits are
+              deducted from your account immediately. Once submitted, scheduled messages cannot be changed or cancelled. The
+              date can be a maximum of two years…
+          schedule-description:
+            type: string
+            description: |
+              A note that is stored together with a scheduled submission, which could be used to more easily identify the
+              scheduled submission at a later date.
+
+              The value of this field is ignored if the schedule-date is not provided. A value that is longer than 256
+              characters is truncated.
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /messages/send
+      title: Send message by simple GET or POST
+      read-only: false
+      description: |
+        A really simple interface for people who require a GET mechanism to submit a single message.
+
+        The URI is interpreted as UTF-8. HTTP Basic Auth is used for authentication.
+
+        __Note__ BulkSMS recommends that you use the more flexible Send Messages Operation when submitting SMS
+        messages from your application.
+
+        Here is an example of a GET http GET /v1/messages/send?to=%2b270000000&body=Hello%20World
+
+        You can also use the same parameters to POST form encoded fields to /messages. Here is an example of a POST
+        http POST /v1/messages Content-Type: application/x-www-form-urlencoded
+
+        to=%2b27000000000&body=Hello+World
+      input-schema:
+        type: object
+        properties:
+          to:
+            type: string
+            description: The phone number of the recipient.
+          body:
+            type: string
+            description: The text you want to send.
+          deduplication-id:
+            type: integer
+            description: Refer to the deduplication-id parameter.
+        required:
+          - to
+          - body
+    - id: GET /messages/{id}
+      title: Show Message
+      read-only: true
+      description: Get a the message by id. http GET /v1/messages/4023457654
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The id of the message you want to retrieve
+        required:
+          - id
+    - id: GET /messages/{id}/relatedReceivedMessages
+      title: List Related Messages
+      read-only: true
+      description: |
+        Get the messages related to a sent message identified by id.
+
+        For more information how this work, see the relatedSentMessageId field in the message.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The id of the sent message
+        required:
+          - id
+    - id: GET /profile
+      title: Get profile
+      read-only: true
+      description: Returns information about your user profile
+    - id: POST /rmm/pre-sign-attachment
+      title: Upload an attachment via a signed URL
+      read-only: false
+      description: |
+        When composing an SMS, you can add SMS attachments by adding a URL to your text. When the recipient clicks on
+        the URL, the attached file will be downloaded and opened on their mobile device.
+
+        The best way to do this is to store the file on a web server you own and use that URL in the SMS text. This
+        URL will be easily recognisable to your message recipient and ties your message back to your brand or company.
+
+        If that’s not possible, you can use BulkSMS storage to keep the files that you want to attach to your SMS.
+        These files will be deleted after 30 days as per our fair use policy.
+
+        We recommend you keep this file size below 20 MB, as larger files may be deleted without warning.
+
+        To use the BulkSMS storage, follow these three steps:
+
+        Step 1**: Use your BulkSMS credentials (or your API Token) to request a pre-signed URL. This is what this pre-
+        sign-attachment method is for. It returns a PreSignInfo object that you will use in the other two steps.
+
+        Step 2**: Upload the file using a standard HTTP PUT request. For your PUT request, use the value of putURL
+        from the PreSignInfo object as the request address. You also have to add the entries from the fields property
+        (of the PreSignInfo object) to the headers of your 'PUT' request. You send the file content as the body of the
+        PUT request.
+
+        Step 3**: Now you can use the value of fetchURL from the PreSignInfo object in the body of your SMS messages
+        and send those using the usual messaging API (described elsewhere in this document). If you send the same file
+        to many recipients, it is safe to use the same URL for all of them.
+
+        If you need to, take a closer look at the example program (on the right-hand side) to get a better idea of how
+        to implement this process.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /webhooks
+      title: List webhooks
+      read-only: true
+      description: Contains a list of your webhooks
+    - id: POST /webhooks
+      title: Create a webhook
+      read-only: false
+      description: |
+        A webhook is an URL that you can register when you want the BulkSMS system to notify you about your messages.
+        You can register multiple webhooks, and each one will be called. (Note: you can also use our Web App to manage
+        your webhooks interactively.) If you want to be notified of SENT messages and RECEIVED messages you need to
+        create two webhooks.
+
+        Implementing your webhook
+
+        Code samples of Webhook implementations: * PHP
+
+        When you implement your webhook, there are a few rules to be aware of: - Your webhook must process POST
+        requests that contains an array of messages in the post body. This input given to your webhook has the same
+        structure as the output produced when you call Retrieve Messages. - When you register or update your webhook,
+        the URL will be tested by invoking it with an empty array (). - It is possible for your webhook to receive
+        multiple updates for the same message and status. It happens from time to time that the mobile network
+        duplicates status updates. - The order by which the webhook is invoked can be unexpected. For example, if
+        sender A replies before sender B, your webhook might get the reply from B first. - The webhook is expected to
+        comply with good practices with regard to the status code it responds with. - A status code in the 1xx and 2xx
+        range is taken as an acknowledgement that the invocation was received and that the webhook host is ready to
+        receive another. - A status code in the 4xx range is taken as a permanent problem and indicates that the
+        webhook cannot process the message. The specific message that caused the error will be discarded, but your
+        webhook will be invoked again when another message becomes available. - Any other status code will be taken as
+        a temporary problem; and indicates that the BulkSMS system should retry. The specific message that caused the
+        error will not be discarded and your webhook will be invoked again with this message (see the subsequent
+        section for more details on retry processing). - Your webhook has…
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /webhooks/{id}
+      title: Read a webhook
+      read-only: true
+      description: Read a webhook
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The id of the webhook
+        required:
+          - id
+    - id: POST /webhooks/{id}
+      title: Update a webhook
+      read-only: false
+      description: Update a webhook
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The id of the webhook
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: DELETE /webhooks/{id}
+      title: Delete a webhook
+      read-only: false
+      description: Delete a webhook
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The id of the webhook
+        required:
+          - id
+  x-operations-source: https://api.apis.guru/v2/specs/bulksms.com/1.0.0/openapi.json

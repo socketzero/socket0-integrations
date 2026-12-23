@@ -1,0 +1,259 @@
+vendor:
+  name: cloudrf
+  description: 'CloudRF. Category: analytics.'
+
+provider:
+  name: cloudrf
+  auth-type: api-key
+  description: |
+    The CloudRF API for radio link and coverage planning,
+    authenticated with an API key sent in the key header.
+    Alpha: written from the vendor's OpenAPI spec, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.cloudrf.com
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API Key
+        description: Your CloudRF API 2.0 key. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: key
+      value: ${ref.api-key}
+  docs: https://cloudrf.com/documentation/developer/
+  x-categories:
+    - analytics
+  x-maturity: alpha
+  scopes:
+    - id: analyse.read
+      title: Read analyse
+      description: Read-only operations on analyse.
+      operations:
+        - GET /interference
+        - GET /mesh
+        - GET /network
+    - id: create.write
+      title: Change create
+      description: Create, change and delete operations on create.
+      operations:
+        - POST /area
+        - POST /path
+        - POST /points
+    - id: manage.write
+      title: Change manage
+      description: Create, change and delete operations on manage.
+      operations:
+        - POST /clutter/add
+        - GET /archive/delete
+        - GET /archive/delete/network
+        - GET /archive/export
+        - GET /archive/list
+  operations:
+    - id: GET /archive/delete
+      title: Delete a calculation from the database.
+      read-only: false
+      description: |
+        Warning! you could lose data. This function will delete the entry from the database and the file from the
+        disk. Accidental deletion can be reversed by contacting support with biscuits who maintain an offsite backup.
+      input-schema:
+        type: object
+        properties:
+          cid:
+            type: integer
+            description: Unique calculation ID number
+        required:
+          - cid
+    - id: GET /archive/delete/network
+      title: Delete an entire network
+      read-only: false
+      description: |
+        Warning! you could lose data. This function will delete the entry from the database and the file from the
+        disk. Accidental deletion can be reversed by contacting support with biscuits who maintain an offsite backup.
+      input-schema:
+        type: object
+        properties:
+          nid:
+            type: string
+            description: Network name
+        required:
+          - nid
+    - id: GET /archive/export
+      title: Export a calculation in a GIS file format
+      read-only: false
+      description: Download your data in a format suitable for a third party viewer like Google Earth or ESRI Arcmap.
+      input-schema:
+        type: object
+        properties:
+          file:
+            type: string
+            description: Calculation file name
+          fmt:
+            type: string
+            description: 'Raster/Vector file format: KML, KMZ, SHP, GeoTIFF'
+        required:
+          - file
+          - fmt
+    - id: GET /archive/list
+      title: List calculations from your archive
+      read-only: false
+      description: |
+        List your area and path calculations, sorted by time and limited to the last few hundred. To fetch all for a
+        given network append a 'net' filter with the network name.
+      input-schema:
+        type: object
+        properties:
+          n:
+            type: number
+            description: North bounding box
+          e:
+            type: number
+            description: East bounding box
+          s:
+            type: number
+            description: South bounding box
+          w:
+            type: number
+            description: West bounding box
+    - id: POST /area
+      title: Create a point-to-multipoint heatmap
+      read-only: false
+      description: |
+        An area coverage assumes the same receiver height at all locations out to fixed radius (maximum 300km). Due to
+        it's exhaustive processing it is the slowest of all the API calls. Speed can be improved significantly by
+        adjusting the resolution 'res' parameter. A basic request needs transmitter, receiver, antenna and output
+        objects defined as a minimum. Model and environment options will enhance accuracy.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /clutter/add
+      title: Upload clutter data as GeoJSON
+      read-only: false
+      description: |
+        Upload GeoJSON lineString and polygon features to your account. The height property is in metres and the
+        material code / type / attenuation are.. 1 Trees – 0.25,2Trees + 0.5,3 Timber – 1.0,4 Timber + 1.5,5 Brick –
+        1.5,6 Brick + 2.0,7 Concrete – 3.0,8 Concrete + 4.0,9 Metal 6.0
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /interference
+      title: Find the best server for overlapping coverage
+      read-only: true
+      description: |
+        Merge and analyse sites within a network channel to determine the best server at a given location. Each site
+        will be dynamically allocated a monochrome colour from a palette and the strongest signal promoted at a given
+        location.
+      input-schema:
+        type: object
+        properties:
+          network:
+            type: string
+            description: Network name eg. Overlapping broadcast stations
+          name:
+            type: string
+            description: Interference layer name eg. QRM_map
+        required:
+          - network
+          - name
+    - id: GET /mesh
+      title: Merge sites into a super layer.
+      read-only: true
+      description: |
+        A merge of 'area' calculations for a network to create a single super layer. Stronger signals are promoted
+        over weaker ones. The same colour key must be used.
+      input-schema:
+        type: object
+        properties:
+          network:
+            type: string
+            description: Network name eg. 100_BLUE_repeaters_nationwide
+          name:
+            type: string
+            description: Super layer name eg. National_map
+        required:
+          - network
+          - name
+    - id: GET /network
+      title: Find the best server for somewhere
+      read-only: true
+      description: |
+        Query your network to find the best server(s) for a given receiver/customer location. A previously generated
+        network is required.
+      input-schema:
+        type: object
+        properties:
+          net:
+            type: string
+            description: Network name
+          nam:
+            type: string
+            description: Super layer name
+          lat:
+            type: number
+            description: Latitude in decimal degrees
+          lon:
+            type: number
+            description: Longitude in decimal degrees
+          alt:
+            type: integer
+            description: Height above ground level in metres
+          rxg:
+            type: number
+            description: Receiver gain in dBi
+        required:
+          - net
+          - nam
+          - lat
+          - lon
+          - alt
+    - id: POST /path
+      title: Point-to-point path profile analysis (Tx to Rx)
+      read-only: false
+      description: |
+        A path profile is a single link from A to B. It is much faster than an area calculation and can be used out to
+        300km. A basic request needs transmitter, receiver, antenna and output objects defined as a minimum. Model and
+        environment options will enhance accuracy.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /points
+      title: Point-to-multipoint path profile analysis (Many Tx, one Rx)
+      read-only: false
+      description: |
+        The points function tests many transmitters and one receiver and is designed for route analysis. A minimal
+        request needs a transmitters array of (latitude,longitude,altitude) locations, antenna, receiver and output
+        objects defined as a minimum. Model and environment options will enhance accuracy.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+  x-operations-source: https://api.apis.guru/v2/specs/cloudrf.com/2.0.0/openapi.json
