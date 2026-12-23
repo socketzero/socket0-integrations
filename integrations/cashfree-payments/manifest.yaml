@@ -1,0 +1,697 @@
+vendor:
+  name: cashfree
+  description: 'Cashfree Payments. Category: payment.'
+
+provider:
+  name: cashfree-payments
+  auth-type: api-key
+  description: |
+    The Cashfree Payments payment gateway API, authenticated with a client ID and client secret.
+    Alpha: written from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+      - client-id
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.cashfree.com/pg
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: Client secret
+        description: Client secret from the Cashfree merchant dashboard. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+      client-id:
+        type: string
+        title: Client ID
+        description: Client ID (app ID) from the Cashfree merchant dashboard.
+        pattern: ^[A-Za-z0-9._~-]+$
+        x-sealed: false
+        x-scope: edge
+        x-source: user
+        x-order: 2
+  filters:
+    - type: set
+      in: header
+      name: x-client-id
+      value: ${ref.client-id}
+    - type: set
+      in: header
+      name: x-client-secret
+      value: ${ref.api-key}
+    - type: set
+      in: header
+      name: x-api-version
+      value: '2026-01-01'
+  docs: https://www.cashfree.com/docs/api-reference/payments/latest/orders/create
+  x-categories:
+    - payment
+  x-maturity: alpha
+  scopes:
+    - id: customers.write
+      title: Change customers
+      description: Create, change and delete operations on customers.
+      operations:
+        - POST /customers
+    - id: disputes.write
+      title: Change disputes
+      description: Create, change and delete operations on disputes.
+      operations:
+        - PUT /disputes/{dispute_id}/accept
+        - PUT /disputes/{dispute_id}/contest-arbitration
+    - id: disputes.read
+      title: Read disputes
+      description: Read-only operations on disputes.
+      operations:
+        - GET /orders/{order_id}/disputes
+        - GET /payments/{cf_payment_id}/disputes
+        - GET /disputes/{dispute_id}
+    - id: offers.write
+      title: Change offers
+      description: Create, change and delete operations on offers.
+      operations:
+        - POST /offers
+    - id: offers.read
+      title: Read offers
+      description: Read-only operations on offers.
+      operations:
+        - GET /offers/{offer_id}
+    - id: orders.write
+      title: Change orders
+      description: Create, change and delete operations on orders.
+      operations:
+        - POST /orders
+        - PATCH /orders/{order_id}
+        - PUT /orders/{order_id}/extended
+    - id: orders.read
+      title: Read orders
+      description: Read-only operations on orders.
+      operations:
+        - GET /orders/{order_id}
+        - GET /orders/{order_id}/extended
+    - id: payment-links.write
+      title: Change payment links
+      description: Create, change and delete operations on payment links.
+      operations:
+        - POST /links
+        - POST /links/{link_id}/cancel
+    - id: payment-links.read
+      title: Read payment links
+      description: Read-only operations on payment links.
+      operations:
+        - GET /links/{link_id}
+        - GET /links/{link_id}/orders
+    - id: payments.write
+      title: Change payments
+      description: Create, change and delete operations on payments.
+      operations:
+        - POST /orders/{order_id}/authorization
+    - id: payments.read
+      title: Read payments
+      description: Read-only operations on payments.
+      operations:
+        - GET /orders/{order_id}/payments
+        - GET /orders/{order_id}/payments/{cf_payment_id}
+    - id: refunds.write
+      title: Change refunds
+      description: Create, change and delete operations on refunds.
+      operations:
+        - POST /orders/{order_id}/refunds
+        - PUT /orders/{order_id}/refunds/{refund_id}
+    - id: refunds.read
+      title: Read refunds
+      description: Read-only operations on refunds.
+      operations:
+        - GET /orders/{order_id}/refunds
+        - GET /orders/{order_id}/refunds/{refund_id}
+    - id: settlement-reconciliation.write
+      title: Change settlement reconciliation
+      description: Create, change and delete operations on settlement reconciliation.
+      operations:
+        - POST /settlements
+    - id: settlements.write
+      title: Change settlements
+      description: Create, change and delete operations on settlements.
+      operations:
+        - POST /orders/settlements
+    - id: settlements.read
+      title: Read settlements
+      description: Read-only operations on settlements.
+      operations:
+        - GET /orders/{order_id}/settlements
+    - id: subscription.write
+      title: Change subscription
+      description: Create, change and delete operations on subscription.
+      operations:
+        - POST /subscriptions
+        - POST /subscriptions/{subscription_id}/manage
+        - POST /plans
+        - POST /subscriptions/{subscription_id}/payments/{payment_id}/manage
+        - POST /subscriptions/{subscription_id}/refunds
+        - POST /subscriptions/charge/{payment_id}/transaction-return-summary/generate
+    - id: subscription.read
+      title: Read subscription
+      description: Read-only operations on subscription.
+      operations:
+        - GET /subscriptions/{subscription_id}
+        - GET /plans/{plan_id}
+        - GET /subscriptions/{subscription_id}/payments
+        - GET /subscriptions/{subscription_id}/payments/{payment_id}
+        - GET /subscriptions/{subscription_id}/refunds/{refund_id}
+  operations:
+    - id: POST /customers
+      title: Create Customer at Cashfree
+      read-only: false
+      description: |
+        Use this API to register a customer in Cashfree's system before initiating payments, subscriptions,
+        tokenisation, or other customer-linked actions. It creates a reusable *customer profile* and returns a unique
+        identifier for future transactions.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /links
+      title: Create Payment Link
+      read-only: false
+      description: |
+        Use this API to create a new payment link. The created payment link url will be available in the API response
+        parameter link_url.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /links/{link_id}
+      title: Fetch Payment Link Details
+      read-only: true
+      description: Use this API to view all details and status of a payment link.
+      input-schema:
+        type: object
+        properties:
+          link_id:
+            type: string
+            description: The payment link ID for which you want to view the details.
+        required:
+          - link_id
+    - id: POST /links/{link_id}/cancel
+      title: Cancel Payment Link
+      read-only: false
+      description: |
+        Use this API to cancel a payment link. No further payments can be done against a cancelled link. Only a link
+        in ACTIVE status can be cancelled.
+      input-schema:
+        type: object
+        properties:
+          link_id:
+            type: string
+            description: The payment link ID for which you want to view the details.
+        required:
+          - link_id
+    - id: GET /links/{link_id}/orders
+      title: Get Orders for a Payment Link
+      read-only: true
+      description: Use this API to view all order details for a payment link.
+      input-schema:
+        type: object
+        properties:
+          link_id:
+            type: string
+            description: The payment link ID for which you want to view the details.
+          status:
+            type: string
+            description: 'Mention What is status of orders you want to fetch, default is PAID. Possible value: ALL, PAID.'
+        required:
+          - link_id
+    - id: POST /offers
+      title: Create Offer
+      read-only: false
+      description: Use this API to create offers with Cashfree from your backend.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /offers/{offer_id}
+      title: Get Offer by ID
+      read-only: true
+      description: Use this API to get offer by offer_id.
+      input-schema:
+        type: object
+        properties:
+          offer_id:
+            type: string
+            description: The offer ID for which you want to view the offer details.
+        required:
+          - offer_id
+    - id: POST /orders
+      title: Create Order
+      read-only: false
+      description: |
+        An order is an entity which has a amount and currency associated with it. It is something for which you want
+        to collect payment for. Use this API to create orders with Cashfree from your backend to get a
+        payment_sessions_id. You can use the payment_sessions_id to create a transaction for the order.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /orders/{order_id}
+      title: Get Order
+      read-only: true
+      description: |
+        Use this API to fetch the order that was created at Cashfree's using the order_id. When to use this API - To
+        check the status of your order
+      input-schema:
+        type: object
+        properties:
+          order_id:
+            type: string
+            description: The ID which uniquely identifies your order.
+        required:
+          - order_id
+    - id: PATCH /orders/{order_id}
+      title: Terminate Order
+      read-only: false
+      description: Use this API to terminate the order that was created at Cashfree's using the order_id.
+      input-schema:
+        type: object
+        properties:
+          order_id:
+            type: string
+            description: The ID which uniquely identifies your order.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - order_id
+    - id: GET /orders/{order_id}/extended
+      title: Get Order Extended
+      read-only: true
+      description: |
+        Use this API to fetch the order related data like address,cart,offers,customer details etc using the
+        Cashfree's order_id. When to use this API - To get the extended data associated with order.
+      input-schema:
+        type: object
+        properties:
+          order_id:
+            type: string
+            description: The ID which uniquely identifies your order.
+        required:
+          - order_id
+    - id: PUT /orders/{order_id}/extended
+      title: Update Order Extended
+      read-only: false
+      description: |
+        Use this api to update the order related data like shipment details,order delivery status etc. When to use
+        this API - To provide/update the shipment details or order delivery status. - Once the order is PAID.
+      input-schema:
+        type: object
+        properties:
+          order_id:
+            type: string
+            description: The ID which uniquely identifies your order.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - order_id
+    - id: POST /orders/{order_id}/authorization
+      title: Preauthorisation
+      read-only: false
+      description: Use this API to capture or void a pre-authorised payment.
+      input-schema:
+        type: object
+        properties:
+          order_id:
+            type: string
+            description: The ID which uniquely identifies your order.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - order_id
+    - id: GET /orders/{order_id}/payments
+      title: Get Payments for an Order
+      read-only: true
+      description: Use this API to view all payment details for an order.
+      input-schema:
+        type: object
+        properties:
+          order_id:
+            type: string
+            description: The ID which uniquely identifies your order.
+        required:
+          - order_id
+    - id: GET /orders/{order_id}/payments/{cf_payment_id}
+      title: Get Payment by ID
+      read-only: true
+      description: Use this API to view payment details of an order for a payment ID.
+      input-schema:
+        type: object
+        properties:
+          order_id:
+            type: string
+            description: The ID which uniquely identifies your order.
+          cf_payment_id:
+            type: string
+            description: The Cashfree payment or transaction ID.
+        required:
+          - order_id
+          - cf_payment_id
+    - id: GET /orders/{order_id}/refunds
+      title: Get All Refunds for an Order
+      read-only: true
+      description: Use this API to fetch all refunds processed against an order.
+      input-schema:
+        type: object
+        properties:
+          order_id:
+            type: string
+            description: The ID which uniquely identifies your order.
+        required:
+          - order_id
+    - id: POST /orders/{order_id}/refunds
+      title: Create Refund
+      read-only: false
+      description: |
+        Use this API to initiate refunds. You can initiate refunds only within six months of the original successful
+        transaction's date and time.
+      input-schema:
+        type: object
+        properties:
+          order_id:
+            type: string
+            description: The ID which uniquely identifies your order.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - order_id
+    - id: GET /orders/{order_id}/refunds/{refund_id}
+      title: Get Refund
+      read-only: true
+      description: Use this API to fetch a specific refund processed on your Cashfree Account.
+      input-schema:
+        type: object
+        properties:
+          order_id:
+            type: string
+            description: The ID which uniquely identifies your order.
+          refund_id:
+            type: string
+            description: Refund Id of the refund you want to fetch.
+        required:
+          - order_id
+          - refund_id
+    - id: PUT /orders/{order_id}/refunds/{refund_id}
+      title: Update Refund
+      read-only: false
+      description: Use this API to Update refunds.
+      input-schema:
+        type: object
+        properties:
+          order_id:
+            type: string
+            description: The ID which uniquely identifies your order.
+          refund_id:
+            type: string
+            description: Refund Id of the refund you want to update.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - order_id
+          - refund_id
+    - id: GET /orders/{order_id}/settlements
+      title: Get Settlements by Order ID
+      read-only: true
+      description: |
+        Use this API to view the latest linked settlement details for a particular order, including pending and failed
+        settlements.
+      input-schema:
+        type: object
+        properties:
+          order_id:
+            type: string
+            description: The ID which uniquely identifies your order.
+        required:
+          - order_id
+    - id: POST /orders/settlements
+      title: Mark Order For Settlement
+      read-only: false
+      description: Use this API to pass the CBRIKS ID to Cashfree and mark an order for settlement.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /orders/{order_id}/disputes
+      title: Get Disputes by Order ID
+      read-only: true
+      description: Use this API to get all Dispute details by specifying the Order ID.
+      input-schema:
+        type: object
+        properties:
+          order_id:
+            type: string
+        required:
+          - order_id
+    - id: GET /payments/{cf_payment_id}/disputes
+      title: Get Disputes by Payment ID
+      read-only: true
+      description: Use this API to get all Dispute details by specifying the Payment ID.
+      input-schema:
+        type: object
+        properties:
+          cf_payment_id:
+            type: integer
+        required:
+          - cf_payment_id
+    - id: GET /disputes/{dispute_id}
+      title: Get Disputes by Dispute ID
+      read-only: true
+      description: Use this API to get Dispute details by specifying the Dispute ID.
+      input-schema:
+        type: object
+        properties:
+          dispute_id:
+            type: integer
+        required:
+          - dispute_id
+    - id: PUT /disputes/{dispute_id}/accept
+      title: Accept Dispute by Dispute ID
+      read-only: false
+      description: Use this API to get accept the Dispute by specifying the Dispute ID.
+      input-schema:
+        type: object
+        properties:
+          dispute_id:
+            type: integer
+        required:
+          - dispute_id
+    - id: PUT /disputes/{dispute_id}/contest-arbitration
+      title: Contest Arbitration by Dispute ID
+      read-only: false
+      description: Use this API to contest an ARBITRATION dispute without uploading documents.
+      input-schema:
+        type: object
+        properties:
+          dispute_id:
+            type: integer
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - dispute_id
+    - id: POST /settlements
+      title: Get All Settlements
+      read-only: false
+      description: |
+        Use this API to get all settlement details by specifying the settlement ID, settlement UTR, settlement status
+        or date range. Returns settlements of all statuses including SUCCESS, PENDING, PENDING_WITH_CASHFREE,
+        PENDING_WITH_BANK and FAILED.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /subscriptions/{subscription_id}
+      title: Fetch Subscription
+      read-only: true
+      description: Use this API to fetch subscription details.
+      input-schema:
+        type: object
+        properties:
+          subscription_id:
+            type: string
+            description: Provide the SubscriptionId using which the subscription was created.
+        required:
+          - subscription_id
+    - id: POST /subscriptions
+      title: Create Subscription
+      read-only: false
+      description: Use this API to create a new subscription.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /subscriptions/{subscription_id}/manage
+      title: Manage Subscription
+      read-only: false
+      description: |
+        Use this API to manage subscriptions. You can cancel, pause, activate, or change the plan associated with a
+        subscription. To update the recurring amount for a periodic subscription: 1. Create a new plan with the
+        revised amount. 2. Use the Manage Subscription API to associate the subscription with the new plan. 3. Include
+        the CHANGE_PLAN action and the new plan_id in the request body.
+      input-schema:
+        type: object
+        properties:
+          subscription_id:
+            type: string
+            description: Provide the SubscriptionId using which the subscription was created.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - subscription_id
+    - id: GET /plans/{plan_id}
+      title: Fetch Plan
+      read-only: true
+      description: Use this API to fetch plan details.
+      input-schema:
+        type: object
+        properties:
+          plan_id:
+            type: string
+            description: Provide the plan ID for which the details have to be fetched.
+        required:
+          - plan_id
+    - id: POST /plans
+      title: Create a Plan
+      read-only: false
+      description: |
+        A plan allows your customer to identify the features you offer along with your pricing. You can create plans
+        as per the pricing you support for your services. For each plan, you can set a pre-decided frequency and
+        amount with which they’ll be charged. Example: Netflix Plans : Premium, Basic, Standard, Mobile. Each plan
+        differs and caters for a particular set of audiences.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /subscriptions/{subscription_id}/payments
+      title: Fetch Details of All Payments of a Subscription
+      read-only: true
+      description: Use this API to fetch all payments of a subscription.
+      input-schema:
+        type: object
+        properties:
+          subscription_id:
+            type: string
+            description: Provide the SubscriptionId using which the subscription was created.
+        required:
+          - subscription_id
+    - id: GET /subscriptions/{subscription_id}/payments/{payment_id}
+      title: Fetch Details of a Single Payment
+      read-only: true
+      description: Use this API to fetch details of a single payment of a subscription.
+      input-schema:
+        type: object
+        properties:
+          subscription_id:
+            type: string
+            description: Provide the SubscriptionId using which the subscription was created.
+          payment_id:
+            type: string
+            description: Provide the PaymentId using which the payment was created.
+        required:
+          - subscription_id
+          - payment_id
+    - id: POST /subscriptions/{subscription_id}/payments/{payment_id}/manage
+      title: Manage a Single Payment
+      read-only: false
+      description: Use this API to manage a payment of a subscription. A payment can be cancelled or retried with this API.
+      input-schema:
+        type: object
+        properties:
+          subscription_id:
+            type: string
+            description: Provide the SubscriptionId using which the subscription was created.
+          payment_id:
+            type: string
+            description: Provide the PaymentId using which the payment was created.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - subscription_id
+          - payment_id
+    - id: GET /subscriptions/{subscription_id}/refunds/{refund_id}
+      title: Fetch Details of a Refund
+      read-only: true
+      description: Use this API to fetch details of a refund of a subscription payment.
+      input-schema:
+        type: object
+        properties:
+          subscription_id:
+            type: string
+            description: Provide the SubscriptionId using which the subscription was created.
+          refund_id:
+            type: string
+            description: Provide the PaymentId for which the details have to be fetched.
+        required:
+          - subscription_id
+          - refund_id
+    - id: POST /subscriptions/{subscription_id}/refunds
+      title: Create a Refund
+      read-only: false
+      description: |
+        This API allows you to create refund on a successful payment. Refund amount can be partial or the full amount
+        of the payment.
+      input-schema:
+        type: object
+        properties:
+          subscription_id:
+            type: string
+            description: Provide the SubscriptionId using which the subscription was created.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - subscription_id
+    - id: POST /subscriptions/charge/{payment_id}/transaction-return-summary/generate
+      title: Generate Transaction Return Summary
+      read-only: false
+      description: Use this API to generate transaction return summary for failed transactions (insufficient balance).
+      input-schema:
+        type: object
+        properties:
+          payment_id:
+            type: string
+            description: Provide the PaymentId using which the payment was created.
+        required:
+          - payment_id
+  x-operations-source: https://www.cashfree.com/docs/openapi/payments/v2026-01-01.yaml
