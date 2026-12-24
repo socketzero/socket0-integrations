@@ -1,0 +1,680 @@
+vendor:
+  name: apdf
+  description: 'aPDF.io. Category: productivity.'
+
+provider:
+  name: apdf
+  auth-type: api-key
+  description: |
+    The aPDF.io API for PDF processing and document tracking, authenticated with an API token sent as a
+    bearer token. Alpha: written from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://apdf.io/api
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API Key
+        description: API token from your aPDF.io account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: Authorization
+      value: Bearer ${ref.api-key}
+  docs: https://apdf.io/docs
+  x-categories:
+    - productivity
+    - legal
+  x-maturity: alpha
+  scopes:
+    - id: account.read
+      title: Read account
+      description: Read-only operations on account.
+      operations:
+        - GET /me
+    - id: documents.read
+      title: Read documents
+      description: Read-only operations on documents.
+      operations:
+        - GET /docs
+        - GET /docs/{doc_id}
+        - GET /docs/{doc_id}/analytics
+        - GET /docs/{doc_id}/analytics/sessions
+        - GET /docs/{doc_id}/analytics/sessions/{session_id}
+        - GET /docs/{doc_id}/annotations
+        - GET /docs/{doc_id}/form-submissions
+        - GET /docs/{doc_id}/signature-request
+    - id: documents.write
+      title: Change documents
+      description: Create, change and delete operations on documents.
+      operations:
+        - POST /docs
+        - POST /docs/{doc_id}/archive
+        - POST /docs/{doc_id}/unarchive
+        - POST /docs/{doc_id}/public
+        - POST /docs/{doc_id}/private
+        - DELETE /docs/{doc_id}
+        - POST /docs/{doc_id}/annotations/{annotation_id}/comments
+        - POST /docs/{doc_id}/signature-request
+        - POST /docs/{doc_id}/signature-request/cancel
+    - id: automations.read
+      title: Read automations
+      description: Read-only operations on automations.
+      operations:
+        - GET /automations
+        - GET /automations/{automation_id}
+        - GET /automations/executions
+    - id: automations.write
+      title: Change automations
+      description: Create, change and delete operations on automations.
+      operations:
+        - POST /automations/{automation_id}/activate
+        - POST /automations/{automation_id}/deactivate
+        - POST /automations/{automation_id}/duplicate
+        - DELETE /automations/{automation_id}
+    - id: pdf.write
+      title: Change PDF operations
+      description: Create, change and delete operations on PDF operations.
+      operations:
+        - POST /pdf/file/create
+        - POST /pdf/file/split
+        - POST /pdf/file/merge
+        - POST /pdf/file/compress
+        - POST /pdf/file/to-image
+        - POST /pdf/file/convert
+        - POST /pdf/page/extract
+        - POST /pdf/page/delete
+        - POST /pdf/page/rotate
+        - POST /pdf/content/search
+        - POST /pdf/content/read
+        - POST /pdf/form/read
+        - POST /pdf/form/fill
+        - POST /job/status/check
+  operations:
+    - id: GET /me
+      title: Get the current account
+      read-only: true
+      description: Shows which account the API token acts as.
+    - id: GET /docs
+      title: List tracked documents
+      read-only: true
+      description: Lists tracked documents, optionally filtered by status.
+      input-schema:
+        type: object
+        properties:
+          status:
+            type: string
+            enum:
+              - active
+              - archived
+              - all
+    - id: GET /docs/{doc_id}
+      title: Get a tracked document
+      read-only: true
+      description: Returns details of one tracked document.
+      input-schema:
+        type: object
+        properties:
+          doc_id:
+            type: string
+        required:
+          - doc_id
+    - id: GET /docs/{doc_id}/analytics
+      title: Get document analytics
+      read-only: true
+      description: Returns reading statistics for a tracked document.
+      input-schema:
+        type: object
+        properties:
+          doc_id:
+            type: string
+        required:
+          - doc_id
+    - id: GET /docs/{doc_id}/analytics/sessions
+      title: List reading sessions
+      read-only: true
+      description: Lists the reading sessions recorded for a document.
+      input-schema:
+        type: object
+        properties:
+          doc_id:
+            type: string
+        required:
+          - doc_id
+    - id: GET /docs/{doc_id}/analytics/sessions/{session_id}
+      title: Get a reading session
+      read-only: true
+      description: Returns one reading session of a document.
+      input-schema:
+        type: object
+        properties:
+          doc_id:
+            type: string
+          session_id:
+            type: string
+        required:
+          - doc_id
+          - session_id
+    - id: GET /docs/{doc_id}/annotations
+      title: List annotations
+      read-only: true
+      description: Lists the annotations on a document.
+      input-schema:
+        type: object
+        properties:
+          doc_id:
+            type: string
+        required:
+          - doc_id
+    - id: GET /docs/{doc_id}/form-submissions
+      title: List form submissions
+      read-only: true
+      description: Lists the form submissions made on a document.
+      input-schema:
+        type: object
+        properties:
+          doc_id:
+            type: string
+        required:
+          - doc_id
+    - id: GET /docs/{doc_id}/signature-request
+      title: Get the signature request
+      read-only: true
+      description: Returns the state of the signature request of a document.
+      input-schema:
+        type: object
+        properties:
+          doc_id:
+            type: string
+        required:
+          - doc_id
+    - id: POST /docs
+      title: Upload a tracked document
+      read-only: false
+      description: Adds a PDF file as a new tracked document.
+      input-schema:
+        type: object
+        properties:
+          file:
+            type: string
+            description: Address of the PDF file to process.
+          name:
+            type: string
+            description: Document name.
+        required:
+          - file
+          - name
+    - id: POST /docs/{doc_id}/archive
+      title: Archive a document
+      read-only: false
+      description: Moves a tracked document to the archive.
+      input-schema:
+        type: object
+        properties:
+          doc_id:
+            type: string
+        required:
+          - doc_id
+    - id: POST /docs/{doc_id}/unarchive
+      title: Unarchive a document
+      read-only: false
+      description: Restores an archived document.
+      input-schema:
+        type: object
+        properties:
+          doc_id:
+            type: string
+        required:
+          - doc_id
+    - id: POST /docs/{doc_id}/public
+      title: Make a document public
+      read-only: false
+      description: Turns on public access for a document.
+      input-schema:
+        type: object
+        properties:
+          doc_id:
+            type: string
+        required:
+          - doc_id
+    - id: POST /docs/{doc_id}/private
+      title: Make a document private
+      read-only: false
+      description: Turns off public access for a document.
+      input-schema:
+        type: object
+        properties:
+          doc_id:
+            type: string
+        required:
+          - doc_id
+    - id: DELETE /docs/{doc_id}
+      title: Delete a document
+      read-only: false
+      description: Deletes a tracked document.
+      input-schema:
+        type: object
+        properties:
+          doc_id:
+            type: string
+        required:
+          - doc_id
+    - id: POST /docs/{doc_id}/annotations/{annotation_id}/comments
+      title: Comment on an annotation
+      read-only: false
+      description: Adds a comment to an annotation of a document.
+      input-schema:
+        type: object
+        properties:
+          author:
+            type: string
+            description: Name of the comment author.
+          text:
+            type: string
+            description: Comment text.
+          doc_id:
+            type: string
+          annotation_id:
+            type: string
+        required:
+          - author
+          - text
+          - doc_id
+          - annotation_id
+    - id: POST /docs/{doc_id}/signature-request
+      title: Request signatures
+      read-only: false
+      description: Starts a signature request for a document.
+      input-schema:
+        type: object
+        properties:
+          signers:
+            type: array
+            items:
+              type: object
+            description: People who must sign.
+          fields:
+            type: array
+            items:
+              type: object
+          message:
+            type: string
+          send_email:
+            type: boolean
+          doc_id:
+            type: string
+        required:
+          - signers
+          - doc_id
+    - id: POST /docs/{doc_id}/signature-request/cancel
+      title: Cancel the signature request
+      read-only: false
+      description: Cancels the open signature request of a document.
+      input-schema:
+        type: object
+        properties:
+          doc_id:
+            type: string
+        required:
+          - doc_id
+    - id: GET /automations
+      title: List automations
+      read-only: true
+      description: Lists the webhook automations of the account.
+    - id: GET /automations/{automation_id}
+      title: Get an automation
+      read-only: true
+      description: Returns one automation.
+      input-schema:
+        type: object
+        properties:
+          automation_id:
+            type: string
+        required:
+          - automation_id
+    - id: GET /automations/executions
+      title: List automation executions
+      read-only: true
+      description: Lists the runs of automations.
+    - id: POST /automations/{automation_id}/activate
+      title: Activate an automation
+      read-only: false
+      description: Turns an automation on.
+      input-schema:
+        type: object
+        properties:
+          automation_id:
+            type: string
+        required:
+          - automation_id
+    - id: POST /automations/{automation_id}/deactivate
+      title: Deactivate an automation
+      read-only: false
+      description: Turns an automation off.
+      input-schema:
+        type: object
+        properties:
+          automation_id:
+            type: string
+        required:
+          - automation_id
+    - id: POST /automations/{automation_id}/duplicate
+      title: Duplicate an automation
+      read-only: false
+      description: Makes a copy of an automation.
+      input-schema:
+        type: object
+        properties:
+          automation_id:
+            type: string
+        required:
+          - automation_id
+    - id: DELETE /automations/{automation_id}
+      title: Delete an automation
+      read-only: false
+      description: Deletes an automation.
+      input-schema:
+        type: object
+        properties:
+          automation_id:
+            type: string
+        required:
+          - automation_id
+    - id: POST /pdf/file/create
+      title: Create a PDF from HTML
+      read-only: false
+      description: Renders HTML into a PDF file.
+      input-schema:
+        type: object
+        properties:
+          html:
+            type: string
+            description: HTML to render.
+          format:
+            type: string
+            description: Page format.
+          orientation:
+            type: string
+          webhook_url:
+            type: string
+            description: Address that receives the result when the job finishes.
+        required:
+          - html
+    - id: POST /pdf/file/split
+      title: Split a PDF
+      read-only: false
+      description: Splits a PDF by page ranges.
+      input-schema:
+        type: object
+        properties:
+          file:
+            type: string
+            description: Address of the PDF file to process.
+          pages:
+            type: string
+            description: Page selection, for example 1-3,5.
+          async:
+            type: boolean
+            description: Run the job asynchronously and return a job id.
+          webhook_url:
+            type: string
+            description: Address that receives the result when the job finishes.
+        required:
+          - file
+          - pages
+    - id: POST /pdf/file/merge
+      title: Merge PDFs
+      read-only: false
+      description: Joins several PDF files into one.
+      input-schema:
+        type: object
+        properties:
+          files:
+            type: array
+            items:
+              type: object
+            description: Files to merge, each with a file address and optional pages.
+          async:
+            type: boolean
+            description: Run the job asynchronously and return a job id.
+          webhook_url:
+            type: string
+            description: Address that receives the result when the job finishes.
+        required:
+          - files
+    - id: POST /pdf/file/compress
+      title: Compress a PDF
+      read-only: false
+      description: Reduces the size of a PDF file.
+      input-schema:
+        type: object
+        properties:
+          file:
+            type: string
+            description: Address of the PDF file to process.
+          webhook_url:
+            type: string
+            description: Address that receives the result when the job finishes.
+        required:
+          - file
+    - id: POST /pdf/file/to-image
+      title: Convert a PDF to images
+      read-only: false
+      description: Renders PDF pages as images.
+      input-schema:
+        type: object
+        properties:
+          file:
+            type: string
+            description: Address of the PDF file to process.
+          image_type:
+            type: string
+            description: Image type.
+          dpi:
+            type: integer
+          pages:
+            type: string
+            description: Page selection, for example 1-3,5.
+          webhook_url:
+            type: string
+            description: Address that receives the result when the job finishes.
+        required:
+          - file
+          - image_type
+    - id: POST /pdf/file/convert
+      title: Convert a file to PDF
+      read-only: false
+      description: Converts a supported file to PDF.
+      input-schema:
+        type: object
+        properties:
+          file:
+            type: string
+            description: Address of the PDF file to process.
+          webhook_url:
+            type: string
+            description: Address that receives the result when the job finishes.
+        required:
+          - file
+    - id: POST /pdf/page/extract
+      title: Extract pages
+      read-only: false
+      description: Extracts pages into a new PDF.
+      input-schema:
+        type: object
+        properties:
+          file:
+            type: string
+            description: Address of the PDF file to process.
+          pages:
+            type: string
+            description: Page selection, for example 1-3,5.
+          async:
+            type: boolean
+            description: Run the job asynchronously and return a job id.
+          webhook_url:
+            type: string
+            description: Address that receives the result when the job finishes.
+        required:
+          - file
+          - pages
+    - id: POST /pdf/page/delete
+      title: Delete pages
+      read-only: false
+      description: Removes pages from a PDF.
+      input-schema:
+        type: object
+        properties:
+          file:
+            type: string
+            description: Address of the PDF file to process.
+          pages:
+            type: string
+            description: Page selection, for example 1-3,5.
+          async:
+            type: boolean
+            description: Run the job asynchronously and return a job id.
+          webhook_url:
+            type: string
+            description: Address that receives the result when the job finishes.
+        required:
+          - file
+          - pages
+    - id: POST /pdf/page/rotate
+      title: Rotate pages
+      read-only: false
+      description: Rotates pages of a PDF.
+      input-schema:
+        type: object
+        properties:
+          file:
+            type: string
+            description: Address of the PDF file to process.
+          rotations:
+            type: array
+            items:
+              type: object
+            description: Rotations, each with an angle and optional pages.
+          async:
+            type: boolean
+            description: Run the job asynchronously and return a job id.
+          webhook_url:
+            type: string
+            description: Address that receives the result when the job finishes.
+        required:
+          - file
+          - rotations
+    - id: POST /pdf/content/search
+      title: Search PDF text
+      read-only: false
+      description: Finds text inside a PDF.
+      input-schema:
+        type: object
+        properties:
+          file:
+            type: string
+            description: Address of the PDF file to process.
+          text:
+            type: string
+            description: Text to find.
+          async:
+            type: boolean
+            description: Run the job asynchronously and return a job id.
+          webhook_url:
+            type: string
+            description: Address that receives the result when the job finishes.
+        required:
+          - file
+          - text
+    - id: POST /pdf/content/read
+      title: Read PDF text
+      read-only: false
+      description: Extracts the text of a PDF.
+      input-schema:
+        type: object
+        properties:
+          file:
+            type: string
+            description: Address of the PDF file to process.
+          async:
+            type: boolean
+            description: Run the job asynchronously and return a job id.
+          webhook_url:
+            type: string
+            description: Address that receives the result when the job finishes.
+        required:
+          - file
+    - id: POST /pdf/form/read
+      title: Read PDF form fields
+      read-only: false
+      description: Reads the form fields of a PDF.
+      input-schema:
+        type: object
+        properties:
+          file:
+            type: string
+            description: Address of the PDF file to process.
+          async:
+            type: boolean
+            description: Run the job asynchronously and return a job id.
+          webhook_url:
+            type: string
+            description: Address that receives the result when the job finishes.
+        required:
+          - file
+    - id: POST /pdf/form/fill
+      title: Fill PDF form fields
+      read-only: false
+      description: Fills the form fields of a PDF.
+      input-schema:
+        type: object
+        properties:
+          file:
+            type: string
+            description: Address of the PDF file to process.
+          fields:
+            type: array
+            items:
+              type: object
+            description: Fields, each with a name and value.
+          flatten:
+            type: boolean
+          async:
+            type: boolean
+            description: Run the job asynchronously and return a job id.
+          webhook_url:
+            type: string
+            description: Address that receives the result when the job finishes.
+        required:
+          - file
+          - fields
+    - id: POST /job/status/check
+      title: Check an asynchronous job
+      read-only: false
+      description: Returns the status and result of an asynchronous job.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Job identifier.
+        required:
+          - id
+  x-operations-source: https://apdf.io/docs

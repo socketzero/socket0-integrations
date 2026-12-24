@@ -1,0 +1,582 @@
+vendor:
+  name: agillic
+  description: 'Agillic. Category: marketing.'
+
+provider:
+  name: agillic
+  auth-type: oauth2-client-credentials
+  description: |
+    The Agillic marketing platform REST API, authenticated with an OAuth 2.0 access token from the client-credentials
+    grant. Alpha: written from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api-eu1.agillic.net
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      access-token:
+        type: string
+        title: Access token
+        description: Written by the authorization flow, never typed. The relay presents it on every call.
+        x-sealed: true
+        x-scope: edge
+        x-source: oauth
+      expires-at:
+        type: integer
+        title: Access token expiry
+        description: 'UNIX seconds. Not secret: the relay reads it to decide when to renew.'
+        x-sealed: false
+        x-scope: edge
+        x-source: oauth
+  filters:
+    - type: set
+      in: header
+      name: authorization
+      value: Bearer ${ref.access-token}
+  token-url: https://api-eu1.agillic.net/oauth2/token
+  token-auth-method: client_secret_post
+  docs: https://developers.agillic.com/getting-started-with-apis/
+  x-categories:
+    - marketing
+  x-maturity: alpha
+  scopes:
+    - id: activity.write
+      title: Change activity
+      description: Create, change and delete operations on activity.
+      operations:
+        - POST /recipients/{recipientId}/:listCommunicationHistory
+    - id: events.write
+      title: Change events
+      description: Create, change and delete operations on events.
+      operations:
+        - POST /recipients/{recipientId}/events/{eventId}/:achieveWithContext
+        - POST /recipients/{recipientId}/events/{eventId}/:achieveEvent
+        - POST /recipients/v2/events/:achieve
+    - id: events.read
+      title: Read events
+      description: Read-only operations on events.
+      operations:
+        - GET /recipients/{recipientId}/events
+        - GET /recipients/{recipientId}/events/{eventId}
+    - id: one-to-many.write
+      title: Change one to many
+      description: Create, change and delete operations on one to many.
+      operations:
+        - POST /recipients/{recipientId}/oneToManyTables/{tableId}/:truncateTable
+        - POST /recipients/{recipientId}/oneToManyTables/{tableId}/:batchUpdateRecords
+        - POST /recipients/{recipientId}/oneToManyTables/{tableId}/:batchDeleteRecords
+        - POST /recipients/v2/oneToManyTables/:upsert
+        - POST /recipients/v2/oneToManyTables/:truncate
+        - POST /recipients/v2/oneToManyTables/:delete
+    - id: one-to-many.read
+      title: Read one to many
+      description: Read-only operations on one to many.
+      operations:
+        - GET /recipients/{recipientId}/oneToManyTables
+        - GET /recipients/{recipientId}/oneToManyTables/{tableId}
+    - id: promotions.write
+      title: Change promotions
+      description: Create, change and delete operations on promotions.
+      operations:
+        - POST /recipients/{recipientId}/promotions/{promotionId}/:evaluatePromotion
+    - id: recipients.write
+      title: Change recipients
+      description: Create, change and delete operations on recipients.
+      operations:
+        - PUT /recipients/{recipientId}
+        - DELETE /recipients/{recipientId}
+        - POST /recipients/v2/:upsert
+        - POST /recipients/v2/:upsertAndAchieve
+        - POST /recipients/v2/:delete
+        - POST /recipients/:batch
+        - POST /recipients
+    - id: recipients.read
+      title: Read recipients
+      description: Read-only operations on recipients.
+      operations:
+        - GET /recipients/{recipientId}
+        - GET /recipients
+    - id: static-target-group.write
+      title: Change static target group
+      description: Create, change and delete operations on static target group.
+      operations:
+        - POST /recipients/:removeFromStaticTargetGroup
+        - POST /recipients/:addToStaticTargetGroup
+    - id: target-groups.read
+      title: Read target groups
+      description: Read-only operations on target groups.
+      operations:
+        - GET /recipients/{recipientId}/targetGroups
+    - id: task.read
+      title: Read task
+      description: Read-only operations on task.
+      operations:
+        - GET /recipients/v2/task/{taskId}
+  operations:
+    - id: GET /recipients/{recipientId}
+      title: Look up specific Recipient
+      read-only: true
+      description: Returns a Recipient by the recipientId
+      input-schema:
+        type: object
+        properties:
+          recipientId:
+            type: string
+            description: Recipient identifier (could be any unique Person Data like EMAIL or MOBILE)
+          personDataFields:
+            type: array
+            items:
+              type: string
+            description: |
+              Specify which Person Data Fields should be present in the response body, e.g
+              ?personDataFields=EMAIL,PHONE_NUMBER,FIRST_NAME
+        required:
+          - recipientId
+    - id: PUT /recipients/{recipientId}
+      title: Update Recipient's person data
+      read-only: false
+      description: |
+        Updates the Person Data of a Recipient by the recipientId. Only Person Data that are included in the body will
+        modify the Recipient object
+      input-schema:
+        type: object
+        properties:
+          recipientId:
+            type: string
+            description: Recipient identifier (could be any unique Person Data like EMAIL or MOBILE)
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - recipientId
+    - id: DELETE /recipients/{recipientId}
+      title: Delete Recipient
+      read-only: false
+      description: Deletes a Recipient by its identifier
+      input-schema:
+        type: object
+        properties:
+          recipientId:
+            type: string
+            description: Recipient identifier (could be any unique Person Data like EMAIL or MOBILE)
+        required:
+          - recipientId
+    - id: POST /recipients/{recipientId}/promotions/{promotionId}/:evaluatePromotion
+      title: Get Propositions by Promotion
+      read-only: false
+      description: |
+        Evaluates a Promotion for a recipient, and returns a list of the Propositions for which that recipient has met
+        conditions. The number of Propositions returned is by default one (1). Optionally use the maximumPropositions
+        parameter to override the maximum returned Propositions. A value of zero (0) returns all Propositions
+        available. The ordering of Propositions can be configured in the Promotions Section of the Agillic UI
+      input-schema:
+        type: object
+        properties:
+          recipientId:
+            type: string
+            description: Recipient identifier (could be any unique Person Data like EMAIL or MOBILE)
+          promotionId:
+            type: string
+            description: Promotion identifier
+          maximumPropositions:
+            type: string
+            description: Maximum number of Propositions returned when evaluating Promotion
+        required:
+          - recipientId
+          - promotionId
+    - id: POST /recipients/{recipientId}/oneToManyTables/{tableId}/:truncateTable
+      title: Clear Recipient's One To Many table
+      read-only: false
+      description: Deletes all records from the One To Many table object
+      input-schema:
+        type: object
+        properties:
+          recipientId:
+            type: string
+            description: Recipient identifier (could be any unique Person Data like EMAIL or MOBILE)
+          tableId:
+            type: string
+            description: Name of One-To-Many table
+        required:
+          - recipientId
+          - tableId
+    - id: POST /recipients/{recipientId}/oneToManyTables/{tableId}/:batchUpdateRecords
+      title: Update Recipient's One To Many records
+      read-only: false
+      description: Updates the One To Many table object with multiple records
+      input-schema:
+        type: object
+        properties:
+          recipientId:
+            type: string
+            description: Recipient identifier (could be any unique Person Data like EMAIL or MOBILE)
+          tableId:
+            type: string
+            description: Name of One-To-Many Table
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - recipientId
+          - tableId
+    - id: POST /recipients/{recipientId}/oneToManyTables/{tableId}/:batchDeleteRecords
+      title: Delete Recipient's One To Many records
+      read-only: false
+      description: Deletes multiple records in the One To Many table object
+      input-schema:
+        type: object
+        properties:
+          recipientId:
+            type: string
+            description: Recipient identifier (could be any unique Person Data like EMAIL or MOBILE)
+          tableId:
+            type: string
+            description: Name of One-To-Many Table
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - recipientId
+          - tableId
+    - id: POST /recipients/{recipientId}/events/{eventId}/:achieveWithContext
+      title: Achieve Event with Contextual Data
+      read-only: false
+      description: |
+        Operation achieves an Event for a recipient by incrementing the number of times this event has occurred. The
+        required JSON body must be validated by a pre-defined and published JSON schema, which defines what types the
+        data should be, if it is required, and more. Once validated, it sets Contextual Data for the recipient, and
+        the fields are merged into emails sent from the triggered flow. The Contextual Data is not stored in the
+        Agillic Recipient Database, and is only used for this execution
+      input-schema:
+        type: object
+        properties:
+          recipientId:
+            type: string
+            description: Recipient identifier (could be any unique Person Data like EMAIL or MOBILE)
+          eventId:
+            type: string
+            description: Event identifier
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - recipientId
+          - eventId
+    - id: POST /recipients/{recipientId}/events/{eventId}/:achieveEvent
+      title: Achieve Event
+      read-only: false
+      description: Operation achieves an Event by incrementing the number of times this event has occurred
+      input-schema:
+        type: object
+        properties:
+          recipientId:
+            type: string
+            description: Recipient identifier (could be any unique Person Data like EMAIL or MOBILE)
+          eventId:
+            type: string
+            description: Event identifier
+        required:
+          - recipientId
+          - eventId
+    - id: POST /recipients/{recipientId}/:listCommunicationHistory
+      title: Get Recipient's communication history
+      read-only: false
+      description: |
+        Get a communication history log for the Recipient. The list must be filtered by start and end date and by
+        communication type. Currently the email, transactional email, sms, and print communications are supported. If
+        type is ommitted, all types are returned. This call is a realtime operation and should only be used for on
+        demand requests, not as a batch operations for system synchronization
+      input-schema:
+        type: object
+        properties:
+          recipientId:
+            type: string
+            description: Recipient identifier (could be any unique Person Data like EMAIL or MOBILE)
+          dateStart:
+            type: string
+            description: Starting timestamp in UTC for the communication history. As defined by date-time (RFC3339)
+          dateEnd:
+            type: string
+            description: Finishing timestamp in UTC for the communication history. As defined by date-time (RFC3339)
+          communicationType:
+            type: string
+            description: Communication type. Accepted values are email, transactionalemail, sms, print, app_push
+        required:
+          - recipientId
+          - dateStart
+          - dateEnd
+    - id: POST /recipients/v2/oneToManyTables/:upsert
+      title: Update Recipient's One To Many records
+      read-only: false
+      description: Updates the One To Many table object with multiple records
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /recipients/v2/oneToManyTables/:truncate
+      title: Clear Recipient's One To Many table
+      read-only: false
+      description: Deletes all records from the One To Many table object
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /recipients/v2/oneToManyTables/:delete
+      title: Delete Recipient's One To Many records
+      read-only: false
+      description: Deletes multiple records in the One To Many table object
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /recipients/v2/events/:achieve
+      title: Achieve Event with contextual data
+      read-only: false
+      description: |
+        Operation achieves an Event for a recipient by incrementing the number of times this event has occurred. The
+        required JSON body must be validated by a pre-defined and published JSON schema, which defines what types the
+        data should be, if it is required, and more. Once validated, it sets contextual data for the recipient, and
+        the fields are merged into emails sent from the triggered flow. The contextual data is not stored in the
+        Agillic Recipient Database, and is only used for this execution
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /recipients/v2/:upsert
+      title: Asynchronous update or insert number of recipients
+      read-only: false
+      description: |
+        Submits a request to creates or updates a multiple recipients.Returns a taskId to track execution of the
+        operation
+      input-schema:
+        type: object
+        properties:
+          fieldName:
+            type: string
+            description: Overwrite which Person Data is used to match with existing recipients
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /recipients/v2/:upsertAndAchieve
+      title: Asynchronous update or insert a recipient with person data, otm data, and…
+      read-only: false
+      description: |
+        Insert or update a recipient. Must include person data with at least identifier, optional records of a single
+        otm table, and a single optional event.
+      input-schema:
+        type: object
+        properties:
+          fieldName:
+            type: string
+            description: Overwrite which Person Data is used to match with existing recipients
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /recipients/v2/:delete
+      title: Asynchronous batch delete operation
+      read-only: false
+      description: Asynchronous batch delete operation
+      input-schema:
+        type: object
+        properties:
+          fieldName:
+            type: string
+            description: Overwrite which Person Data is used to match with existing recipients
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /recipients/:removeFromStaticTargetGroup
+      title: Remove Recipients from Static Target Group
+      read-only: false
+      description: |
+        Remove existing recipientIds from already existing Static Target Group. Returns error in case non-existing
+        recipientId or Static Target Group. Limited to a maximum of 100 recipientIds of data
+      input-schema:
+        type: object
+        properties:
+          fieldName:
+            type: string
+            description: Overwrite which Person Data is used to match with existing recipients
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /recipients/:batch
+      title: Create or update a number of recipients
+      read-only: false
+      description: |
+        Creates or updates a number of Recipients. If the recipient does not already exist in the database then the
+        Recipient will be created. Any Person Data in the object that is not well formatted or violates the
+        restrictions setup in Agillic will be ignored. The response will contain information on any issues found
+        during the handling of the data. Limited to a maximum of 1000 recipients or 5Mb of data
+      input-schema:
+        type: object
+        properties:
+          fieldName:
+            type: string
+            description: Overwrite which Person Data is used to match with existing recipients
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /recipients/:addToStaticTargetGroup
+      title: Adds Recipients to existing Static Target Group
+      read-only: false
+      description: |
+        Adds existing recipientIds to already existing Static Target Group. Returns error in case non-existing
+        recipientId or Static Target Group. Limited to a maximum of 100 recipientIds of data
+      input-schema:
+        type: object
+        properties:
+          fieldName:
+            type: string
+            description: Overwrite which Person Data is used to match with existing recipients
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /recipients
+      title: Returns a collection of Recipient objects
+      read-only: true
+      description: |
+        Returns a collection of Recipients in an undefined order. A collection filter can be applied to narrow the
+        scope of the returned recipients. There is an optional flag called objectResponse. If this parameter is set to
+        true, the API will create a document with all recipients and return only a partial amount of these recipients
+        inside a page object or just page. This page contains a collection of recipients, links to request additional
+        pages from the same document and additional information about the document and the requested page. In a future
+        version the API will be changed to return only pages
+      input-schema:
+        type: object
+        properties:
+          objectResponse:
+            type: string
+            description: If this boolean is true, return an object (e.g. Pagination) instead of a collection
+          documentId:
+            type: string
+            description: The document Id which contains a list of recipient ids for pagination
+          pageStart:
+            type: string
+            description: The index of an item in a document at which the page should start
+          pageSize:
+            type: string
+            description: The number of items to be returned per page, maximum of 1000
+          filter:
+            type: string
+            description: The Recipient filter makes it possible to use filtering on Person Data like NAME and EMAIL etc.
+    - id: POST /recipients
+      title: Create new Recipient
+      read-only: false
+      description: |
+        Creates a new Recipient object unless a Recipient already exists in which case the response is HTTP 403
+        Forbidden
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /recipients/{recipientId}/targetGroups
+      title: Return Recipient's Target Groups
+      read-only: true
+      description: |
+        Returns a list of Target Groups the Recipient belongs to. The ordering is currently undefined and subject to
+        change
+      input-schema:
+        type: object
+        properties:
+          recipientId:
+            type: string
+            description: Recipient identifier (could be any unique Person Data like EMAIL or MOBILE)
+        required:
+          - recipientId
+    - id: GET /recipients/{recipientId}/oneToManyTables
+      title: List Recipient's One To Many tables with its content
+      read-only: true
+      description: |
+        Returns a list of Recipient's One To Many tables where the ordering is currently undefined and subject to
+        change
+      input-schema:
+        type: object
+        properties:
+          recipientId:
+            type: string
+            description: Recipient identifier (could be any unique Person Data like EMAIL or MOBILE)
+        required:
+          - recipientId
+    - id: GET /recipients/{recipientId}/oneToManyTables/{tableId}
+      title: Return Recipient's One To Many table records
+      read-only: true
+      description: Returns the One To Many table object with all records
+      input-schema:
+        type: object
+        properties:
+          recipientId:
+            type: string
+            description: Recipient identifier (could be any unique Person Data like EMAIL or MOBILE)
+          tableId:
+            type: string
+            description: Name of One-To-Many Table
+        required:
+          - recipientId
+          - tableId
+    - id: GET /recipients/{recipientId}/events
+      title: List all achieved Events
+      read-only: true
+      description: |
+        Returns list of Events achieved by the Recipient, where ordering is undefined and subject to change. It will
+        only return events that have been achieved. An Event is achieved only if the achievedCount is greater than
+        zero. If the Event has been reset to zero it will _not_ be returned
+      input-schema:
+        type: object
+        properties:
+          recipientId:
+            type: string
+            description: Recipient identifier (could be any unique Person Data like EMAIL or MOBILE)
+        required:
+          - recipientId
+    - id: GET /recipients/{recipientId}/events/{eventId}
+      title: Get specific Event
+      read-only: true
+      description: Returns a specific Event even if it has not been achieved
+      input-schema:
+        type: object
+        properties:
+          recipientId:
+            type: string
+            description: Recipient identifier (could be any unique Person Data like EMAIL or MOBILE)
+          eventId:
+            type: string
+            description: Event identifier
+        required:
+          - recipientId
+          - eventId
+    - id: GET /recipients/v2/task/{taskId}
+      title: Returns Task status
+      read-only: true
+      description: |
+        Returns the status of a previously started task. Upon completion, it may include result details. Status
+        information is stored temporarily before expiring.
+      input-schema:
+        type: object
+        properties:
+          taskId:
+            type: string
+            description: Task identifier
+        required:
+          - taskId
+  x-operations-source: https://apidocs.agillic.net/recipients/openapi
