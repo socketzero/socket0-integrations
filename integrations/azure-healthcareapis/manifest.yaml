@@ -1,0 +1,148 @@
+vendor:
+  name: azure
+  description: Microsoft Azure.
+
+provider:
+  name: azure-healthcareapis
+  auth-type: oauth2-client-credentials
+  description: |
+    Azure Healthcare APIs (FHIR service) through Azure Resource Manager (Microsoft.HealthcareApis), authenticated
+    with an OAuth 2.0 access token from the client-credentials grant. Alpha: written from the public API spec
+    (api-version 2019-09-16), covering the 4 operations whose id fits the 120-character limit, and not yet checked
+    against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - directory-id
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://management.azure.com
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      directory-id:
+        type: string
+        title: Directory (tenant) ID
+        description: The Microsoft Entra directory ID of your tenant, a lowercase UUID.
+        pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
+        x-sealed: false
+        x-scope: edge
+        x-source: user
+        x-order: 1
+      access-token:
+        type: string
+        title: Access token
+        description: Written by the authorization flow, never typed. The relay presents it on every call.
+        x-sealed: true
+        x-scope: edge
+        x-source: oauth
+      expires-at:
+        type: integer
+        title: Access token expiry
+        description: 'UNIX seconds. Not secret: the relay reads it to decide when to renew.'
+        x-sealed: false
+        x-scope: edge
+        x-source: oauth
+  filters:
+    - type: set
+      in: header
+      name: authorization
+      value: Bearer ${ref.access-token}
+  token-url: https://login.microsoftonline.com/${ref.directory-id}/oauth2/v2.0/token
+  token-auth-method: client_secret_post
+  default-scopes:
+    - https://management.azure.com/.default
+  docs: https://learn.microsoft.com/en-us/rest/api/healthcareapis/
+  x-categories:
+    - healthcare
+    - dev-tools
+  x-maturity: alpha
+  scopes:
+    - id: services.read
+      title: Read Healthcare APIs services
+      description: Read-only operations on Azure Healthcare APIs FHIR services.
+      operations:
+        - GET /providers/Microsoft.HealthcareApis/operations
+        - POST /subscriptions/{subscriptionId}/providers/Microsoft.HealthcareApis/checkNameAvailability
+        - GET /subscriptions/{subscriptionId}/providers/Microsoft.HealthcareApis/services
+        - GET /subscriptions/{subscriptionId}/resourceGroups/{resourceGroupName}/providers/Microsoft.HealthcareApis/services
+  operations:
+    - id: GET /providers/Microsoft.HealthcareApis/operations
+      title: Operations List
+      read-only: true
+      description: Lists all of the available Healthcare service REST API operations.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: '2019-09-16'
+        required:
+          - api-version
+    - id: POST /subscriptions/{subscriptionId}/providers/Microsoft.HealthcareApis/checkNameAvailability
+      title: Services CheckNameAvailability
+      read-only: true
+      description: Check if a service instance name is available.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: '2019-09-16'
+          subscriptionId:
+            type: string
+            description: ID of the Azure subscription.
+          name:
+            type: string
+            description: The name of the service instance to check.
+          type:
+            type: string
+            description: The fully qualified resource type which includes provider namespace.
+        required:
+          - api-version
+          - subscriptionId
+          - name
+          - type
+    - id: GET /subscriptions/{subscriptionId}/providers/Microsoft.HealthcareApis/services
+      title: Services List
+      read-only: true
+      description: Get all the service instances in a subscription.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: '2019-09-16'
+          subscriptionId:
+            type: string
+            description: ID of the Azure subscription.
+        required:
+          - api-version
+          - subscriptionId
+    - id: GET /subscriptions/{subscriptionId}/resourceGroups/{resourceGroupName}/providers/Microsoft.HealthcareApis/services
+      title: Services ListByResourceGroup
+      read-only: true
+      description: Get all the service instances in a resource group.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: '2019-09-16'
+          subscriptionId:
+            type: string
+            description: ID of the Azure subscription.
+          resourceGroupName:
+            type: string
+            description: Name of the resource group.
+        required:
+          - api-version
+          - subscriptionId
+          - resourceGroupName

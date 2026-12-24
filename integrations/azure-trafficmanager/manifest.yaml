@@ -1,0 +1,403 @@
+vendor:
+  name: azure
+  description: Microsoft Azure.
+
+provider:
+  name: azure-trafficmanager
+  auth-type: oauth2-client-credentials
+  description: |
+    The Azure Resource Manager API of the Microsoft.Network resource provider, authenticated with an OAuth 2.0
+    access token from the client-credentials grant. Alpha: generated from the official swagger specs and not yet
+    checked against the live API.
+    Built from the Traffic Manager 2018-04-01 spec. The real user measurements key operations are left out
+    because they create and reveal a key. The heat map operation also appears in the 2017-09-01-preview analytics spec;
+    the stable version is used.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - directory-id
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://management.azure.com
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      directory-id:
+        type: string
+        title: Directory (tenant) ID
+        description: The Microsoft Entra directory ID of your tenant, a lowercase UUID.
+        pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
+        x-sealed: false
+        x-scope: edge
+        x-source: user
+        x-order: 1
+      access-token:
+        type: string
+        title: Access token
+        description: Written by the authorization flow, never typed. The relay presents it on every call.
+        x-sealed: true
+        x-scope: edge
+        x-source: oauth
+      expires-at:
+        type: integer
+        title: Access token expiry
+        description: 'UNIX seconds. Not secret: the relay reads it to decide when to renew.'
+        x-sealed: false
+        x-scope: edge
+        x-source: oauth
+  filters:
+    - type: set
+      in: header
+      name: authorization
+      value: Bearer ${ref.access-token}
+  token-url: https://login.microsoftonline.com/${ref.directory-id}/oauth2/v2.0/token
+  token-auth-method: client_secret_post
+  default-scopes:
+    - https://management.azure.com/.default
+  docs: https://learn.microsoft.com/en-us/rest/api/trafficmanager/
+  x-categories:
+    - dev-tools
+  x-maturity: alpha
+  scopes:
+    - id: endpoints.read
+      title: Read endpoints
+      description: Read-only operations on endpoints.
+      operations:
+        - GET /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Network/trafficmanagerprofiles/{p}/{t}/{e}
+    - id: endpoints.write
+      title: Change endpoints
+      description: Create, change, delete and action operations on endpoints.
+      operations:
+        - DELETE /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Network/trafficmanagerprofiles/{p}/{t}/{e}
+        - PATCH /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Network/trafficmanagerprofiles/{p}/{t}/{e}
+        - PUT /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Network/trafficmanagerprofiles/{p}/{t}/{e}
+    - id: geographic-hierarchies.read
+      title: Read geographic hierarchies
+      description: Read-only operations on geographic hierarchies.
+      operations:
+        - GET /providers/Microsoft.Network/trafficManagerGeographicHierarchies/default
+    - id: heat-maps.read
+      title: Read heat maps
+      description: Read-only operations on heat maps.
+      operations:
+        - GET /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Network/trafficmanagerprofiles/{p}/heatMaps/{hm}
+    - id: profiles.read
+      title: Read profiles
+      description: Read-only operations on profiles.
+      operations:
+        - GET /subscriptions/{sub}/providers/Microsoft.Network/trafficmanagerprofiles
+        - GET /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Network/trafficmanagerprofiles
+        - GET /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Network/trafficmanagerprofiles/{p}
+    - id: profiles.write
+      title: Change profiles
+      description: Create, change, delete and action operations on profiles.
+      operations:
+        - POST /providers/Microsoft.Network/checkTrafficManagerNameAvailability
+        - DELETE /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Network/trafficmanagerprofiles/{p}
+        - PATCH /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Network/trafficmanagerprofiles/{p}
+        - PUT /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Network/trafficmanagerprofiles/{p}
+  operations:
+    - id: POST /providers/Microsoft.Network/checkTrafficManagerNameAvailability
+      title: 'Profiles: CheckTrafficManagerRelativeDnsNameAvailability'
+      read-only: false
+      description: Checks the availability of a Traffic Manager Relative DNS name.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+          api-version:
+            type: string
+            const: '2018-04-01'
+        required:
+          - body
+          - api-version
+    - id: GET /providers/Microsoft.Network/trafficManagerGeographicHierarchies/default
+      title: 'GeographicHierarchies: GetDefault'
+      read-only: true
+      description: Gets the default Geographic Hierarchy used by the Geographic traffic routing method.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: '2018-04-01'
+        required:
+          - api-version
+    - id: GET /subscriptions/{sub}/providers/Microsoft.Network/trafficmanagerprofiles
+      title: 'Profiles: ListBySubscription'
+      read-only: true
+      description: Lists all Traffic Manager profiles within a subscription.
+      input-schema:
+        type: object
+        properties:
+          sub:
+            type: string
+          api-version:
+            type: string
+            const: '2018-04-01'
+        required:
+          - sub
+          - api-version
+    - id: GET /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Network/trafficmanagerprofiles
+      title: 'Profiles: ListByResourceGroup'
+      read-only: true
+      description: Lists all Traffic Manager profiles within a resource group.
+      input-schema:
+        type: object
+        properties:
+          rg:
+            type: string
+          sub:
+            type: string
+          api-version:
+            type: string
+            const: '2018-04-01'
+        required:
+          - rg
+          - sub
+          - api-version
+    - id: DELETE /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Network/trafficmanagerprofiles/{p}
+      title: 'Profiles: Delete'
+      read-only: false
+      description: Deletes a Traffic Manager profile.
+      input-schema:
+        type: object
+        properties:
+          rg:
+            type: string
+          p:
+            type: string
+          sub:
+            type: string
+          api-version:
+            type: string
+            const: '2018-04-01'
+        required:
+          - rg
+          - p
+          - sub
+          - api-version
+    - id: GET /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Network/trafficmanagerprofiles/{p}
+      title: 'Profiles: Get'
+      read-only: true
+      description: Gets a Traffic Manager profile.
+      input-schema:
+        type: object
+        properties:
+          rg:
+            type: string
+          p:
+            type: string
+          sub:
+            type: string
+          api-version:
+            type: string
+            const: '2018-04-01'
+        required:
+          - rg
+          - p
+          - sub
+          - api-version
+    - id: PATCH /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Network/trafficmanagerprofiles/{p}
+      title: 'Profiles: Update'
+      read-only: false
+      description: Update a Traffic Manager profile.
+      input-schema:
+        type: object
+        properties:
+          rg:
+            type: string
+          p:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+          sub:
+            type: string
+          api-version:
+            type: string
+            const: '2018-04-01'
+        required:
+          - rg
+          - p
+          - body
+          - sub
+          - api-version
+    - id: PUT /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Network/trafficmanagerprofiles/{p}
+      title: 'Profiles: CreateOrUpdate'
+      read-only: false
+      description: Create or update a Traffic Manager profile.
+      input-schema:
+        type: object
+        properties:
+          rg:
+            type: string
+          p:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+          sub:
+            type: string
+          api-version:
+            type: string
+            const: '2018-04-01'
+        required:
+          - rg
+          - p
+          - body
+          - sub
+          - api-version
+    - id: GET /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Network/trafficmanagerprofiles/{p}/heatMaps/{hm}
+      title: 'HeatMap: Get'
+      read-only: true
+      description: Gets latest heatmap for Traffic Manager profile.
+      input-schema:
+        type: object
+        properties:
+          sub:
+            type: string
+          rg:
+            type: string
+          p:
+            type: string
+          hm:
+            type: string
+          topLeft:
+            type: string
+          botRight:
+            type: string
+          api-version:
+            type: string
+            const: '2018-04-01'
+        required:
+          - sub
+          - rg
+          - p
+          - hm
+          - api-version
+    - id: DELETE /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Network/trafficmanagerprofiles/{p}/{t}/{e}
+      title: 'Endpoints: Delete'
+      read-only: false
+      description: Deletes a Traffic Manager endpoint.
+      input-schema:
+        type: object
+        properties:
+          rg:
+            type: string
+          p:
+            type: string
+          t:
+            type: string
+          e:
+            type: string
+          sub:
+            type: string
+          api-version:
+            type: string
+            const: '2018-04-01'
+        required:
+          - rg
+          - p
+          - t
+          - e
+          - sub
+          - api-version
+    - id: GET /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Network/trafficmanagerprofiles/{p}/{t}/{e}
+      title: 'Endpoints: Get'
+      read-only: true
+      description: Gets a Traffic Manager endpoint.
+      input-schema:
+        type: object
+        properties:
+          rg:
+            type: string
+          p:
+            type: string
+          t:
+            type: string
+          e:
+            type: string
+          sub:
+            type: string
+          api-version:
+            type: string
+            const: '2018-04-01'
+        required:
+          - rg
+          - p
+          - t
+          - e
+          - sub
+          - api-version
+    - id: PATCH /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Network/trafficmanagerprofiles/{p}/{t}/{e}
+      title: 'Endpoints: Update'
+      read-only: false
+      description: Update a Traffic Manager endpoint.
+      input-schema:
+        type: object
+        properties:
+          rg:
+            type: string
+          p:
+            type: string
+          t:
+            type: string
+          e:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+          sub:
+            type: string
+          api-version:
+            type: string
+            const: '2018-04-01'
+        required:
+          - rg
+          - p
+          - t
+          - e
+          - body
+          - sub
+          - api-version
+    - id: PUT /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Network/trafficmanagerprofiles/{p}/{t}/{e}
+      title: 'Endpoints: CreateOrUpdate'
+      read-only: false
+      description: Create or update a Traffic Manager endpoint.
+      input-schema:
+        type: object
+        properties:
+          rg:
+            type: string
+          p:
+            type: string
+          t:
+            type: string
+          e:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+          sub:
+            type: string
+          api-version:
+            type: string
+            const: '2018-04-01'
+        required:
+          - rg
+          - p
+          - t
+          - e
+          - body
+          - sub
+          - api-version

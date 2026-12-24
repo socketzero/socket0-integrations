@@ -1,0 +1,923 @@
+vendor:
+  name: azure
+  description: Microsoft Azure.
+
+provider:
+  name: azure-intune
+  auth-type: oauth2-client-credentials
+  description: |
+    Azure Intune (Microsoft.Intune) through Azure Resource Manager, authenticated
+    with an OAuth 2.0 client-credentials token. Alpha: written from the public Azure Resource Manager
+    spec, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - directory-id
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://management.azure.com
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      directory-id:
+        type: string
+        title: Directory (tenant) ID
+        description: The Microsoft Entra directory ID of your tenant, a lowercase UUID.
+        pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
+        x-sealed: false
+        x-scope: edge
+        x-source: user
+        x-order: 1
+      access-token:
+        type: string
+        title: Access token
+        description: Written by the authorization flow, never typed. The relay presents it on every call.
+        x-sealed: true
+        x-scope: edge
+        x-source: oauth
+      expires-at:
+        type: integer
+        title: Access token expiry
+        description: 'UNIX seconds. Not secret: the relay reads it to decide when to renew.'
+        x-sealed: false
+        x-scope: edge
+        x-source: oauth
+  filters:
+    - type: set
+      in: header
+      name: authorization
+      value: Bearer ${ref.access-token}
+  token-url: https://login.microsoftonline.com/${ref.directory-id}/oauth2/v2.0/token
+  token-auth-method: client_secret_post
+  default-scopes:
+    - https://management.azure.com/.default
+  docs: https://learn.microsoft.com/en-us/mem/intune/apps/app-protection-policy
+  x-categories:
+    - dev-tools
+  x-maturity: alpha
+  scopes:
+    - id: android-policies.read
+      title: Read android policies
+      description: Read-only operations on android policies.
+      operations:
+        - GET /providers/Microsoft.Intune/locations/{hostName}/AndroidPolicies/{policyName}/apps
+        - GET /providers/Microsoft.Intune/locations/{hostName}/androidPolicies
+        - GET /providers/Microsoft.Intune/locations/{hostName}/androidPolicies/{policyName}
+        - GET /providers/Microsoft.Intune/locations/{hostName}/androidPolicies/{policyName}/groups
+    - id: android-policies.write
+      title: Change android policies
+      description: Create, change and delete operations on android policies.
+      operations:
+        - DELETE /providers/Microsoft.Intune/locations/{hostName}/androidPolicies/{policyName}
+        - PATCH /providers/Microsoft.Intune/locations/{hostName}/androidPolicies/{policyName}
+        - PUT /providers/Microsoft.Intune/locations/{hostName}/androidPolicies/{policyName}
+        - DELETE /providers/Microsoft.Intune/locations/{hostName}/androidPolicies/{policyName}/apps/{appName}
+        - PUT /providers/Microsoft.Intune/locations/{hostName}/androidPolicies/{policyName}/apps/{appName}
+        - DELETE /providers/Microsoft.Intune/locations/{hostName}/androidPolicies/{policyName}/groups/{groupId}
+        - PUT /providers/Microsoft.Intune/locations/{hostName}/androidPolicies/{policyName}/groups/{groupId}
+    - id: apps.read
+      title: Read apps
+      description: Read-only operations on apps.
+      operations:
+        - GET /providers/Microsoft.Intune/locations/{hostName}/apps
+    - id: flagged-users.read
+      title: Read flagged users
+      description: Read-only operations on flagged users.
+      operations:
+        - GET /providers/Microsoft.Intune/locations/{hostName}/flaggedUsers
+        - GET /providers/Microsoft.Intune/locations/{hostName}/flaggedUsers/{userName}
+        - GET /providers/Microsoft.Intune/locations/{hostName}/flaggedUsers/{userName}/flaggedEnrolledApps
+    - id: ios-policies.read
+      title: Read ios policies
+      description: Read-only operations on ios policies.
+      operations:
+        - GET /providers/Microsoft.Intune/locations/{hostName}/iosPolicies
+        - GET /providers/Microsoft.Intune/locations/{hostName}/iosPolicies/{policyName}
+        - GET /providers/Microsoft.Intune/locations/{hostName}/iosPolicies/{policyName}/apps
+        - GET /providers/Microsoft.Intune/locations/{hostName}/iosPolicies/{policyName}/groups
+    - id: ios-policies.write
+      title: Change ios policies
+      description: Create, change and delete operations on ios policies.
+      operations:
+        - DELETE /providers/Microsoft.Intune/locations/{hostName}/iosPolicies/{policyName}
+        - PATCH /providers/Microsoft.Intune/locations/{hostName}/iosPolicies/{policyName}
+        - PUT /providers/Microsoft.Intune/locations/{hostName}/iosPolicies/{policyName}
+        - DELETE /providers/Microsoft.Intune/locations/{hostName}/iosPolicies/{policyName}/apps/{appName}
+        - PUT /providers/Microsoft.Intune/locations/{hostName}/iosPolicies/{policyName}/apps/{appName}
+        - DELETE /providers/Microsoft.Intune/locations/{hostName}/iosPolicies/{policyName}/groups/{groupId}
+        - PUT /providers/Microsoft.Intune/locations/{hostName}/iosPolicies/{policyName}/groups/{groupId}
+    - id: locations.read
+      title: Read locations
+      description: Read-only operations on locations.
+      operations:
+        - GET /providers/Microsoft.Intune/locations
+        - GET /providers/Microsoft.Intune/locations/hostName
+        - GET /providers/Microsoft.Intune/locations/{hostName}/operationResults
+        - GET /providers/Microsoft.Intune/locations/{hostName}/statuses/default
+    - id: access-control.read
+      title: Access control read
+      description: Read users, members, roles and permissions.
+      operations:
+        - GET /providers/Microsoft.Intune/locations/{hostName}/users/{userName}/devices
+        - GET /providers/Microsoft.Intune/locations/{hostName}/users/{userName}/devices/{deviceName}
+    - id: access-control.write
+      title: Access control write
+      description: Change users, members, roles, permissions or invitations. Changes who can act in the account. Grant with care.
+      operations:
+        - POST /providers/Microsoft.Intune/locations/{hostName}/users/{userName}/devices/{deviceName}/wipe
+  operations:
+    - id: GET /providers/Microsoft.Intune/locations
+      title: GetLocations
+      read-only: true
+      description: GetLocations (Azure Intune (Microsoft.Intune)).
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: 2015-01-14-privatepreview
+            description: ARM API version, fixed by the catalog.
+        required:
+          - api-version
+    - id: GET /providers/Microsoft.Intune/locations/hostName
+      title: GetLocationByHostName
+      read-only: true
+      description: GetLocationByHostName (Azure Intune (Microsoft.Intune)).
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: 2015-01-14-privatepreview
+            description: ARM API version, fixed by the catalog.
+        required:
+          - api-version
+    - id: GET /providers/Microsoft.Intune/locations/{hostName}/AndroidPolicies/{policyName}/apps
+      title: Android GetAppForMAMPolicy
+      read-only: true
+      description: Android GetAppForMAMPolicy (Azure Intune (Microsoft.Intune)).
+      input-schema:
+        type: object
+        properties:
+          hostName:
+            type: string
+            description: The hostName path segment.
+          policyName:
+            type: string
+            description: The policyName path segment.
+          $filter:
+            type: string
+          $top:
+            type: string
+          $select:
+            type: string
+          api-version:
+            type: string
+            const: 2015-01-14-privatepreview
+            description: ARM API version, fixed by the catalog.
+        required:
+          - hostName
+          - policyName
+          - api-version
+    - id: GET /providers/Microsoft.Intune/locations/{hostName}/androidPolicies
+      title: Android GetMAMPolicies
+      read-only: true
+      description: Android GetMAMPolicies (Azure Intune (Microsoft.Intune)).
+      input-schema:
+        type: object
+        properties:
+          hostName:
+            type: string
+            description: The hostName path segment.
+          $filter:
+            type: string
+          $top:
+            type: string
+          $select:
+            type: string
+          api-version:
+            type: string
+            const: 2015-01-14-privatepreview
+            description: ARM API version, fixed by the catalog.
+        required:
+          - hostName
+          - api-version
+    - id: DELETE /providers/Microsoft.Intune/locations/{hostName}/androidPolicies/{policyName}
+      title: Android DeleteMAMPolicy
+      read-only: false
+      description: Android DeleteMAMPolicy (Azure Intune (Microsoft.Intune)).
+      input-schema:
+        type: object
+        properties:
+          hostName:
+            type: string
+            description: The hostName path segment.
+          policyName:
+            type: string
+            description: The policyName path segment.
+          api-version:
+            type: string
+            const: 2015-01-14-privatepreview
+            description: ARM API version, fixed by the catalog.
+        required:
+          - hostName
+          - policyName
+          - api-version
+    - id: GET /providers/Microsoft.Intune/locations/{hostName}/androidPolicies/{policyName}
+      title: Android GetMAMPolicyByName
+      read-only: true
+      description: Android GetMAMPolicyByName (Azure Intune (Microsoft.Intune)).
+      input-schema:
+        type: object
+        properties:
+          hostName:
+            type: string
+            description: The hostName path segment.
+          policyName:
+            type: string
+            description: The policyName path segment.
+          $select:
+            type: string
+          api-version:
+            type: string
+            const: 2015-01-14-privatepreview
+            description: ARM API version, fixed by the catalog.
+        required:
+          - hostName
+          - policyName
+          - api-version
+    - id: PATCH /providers/Microsoft.Intune/locations/{hostName}/androidPolicies/{policyName}
+      title: Android PatchMAMPolicy
+      read-only: false
+      description: Android PatchMAMPolicy (Azure Intune (Microsoft.Intune)).
+      input-schema:
+        type: object
+        properties:
+          hostName:
+            type: string
+            description: The hostName path segment.
+          policyName:
+            type: string
+            description: The policyName path segment.
+          body:
+            type: object
+            description: The JSON request body.
+          api-version:
+            type: string
+            const: 2015-01-14-privatepreview
+            description: ARM API version, fixed by the catalog.
+        required:
+          - hostName
+          - policyName
+          - body
+          - api-version
+    - id: PUT /providers/Microsoft.Intune/locations/{hostName}/androidPolicies/{policyName}
+      title: Android CreateOrUpdateMAMPolicy
+      read-only: false
+      description: Android CreateOrUpdateMAMPolicy (Azure Intune (Microsoft.Intune)).
+      input-schema:
+        type: object
+        properties:
+          hostName:
+            type: string
+            description: The hostName path segment.
+          policyName:
+            type: string
+            description: The policyName path segment.
+          body:
+            type: object
+            description: The JSON request body.
+          api-version:
+            type: string
+            const: 2015-01-14-privatepreview
+            description: ARM API version, fixed by the catalog.
+        required:
+          - hostName
+          - policyName
+          - body
+          - api-version
+    - id: DELETE /providers/Microsoft.Intune/locations/{hostName}/androidPolicies/{policyName}/apps/{appName}
+      title: Android DeleteAppForMAMPolicy
+      read-only: false
+      description: Android DeleteAppForMAMPolicy (Azure Intune (Microsoft.Intune)).
+      input-schema:
+        type: object
+        properties:
+          hostName:
+            type: string
+            description: The hostName path segment.
+          policyName:
+            type: string
+            description: The policyName path segment.
+          appName:
+            type: string
+            description: The appName path segment.
+          api-version:
+            type: string
+            const: 2015-01-14-privatepreview
+            description: ARM API version, fixed by the catalog.
+        required:
+          - hostName
+          - policyName
+          - appName
+          - api-version
+    - id: PUT /providers/Microsoft.Intune/locations/{hostName}/androidPolicies/{policyName}/apps/{appName}
+      title: Android AddAppForMAMPolicy
+      read-only: false
+      description: Android AddAppForMAMPolicy (Azure Intune (Microsoft.Intune)).
+      input-schema:
+        type: object
+        properties:
+          hostName:
+            type: string
+            description: The hostName path segment.
+          policyName:
+            type: string
+            description: The policyName path segment.
+          appName:
+            type: string
+            description: The appName path segment.
+          body:
+            type: object
+            description: The JSON request body.
+          api-version:
+            type: string
+            const: 2015-01-14-privatepreview
+            description: ARM API version, fixed by the catalog.
+        required:
+          - hostName
+          - policyName
+          - appName
+          - body
+          - api-version
+    - id: GET /providers/Microsoft.Intune/locations/{hostName}/androidPolicies/{policyName}/groups
+      title: Android GetGroupsForMAMPolicy
+      read-only: true
+      description: Android GetGroupsForMAMPolicy (Azure Intune (Microsoft.Intune)).
+      input-schema:
+        type: object
+        properties:
+          hostName:
+            type: string
+            description: The hostName path segment.
+          policyName:
+            type: string
+            description: The policyName path segment.
+          api-version:
+            type: string
+            const: 2015-01-14-privatepreview
+            description: ARM API version, fixed by the catalog.
+        required:
+          - hostName
+          - policyName
+          - api-version
+    - id: DELETE /providers/Microsoft.Intune/locations/{hostName}/androidPolicies/{policyName}/groups/{groupId}
+      title: Android DeleteGroupForMAMPolicy
+      read-only: false
+      description: Android DeleteGroupForMAMPolicy (Azure Intune (Microsoft.Intune)).
+      input-schema:
+        type: object
+        properties:
+          hostName:
+            type: string
+            description: The hostName path segment.
+          policyName:
+            type: string
+            description: The policyName path segment.
+          groupId:
+            type: string
+            description: The groupId path segment.
+          api-version:
+            type: string
+            const: 2015-01-14-privatepreview
+            description: ARM API version, fixed by the catalog.
+        required:
+          - hostName
+          - policyName
+          - groupId
+          - api-version
+    - id: PUT /providers/Microsoft.Intune/locations/{hostName}/androidPolicies/{policyName}/groups/{groupId}
+      title: Android AddGroupForMAMPolicy
+      read-only: false
+      description: Android AddGroupForMAMPolicy (Azure Intune (Microsoft.Intune)).
+      input-schema:
+        type: object
+        properties:
+          hostName:
+            type: string
+            description: The hostName path segment.
+          policyName:
+            type: string
+            description: The policyName path segment.
+          groupId:
+            type: string
+            description: The groupId path segment.
+          body:
+            type: object
+            description: The JSON request body.
+          api-version:
+            type: string
+            const: 2015-01-14-privatepreview
+            description: ARM API version, fixed by the catalog.
+        required:
+          - hostName
+          - policyName
+          - groupId
+          - body
+          - api-version
+    - id: GET /providers/Microsoft.Intune/locations/{hostName}/apps
+      title: GetApps
+      read-only: true
+      description: GetApps (Azure Intune (Microsoft.Intune)).
+      input-schema:
+        type: object
+        properties:
+          hostName:
+            type: string
+            description: The hostName path segment.
+          $filter:
+            type: string
+          $top:
+            type: string
+          $select:
+            type: string
+          api-version:
+            type: string
+            const: 2015-01-14-privatepreview
+            description: ARM API version, fixed by the catalog.
+        required:
+          - hostName
+          - api-version
+    - id: GET /providers/Microsoft.Intune/locations/{hostName}/flaggedUsers
+      title: GetMAMFlaggedUsers
+      read-only: true
+      description: GetMAMFlaggedUsers (Azure Intune (Microsoft.Intune)).
+      input-schema:
+        type: object
+        properties:
+          hostName:
+            type: string
+            description: The hostName path segment.
+          $filter:
+            type: string
+          $top:
+            type: string
+          $select:
+            type: string
+          api-version:
+            type: string
+            const: 2015-01-14-privatepreview
+            description: ARM API version, fixed by the catalog.
+        required:
+          - hostName
+          - api-version
+    - id: GET /providers/Microsoft.Intune/locations/{hostName}/flaggedUsers/{userName}
+      title: GetMAMFlaggedUserByName
+      read-only: true
+      description: GetMAMFlaggedUserByName (Azure Intune (Microsoft.Intune)).
+      input-schema:
+        type: object
+        properties:
+          hostName:
+            type: string
+            description: The hostName path segment.
+          userName:
+            type: string
+            description: The userName path segment.
+          $select:
+            type: string
+          api-version:
+            type: string
+            const: 2015-01-14-privatepreview
+            description: ARM API version, fixed by the catalog.
+        required:
+          - hostName
+          - userName
+          - api-version
+    - id: GET /providers/Microsoft.Intune/locations/{hostName}/flaggedUsers/{userName}/flaggedEnrolledApps
+      title: GetMAMUserFlaggedEnrolledApps
+      read-only: true
+      description: GetMAMUserFlaggedEnrolledApps (Azure Intune (Microsoft.Intune)).
+      input-schema:
+        type: object
+        properties:
+          hostName:
+            type: string
+            description: The hostName path segment.
+          userName:
+            type: string
+            description: The userName path segment.
+          $filter:
+            type: string
+          $top:
+            type: string
+          $select:
+            type: string
+          api-version:
+            type: string
+            const: 2015-01-14-privatepreview
+            description: ARM API version, fixed by the catalog.
+        required:
+          - hostName
+          - userName
+          - api-version
+    - id: GET /providers/Microsoft.Intune/locations/{hostName}/iosPolicies
+      title: Ios GetMAMPolicies
+      read-only: true
+      description: Ios GetMAMPolicies (Azure Intune (Microsoft.Intune)).
+      input-schema:
+        type: object
+        properties:
+          hostName:
+            type: string
+            description: The hostName path segment.
+          $filter:
+            type: string
+          $top:
+            type: string
+          $select:
+            type: string
+          api-version:
+            type: string
+            const: 2015-01-14-privatepreview
+            description: ARM API version, fixed by the catalog.
+        required:
+          - hostName
+          - api-version
+    - id: DELETE /providers/Microsoft.Intune/locations/{hostName}/iosPolicies/{policyName}
+      title: Ios DeleteMAMPolicy
+      read-only: false
+      description: Ios DeleteMAMPolicy (Azure Intune (Microsoft.Intune)).
+      input-schema:
+        type: object
+        properties:
+          hostName:
+            type: string
+            description: The hostName path segment.
+          policyName:
+            type: string
+            description: The policyName path segment.
+          api-version:
+            type: string
+            const: 2015-01-14-privatepreview
+            description: ARM API version, fixed by the catalog.
+        required:
+          - hostName
+          - policyName
+          - api-version
+    - id: GET /providers/Microsoft.Intune/locations/{hostName}/iosPolicies/{policyName}
+      title: Ios GetMAMPolicyByName
+      read-only: true
+      description: Ios GetMAMPolicyByName (Azure Intune (Microsoft.Intune)).
+      input-schema:
+        type: object
+        properties:
+          hostName:
+            type: string
+            description: The hostName path segment.
+          policyName:
+            type: string
+            description: The policyName path segment.
+          $select:
+            type: string
+          api-version:
+            type: string
+            const: 2015-01-14-privatepreview
+            description: ARM API version, fixed by the catalog.
+        required:
+          - hostName
+          - policyName
+          - api-version
+    - id: PATCH /providers/Microsoft.Intune/locations/{hostName}/iosPolicies/{policyName}
+      title: Ios PatchMAMPolicy
+      read-only: false
+      description: Ios PatchMAMPolicy (Azure Intune (Microsoft.Intune)).
+      input-schema:
+        type: object
+        properties:
+          hostName:
+            type: string
+            description: The hostName path segment.
+          policyName:
+            type: string
+            description: The policyName path segment.
+          body:
+            type: object
+            description: The JSON request body.
+          api-version:
+            type: string
+            const: 2015-01-14-privatepreview
+            description: ARM API version, fixed by the catalog.
+        required:
+          - hostName
+          - policyName
+          - body
+          - api-version
+    - id: PUT /providers/Microsoft.Intune/locations/{hostName}/iosPolicies/{policyName}
+      title: Ios CreateOrUpdateMAMPolicy
+      read-only: false
+      description: Ios CreateOrUpdateMAMPolicy (Azure Intune (Microsoft.Intune)).
+      input-schema:
+        type: object
+        properties:
+          hostName:
+            type: string
+            description: The hostName path segment.
+          policyName:
+            type: string
+            description: The policyName path segment.
+          body:
+            type: object
+            description: The JSON request body.
+          api-version:
+            type: string
+            const: 2015-01-14-privatepreview
+            description: ARM API version, fixed by the catalog.
+        required:
+          - hostName
+          - policyName
+          - body
+          - api-version
+    - id: GET /providers/Microsoft.Intune/locations/{hostName}/iosPolicies/{policyName}/apps
+      title: Ios GetAppForMAMPolicy
+      read-only: true
+      description: Ios GetAppForMAMPolicy (Azure Intune (Microsoft.Intune)).
+      input-schema:
+        type: object
+        properties:
+          hostName:
+            type: string
+            description: The hostName path segment.
+          policyName:
+            type: string
+            description: The policyName path segment.
+          $filter:
+            type: string
+          $top:
+            type: string
+          $select:
+            type: string
+          api-version:
+            type: string
+            const: 2015-01-14-privatepreview
+            description: ARM API version, fixed by the catalog.
+        required:
+          - hostName
+          - policyName
+          - api-version
+    - id: DELETE /providers/Microsoft.Intune/locations/{hostName}/iosPolicies/{policyName}/apps/{appName}
+      title: Ios DeleteAppForMAMPolicy
+      read-only: false
+      description: Ios DeleteAppForMAMPolicy (Azure Intune (Microsoft.Intune)).
+      input-schema:
+        type: object
+        properties:
+          hostName:
+            type: string
+            description: The hostName path segment.
+          policyName:
+            type: string
+            description: The policyName path segment.
+          appName:
+            type: string
+            description: The appName path segment.
+          api-version:
+            type: string
+            const: 2015-01-14-privatepreview
+            description: ARM API version, fixed by the catalog.
+        required:
+          - hostName
+          - policyName
+          - appName
+          - api-version
+    - id: PUT /providers/Microsoft.Intune/locations/{hostName}/iosPolicies/{policyName}/apps/{appName}
+      title: Ios AddAppForMAMPolicy
+      read-only: false
+      description: Ios AddAppForMAMPolicy (Azure Intune (Microsoft.Intune)).
+      input-schema:
+        type: object
+        properties:
+          hostName:
+            type: string
+            description: The hostName path segment.
+          policyName:
+            type: string
+            description: The policyName path segment.
+          appName:
+            type: string
+            description: The appName path segment.
+          body:
+            type: object
+            description: The JSON request body.
+          api-version:
+            type: string
+            const: 2015-01-14-privatepreview
+            description: ARM API version, fixed by the catalog.
+        required:
+          - hostName
+          - policyName
+          - appName
+          - body
+          - api-version
+    - id: GET /providers/Microsoft.Intune/locations/{hostName}/iosPolicies/{policyName}/groups
+      title: Ios GetGroupsForMAMPolicy
+      read-only: true
+      description: Ios GetGroupsForMAMPolicy (Azure Intune (Microsoft.Intune)).
+      input-schema:
+        type: object
+        properties:
+          hostName:
+            type: string
+            description: The hostName path segment.
+          policyName:
+            type: string
+            description: The policyName path segment.
+          api-version:
+            type: string
+            const: 2015-01-14-privatepreview
+            description: ARM API version, fixed by the catalog.
+        required:
+          - hostName
+          - policyName
+          - api-version
+    - id: DELETE /providers/Microsoft.Intune/locations/{hostName}/iosPolicies/{policyName}/groups/{groupId}
+      title: Ios DeleteGroupForMAMPolicy
+      read-only: false
+      description: Ios DeleteGroupForMAMPolicy (Azure Intune (Microsoft.Intune)).
+      input-schema:
+        type: object
+        properties:
+          hostName:
+            type: string
+            description: The hostName path segment.
+          policyName:
+            type: string
+            description: The policyName path segment.
+          groupId:
+            type: string
+            description: The groupId path segment.
+          api-version:
+            type: string
+            const: 2015-01-14-privatepreview
+            description: ARM API version, fixed by the catalog.
+        required:
+          - hostName
+          - policyName
+          - groupId
+          - api-version
+    - id: PUT /providers/Microsoft.Intune/locations/{hostName}/iosPolicies/{policyName}/groups/{groupId}
+      title: Ios AddGroupForMAMPolicy
+      read-only: false
+      description: Ios AddGroupForMAMPolicy (Azure Intune (Microsoft.Intune)).
+      input-schema:
+        type: object
+        properties:
+          hostName:
+            type: string
+            description: The hostName path segment.
+          policyName:
+            type: string
+            description: The policyName path segment.
+          groupId:
+            type: string
+            description: The groupId path segment.
+          body:
+            type: object
+            description: The JSON request body.
+          api-version:
+            type: string
+            const: 2015-01-14-privatepreview
+            description: ARM API version, fixed by the catalog.
+        required:
+          - hostName
+          - policyName
+          - groupId
+          - body
+          - api-version
+    - id: GET /providers/Microsoft.Intune/locations/{hostName}/operationResults
+      title: GetOperationResults
+      read-only: true
+      description: GetOperationResults (Azure Intune (Microsoft.Intune)).
+      input-schema:
+        type: object
+        properties:
+          hostName:
+            type: string
+            description: The hostName path segment.
+          $filter:
+            type: string
+          $top:
+            type: string
+          $select:
+            type: string
+          api-version:
+            type: string
+            const: 2015-01-14-privatepreview
+            description: ARM API version, fixed by the catalog.
+        required:
+          - hostName
+          - api-version
+    - id: GET /providers/Microsoft.Intune/locations/{hostName}/statuses/default
+      title: GetMAMStatuses
+      read-only: true
+      description: GetMAMStatuses (Azure Intune (Microsoft.Intune)).
+      input-schema:
+        type: object
+        properties:
+          hostName:
+            type: string
+            description: The hostName path segment.
+          api-version:
+            type: string
+            const: 2015-01-14-privatepreview
+            description: ARM API version, fixed by the catalog.
+        required:
+          - hostName
+          - api-version
+    - id: GET /providers/Microsoft.Intune/locations/{hostName}/users/{userName}/devices
+      title: GetMAMUserDevices
+      read-only: true
+      description: GetMAMUserDevices (Azure Intune (Microsoft.Intune)).
+      input-schema:
+        type: object
+        properties:
+          hostName:
+            type: string
+            description: The hostName path segment.
+          userName:
+            type: string
+            description: The userName path segment.
+          $filter:
+            type: string
+          $top:
+            type: string
+          $select:
+            type: string
+          api-version:
+            type: string
+            const: 2015-01-14-privatepreview
+            description: ARM API version, fixed by the catalog.
+        required:
+          - hostName
+          - userName
+          - api-version
+    - id: GET /providers/Microsoft.Intune/locations/{hostName}/users/{userName}/devices/{deviceName}
+      title: GetMAMUserDeviceByDeviceName
+      read-only: true
+      description: GetMAMUserDeviceByDeviceName (Azure Intune (Microsoft.Intune)).
+      input-schema:
+        type: object
+        properties:
+          hostName:
+            type: string
+            description: The hostName path segment.
+          userName:
+            type: string
+            description: The userName path segment.
+          deviceName:
+            type: string
+            description: The deviceName path segment.
+          $select:
+            type: string
+          api-version:
+            type: string
+            const: 2015-01-14-privatepreview
+            description: ARM API version, fixed by the catalog.
+        required:
+          - hostName
+          - userName
+          - deviceName
+          - api-version
+    - id: POST /providers/Microsoft.Intune/locations/{hostName}/users/{userName}/devices/{deviceName}/wipe
+      title: WipeMAMUserDevice
+      read-only: false
+      description: WipeMAMUserDevice (Azure Intune (Microsoft.Intune)).
+      input-schema:
+        type: object
+        properties:
+          hostName:
+            type: string
+            description: The hostName path segment.
+          userName:
+            type: string
+            description: The userName path segment.
+          deviceName:
+            type: string
+            description: The deviceName path segment.
+          api-version:
+            type: string
+            const: 2015-01-14-privatepreview
+            description: ARM API version, fixed by the catalog.
+        required:
+          - hostName
+          - userName
+          - deviceName
+          - api-version
+  x-operations-source: https://api.apis.guru/v2/specs/azure.com/intune/2015-01-14-privatepreview/swagger.json

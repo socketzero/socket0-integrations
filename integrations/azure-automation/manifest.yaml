@@ -1,0 +1,126 @@
+vendor:
+  name: azure
+  description: Microsoft Azure.
+
+provider:
+  name: azure-automation
+  auth-type: oauth2-client-credentials
+  description: |
+    The Azure Automation resource provider on Azure Resource Manager, authenticated with an OAuth 2.0
+    client-credentials token. Alpha: generated from the public specs and not yet checked against the
+    live API. Key, credential and connection operations are left out.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - directory-id
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://management.azure.com
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      directory-id:
+        type: string
+        title: Directory (tenant) ID
+        description: The Microsoft Entra directory ID of your tenant, a lowercase UUID.
+        pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
+        x-sealed: false
+        x-scope: edge
+        x-source: user
+        x-order: 1
+      access-token:
+        type: string
+        title: Access token
+        description: Written by the authorization flow, never typed. The relay presents it on every call.
+        x-sealed: true
+        x-scope: edge
+        x-source: oauth
+      expires-at:
+        type: integer
+        title: Access token expiry
+        description: 'UNIX seconds. Not secret: the relay reads it to decide when to renew.'
+        x-sealed: false
+        x-scope: edge
+        x-source: oauth
+  filters:
+    - type: set
+      in: header
+      name: authorization
+      value: Bearer ${ref.access-token}
+  token-url: https://login.microsoftonline.com/${ref.directory-id}/oauth2/v2.0/token
+  token-auth-method: client_secret_post
+  default-scopes:
+    - https://management.azure.com/.default
+  docs: https://learn.microsoft.com/en-us/rest/api/automation/
+  x-categories:
+    - dev-tools
+  x-maturity: alpha
+  scopes:
+    - id: automation.read
+      title: Read Automation
+      description: Read-only operations on Automation.
+      operations:
+        - GET /providers/Microsoft.Automation/operations
+        - GET /subscriptions/{subscriptionId}/providers/Microsoft.Automation/automationAccounts
+        - GET /subscriptions/{subscriptionId}/resourceGroups/{resourceGroupName}/providers/Microsoft.Automation/automationAccounts
+  operations:
+    - id: GET /providers/Microsoft.Automation/operations
+      title: Operations_List
+      read-only: true
+      description: Operations_List through the Azure Resource Manager API.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: '2015-10-31'
+            description: The ARM API version, fixed by the catalog.
+        required:
+          - api-version
+    - id: GET /subscriptions/{subscriptionId}/providers/Microsoft.Automation/automationAccounts
+      title: Lists the Automation Accounts within an Azure subscription
+      read-only: true
+      description: Lists the Automation Accounts within an Azure subscription through the Azure Resource Manager API.
+      input-schema:
+        type: object
+        properties:
+          subscriptionId:
+            type: string
+            pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
+            description: The ID of the Azure subscription, a lowercase UUID.
+          api-version:
+            type: string
+            const: '2015-10-31'
+            description: The ARM API version, fixed by the catalog.
+        required:
+          - subscriptionId
+          - api-version
+    - id: GET /subscriptions/{subscriptionId}/resourceGroups/{resourceGroupName}/providers/Microsoft.Automation/automationAccounts
+      title: AutomationAccount_ListByResourceGroup
+      read-only: true
+      description: AutomationAccount_ListByResourceGroup through the Azure Resource Manager API.
+      input-schema:
+        type: object
+        properties:
+          resourceGroupName:
+            type: string
+            description: Name of an Azure Resource group.
+          subscriptionId:
+            type: string
+            pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
+            description: The ID of the Azure subscription, a lowercase UUID.
+          api-version:
+            type: string
+            const: '2015-10-31'
+            description: The ARM API version, fixed by the catalog.
+        required:
+          - resourceGroupName
+          - subscriptionId
+          - api-version

@@ -1,0 +1,914 @@
+vendor:
+  name: azure
+  description: Microsoft Azure.
+
+provider:
+  name: azure-security
+  auth-type: oauth2-client-credentials
+  description: |
+    The Azure Security Center resource provider (alerts, pricing tiers, settings, contacts, network hardening,
+    compliance), reached through Azure Resource Manager. Operations whose path starts with a free scope or
+    resource id, or whose path is too long for the catalog, are left out. Alpha: generated from the vendor OpenAPI
+    specs and not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - directory-id
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://management.azure.com
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      directory-id:
+        type: string
+        title: Directory (tenant) ID
+        description: The Microsoft Entra directory ID of your tenant, a lowercase UUID.
+        pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
+        x-sealed: false
+        x-scope: edge
+        x-source: user
+        x-order: 1
+      access-token:
+        type: string
+        title: Access token
+        description: Written by the authorization flow, never typed. The relay presents it on every call.
+        x-sealed: true
+        x-scope: edge
+        x-source: oauth
+      expires-at:
+        type: integer
+        title: Access token expiry
+        description: 'UNIX seconds. Not secret: the relay reads it to decide when to renew.'
+        x-sealed: false
+        x-scope: edge
+        x-source: oauth
+  filters:
+    - type: set
+      in: header
+      name: authorization
+      value: Bearer ${ref.access-token}
+  token-url: https://login.microsoftonline.com/${ref.directory-id}/oauth2/v2.0/token
+  token-auth-method: client_secret_post
+  default-scopes:
+    - https://management.azure.com/.default
+  docs: https://learn.microsoft.com/en-us/rest/api/securitycenter/
+  x-categories:
+    - dev-tools
+  x-maturity: alpha
+  scopes:
+    - id: alerts.read
+      title: Read alerts
+      description: Read-only operations on alerts.
+      operations:
+        - GET /subscriptions/{sub}/providers/Microsoft.Security/alerts
+        - GET /subscriptions/{sub}/providers/Microsoft.Security/locations/{loc}/alerts/{alert}
+        - GET /subscriptions/{sub}/providers/Microsoft.Security/locations/{loc}/alerts
+        - GET /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Security/alerts
+        - GET /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Security/locations/{loc}/alerts/{alert}
+        - GET /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Security/locations/{loc}/alerts
+    - id: alerts.write
+      title: Change alerts
+      description: Create, change and delete operations on alerts.
+      operations:
+        - POST /subscriptions/{sub}/providers/Microsoft.Security/locations/{loc}/alerts/{alert}/dismiss
+        - POST /subscriptions/{sub}/providers/Microsoft.Security/locations/{loc}/alerts/{alert}/reactivate
+    - id: network-hardening.read
+      title: Read network hardening
+      description: Read-only operations on network hardening.
+      operations:
+        - GET /subscriptions/{sub}/providers/Microsoft.Security/allowedConnections
+        - GET /subscriptions/{sub}/providers/Microsoft.Security/applicationWhitelistings
+        - GET /subscriptions/{sub}/providers/Microsoft.Security/locations/{loc}/allowedConnections
+        - GET /subscriptions/{sub}/providers/Microsoft.Security/locations/{loc}/applicationWhitelistings/{group}
+    - id: network-hardening.write
+      title: Change network hardening
+      description: Create, change and delete operations on network hardening.
+      operations:
+        - PUT /subscriptions/{sub}/providers/Microsoft.Security/locations/{loc}/applicationWhitelistings/{group}
+    - id: pricings.read
+      title: Read pricing tiers
+      description: Read-only operations on pricing tiers.
+      operations:
+        - GET /subscriptions/{sub}/providers/Microsoft.Security/pricings/{pricingName}
+        - GET /subscriptions/{sub}/providers/Microsoft.Security/pricings
+        - GET /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Security/pricings/{pricingName}
+        - GET /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Security/pricings
+    - id: pricings.write
+      title: Change pricing tiers
+      description: Create, change and delete operations on pricing tiers.
+      operations:
+        - PUT /subscriptions/{sub}/providers/Microsoft.Security/pricings/{pricingName}
+        - PUT /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Security/pricings/{pricingName}
+    - id: settings.read
+      title: Read security settings
+      description: Read-only operations on security settings.
+      operations:
+        - GET /subscriptions/{sub}/providers/Microsoft.Security/autoProvisioningSettings/{settingName}
+        - GET /subscriptions/{sub}/providers/Microsoft.Security/autoProvisioningSettings
+        - GET /subscriptions/{sub}/providers/Microsoft.Security/securityContacts/{securityContactName}
+        - GET /subscriptions/{sub}/providers/Microsoft.Security/securityContacts
+        - GET /subscriptions/{sub}/providers/Microsoft.Security/settings/{settingName}
+        - GET /subscriptions/{sub}/providers/Microsoft.Security/settings
+        - GET /subscriptions/{sub}/providers/Microsoft.Security/workspaceSettings/{workspaceSettingName}
+        - GET /subscriptions/{sub}/providers/Microsoft.Security/workspaceSettings
+    - id: settings.write
+      title: Change security settings
+      description: Create, change and delete operations on security settings.
+      operations:
+        - PUT /subscriptions/{sub}/providers/Microsoft.Security/autoProvisioningSettings/{settingName}
+        - DELETE /subscriptions/{sub}/providers/Microsoft.Security/securityContacts/{securityContactName}
+        - PATCH /subscriptions/{sub}/providers/Microsoft.Security/securityContacts/{securityContactName}
+        - PUT /subscriptions/{sub}/providers/Microsoft.Security/securityContacts/{securityContactName}
+        - PUT /subscriptions/{sub}/providers/Microsoft.Security/settings/{settingName}
+        - DELETE /subscriptions/{sub}/providers/Microsoft.Security/workspaceSettings/{workspaceSettingName}
+        - PATCH /subscriptions/{sub}/providers/Microsoft.Security/workspaceSettings/{workspaceSettingName}
+        - PUT /subscriptions/{sub}/providers/Microsoft.Security/workspaceSettings/{workspaceSettingName}
+  operations:
+    - id: GET /subscriptions/{sub}/providers/Microsoft.Security/alerts
+      title: List all the alerts that are associated with the subscription
+      read-only: true
+      description: List all the alerts that are associated with the subscription, through Azure Resource Manager.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: '2019-01-01'
+          sub:
+            type: string
+            description: Azure subscription ID
+        required:
+          - api-version
+          - sub
+    - id: GET /subscriptions/{sub}/providers/Microsoft.Security/allowedConnections
+      title: Gets the list of all possible traffic between resources for the subscription
+      read-only: true
+      description: |
+        Gets the list of all possible traffic between resources for the subscription, through Azure Resource
+        Manager.
+      input-schema:
+        type: object
+        properties:
+          sub:
+            type: string
+            description: Azure subscription ID
+          api-version:
+            type: string
+            const: 2015-06-01-preview
+        required:
+          - sub
+          - api-version
+    - id: GET /subscriptions/{sub}/providers/Microsoft.Security/applicationWhitelistings
+      title: Gets a list of application control VM/server groups for the subscription
+      read-only: true
+      description: |
+        Gets a list of application control VM/server groups for the subscription, through Azure Resource
+        Manager.
+      input-schema:
+        type: object
+        properties:
+          sub:
+            type: string
+            description: Azure subscription ID
+          api-version:
+            type: string
+            const: 2015-06-01-preview
+          includePathRecommendations:
+            type: boolean
+            description: Include the policy rules
+            enum:
+              - 'False'
+              - 'True'
+          summary:
+            type: boolean
+            description: Return output in a summarized form
+            enum:
+              - 'False'
+              - 'True'
+        required:
+          - sub
+          - api-version
+    - id: GET /subscriptions/{sub}/providers/Microsoft.Security/autoProvisioningSettings
+      title: Exposes the auto provisioning settings of the subscriptions
+      read-only: true
+      description: Exposes the auto provisioning settings of the subscriptions, through Azure Resource Manager.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: 2017-08-01-preview
+          sub:
+            type: string
+            description: Azure subscription ID
+        required:
+          - api-version
+          - sub
+    - id: GET /subscriptions/{sub}/providers/Microsoft.Security/autoProvisioningSettings/{settingName}
+      title: Details of a specific setting
+      read-only: true
+      description: Details of a specific setting, through Azure Resource Manager.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: 2017-08-01-preview
+          sub:
+            type: string
+            description: Azure subscription ID
+          settingName:
+            type: string
+            description: Auto provisioning setting key
+        required:
+          - api-version
+          - sub
+          - settingName
+    - id: PUT /subscriptions/{sub}/providers/Microsoft.Security/autoProvisioningSettings/{settingName}
+      title: Details of a specific setting
+      read-only: false
+      description: Details of a specific setting, through Azure Resource Manager.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: 2017-08-01-preview
+          sub:
+            type: string
+            description: Azure subscription ID
+          settingName:
+            type: string
+            description: Auto provisioning setting key
+          properties:
+            type: object
+            description: describes properties of an auto provisioning setting
+        required:
+          - api-version
+          - sub
+          - settingName
+    - id: GET /subscriptions/{sub}/providers/Microsoft.Security/locations/{loc}/alerts
+      title: 'Alerts: list subscription level alerts by region'
+      read-only: true
+      description: 'Alerts: list subscription level alerts by region, through Azure Resource Manager.'
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: '2019-01-01'
+          sub:
+            type: string
+            description: Azure subscription ID
+          loc:
+            type: string
+            description: The location where ASC stores the data of the subscription. can be retrieved from Get locations
+        required:
+          - api-version
+          - sub
+          - loc
+    - id: GET /subscriptions/{sub}/providers/Microsoft.Security/locations/{loc}/alerts/{alert}
+      title: Get an alert that is associated with a subscription
+      read-only: true
+      description: Get an alert that is associated with a subscription, through Azure Resource Manager.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: '2019-01-01'
+          sub:
+            type: string
+            description: Azure subscription ID
+          loc:
+            type: string
+            description: The location where ASC stores the data of the subscription. can be retrieved from Get locations
+          alert:
+            type: string
+            description: Name of the alert object
+        required:
+          - api-version
+          - sub
+          - loc
+          - alert
+    - id: POST /subscriptions/{sub}/providers/Microsoft.Security/locations/{loc}/alerts/{alert}/dismiss
+      title: Update the alert's state
+      read-only: false
+      description: Update the alert's state, through Azure Resource Manager.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: '2019-01-01'
+          sub:
+            type: string
+            description: Azure subscription ID
+          loc:
+            type: string
+            description: The location where ASC stores the data of the subscription. can be retrieved from Get locations
+          alert:
+            type: string
+            description: Name of the alert object
+        required:
+          - api-version
+          - sub
+          - loc
+          - alert
+    - id: POST /subscriptions/{sub}/providers/Microsoft.Security/locations/{loc}/alerts/{alert}/reactivate
+      title: Update the alert's state
+      read-only: false
+      description: Update the alert's state, through Azure Resource Manager.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: '2019-01-01'
+          sub:
+            type: string
+            description: Azure subscription ID
+          loc:
+            type: string
+            description: The location where ASC stores the data of the subscription. can be retrieved from Get locations
+          alert:
+            type: string
+            description: Name of the alert object
+        required:
+          - api-version
+          - sub
+          - loc
+          - alert
+    - id: GET /subscriptions/{sub}/providers/Microsoft.Security/locations/{loc}/allowedConnections
+      title: 'Allowed Connections: list by home region'
+      read-only: true
+      description: 'Allowed Connections: list by home region, through Azure Resource Manager.'
+      input-schema:
+        type: object
+        properties:
+          sub:
+            type: string
+            description: Azure subscription ID
+          loc:
+            type: string
+            description: The location where ASC stores the data of the subscription. can be retrieved from Get locations
+          api-version:
+            type: string
+            const: 2015-06-01-preview
+        required:
+          - sub
+          - loc
+          - api-version
+    - id: GET /subscriptions/{sub}/providers/Microsoft.Security/locations/{loc}/applicationWhitelistings/{group}
+      title: Gets an application control VM/server group
+      read-only: true
+      description: Gets an application control VM/server group, through Azure Resource Manager.
+      input-schema:
+        type: object
+        properties:
+          sub:
+            type: string
+            description: Azure subscription ID
+          loc:
+            type: string
+            description: The location where ASC stores the data of the subscription. can be retrieved from Get locations
+          group:
+            type: string
+            description: Name of an application control VM/server group
+          api-version:
+            type: string
+            const: 2015-06-01-preview
+        required:
+          - sub
+          - loc
+          - group
+          - api-version
+    - id: PUT /subscriptions/{sub}/providers/Microsoft.Security/locations/{loc}/applicationWhitelistings/{group}
+      title: Update an application control VM/server group
+      read-only: false
+      description: Update an application control VM/server group, through Azure Resource Manager.
+      input-schema:
+        type: object
+        properties:
+          sub:
+            type: string
+            description: Azure subscription ID
+          loc:
+            type: string
+            description: The location where ASC stores the data of the subscription. can be retrieved from Get locations
+          group:
+            type: string
+            description: Name of an application control VM/server group
+          api-version:
+            type: string
+            const: 2015-06-01-preview
+          enforcementMode:
+            type: string
+            description: The application control policy enforcement/protection mode of the VM/server group
+            enum:
+              - Audit
+              - Enforce
+              - None
+          pathRecommendations:
+            type: array
+            items:
+              type: object
+          protectionMode:
+            type: object
+            description: |
+              The protection mode of the collection/file types. Exe/Msi/Script are used for Windows, Executable is
+              used for Linux.
+          vmRecommendations:
+            type: array
+            items:
+              type: object
+        required:
+          - sub
+          - loc
+          - group
+          - api-version
+    - id: GET /subscriptions/{sub}/providers/Microsoft.Security/pricings
+      title: Security pricing configurations in the subscription
+      read-only: true
+      description: Security pricing configurations in the subscription, through Azure Resource Manager.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: 2017-08-01-preview
+          sub:
+            type: string
+            description: Azure subscription ID
+        required:
+          - api-version
+          - sub
+    - id: GET /subscriptions/{sub}/providers/Microsoft.Security/pricings/{pricingName}
+      title: 'Pricings: get subscription pricing'
+      read-only: true
+      description: 'Pricings: get subscription pricing, through Azure Resource Manager.'
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: 2017-08-01-preview
+          sub:
+            type: string
+            description: Azure subscription ID
+          pricingName:
+            type: string
+            description: name of the pricing configuration
+        required:
+          - api-version
+          - sub
+          - pricingName
+    - id: PUT /subscriptions/{sub}/providers/Microsoft.Security/pricings/{pricingName}
+      title: Security pricing configuration in the subscription
+      read-only: false
+      description: Security pricing configuration in the subscription, through Azure Resource Manager.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: 2017-08-01-preview
+          sub:
+            type: string
+            description: Azure subscription ID
+          pricingName:
+            type: string
+            description: name of the pricing configuration
+          properties:
+            type: object
+            description: Pricing data
+        required:
+          - api-version
+          - sub
+          - pricingName
+    - id: GET /subscriptions/{sub}/providers/Microsoft.Security/securityContacts
+      title: Security contact configurations for the subscription
+      read-only: true
+      description: Security contact configurations for the subscription, through Azure Resource Manager.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: 2017-08-01-preview
+          sub:
+            type: string
+            description: Azure subscription ID
+        required:
+          - api-version
+          - sub
+    - id: DELETE /subscriptions/{sub}/providers/Microsoft.Security/securityContacts/{securityContactName}
+      title: Security contact configurations for the subscription
+      read-only: false
+      description: Security contact configurations for the subscription, through Azure Resource Manager.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: 2017-08-01-preview
+          sub:
+            type: string
+            description: Azure subscription ID
+          securityContactName:
+            type: string
+            description: Name of the security contact object
+        required:
+          - api-version
+          - sub
+          - securityContactName
+    - id: GET /subscriptions/{sub}/providers/Microsoft.Security/securityContacts/{securityContactName}
+      title: Security contact configurations for the subscription
+      read-only: true
+      description: Security contact configurations for the subscription, through Azure Resource Manager.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: 2017-08-01-preview
+          sub:
+            type: string
+            description: Azure subscription ID
+          securityContactName:
+            type: string
+            description: Name of the security contact object
+        required:
+          - api-version
+          - sub
+          - securityContactName
+    - id: PATCH /subscriptions/{sub}/providers/Microsoft.Security/securityContacts/{securityContactName}
+      title: Security contact configurations for the subscription
+      read-only: false
+      description: Security contact configurations for the subscription, through Azure Resource Manager.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: 2017-08-01-preview
+          sub:
+            type: string
+            description: Azure subscription ID
+          securityContactName:
+            type: string
+            description: Name of the security contact object
+          properties:
+            type: object
+            description: describes security contact properties
+        required:
+          - api-version
+          - sub
+          - securityContactName
+    - id: PUT /subscriptions/{sub}/providers/Microsoft.Security/securityContacts/{securityContactName}
+      title: Security contact configurations for the subscription
+      read-only: false
+      description: Security contact configurations for the subscription, through Azure Resource Manager.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: 2017-08-01-preview
+          sub:
+            type: string
+            description: Azure subscription ID
+          securityContactName:
+            type: string
+            description: Name of the security contact object
+          properties:
+            type: object
+            description: describes security contact properties
+        required:
+          - api-version
+          - sub
+          - securityContactName
+    - id: GET /subscriptions/{sub}/providers/Microsoft.Security/settings
+      title: Settings about different configurations in security center
+      read-only: true
+      description: Settings about different configurations in security center, through Azure Resource Manager.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: 2017-08-01-preview
+          sub:
+            type: string
+            description: Azure subscription ID
+        required:
+          - api-version
+          - sub
+    - id: GET /subscriptions/{sub}/providers/Microsoft.Security/settings/{settingName}
+      title: Settings of different configurations in security center
+      read-only: true
+      description: Settings of different configurations in security center, through Azure Resource Manager.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: 2017-08-01-preview
+          sub:
+            type: string
+            description: Azure subscription ID
+          settingName:
+            type: string
+            description: 'Name of setting: (MCAS/WDATP)'
+            enum:
+              - MCAS
+              - WDATP
+        required:
+          - api-version
+          - sub
+          - settingName
+    - id: PUT /subscriptions/{sub}/providers/Microsoft.Security/settings/{settingName}
+      title: updating settings about different configurations in security center
+      read-only: false
+      description: updating settings about different configurations in security center, through Azure Resource Manager.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: 2017-08-01-preview
+          sub:
+            type: string
+            description: Azure subscription ID
+          settingName:
+            type: string
+            description: 'Name of setting: (MCAS/WDATP)'
+            enum:
+              - MCAS
+              - WDATP
+          kind:
+            type: string
+            description: the kind of the settings string (DataExportSetting)
+            enum:
+              - DataExportSetting
+              - AlertSuppressionSetting
+        required:
+          - api-version
+          - sub
+          - settingName
+          - kind
+    - id: GET /subscriptions/{sub}/providers/Microsoft.Security/workspaceSettings
+      title: Settings about where we should store your security data and logs
+      read-only: true
+      description: Settings about where we should store your security data and logs, through Azure Resource Manager.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: 2017-08-01-preview
+          sub:
+            type: string
+            description: Azure subscription ID
+        required:
+          - api-version
+          - sub
+    - id: DELETE /subscriptions/{sub}/providers/Microsoft.Security/workspaceSettings/{workspaceSettingName}
+      title: Deletes the custom workspace settings for this subscription
+      read-only: false
+      description: Deletes the custom workspace settings for this subscription, through Azure Resource Manager.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: 2017-08-01-preview
+          sub:
+            type: string
+            description: Azure subscription ID
+          workspaceSettingName:
+            type: string
+            description: Name of the security setting
+        required:
+          - api-version
+          - sub
+          - workspaceSettingName
+    - id: GET /subscriptions/{sub}/providers/Microsoft.Security/workspaceSettings/{workspaceSettingName}
+      title: Settings about where we should store your security data and logs
+      read-only: true
+      description: Settings about where we should store your security data and logs, through Azure Resource Manager.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: 2017-08-01-preview
+          sub:
+            type: string
+            description: Azure subscription ID
+          workspaceSettingName:
+            type: string
+            description: Name of the security setting
+        required:
+          - api-version
+          - sub
+          - workspaceSettingName
+    - id: PATCH /subscriptions/{sub}/providers/Microsoft.Security/workspaceSettings/{workspaceSettingName}
+      title: Settings about where we should store your security data and logs
+      read-only: false
+      description: Settings about where we should store your security data and logs, through Azure Resource Manager.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: 2017-08-01-preview
+          sub:
+            type: string
+            description: Azure subscription ID
+          workspaceSettingName:
+            type: string
+            description: Name of the security setting
+          properties:
+            type: object
+            description: Workspace setting data
+        required:
+          - api-version
+          - sub
+          - workspaceSettingName
+    - id: PUT /subscriptions/{sub}/providers/Microsoft.Security/workspaceSettings/{workspaceSettingName}
+      title: creating settings about where we should store your security data and logs
+      read-only: false
+      description: |
+        creating settings about where we should store your security data and logs, through Azure Resource
+        Manager.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: 2017-08-01-preview
+          sub:
+            type: string
+            description: Azure subscription ID
+          workspaceSettingName:
+            type: string
+            description: Name of the security setting
+          properties:
+            type: object
+            description: Workspace setting data
+        required:
+          - api-version
+          - sub
+          - workspaceSettingName
+    - id: GET /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Security/alerts
+      title: List all the alerts that are associated with the resource group
+      read-only: true
+      description: List all the alerts that are associated with the resource group, through Azure Resource Manager.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: '2019-01-01'
+          sub:
+            type: string
+            description: Azure subscription ID
+          rg:
+            type: string
+            description: The name of the resource group within the user's subscription. The name is case insensitive.
+        required:
+          - api-version
+          - sub
+          - rg
+    - id: GET /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Security/locations/{loc}/alerts
+      title: 'Alerts: list resource group level alerts by region'
+      read-only: true
+      description: 'Alerts: list resource group level alerts by region, through Azure Resource Manager.'
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: '2019-01-01'
+          sub:
+            type: string
+            description: Azure subscription ID
+          loc:
+            type: string
+            description: The location where ASC stores the data of the subscription. can be retrieved from Get locations
+          rg:
+            type: string
+            description: The name of the resource group within the user's subscription. The name is case insensitive.
+        required:
+          - api-version
+          - sub
+          - loc
+          - rg
+    - id: GET /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Security/locations/{loc}/alerts/{alert}
+      title: 'Alerts: get resource group level alerts'
+      read-only: true
+      description: 'Alerts: get resource group level alerts, through Azure Resource Manager.'
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: '2019-01-01'
+          sub:
+            type: string
+            description: Azure subscription ID
+          loc:
+            type: string
+            description: The location where ASC stores the data of the subscription. can be retrieved from Get locations
+          alert:
+            type: string
+            description: Name of the alert object
+          rg:
+            type: string
+            description: The name of the resource group within the user's subscription. The name is case insensitive.
+        required:
+          - api-version
+          - sub
+          - loc
+          - alert
+          - rg
+    - id: GET /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Security/pricings
+      title: Security pricing configurations in the resource group
+      read-only: true
+      description: Security pricing configurations in the resource group, through Azure Resource Manager.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: 2017-08-01-preview
+          sub:
+            type: string
+            description: Azure subscription ID
+          rg:
+            type: string
+            description: The name of the resource group within the user's subscription. The name is case insensitive.
+        required:
+          - api-version
+          - sub
+          - rg
+    - id: GET /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Security/pricings/{pricingName}
+      title: Security pricing configuration in the resource group
+      read-only: true
+      description: Security pricing configuration in the resource group, through Azure Resource Manager.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: 2017-08-01-preview
+          sub:
+            type: string
+            description: Azure subscription ID
+          rg:
+            type: string
+            description: The name of the resource group within the user's subscription. The name is case insensitive.
+          pricingName:
+            type: string
+            description: name of the pricing configuration
+        required:
+          - api-version
+          - sub
+          - rg
+          - pricingName
+    - id: PUT /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Security/pricings/{pricingName}
+      title: Security pricing configuration in the resource group
+      read-only: false
+      description: Security pricing configuration in the resource group, through Azure Resource Manager.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: 2017-08-01-preview
+          sub:
+            type: string
+            description: Azure subscription ID
+          rg:
+            type: string
+            description: The name of the resource group within the user's subscription. The name is case insensitive.
+          pricingName:
+            type: string
+            description: name of the pricing configuration
+          properties:
+            type: object
+            description: Pricing data
+        required:
+          - api-version
+          - sub
+          - rg
+          - pricingName

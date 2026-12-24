@@ -1,0 +1,324 @@
+vendor:
+  name: azure
+  description: Microsoft Azure.
+
+provider:
+  name: azure-reservations
+  auth-type: oauth2-client-credentials
+  description: |
+    The Azure Reservations resource provider (reservation orders, reservations, catalog, quota),
+    reached through Azure Resource Manager. Purchase, merge and split are left out.
+    Alpha: generated from the vendor OpenAPI specs and not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - directory-id
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://management.azure.com
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      directory-id:
+        type: string
+        title: Directory (tenant) ID
+        description: The Microsoft Entra directory ID of your tenant, a lowercase UUID.
+        pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
+        x-sealed: false
+        x-scope: edge
+        x-source: user
+        x-order: 1
+      access-token:
+        type: string
+        title: Access token
+        description: Written by the authorization flow, never typed. The relay presents it on every call.
+        x-sealed: true
+        x-scope: edge
+        x-source: oauth
+      expires-at:
+        type: integer
+        title: Access token expiry
+        description: 'UNIX seconds. Not secret: the relay reads it to decide when to renew.'
+        x-sealed: false
+        x-scope: edge
+        x-source: oauth
+  filters:
+    - type: set
+      in: header
+      name: authorization
+      value: Bearer ${ref.access-token}
+  token-url: https://login.microsoftonline.com/${ref.directory-id}/oauth2/v2.0/token
+  token-auth-method: client_secret_post
+  default-scopes:
+    - https://management.azure.com/.default
+  docs: https://learn.microsoft.com/en-us/rest/api/reserved-vm-instances/
+  x-categories:
+    - dev-tools
+  x-maturity: alpha
+  scopes:
+    - id: catalogs.read
+      title: Read catalogs
+      description: Read-only operations on catalogs.
+      operations:
+        - GET /subscriptions/{subscriptionId}/providers/Microsoft.Capacity/catalogs
+    - id: operations.read
+      title: Read operations
+      description: Read-only operations on operations.
+      operations:
+        - GET /providers/Microsoft.Capacity/operations
+    - id: quotas.read
+      title: Read quotas
+      description: Read-only operations on quotas.
+      operations:
+        - GET /subscriptions/{subscriptionId}/providers/Microsoft.Capacity/autoQuotaIncrease
+    - id: reservation-orders.read
+      title: Read reservation orders
+      description: Read-only operations on reservation orders.
+      operations:
+        - POST /providers/Microsoft.Capacity/calculatePrice
+        - GET /providers/Microsoft.Capacity/reservationOrders
+        - GET /providers/Microsoft.Capacity/reservationOrders/{reservationOrderId}
+    - id: reservations.read
+      title: Read reservations
+      description: Read-only operations on reservations.
+      operations:
+        - GET /providers/Microsoft.Capacity/reservationOrders/{reservationOrderId}/reservations
+        - GET /providers/Microsoft.Capacity/reservationOrders/{reservationOrderId}/reservations/{reservationId}
+        - POST /providers/Microsoft.Capacity/reservationOrders/{reservationOrderId}/reservations/{reservationId}/availableScopes
+        - GET /providers/Microsoft.Capacity/reservationOrders/{reservationOrderId}/reservations/{reservationId}/revisions
+        - GET /subscriptions/{subscriptionId}/providers/Microsoft.Capacity/appliedReservations
+    - id: reservations.write
+      title: Change reservations
+      description: Create, change and delete operations on reservations.
+      operations:
+        - PATCH /providers/Microsoft.Capacity/reservationOrders/{reservationOrderId}/reservations/{reservationId}
+  operations:
+    - id: POST /providers/Microsoft.Capacity/calculatePrice
+      title: Reservation Order Calculate
+      read-only: true
+      description: Reservation Order Calculate through Azure Resource Manager.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: '2019-04-01'
+          location:
+            type: string
+            description: The Azure Region where the reserved resource lives.
+          properties:
+            type: object
+          sku:
+            type: object
+        required:
+          - api-version
+    - id: GET /providers/Microsoft.Capacity/operations
+      title: Operation List
+      read-only: true
+      description: Operation List through Azure Resource Manager.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: '2019-04-01'
+        required:
+          - api-version
+    - id: GET /providers/Microsoft.Capacity/reservationOrders
+      title: Reservation Order List
+      read-only: true
+      description: Reservation Order List through Azure Resource Manager.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: '2019-04-01'
+        required:
+          - api-version
+    - id: GET /providers/Microsoft.Capacity/reservationOrders/{reservationOrderId}
+      title: Reservation Order Get
+      read-only: true
+      description: Reservation Order Get through Azure Resource Manager.
+      input-schema:
+        type: object
+        properties:
+          reservationOrderId:
+            type: string
+            description: Order Id of the reservation
+          api-version:
+            type: string
+            const: '2019-04-01'
+          $expand:
+            type: string
+            description: May be used to expand the planInformation.
+        required:
+          - reservationOrderId
+          - api-version
+    - id: GET /providers/Microsoft.Capacity/reservationOrders/{reservationOrderId}/reservations
+      title: Reservation List
+      read-only: true
+      description: Reservation List through Azure Resource Manager.
+      input-schema:
+        type: object
+        properties:
+          reservationOrderId:
+            type: string
+            description: Order Id of the reservation
+          api-version:
+            type: string
+            const: '2019-04-01'
+        required:
+          - reservationOrderId
+          - api-version
+    - id: GET /providers/Microsoft.Capacity/reservationOrders/{reservationOrderId}/reservations/{reservationId}
+      title: Reservation Get
+      read-only: true
+      description: Reservation Get through Azure Resource Manager.
+      input-schema:
+        type: object
+        properties:
+          reservationId:
+            type: string
+            description: Id of the Reservation Item
+          reservationOrderId:
+            type: string
+            description: Order Id of the reservation
+          api-version:
+            type: string
+            const: '2019-04-01'
+          expand:
+            type: string
+            description: Supported value of this query is renewProperties
+        required:
+          - reservationId
+          - reservationOrderId
+          - api-version
+    - id: PATCH /providers/Microsoft.Capacity/reservationOrders/{reservationOrderId}/reservations/{reservationId}
+      title: Reservation Update
+      read-only: false
+      description: Reservation Update through Azure Resource Manager.
+      input-schema:
+        type: object
+        properties:
+          reservationOrderId:
+            type: string
+            description: Order Id of the reservation
+          reservationId:
+            type: string
+            description: Id of the Reservation Item
+          api-version:
+            type: string
+            const: '2019-04-01'
+          properties:
+            type: object
+        required:
+          - reservationOrderId
+          - reservationId
+          - api-version
+    - id: POST /providers/Microsoft.Capacity/reservationOrders/{reservationOrderId}/reservations/{reservationId}/availableScopes
+      title: Reservation Available Scopes
+      read-only: true
+      description: Reservation Available Scopes through Azure Resource Manager.
+      input-schema:
+        type: object
+        properties:
+          reservationOrderId:
+            type: string
+            description: Order Id of the reservation
+          reservationId:
+            type: string
+            description: Id of the Reservation Item
+          api-version:
+            type: string
+            const: '2019-04-01'
+          body:
+            type: object
+            description: Request body.
+        required:
+          - reservationOrderId
+          - reservationId
+          - api-version
+          - body
+    - id: GET /providers/Microsoft.Capacity/reservationOrders/{reservationOrderId}/reservations/{reservationId}/revisions
+      title: Reservation List Revisions
+      read-only: true
+      description: Reservation List Revisions through Azure Resource Manager.
+      input-schema:
+        type: object
+        properties:
+          reservationId:
+            type: string
+            description: Id of the Reservation Item
+          reservationOrderId:
+            type: string
+            description: Order Id of the reservation
+          api-version:
+            type: string
+            const: '2019-04-01'
+        required:
+          - reservationId
+          - reservationOrderId
+          - api-version
+    - id: GET /subscriptions/{subscriptionId}/providers/Microsoft.Capacity/appliedReservations
+      title: Get Applied Reservation List
+      read-only: true
+      description: Get Applied Reservation List through Azure Resource Manager.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: '2019-04-01'
+          subscriptionId:
+            type: string
+            description: Id of the subscription
+        required:
+          - api-version
+          - subscriptionId
+    - id: GET /subscriptions/{subscriptionId}/providers/Microsoft.Capacity/catalogs
+      title: Get Catalog
+      read-only: true
+      description: Get Catalog through Azure Resource Manager.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: '2019-04-01'
+          subscriptionId:
+            type: string
+            description: Id of the subscription
+          reservedResourceType:
+            type: string
+            description: The type of the resource for which the skus should be provided.
+          location:
+            type: string
+            description: Filters the skus based on the location specified in this parameter.
+        required:
+          - api-version
+          - subscriptionId
+          - reservedResourceType
+    - id: GET /subscriptions/{subscriptionId}/providers/Microsoft.Capacity/autoQuotaIncrease
+      title: Auto Quota Increase Get Properties
+      read-only: true
+      description: Auto Quota Increase Get Properties through Azure Resource Manager.
+      input-schema:
+        type: object
+        properties:
+          subscriptionId:
+            type: string
+            description: Azure subscription id.
+          api-version:
+            type: string
+            const: 2019-07-19-preview
+        required:
+          - subscriptionId
+          - api-version

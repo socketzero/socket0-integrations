@@ -1,0 +1,139 @@
+vendor:
+  name: azure
+  description: Microsoft Azure.
+
+provider:
+  name: azure-resourcegraph
+  auth-type: oauth2-client-credentials
+  description: |
+    The Azure Resource Graph resource provider (cross-subscription resource queries and saved graph queries),
+    reached through Azure Resource Manager.
+    Alpha: generated from the vendor OpenAPI specs and not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - directory-id
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://management.azure.com
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      directory-id:
+        type: string
+        title: Directory (tenant) ID
+        description: The Microsoft Entra directory ID of your tenant, a lowercase UUID.
+        pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
+        x-sealed: false
+        x-scope: edge
+        x-source: user
+        x-order: 1
+      access-token:
+        type: string
+        title: Access token
+        description: Written by the authorization flow, never typed. The relay presents it on every call.
+        x-sealed: true
+        x-scope: edge
+        x-source: oauth
+      expires-at:
+        type: integer
+        title: Access token expiry
+        description: 'UNIX seconds. Not secret: the relay reads it to decide when to renew.'
+        x-sealed: false
+        x-scope: edge
+        x-source: oauth
+  filters:
+    - type: set
+      in: header
+      name: authorization
+      value: Bearer ${ref.access-token}
+  token-url: https://login.microsoftonline.com/${ref.directory-id}/oauth2/v2.0/token
+  token-auth-method: client_secret_post
+  default-scopes:
+    - https://management.azure.com/.default
+  docs: https://learn.microsoft.com/en-us/rest/api/azureresourcegraph/
+  x-categories:
+    - dev-tools
+  x-maturity: alpha
+  scopes:
+    - id: graph-queries.read
+      title: Read graph queries
+      description: Read-only operations on graph queries.
+      operations:
+        - GET /subscriptions/{subscriptionId}/resourceGroups/{resourceGroupName}/providers/Microsoft.ResourceGraph/queries
+    - id: operations.read
+      title: Read operations
+      description: Read-only operations on operations.
+      operations:
+        - GET /providers/Microsoft.ResourceGraph/operations
+    - id: resources.read
+      title: Read resources
+      description: Read-only operations on resources.
+      operations:
+        - POST /providers/Microsoft.ResourceGraph/resources
+  operations:
+    - id: GET /providers/Microsoft.ResourceGraph/operations
+      title: Operations List
+      read-only: true
+      description: Operations List through Azure Resource Manager.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: '2019-04-01'
+        required:
+          - api-version
+    - id: POST /providers/Microsoft.ResourceGraph/resources
+      title: Resources
+      read-only: true
+      description: Resources through Azure Resource Manager.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: '2019-04-01'
+          facets:
+            type: array
+            description: An array of facet requests to be computed against the query result.
+          options:
+            type: object
+            description: The options for query evaluation
+          query:
+            type: string
+            description: The resources query.
+          subscriptions:
+            type: array
+            description: Azure subscriptions against which to execute the query.
+        required:
+          - api-version
+          - query
+          - subscriptions
+    - id: GET /subscriptions/{subscriptionId}/resourceGroups/{resourceGroupName}/providers/Microsoft.ResourceGraph/queries
+      title: Graph Query List
+      read-only: true
+      description: Graph Query List through Azure Resource Manager.
+      input-schema:
+        type: object
+        properties:
+          subscriptionId:
+            type: string
+            description: The Azure subscription Id.
+          resourceGroupName:
+            type: string
+            description: The name of the resource group.
+          api-version:
+            type: string
+            const: 2018-09-01-preview
+        required:
+          - subscriptionId
+          - resourceGroupName
+          - api-version
