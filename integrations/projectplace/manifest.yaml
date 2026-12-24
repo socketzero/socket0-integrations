@@ -1,0 +1,600 @@
+vendor:
+  name: projectplace
+  description: 'Projectplace. Category: productivity.'
+
+provider:
+  name: projectplace
+  auth-type: oauth2
+  description: |
+    The Projectplace API, authenticated with an OAuth 2.0 access token from the authorization-code flow.
+    Alpha: written from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.projectplace.com
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      access-token:
+        type: string
+        title: Access token
+        description: Written by the authorization flow, never typed. The relay presents it on every call.
+        x-sealed: true
+        x-scope: edge
+        x-source: oauth
+      refresh-token:
+        type: string
+        title: Refresh token
+        description: 'Broker scope: never compiled into a bundle. Used only to renew the access token.'
+        x-sealed: true
+        x-scope: broker
+        x-source: oauth
+      expires-at:
+        type: integer
+        title: Access token expiry
+        description: 'UNIX seconds. Not secret: the relay reads it to decide when to renew.'
+        x-sealed: false
+        x-scope: edge
+        x-source: oauth
+  filters:
+    - type: set
+      in: header
+      name: authorization
+      value: Bearer ${ref.access-token}
+  authorization-url: https://api.projectplace.com/oauth2/authorize
+  token-url: https://api.projectplace.com/oauth2/access_token
+  token-auth-method: client_secret_post
+  docs: https://service.projectplace.com/apidocs/
+  x-categories:
+    - productivity
+  x-maturity: alpha
+  scopes:
+    - id: projects.read
+      title: Read workspaces
+      description: Read-only operations on workspaces.
+      operations:
+        - GET /1/projects/{project_id}
+        - GET /1/projects/{project_id}/groups
+        - GET /1/projects/{project_id}/assignments
+        - GET /1/projects/{project_id}/time-report
+        - GET /1/projects/{project_id}/card-stats
+        - GET /1/projects/{project_id}/boards
+        - GET /1/projects/{project_id}/all-boards
+        - GET /1/projects/{project_id}/cards
+        - GET /1/projects/{project_id}/card-templates
+        - GET /1/projects/{project_id}/customfields
+        - GET /1/projects/{project_id}/documents
+    - id: projects.write
+      title: Change workspaces
+      description: Create, change and delete operations on workspaces.
+      operations:
+        - POST /1/projects/{project_id}/boards/create-new
+        - POST /1/projects/{project_id}/cards
+    - id: boards.read
+      title: Read boards
+      description: Read-only operations on boards.
+      operations:
+        - GET /1/boards/{board_id}
+        - GET /1/boards/{board_id}/cards
+        - GET /1/boards/{board_id}/card-stats
+        - GET /1/boards/{board_id}/access-rights
+    - id: boards.write
+      title: Change boards
+      description: Create, change and delete operations on boards.
+      operations:
+        - POST /1/boards/{board_id}
+        - POST /1/boards/{board_id}/columns/create-new
+        - POST /1/boards/{board_id}/move-cards
+    - id: cards.read
+      title: Read cards
+      description: Read-only operations on cards.
+      operations:
+        - GET /1/cards/{card_id_or_ids}
+        - GET /1/cards/{card_id}/attachments
+        - GET /1/cards/{card_id}/checklist
+        - GET /2/cards/{card_id}/dependencies
+    - id: cards.write
+      title: Change cards
+      description: Create, change and delete operations on cards.
+      operations:
+        - PUT /1/cards/{card_id_or_ids}
+        - POST /1/cards/{card_id}/checklist
+        - POST /1/cards/{card_id_or_ids}/copy
+        - DELETE /1/cards/{card_id_or_ids}
+    - id: access-control.read
+      title: Access control read
+      description: Read users, members, roles and permissions.
+      operations:
+        - GET /1/user/me/profile
+        - GET /1/user/{user_id}/profile
+        - GET /1/user/{user_id}/projects
+        - GET /1/user/{user_id}/boards
+        - GET /1/user/{user_id}/assignments
+        - GET /1/user/{user_id}/cards
+        - GET /1/user/{user_id}/favorite-projects
+        - GET /1/user/me/teams
+        - GET /1/projects/{project_id}/members
+        - GET /1/projects/{project_id}/members/{user_id}
+  operations:
+    - id: GET /1/user/me/profile
+      title: Get my profile
+      read-only: true
+      description: Return the profile of the signed-in user.
+    - id: GET /1/user/{user_id}/profile
+      title: Get a user profile
+      read-only: true
+      description: Return the profile of a user you can access; use `me` for yourself.
+      input-schema:
+        type: object
+        properties:
+          user_id:
+            type: string
+        required:
+          - user_id
+    - id: GET /1/user/{user_id}/projects
+      title: List a user's workspaces
+      read-only: true
+      description: List the workspaces the user belongs to.
+      input-schema:
+        type: object
+        properties:
+          user_id:
+            type: string
+          include_archived:
+            type: string
+          include_closed:
+            type: string
+        required:
+          - user_id
+    - id: GET /1/user/{user_id}/boards
+      title: List a user's boards
+      read-only: true
+      description: List every board the user can access.
+      input-schema:
+        type: object
+        properties:
+          user_id:
+            type: string
+          include_archived:
+            type: boolean
+        required:
+          - user_id
+    - id: GET /1/user/{user_id}/assignments
+      title: List a user's assignments
+      read-only: true
+      description: List the items assigned to the user.
+      input-schema:
+        type: object
+        properties:
+          user_id:
+            type: string
+        required:
+          - user_id
+    - id: GET /1/user/{user_id}/cards
+      title: List a user's cards
+      read-only: true
+      description: List the cards assigned to the signed-in user.
+      input-schema:
+        type: object
+        properties:
+          user_id:
+            type: string
+        required:
+          - user_id
+    - id: GET /1/user/{user_id}/favorite-projects
+      title: List favorite workspaces
+      read-only: true
+      description: List the workspaces the user marked as favorites.
+      input-schema:
+        type: object
+        properties:
+          user_id:
+            type: string
+        required:
+          - user_id
+    - id: GET /1/user/me/teams
+      title: List my teams
+      read-only: true
+      description: List the account teams the signed-in user belongs to.
+    - id: GET /1/projects/{project_id}
+      title: Get a workspace
+      read-only: true
+      description: Return the basic attributes of a workspace.
+      input-schema:
+        type: object
+        properties:
+          project_id:
+            type: integer
+        required:
+          - project_id
+    - id: GET /1/projects/{project_id}/members
+      title: List workspace members
+      read-only: true
+      description: List the members of a workspace.
+      input-schema:
+        type: object
+        properties:
+          project_id:
+            type: integer
+          include_pending:
+            type: boolean
+        required:
+          - project_id
+    - id: GET /1/projects/{project_id}/members/{user_id}
+      title: Get a workspace member
+      read-only: true
+      description: Return one member of a workspace.
+      input-schema:
+        type: object
+        properties:
+          project_id:
+            type: integer
+          user_id:
+            type: integer
+        required:
+          - project_id
+          - user_id
+    - id: GET /1/projects/{project_id}/groups
+      title: List workspace groups
+      read-only: true
+      description: List the groups of a workspace.
+      input-schema:
+        type: object
+        properties:
+          project_id:
+            type: integer
+        required:
+          - project_id
+    - id: GET /1/projects/{project_id}/assignments
+      title: List workspace assignments
+      read-only: true
+      description: List the assignments in a workspace.
+      input-schema:
+        type: object
+        properties:
+          project_id:
+            type: integer
+        required:
+          - project_id
+    - id: GET /1/projects/{project_id}/time-report
+      title: Get a workspace time report
+      read-only: true
+      description: Return time reports between two dates.
+      input-schema:
+        type: object
+        properties:
+          project_id:
+            type: integer
+          start_date:
+            type: string
+          end_date:
+            type: string
+        required:
+          - project_id
+          - start_date
+          - end_date
+    - id: GET /1/projects/{project_id}/card-stats
+      title: Get workspace card statistics
+      read-only: true
+      description: Return card statistics of a workspace.
+      input-schema:
+        type: object
+        properties:
+          project_id:
+            type: integer
+        required:
+          - project_id
+    - id: GET /1/projects/{project_id}/boards
+      title: List workspace boards
+      read-only: true
+      description: List the visible boards of a workspace.
+      input-schema:
+        type: object
+        properties:
+          project_id:
+            type: integer
+        required:
+          - project_id
+    - id: GET /1/projects/{project_id}/all-boards
+      title: List all workspace boards
+      read-only: true
+      description: List all boards of a workspace, including hidden ones.
+      input-schema:
+        type: object
+        properties:
+          project_id:
+            type: integer
+        required:
+          - project_id
+    - id: GET /1/projects/{project_id}/cards
+      title: List workspace cards
+      read-only: true
+      description: List all cards of a workspace.
+      input-schema:
+        type: object
+        properties:
+          project_id:
+            type: integer
+        required:
+          - project_id
+    - id: GET /1/projects/{project_id}/card-templates
+      title: List card templates
+      read-only: true
+      description: List the card templates of a workspace.
+      input-schema:
+        type: object
+        properties:
+          project_id:
+            type: integer
+        required:
+          - project_id
+    - id: GET /1/projects/{project_id}/customfields
+      title: List custom fields
+      read-only: true
+      description: List the custom fields of a workspace.
+      input-schema:
+        type: object
+        properties:
+          project_id:
+            type: integer
+          artifact_type:
+            type: string
+        required:
+          - project_id
+    - id: GET /1/projects/{project_id}/documents
+      title: Get the document root
+      read-only: true
+      description: Return the document root of a workspace.
+      input-schema:
+        type: object
+        properties:
+          project_id:
+            type: integer
+        required:
+          - project_id
+    - id: POST /1/projects/{project_id}/boards/create-new
+      title: Create a board
+      read-only: false
+      description: Create a board in a workspace.
+      input-schema:
+        type: object
+        properties:
+          project_id:
+            type: integer
+          name:
+            type: string
+          description:
+            type: string
+        required:
+          - project_id
+          - name
+    - id: POST /1/projects/{project_id}/cards
+      title: Create a card
+      read-only: false
+      description: Create a card; a board or an activity id is required.
+      input-schema:
+        type: object
+        properties:
+          project_id:
+            type: integer
+          title:
+            type: string
+          board_id:
+            type: integer
+          planlet_id:
+            type: integer
+          column_id:
+            type: integer
+          assignee_id:
+            type: integer
+          description:
+            type: string
+          due_date:
+            type: string
+        required:
+          - project_id
+          - title
+    - id: GET /1/boards/{board_id}
+      title: Get a board
+      read-only: true
+      description: Return a board.
+      input-schema:
+        type: object
+        properties:
+          board_id:
+            type: integer
+        required:
+          - board_id
+    - id: GET /1/boards/{board_id}/cards
+      title: List board cards
+      read-only: true
+      description: List the cards of a board.
+      input-schema:
+        type: object
+        properties:
+          board_id:
+            type: integer
+          is_done:
+            type: string
+        required:
+          - board_id
+    - id: GET /1/boards/{board_id}/card-stats
+      title: Get board card statistics
+      read-only: true
+      description: Return card statistics of a board.
+      input-schema:
+        type: object
+        properties:
+          board_id:
+            type: integer
+        required:
+          - board_id
+    - id: GET /1/boards/{board_id}/access-rights
+      title: Get board access rights
+      read-only: true
+      description: Return the access level of the signed-in user on a board.
+      input-schema:
+        type: object
+        properties:
+          board_id:
+            type: integer
+        required:
+          - board_id
+    - id: POST /1/boards/{board_id}
+      title: Update a board
+      read-only: false
+      description: Rename or archive a board.
+      input-schema:
+        type: object
+        properties:
+          board_id:
+            type: integer
+          name:
+            type: string
+          is_archived:
+            type: boolean
+        required:
+          - board_id
+    - id: POST /1/boards/{board_id}/columns/create-new
+      title: Create a board column
+      read-only: false
+      description: Add a column to a board.
+      input-schema:
+        type: object
+        properties:
+          board_id:
+            type: integer
+          name:
+            type: string
+        required:
+          - board_id
+          - name
+    - id: POST /1/boards/{board_id}/move-cards
+      title: Move cards
+      read-only: false
+      description: Move cards to a column of a board.
+      input-schema:
+        type: object
+        properties:
+          board_id:
+            type: integer
+          column_id:
+            type: integer
+        required:
+          - board_id
+          - column_id
+    - id: GET /1/cards/{card_id_or_ids}
+      title: Get cards
+      read-only: true
+      description: Return one card or several by comma-separated ids.
+      input-schema:
+        type: object
+        properties:
+          card_id_or_ids:
+            type: string
+        required:
+          - card_id_or_ids
+    - id: GET /1/cards/{card_id}/attachments
+      title: List card attachments
+      read-only: true
+      description: List the attachments of a card.
+      input-schema:
+        type: object
+        properties:
+          card_id:
+            type: integer
+        required:
+          - card_id
+    - id: GET /1/cards/{card_id}/checklist
+      title: Get a card checklist
+      read-only: true
+      description: Return a card with its checklist.
+      input-schema:
+        type: object
+        properties:
+          card_id:
+            type: integer
+        required:
+          - card_id
+    - id: GET /2/cards/{card_id}/dependencies
+      title: List card dependencies
+      read-only: true
+      description: Return the predecessors and successors of a card.
+      input-schema:
+        type: object
+        properties:
+          card_id:
+            type: integer
+        required:
+          - card_id
+    - id: PUT /1/cards/{card_id_or_ids}
+      title: Update cards
+      read-only: false
+      description: Change fields of one or more cards.
+      input-schema:
+        type: object
+        properties:
+          card_id_or_ids:
+            type: string
+          title:
+            type: string
+          description:
+            type: string
+          assignee_id:
+            type: string
+          due_date:
+            type: string
+          start_date:
+            type: string
+          board_id:
+            type: integer
+        required:
+          - card_id_or_ids
+    - id: POST /1/cards/{card_id}/checklist
+      title: Add a checklist item
+      read-only: false
+      description: Add an item to a card checklist.
+      input-schema:
+        type: object
+        properties:
+          card_id:
+            type: integer
+          title:
+            type: string
+        required:
+          - card_id
+          - title
+    - id: POST /1/cards/{card_id_or_ids}/copy
+      title: Copy cards
+      read-only: false
+      description: Copy cards, optionally to another board.
+      input-schema:
+        type: object
+        properties:
+          card_id_or_ids:
+            type: string
+          board_id:
+            type: integer
+        required:
+          - card_id_or_ids
+    - id: DELETE /1/cards/{card_id_or_ids}
+      title: Delete cards
+      read-only: false
+      description: Permanently delete one or more cards.
+      input-schema:
+        type: object
+        properties:
+          card_id_or_ids:
+            type: string
+        required:
+          - card_id_or_ids
+  x-operations-source: https://service.projectplace.com/apidocs/documentation.html

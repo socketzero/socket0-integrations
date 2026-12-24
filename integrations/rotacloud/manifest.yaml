@@ -1,0 +1,659 @@
+vendor:
+  name: rotacloud
+  description: 'RotaCloud. Staff rota and time-clock software. Category: hr.'
+
+provider:
+  name: rotacloud
+  auth-type: api-key
+  description: |
+    The RotaCloud API, authenticated with an API key sent as a Bearer token.
+    Alpha: written from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.rotacloud.com/v1
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API key
+        description: API key from API and Webhooks in your RotaCloud account settings. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: Authorization
+      value: Bearer ${ref.api-key}
+  docs: https://rotacloud-api-docs.netlify.app/
+  x-categories:
+    - hr
+  x-maturity: alpha
+  scopes:
+    - id: accounts.read
+      title: Read accounts
+      description: Read-only operations on accounts.
+      operations:
+        - GET /accounts
+        - GET /accounts/{id}
+    - id: attendance.read
+      title: Read attendance
+      description: Read-only operations on attendance.
+      operations:
+        - GET /attendance
+        - GET /attendance/{id}
+    - id: attendance.write
+      title: Change attendance
+      description: Create, change and delete operations on attendance.
+      operations:
+        - POST /attendance
+    - id: availability.read
+      title: Read availability
+      description: Read-only operations on availability.
+      operations:
+        - GET /availability
+    - id: days-off.read
+      title: Read days off
+      description: Read-only operations on days off.
+      operations:
+        - GET /days_off
+    - id: leave.read
+      title: Read leave
+      description: Read-only operations on leave.
+      operations:
+        - GET /leave
+        - GET /leave/{id}
+        - GET /leave_requests
+        - GET /leave_requests/{id}
+        - GET /leave_types
+        - GET /leave_overview/{year}
+    - id: leave.write
+      title: Change leave
+      description: Create, change and delete operations on leave.
+      operations:
+        - POST /leave
+        - DELETE /leave/{id}
+        - POST /leave_requests/{id}/deny
+    - id: holiday.read
+      title: Read holiday allowances
+      description: Read-only operations on holiday allowances.
+      operations:
+        - GET /holiday_allowances/{year}
+    - id: locations.read
+      title: Read locations
+      description: Read-only operations on locations.
+      operations:
+        - GET /locations
+        - GET /locations/{id}
+    - id: locations.write
+      title: Change locations
+      description: Create, change and delete operations on locations.
+      operations:
+        - POST /locations
+    - id: shifts.read
+      title: Read shifts
+      description: Read-only operations on shifts.
+      operations:
+        - GET /shifts
+        - GET /shifts/{id}
+    - id: shifts.write
+      title: Change shifts
+      description: Create, change and delete operations on shifts.
+      operations:
+        - POST /shifts
+        - DELETE /shifts/{id}
+        - POST /shifts_published
+        - DELETE /shifts_published
+    - id: pay-periods.read
+      title: Read pay periods
+      description: Read-only operations on pay periods.
+      operations:
+        - GET /pay_periods
+        - GET /pay_periods/{id}
+    - id: account.read
+      title: Read account details
+      description: Read-only operations on account details.
+      operations:
+        - GET /me
+        - GET /settings
+        - GET /timezones
+    - id: messages.read
+      title: Read messages
+      description: Read-only operations on messages.
+      operations:
+        - GET /messages
+    - id: messages.write
+      title: Change messages
+      description: Create, change and delete operations on messages.
+      operations:
+        - POST /messages
+    - id: toil.read
+      title: Read TOIL
+      description: Read-only operations on TOIL.
+      operations:
+        - GET /toil_accruals
+        - GET /toil_allowance
+    - id: access-control.read
+      title: Access control read
+      description: Read users, members, roles and permissions.
+      operations:
+        - GET /roles
+        - GET /roles/{id}
+    - id: access-control.write
+      title: Access control write
+      description: Change users, members, roles, permissions or invitations. Changes who can act in the account. Grant with care.
+      operations:
+        - POST /roles
+    - id: approvals.write
+      title: Approvals write
+      description: Approve attendance and leave requests. Do not grant together with the scopes that submit them. Grant with care.
+      operations:
+        - POST /attendance_approved
+        - POST /leave_requests/{id}/approve
+    - id: payroll.read
+      title: Payroll read
+      description: Read payroll for a pay period. Holds pay data about staff. Grant with care.
+      operations:
+        - GET /pay_periods/{id}/payroll
+  operations:
+    - id: GET /accounts
+      title: List accounts
+      read-only: true
+      description: List the accounts the API key can see.
+    - id: GET /accounts/{id}
+      title: Get an account
+      read-only: true
+      description: Fetch one account by its identifier.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: GET /attendance
+      title: List attendance
+      read-only: true
+      description: List clock-in records in a time range.
+      input-schema:
+        type: object
+        properties:
+          start:
+            type: string
+            description: Unix timestamp.
+          end:
+            type: string
+            description: Unix timestamp.
+          users:
+            type: array
+            items:
+              type: string
+          locations:
+            type: array
+            items:
+              type: string
+          roles:
+            type: array
+            items:
+              type: string
+          approved:
+            type: boolean
+        required:
+          - start
+          - end
+    - id: GET /attendance/{id}
+      title: Get an attendance record
+      read-only: true
+      description: Fetch one attendance record.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: POST /attendance
+      title: Create an attendance record
+      read-only: false
+      description: Add a clock-in record for a user.
+      input-schema:
+        type: object
+        properties:
+          user:
+            type: integer
+          in_time:
+            type: integer
+          out_time:
+            type: integer
+          minutes_break:
+            type: integer
+        required:
+          - user
+          - in_time
+    - id: POST /attendance_approved
+      title: Approve attendance
+      read-only: false
+      description: Mark attendance records as approved.
+      input-schema:
+        type: object
+        properties:
+          attendance:
+            type: array
+            items:
+              type: integer
+        required:
+          - attendance
+    - id: GET /availability
+      title: List availability
+      read-only: true
+      description: List staff availability in a date range.
+      input-schema:
+        type: object
+        properties:
+          start:
+            type: string
+            description: Date string.
+          end:
+            type: string
+            description: Date string.
+          users:
+            type: array
+            items:
+              type: string
+        required:
+          - start
+          - end
+    - id: GET /days_off
+      title: List days off
+      read-only: true
+      description: List days off in a date range.
+      input-schema:
+        type: object
+        properties:
+          start:
+            type: string
+            description: Date string.
+          end:
+            type: string
+            description: Date string.
+          users:
+            type: array
+            items:
+              type: string
+        required:
+          - start
+          - end
+    - id: GET /leave
+      title: List leave
+      read-only: true
+      description: List leave entries.
+      input-schema:
+        type: object
+        properties:
+          start:
+            type: string
+            description: Date string.
+          end:
+            type: string
+            description: Date string.
+          year:
+            type: integer
+          users:
+            type: array
+            items:
+              type: string
+    - id: GET /leave/{id}
+      title: Get a leave entry
+      read-only: true
+      description: Fetch one leave entry.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: POST /leave
+      title: Create leave
+      read-only: false
+      description: Book leave for one or more users.
+      input-schema:
+        type: object
+        properties:
+          users:
+            type: array
+            items:
+              type: string
+          type:
+            type: integer
+          start_date:
+            type: string
+            description: Date string.
+          end_date:
+            type: string
+            description: Date string.
+        required:
+          - users
+          - type
+          - start_date
+          - end_date
+    - id: DELETE /leave/{id}
+      title: Delete a leave entry
+      read-only: false
+      description: Remove a leave entry.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: GET /leave_requests
+      title: List leave requests
+      read-only: true
+      description: List leave requests from staff.
+    - id: GET /leave_requests/{id}
+      title: Get a leave request
+      read-only: true
+      description: Fetch one leave request.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: POST /leave_requests/{id}/approve
+      title: Approve a leave request
+      read-only: false
+      description: Approve a pending leave request.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: POST /leave_requests/{id}/deny
+      title: Deny a leave request
+      read-only: false
+      description: Deny a pending leave request.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: GET /leave_types
+      title: List leave types
+      read-only: true
+      description: List the leave types of the account.
+    - id: GET /leave_overview/{year}
+      title: Get leave overview
+      read-only: true
+      description: Summarise leave for a given year.
+      input-schema:
+        type: object
+        properties:
+          year:
+            type: integer
+        required:
+          - year
+    - id: GET /holiday_allowances/{year}
+      title: List holiday allowances
+      read-only: true
+      description: List holiday allowances for a year.
+      input-schema:
+        type: object
+        properties:
+          year:
+            type: integer
+        required:
+          - year
+    - id: GET /locations
+      title: List locations
+      read-only: true
+      description: List business locations.
+      input-schema:
+        type: object
+        properties:
+          include_deleted:
+            type: boolean
+    - id: GET /locations/{id}
+      title: Get a location
+      read-only: true
+      description: Fetch one location.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: POST /locations
+      title: Create a location
+      read-only: false
+      description: Add a new location.
+      input-schema:
+        type: object
+        properties:
+          name:
+            type: string
+        required:
+          - name
+    - id: GET /roles
+      title: List roles
+      read-only: true
+      description: List staff roles.
+      input-schema:
+        type: object
+        properties:
+          include_deleted:
+            type: boolean
+    - id: GET /roles/{id}
+      title: Get a role
+      read-only: true
+      description: Fetch one role.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: POST /roles
+      title: Create a role
+      read-only: false
+      description: Add a new role.
+      input-schema:
+        type: object
+        properties:
+          name:
+            type: string
+        required:
+          - name
+    - id: GET /shifts
+      title: List shifts
+      read-only: true
+      description: List shifts in a time range.
+      input-schema:
+        type: object
+        properties:
+          start:
+            type: string
+            description: Unix timestamp.
+          end:
+            type: string
+            description: Unix timestamp.
+          published:
+            type: boolean
+          open:
+            type: boolean
+        required:
+          - start
+          - end
+    - id: GET /shifts/{id}
+      title: Get a shift
+      read-only: true
+      description: Fetch one shift.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: POST /shifts
+      title: Create a shift
+      read-only: false
+      description: Add a new shift to the rota.
+      input-schema:
+        type: object
+        properties:
+          start_time:
+            type: integer
+          end_time:
+            type: integer
+        required:
+          - start_time
+          - end_time
+    - id: DELETE /shifts/{id}
+      title: Delete a shift
+      read-only: false
+      description: Remove a shift from the rota.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: POST /shifts_published
+      title: Publish shifts
+      read-only: false
+      description: Publish shifts so staff can see them.
+      input-schema:
+        type: object
+        properties:
+          shifts:
+            type: array
+            items:
+              type: integer
+        required:
+          - shifts
+    - id: DELETE /shifts_published
+      title: Unpublish shifts
+      read-only: false
+      description: Withdraw published shifts.
+      input-schema:
+        type: object
+        properties:
+          shifts:
+            type: array
+            items:
+              type: integer
+        required:
+          - shifts
+    - id: GET /pay_periods
+      title: List pay periods
+      read-only: true
+      description: List pay periods in a date range.
+      input-schema:
+        type: object
+        properties:
+          start:
+            type: string
+            description: Date string.
+          end:
+            type: string
+            description: Date string.
+        required:
+          - start
+          - end
+    - id: GET /pay_periods/{id}
+      title: Get a pay period
+      read-only: true
+      description: Fetch one pay period.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: GET /pay_periods/{id}/payroll
+      title: Get payroll info
+      read-only: true
+      description: Fetch payroll figures for a pay period.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: GET /me
+      title: Get current user
+      read-only: true
+      description: Fetch the user the API key acts as.
+    - id: GET /settings
+      title: List settings
+      read-only: true
+      description: List account settings.
+    - id: GET /timezones
+      title: List timezones
+      read-only: true
+      description: List supported timezones.
+    - id: GET /messages
+      title: List messages
+      read-only: true
+      description: List messages for the current user.
+    - id: POST /messages
+      title: Send a message
+      read-only: false
+      description: Send a message to staff.
+      input-schema:
+        type: object
+        properties:
+          subject:
+            type: string
+          message:
+            type: string
+          users:
+            type: array
+            items:
+              type: string
+        required:
+          - subject
+          - message
+          - users
+    - id: GET /toil_accruals
+      title: List TOIL accruals
+      read-only: true
+      description: List time-off-in-lieu accrual records.
+    - id: GET /toil_allowance
+      title: List TOIL allowance
+      read-only: true
+      description: List TOIL allowance for a year.
+      input-schema:
+        type: object
+        properties:
+          year:
+            type: integer
+        required:
+          - year
+  x-operations-source: https://rotacloud-api-docs.netlify.app/
