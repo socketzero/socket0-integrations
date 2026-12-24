@@ -1,0 +1,347 @@
+vendor:
+  name: showmojo
+  description: ShowMojo. Rental listing, showing and tour scheduling platform.
+
+provider:
+  name: showmojo
+  auth-type: api-key
+  description: |
+    The ShowMojo API, authenticated with the account API token. Alpha: written from the vendor's public docs, not yet
+    checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://showmojo.com
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API token
+        description: Account API token from Settings > Listing Import in ShowMojo. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: authorization
+      value: Token ${ref.api-key}
+  docs: https://docs.showmojo.com/docs/legacy/showmojo-legacy-api
+  x-categories:
+    - productivity
+  x-maturity: alpha
+  scopes:
+    - id: listings.write
+      title: Change listings
+      description: Create, change and delete operations on listings.
+      operations:
+        - POST /api/v3/listings
+    - id: listings.read
+      title: Read listings
+      description: Read-only operations on listings.
+      operations:
+        - GET /api/v3/listings
+        - GET /api/v3/listings/{uid}
+    - id: properties.write
+      title: Change properties
+      description: Create, change and delete operations on properties.
+      operations:
+        - POST /api/v3/properties/{uid}/addresses
+    - id: properties.read
+      title: Read properties
+      description: Read-only operations on properties.
+      operations:
+        - GET /api/v3/properties
+        - GET /api/v3/properties/{uid}
+    - id: tours.write
+      title: Change tours
+      description: Create, change and delete operations on tours.
+      operations:
+        - PUT /api/v3/tours/schedule
+    - id: tours.read
+      title: Read tours
+      description: Read-only operations on tours.
+      operations:
+        - GET /api/v3/tours/{listing_id}/available_times
+        - GET /api/v3/tours/{listing_id}/screening_questions
+        - GET /api/v3/tours/results
+  operations:
+    - id: GET /api/v3/listings
+      title: List Listings
+      read-only: true
+      description: |
+        Returns the listings of the authenticated account, ordered by creation (oldest first). The order is stable
+        across requests, so pages do not overlap or skip listings while you iterate.
+
+        Filtering
+
+        updated_since: return only listings changed at or after this ISO 8601 timestamp. A listing changes when any of
+        its fields, photos, or fees change. To sync incrementally, store the time at which you started a successful
+        pull and send it as updated_since on the next one. - status: return only STATUS_ACTIVE or STATUS_INACTIVE
+        listings. - fields: comma-separated list of fields to include. By default, all available fields are returned.
+
+        An invalid updated_since or status returns 400 Bad Request with the reason in response.errors.
+
+        Pagination
+
+        Pagination is opt-in. Without page or per_page the response is the full array of listings, as it has always
+        been. Send page or per_page and the response becomes an object with the page in data and a pagination block,
+        the same shape as List Properties.
+
+        http GET /api/v3/listings?updated_since=2026-10-15T00:00:00Z&page=1&per_page=100
+
+        Neighborhood Fields
+
+        The following fields are included when the account has neighborhoods enabled:
+
+        Field Type Description -------------------------- neighborhood string Standard neighborhood name
+        primary_neighborhood string Custom primary neighborhood (when custom neighborhoods enabled)
+        secondary_neighborhood string Custom secondary neighborhood
+      input-schema:
+        type: object
+        properties:
+          fields:
+            type: string
+            description: Comma-separated list of field names to include. Defaults to all available fields.
+          updated_since:
+            type: string
+            description: Only listings updated at or after this ISO 8601 timestamp.
+          status:
+            type: string
+            description: Only listings with this status.
+          page:
+            type: integer
+            description: Page number. Sending page or per_page switches the response to the paginated shape.
+          per_page:
+            type: integer
+            description: Results per page (max 100). Sending page or per_page switches the response to the paginated shape.
+    - id: POST /api/v3/listings
+      title: Import
+      read-only: false
+      description: |
+        Second Endpoint
+
+        http POST
+
+        Authentication
+
+        Token authentication only.
+
+        Send the token in the Authorization header using this format:
+
+        http Authorization: Token token
+
+        The token is available in the customer's **Settings Listing import** section.
+
+        Important Notes
+
+        Max **100** listings per request - Match one of provided IDs: code, uid, or mls_id - Exact match of address
+        information: address, unit, city and state - If no match is found, a **new listing** is created - When
+        ShowMojo updates a listing, it **replaces all existing listing information** with the newly provided listing
+        information - Do not send a new request until the previous one completes. Otherwise, you’ll receive an **HTTP
+        409 Conflict** response:
+
+        json "status": "error", "errors": "Another import is currently in progress. Please wait..."
+
+        The code is your internal listing ID and is used for deduplication and updates.
+
+        Property Assignment
+
+        A listing belongs to a property through its street address (all units at one address share a property). You
+        may specify property_uid or assign_to_property (property name):
+
+        If the listing's address already belongs to a property → the listing goes on that property, and a different
+        requested property is ignored with a warning. - If the listing's address changed and the new one has no
+        property → the address is added to the listing's current property. - If the requested property exists → the
+        listing is assigned. property_uid takes precedence; the name is matched case-insensitively (whitespace is
+        normalized). - If it doesn't exist → listing is imported without assignment, with a warning. - If nothing is
+        requested → a property is created from the street address, only when automatic property creation is turned on
+        in Settings Listing Import.
+
+        The result shows the outcome in property_uid, property_name, property_assignment and warnings.
+
+        Listing Group Assignment
+
+        You may specify listing_group_name to assign the listing to a listing group:
+
+        The name is matched…
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /api/v3/tours/{listing_id}/available_times
+      title: Fetch available times for a listing
+      read-only: true
+      description: |
+        Returns available time slots for a listing.
+
+        Notes:** - Returns an empty array if the listing is off-market, the account cannot create showings, or the
+        customer has turned off tour bookings for your integration - Times are in the listing's local timezone - Each
+        slot includes showing_type indicating whether it is an in_person or self_guided time slot - When no
+        showing_type filter is provided, defaults to in_person if the listing supports both types, or the only
+        supported type if the listing supports just one
+      input-schema:
+        type: object
+        properties:
+          listing_id:
+            type: string
+            description: The listing ID or UID (alias clientPropertyId)
+          startLocalDateTime:
+            type: string
+            description: Filter times after this ISO8601 datetime
+          endLocalDateTime:
+            type: string
+            description: Filter times before this ISO8601 datetime
+          showing_type:
+            type: string
+            description: |
+              Filter by showing type. Accepts in_person, self_guided, or both as comma-separated (e.g.
+              in_person,self_guided). Defaults to in_person when the listing supports both, or the only supported type
+              otherwise.
+        required:
+          - listing_id
+    - id: GET /api/v3/tours/{listing_id}/screening_questions
+      title: Fetch screening questions for a listing
+      read-only: true
+      description: |
+        Returns screening questions configured for a listing. Use this to collect prospect information before
+        scheduling.
+
+        Notes:** - Questions requiring credit card validation or document verification are excluded - Returns an empty
+        list if the customer has turned off tour bookings for your integration - Pass question answers in the
+        screening_answers array when calling the schedule endpoint - Answers must match provided options exactly for
+        questions with options
+      input-schema:
+        type: object
+        properties:
+          listing_id:
+            type: string
+            description: The listing ID or UID
+        required:
+          - listing_id
+    - id: PUT /api/v3/tours/schedule
+      title: Schedule a new tour
+      read-only: false
+      description: |
+        Creates a new showing/tour for a listing.
+
+        Attribution:** - A booking made with a partner OAuth token is always recorded as THIRD_PARTY and attributed to
+        the partner application that authenticated. The channel field is ignored for those requests, so there is no
+        need to send it. - The AI_* channels describe scheduling done by ShowMojo's own AI assistant. Reporting them
+        for a booking made on a partner site misattributes the lead.
+
+        Bookings can be turned off by the customer:** - A customer can allow or block tour bookings for an individual
+        partner, per account, property and listing. - When bookings are off, scheduling fails with Scheduling is not
+        available for this listing, available times come back as an empty array, and screening questions come back as
+        an empty list. An already scheduled tour stays readable through /api/v3/tours/results.
+
+        Important Notes on Screening Answers:** - For questions with predefined options (PETS, DROPDOWN, BEDROOMS,
+        INCOME), the answer must exactly match one of the provided options - Invalid answers are silently skipped; the
+        prospect will be contacted to provide missing information - For ROOMMATES questions, provide a comma-separated
+        list of names or emails (e.g., "John Doe, (address removed), Bob Smith")
+
+        Updating an existing lead (lead_id):** - When the optional lead_id is supplied, an existing **unscheduled**
+        lead is updated instead of creating a new showing. - The lead is located by its UID, scoped to your account,
+        and must have no scheduled showtime. If it is not found or already has a showtime, the request fails with a
+        lead_id error and no new showing is created. - On success the lead's contact info and showtime are updated,
+        the lead is associated with the listing_id being scheduled (which may differ from the listing it originally
+        inquired about), the response is identical to the create flow, and tour_id equals the supplied lead_id. -
+        Email matching tolerates partner masked-email addresses (e.g. Zillow @convo.zillow.com…
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /api/v3/tours/results
+      title: Fetch scheduled tour result
+      read-only: true
+      description: |
+        Returns the status of a tour previously scheduled through this API.
+
+        Notes:** - OAuth authentication only. - Stays available for tours already booked even after the customer turns
+        off bookings for your integration.
+      input-schema:
+        type: object
+        properties:
+          appointmentId:
+            type: string
+        required:
+          - appointmentId
+    - id: GET /api/v3/listings/{uid}
+      title: Get Listing
+      read-only: true
+      description: |
+        Returns a single listing by UID with all available fields, photos, details, contact info, and neighborhood
+        data.
+      input-schema:
+        type: object
+        properties:
+          uid:
+            type: string
+            description: The listing's unique identifier
+        required:
+          - uid
+    - id: GET /api/v3/properties
+      title: List Properties
+      read-only: true
+      description: |
+        Returns a paginated list of properties for the authenticated account.
+
+        Notes:** - The name field returns the property's name or address - external_id and external_source are null
+        for manually created properties - Details and photos are not included in the index response
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+            description: Page number
+          per_page:
+            type: integer
+            description: Results per page (max 100)
+    - id: GET /api/v3/properties/{uid}
+      title: Get Property
+      read-only: true
+      description: Returns a single property with full details including detail values and photos.
+      input-schema:
+        type: object
+        properties:
+          uid:
+            type: string
+            description: The property UID
+        required:
+          - uid
+    - id: POST /api/v3/properties/{uid}/addresses
+      title: Add Property Address
+      read-only: false
+      description: |
+        Adds a street address to a property, so listings imported at that address are assigned to it.
+
+        If the property already has the address → nothing changes, 200 is returned. - If the address belongs to
+        another property → 409 with that property's property_uid.
+      input-schema:
+        type: object
+        properties:
+          uid:
+            type: string
+            description: The property UID
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - uid
+  x-operations-source: https://docs.showmojo.com/openapi/showmojo-api-legacy.yaml

@@ -1,0 +1,982 @@
+vendor:
+  name: docugami
+  description: 'Docugami. Category: productivity.'
+
+provider:
+  name: docugami
+  auth-type: api-key
+  description: |
+    The Docugami REST API, authenticated with an API key sent as a bearer token. Alpha: written from the vendor's
+    public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.docugami.com/v1preview1
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API Key
+        description: API key for your Docugami workspace. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: Authorization
+      value: Bearer ${ref.api-key}
+  docs: https://api-docs.docugami.com
+  x-categories:
+    - productivity
+  x-maturity: alpha
+  scopes:
+    - id: docsets.write
+      title: Change docsets
+      description: Create, change and delete operations on docsets.
+      operations:
+        - POST /docsets
+        - DELETE /docsets/{id}
+        - PUT /docsets/{docsetId}/documents/{documentId}
+        - DELETE /docsets/{docsetId}/documents/{documentId}
+        - POST /docsets/{docsetId}/properties
+        - PUT /docsets/{docsetId}/properties/{propertyId}
+        - DELETE /docsets/{docsetId}/properties/{propertyId}
+        - POST /docsets/{docsetId}/document-properties/{documentId}
+        - PUT /docsets/{docsetId}/properties/{propertyId}/documents/{documentId}
+    - id: docsets.read
+      title: Read docsets
+      description: Read-only operations on docsets.
+      operations:
+        - GET /docsets
+        - GET /docsets/{id}
+        - GET /docsets/{id}/documents
+        - GET /docsets/{docsetId}/documents/{documentId}
+        - GET /docsets/{docsetId}/documents/{documentId}/dgml
+        - GET /docsets/{docsetId}/properties
+        - GET /docsets/{docsetId}/properties/{propertyId}
+        - GET /docsets/{docsetId}/document-properties/{documentId}
+        - GET /docsets/{docsetId}/properties/{propertyId}/documents/{documentId}
+    - id: documents.write
+      title: Change documents
+      description: Create, change and delete operations on documents.
+      operations:
+        - DELETE /documents/{id}
+        - POST /documents/content
+        - POST /documents/url
+        - POST /documents/{id}/metadata
+        - PUT /documents/{id}/metadata
+        - DELETE /documents/{id}/metadata
+        - POST /documents/uploads/session
+        - PUT /documents/uploads/session/{sessionId}/chunk
+        - POST /documents/uploads/session/{sessionId}/finalize
+    - id: documents.read
+      title: Read documents
+      description: Read-only operations on documents.
+      operations:
+        - GET /documents
+        - GET /documents/{id}
+        - GET /documents/{id}/content
+        - HEAD /documents/{id}/content
+        - GET /documents/{id}/pages/{pageNumber}
+        - GET /documents/{id}/pages
+        - GET /documents/{id}/pages/{pageNumber}/content
+        - HEAD /documents/{id}/pages/{pageNumber}/content
+        - GET /documents/{id}/metadata
+    - id: projects.write
+      title: Change projects
+      description: Create, change and delete operations on projects.
+      operations:
+        - POST /projects
+        - DELETE /projects/{id}
+        - POST /projects/{id}/publish
+        - PUT /projects/{id}/publish
+        - POST /projects/{id}/unpublish
+        - DELETE /projects/{projectId}/artifacts/{version}/{artifactId}
+        - POST /projects/{projectId}/artifacts/{version}/content
+    - id: projects.read
+      title: Read projects
+      description: Read-only operations on projects.
+      operations:
+        - GET /projects
+        - GET /projects/{id}
+        - GET /projects/{projectId}/artifacts/{version}
+        - GET /projects/{projectId}/artifacts/{version}/{artifactId}
+        - GET /projects/{projectId}/artifacts/{version}/{artifactId}/content
+        - HEAD /projects/{projectId}/artifacts/{version}/{artifactId}/content
+    - id: sample-catalog.read
+      title: Read sample catalog
+      description: Read-only operations on sample catalog.
+      operations:
+        - GET /sample-catalog
+        - GET /sample-catalog/{id}
+    - id: samples.write
+      title: Change samples
+      description: Create, change and delete operations on samples.
+      operations:
+        - POST /samples
+    - id: samples.read
+      title: Read samples
+      description: Read-only operations on samples.
+      operations:
+        - GET /samples
+        - GET /samples/{id}
+    - id: workspace.read
+      title: Read workspace
+      description: Read-only operations on workspace.
+      operations:
+        - GET /workspace
+  operations:
+    - id: GET /documents
+      title: List documents
+      read-only: true
+      description: List documents
+      input-schema:
+        type: object
+        properties:
+          name:
+            type: string
+            description: Filters documents by name, excluding any prefix.
+          limit:
+            type: integer
+            description: Maximum number of items to return.
+          cursor:
+            type: string
+            description: Opaque continuation token used to get additional items when a previous query returned more than limit items.
+          docset.id:
+            type: string
+            description: Filters documents by docset.
+          status:
+            type: string
+            description: Filters documents by status.
+          prefix:
+            type: string
+            description: Filters documents by name beginning with this prefix.
+          minPages:
+            type: integer
+            description: Filters documents by minimum number of pages in the document.
+          maxPages:
+            type: integer
+            description: Filters documents by maximum number of pages in the document.
+          minSize:
+            type: integer
+            description: Filters documents by minimum file size in bytes.
+          maxSize:
+            type: integer
+            description: Filters documents by maximum file size in bytes.
+          samples:
+            type: boolean
+            description: Whether or not to return sample documents.
+    - id: GET /documents/{id}
+      title: Get a document
+      read-only: true
+      description: Get a document
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: DELETE /documents/{id}
+      title: Delete a document
+      read-only: false
+      description: Delete a document
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: POST /documents/content
+      title: Upload a document
+      read-only: false
+      description: |
+        The maximum request size is 300 MB. The allowed file extensions are: .pdf, .docx, .doc, .txt, .html, and .zip.
+        For zip archive uploads, only files with .pdf, .docx, .txt, .html, or .doc extensions within the archive will
+        be processed. file must be the final form part.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /documents/url
+      title: Upload a document from a URL
+      read-only: false
+      description: |
+        Uploads a document by fetching it from a publicly reachable URL. The document is fetched and ingested
+        asynchronously: the endpoint returns immediately with a 202 Accepted and a document in the New status. Poll
+        the returned document URL to track ingestion progress.
+
+        The allowed file extensions are: .pdf, .docx, .doc, .txt, and .html (.zip is not supported). .html and .txt
+        files are converted to PDF during the fetch, so the returned document name reflects the post-conversion
+        filename.
+
+        url is required and must be an absolute http/https URL. - fileName is optional. If omitted it is derived from
+        the URL path; provide it explicitly when the URL does not end in a usable filename. - docset.id accepts a
+        single docset ID (direct assignment) or a -delimited list of IDs (classification into the best-matching
+        docset).
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /documents/{id}/content
+      title: Download a document
+      read-only: true
+      description: Download a document
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: HEAD /documents/{id}/content
+      title: Get download headers
+      read-only: true
+      description: Get download headers
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: GET /documents/{id}/pages/{pageNumber}
+      title: Gets the info for a specific page of a document
+      read-only: true
+      description: Gets the info for a specific page of a document
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+          pageNumber:
+            type: integer
+        required:
+          - id
+          - pageNumber
+    - id: GET /documents/{id}/pages
+      title: List the pages of a document
+      read-only: true
+      description: List the pages of a document
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: GET /documents/{id}/pages/{pageNumber}/content
+      title: Download a document page image
+      read-only: true
+      description: Download a document page image
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+          pageNumber:
+            type: integer
+        required:
+          - id
+          - pageNumber
+    - id: HEAD /documents/{id}/pages/{pageNumber}/content
+      title: Get download headers for a document page image
+      read-only: true
+      description: Get download headers for a document page image
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+          pageNumber:
+            type: integer
+        required:
+          - id
+          - pageNumber
+    - id: GET /documents/{id}/metadata
+      title: Get document metadata
+      read-only: true
+      description: Get document metadata
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: POST /documents/{id}/metadata
+      title: Set document metadata
+      read-only: false
+      description: Set document metadata
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: PUT /documents/{id}/metadata
+      title: Update document metadata
+      read-only: false
+      description: Update document metadata
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: DELETE /documents/{id}/metadata
+      title: Delete document metadata
+      read-only: false
+      description: Delete document metadata
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: POST /documents/uploads/session
+      title: Initialize a new upload session
+      read-only: false
+      description: |
+        Creates an upload session for a large file. The client will use the returned sessionId to upload chunks and
+        finalize the upload.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: PUT /documents/uploads/session/{sessionId}/chunk
+      title: Upload a chunk to an existing session
+      read-only: false
+      description: |
+        Uploads a chunk of the file to the session. Chunks can be uploaded in any order, as long as the correct
+        byteOffset is provided for each chunk.
+
+        Validation Rules:** - byteOffset must align to the configured chunkSize (i.e., byteOffset % chunkSize == 0). -
+        byteOffset must be within the range 0 = byteOffset fileSize. - For non-final chunks, the uploaded chunk size
+        must equal chunkSize. - For the last chunk, the size must exactly match fileSize - byteOffset. - If these
+        conditions are not met, the request will return 400 Bad Request with an appropriate error message.
+      input-schema:
+        type: object
+        properties:
+          sessionId:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - sessionId
+    - id: POST /documents/uploads/session/{sessionId}/finalize
+      title: Finalize the upload session
+      read-only: false
+      description: |
+        Completes the upload process and assembles the chunks into the final document. Once finalized, the file is
+        ingested by Docugami for processing and classification into the appropriate docset(s).
+      input-schema:
+        type: object
+        properties:
+          sessionId:
+            type: string
+        required:
+          - sessionId
+    - id: GET /docsets
+      title: List docsets
+      read-only: true
+      description: List docsets
+      input-schema:
+        type: object
+        properties:
+          name:
+            type: string
+            description: Filters docsets by name.
+          limit:
+            type: integer
+            description: Maximum number of items to return.
+          cursor:
+            type: string
+            description: Opaque continuation token used to get additional items when a previous query returned more than limit items.
+          minDocuments:
+            type: integer
+            description: Filters docsets by minimum number of documents in the set.
+          maxDocuments:
+            type: integer
+            description: Filters docsets by maximum number of documents in the set.
+          samples:
+            type: boolean
+            description: Whether or not to return sample docsets.
+    - id: POST /docsets
+      title: Create a docset
+      read-only: false
+      description: Create a docset
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /docsets/{id}
+      title: Get a docset
+      read-only: true
+      description: Get a docset
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: DELETE /docsets/{id}
+      title: Delete a docset
+      read-only: false
+      description: Deleting a docset does _not_ delete any documents it contains.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: GET /docsets/{id}/documents
+      title: List documents in a docset
+      read-only: true
+      description: List documents in a docset
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+          prefix:
+            type: string
+            description: Filters documents by name beginning with this prefix.
+          limit:
+            type: integer
+            description: Maximum number of items to return.
+          cursor:
+            type: string
+            description: Opaque continuation token used to get additional items when a previous query returned more than limit items.
+          status:
+            type: string
+            description: Filters documents by status.
+          minPages:
+            type: integer
+            description: Filters documents by minimum number of pages in the document.
+          maxPages:
+            type: integer
+            description: Filters documents by maximum number of pages in the document.
+          minSize:
+            type: integer
+            description: Filters documents by minimum file size in bytes.
+          maxSize:
+            type: integer
+            description: Filters documents by maximum file size in bytes.
+        required:
+          - id
+    - id: GET /docsets/{docsetId}/documents/{documentId}
+      title: Get a document from a docset
+      read-only: true
+      description: Get a document from a docset
+      input-schema:
+        type: object
+        properties:
+          docsetId:
+            type: string
+          documentId:
+            type: string
+        required:
+          - docsetId
+          - documentId
+    - id: PUT /docsets/{docsetId}/documents/{documentId}
+      title: Add a document to a docset
+      read-only: false
+      description: The document is moved if it is already part of a docset.
+      input-schema:
+        type: object
+        properties:
+          docsetId:
+            type: string
+          documentId:
+            type: string
+        required:
+          - docsetId
+          - documentId
+    - id: DELETE /docsets/{docsetId}/documents/{documentId}
+      title: Remove a document from a docset
+      read-only: false
+      description: Removing a document from a docset does _not_ delete the document.
+      input-schema:
+        type: object
+        properties:
+          docsetId:
+            type: string
+          documentId:
+            type: string
+        required:
+          - docsetId
+          - documentId
+    - id: GET /docsets/{docsetId}/documents/{documentId}/dgml
+      title: Download processed document output
+      read-only: true
+      description: Download processed document output
+      input-schema:
+        type: object
+        properties:
+          docsetId:
+            type: string
+          documentId:
+            type: string
+        required:
+          - docsetId
+          - documentId
+    - id: GET /docsets/{docsetId}/properties
+      title: List docset properties
+      read-only: true
+      description: List docset properties
+      input-schema:
+        type: object
+        properties:
+          docsetId:
+            type: string
+        required:
+          - docsetId
+    - id: POST /docsets/{docsetId}/properties
+      title: Create a docset property
+      read-only: false
+      description: Create a docset property
+      input-schema:
+        type: object
+        properties:
+          docsetId:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - docsetId
+    - id: GET /docsets/{docsetId}/properties/{propertyId}
+      title: Get a docset property
+      read-only: true
+      description: Get a docset property
+      input-schema:
+        type: object
+        properties:
+          docsetId:
+            type: string
+          propertyId:
+            type: string
+        required:
+          - docsetId
+          - propertyId
+    - id: PUT /docsets/{docsetId}/properties/{propertyId}
+      title: Update a docset property
+      read-only: false
+      description: Update a docset property
+      input-schema:
+        type: object
+        properties:
+          docsetId:
+            type: string
+          propertyId:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - docsetId
+          - propertyId
+    - id: DELETE /docsets/{docsetId}/properties/{propertyId}
+      title: Delete a docset property
+      read-only: false
+      description: Delete a docset property
+      input-schema:
+        type: object
+        properties:
+          docsetId:
+            type: string
+          propertyId:
+            type: string
+        required:
+          - docsetId
+          - propertyId
+    - id: GET /docsets/{docsetId}/document-properties/{documentId}
+      title: List document properties
+      read-only: true
+      description: List document properties
+      input-schema:
+        type: object
+        properties:
+          docsetId:
+            type: string
+          documentId:
+            type: string
+        required:
+          - docsetId
+          - documentId
+    - id: POST /docsets/{docsetId}/document-properties/{documentId}
+      title: Create a document property
+      read-only: false
+      description: Create a document property
+      input-schema:
+        type: object
+        properties:
+          docsetId:
+            type: string
+          documentId:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - docsetId
+          - documentId
+    - id: GET /docsets/{docsetId}/properties/{propertyId}/documents/{documentId}
+      title: Get a document property value
+      read-only: true
+      description: Get a document property value
+      input-schema:
+        type: object
+        properties:
+          docsetId:
+            type: string
+          propertyId:
+            type: string
+          documentId:
+            type: string
+        required:
+          - docsetId
+          - propertyId
+          - documentId
+    - id: PUT /docsets/{docsetId}/properties/{propertyId}/documents/{documentId}
+      title: Set a document property value
+      read-only: false
+      description: Set a document property value
+      input-schema:
+        type: object
+        properties:
+          docsetId:
+            type: string
+          propertyId:
+            type: string
+          documentId:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - docsetId
+          - propertyId
+          - documentId
+    - id: GET /projects
+      title: List projects
+      read-only: true
+      description: List projects
+      input-schema:
+        type: object
+        properties:
+          name:
+            type: string
+            description: Filters projects by name.
+          limit:
+            type: integer
+            description: Maximum number of items to return.
+          cursor:
+            type: string
+            description: Opaque continuation token used to get additional items when a previous query returned more than limit items.
+          docset.id:
+            type: string
+            description: Filters projects by docset.
+          type:
+            type: string
+            description: Filters projects by type.
+    - id: POST /projects
+      title: Create a project
+      read-only: false
+      description: Create a project
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /projects/{id}
+      title: Get a project
+      read-only: true
+      description: Get a project
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: DELETE /projects/{id}
+      title: Delete a project
+      read-only: false
+      description: Delete a project
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: POST /projects/{id}/publish
+      title: Publish a project
+      read-only: false
+      description: Publish a project
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: PUT /projects/{id}/publish
+      title: Update published project settings
+      read-only: false
+      description: Update published project settings
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: POST /projects/{id}/unpublish
+      title: Unpublish a project
+      read-only: false
+      description: Unpublish a project
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: GET /projects/{projectId}/artifacts/{version}
+      title: List artifacts
+      read-only: true
+      description: List artifacts
+      input-schema:
+        type: object
+        properties:
+          projectId:
+            type: string
+          version:
+            type: string
+          name:
+            type: string
+            description: Filters artifacts by name.
+          document.id:
+            type: string
+            description: Filters artifacts by document id.
+          limit:
+            type: integer
+            description: Maximum number of items to return.
+          cursor:
+            type: string
+            description: Opaque continuation token used to get additional items when a previous query returned more than limit items.
+          minSize:
+            type: integer
+            description: Filters artifacts by minimum file size in bytes.
+          maxSize:
+            type: integer
+            description: Filters artifacts by maximum file size in bytes
+          isReadOnly:
+            type: boolean
+            description: Filters artifacts by read-only status.
+        required:
+          - projectId
+          - version
+    - id: GET /projects/{projectId}/artifacts/{version}/{artifactId}
+      title: Get an artifact
+      read-only: true
+      description: Get an artifact
+      input-schema:
+        type: object
+        properties:
+          projectId:
+            type: string
+          version:
+            type: string
+          artifactId:
+            type: string
+        required:
+          - projectId
+          - version
+          - artifactId
+    - id: DELETE /projects/{projectId}/artifacts/{version}/{artifactId}
+      title: Delete an artifact
+      read-only: false
+      description: Read-only artifacts cannot be deleted.
+      input-schema:
+        type: object
+        properties:
+          projectId:
+            type: string
+          version:
+            type: string
+          artifactId:
+            type: string
+        required:
+          - projectId
+          - version
+          - artifactId
+    - id: GET /projects/{projectId}/artifacts/{version}/{artifactId}/content
+      title: Downloads an artifact
+      read-only: true
+      description: Downloads an artifact
+      input-schema:
+        type: object
+        properties:
+          projectId:
+            type: string
+          version:
+            type: string
+          artifactId:
+            type: string
+        required:
+          - projectId
+          - version
+          - artifactId
+    - id: HEAD /projects/{projectId}/artifacts/{version}/{artifactId}/content
+      title: Get artifact download headers
+      read-only: true
+      description: Get artifact download headers
+      input-schema:
+        type: object
+        properties:
+          projectId:
+            type: string
+          version:
+            type: string
+          artifactId:
+            type: string
+        required:
+          - projectId
+          - version
+          - artifactId
+    - id: POST /projects/{projectId}/artifacts/{version}/content
+      title: Upload an artifact
+      read-only: false
+      description: |
+        The maximum request size is 300 MB. The allowed file extensions are: .xml, .json, .csv, .xlsx, .pdf, and
+        .docx.
+      input-schema:
+        type: object
+        properties:
+          projectId:
+            type: string
+          version:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - projectId
+          - version
+    - id: GET /workspace
+      title: Get workspace details
+      read-only: true
+      description: Get workspace details
+    - id: GET /sample-catalog
+      title: List sample catalog
+      read-only: true
+      description: List sample catalog
+      input-schema:
+        type: object
+        properties:
+          name:
+            type: string
+            description: Filters sample catalog by name.
+          limit:
+            type: integer
+            description: Maximum number of items to return.
+          cursor:
+            type: string
+            description: Opaque continuation token used to get additional items when a previous query returned more than limit items.
+    - id: GET /sample-catalog/{id}
+      title: Get a sample catalog item
+      read-only: true
+      description: Get a sample catalog item
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: GET /samples
+      title: List samples
+      read-only: true
+      description: List samples
+      input-schema:
+        type: object
+        properties:
+          name:
+            type: string
+            description: Filters samples by name.
+          status:
+            type: string
+            description: Filters samples by status
+          limit:
+            type: integer
+            description: Maximum number of items to return.
+          cursor:
+            type: string
+            description: Opaque continuation token used to get additional items when a previous query returned more than limit items.
+    - id: POST /samples
+      title: Install a sample
+      read-only: false
+      description: Install a sample
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /samples/{id}
+      title: Get a sample
+      read-only: true
+      description: Get a sample
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+  x-operations-source: https://api-docs.docugami.com

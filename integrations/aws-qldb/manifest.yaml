@@ -1,0 +1,464 @@
+vendor:
+  name: aws
+  description: Amazon Web Services.
+
+provider:
+  name: aws-qldb
+  auth-type: aws-sigv4
+  description: |
+    Amazon QLDB ledger control plane, signed at the edge with AWS Signature Version 4 and the static access keys of an
+    IAM user. Written from the AWS documentation, not yet checked against the live API. Covers the ledger, journal
+    export, stream and tag calls; the transactional session API (qldb-session) is not part of this provider.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - region
+      - access-key-id
+      - secret-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The QLDB endpoint of the region you use. Pick the same region as the region field.
+        enum:
+          - https://qldb.us-east-1.amazonaws.com
+          - https://qldb.us-east-2.amazonaws.com
+          - https://qldb.us-west-1.amazonaws.com
+          - https://qldb.us-west-2.amazonaws.com
+          - https://qldb.ca-central-1.amazonaws.com
+          - https://qldb.eu-north-1.amazonaws.com
+          - https://qldb.eu-west-1.amazonaws.com
+          - https://qldb.eu-west-2.amazonaws.com
+          - https://qldb.eu-west-3.amazonaws.com
+          - https://qldb.eu-central-1.amazonaws.com
+          - https://qldb.eu-south-1.amazonaws.com
+          - https://qldb.af-south-1.amazonaws.com
+          - https://qldb.ap-northeast-1.amazonaws.com
+          - https://qldb.ap-northeast-2.amazonaws.com
+          - https://qldb.ap-northeast-3.amazonaws.com
+          - https://qldb.ap-southeast-1.amazonaws.com
+          - https://qldb.ap-southeast-2.amazonaws.com
+          - https://qldb.ap-east-1.amazonaws.com
+          - https://qldb.ap-south-1.amazonaws.com
+          - https://qldb.sa-east-1.amazonaws.com
+          - https://qldb.me-south-1.amazonaws.com
+        x-scope: edge
+        x-sealed: false
+        x-source: user
+        x-order: 1
+      region:
+        type: string
+        title: Region
+        description: The AWS region the calls are signed for. It must match the region of the API base URL.
+        enum:
+          - us-east-1
+          - us-east-2
+          - us-west-1
+          - us-west-2
+          - ca-central-1
+          - eu-north-1
+          - eu-west-1
+          - eu-west-2
+          - eu-west-3
+          - eu-central-1
+          - eu-south-1
+          - af-south-1
+          - ap-northeast-1
+          - ap-northeast-2
+          - ap-northeast-3
+          - ap-southeast-1
+          - ap-southeast-2
+          - ap-east-1
+          - ap-south-1
+          - sa-east-1
+          - me-south-1
+        pattern: ^[a-z0-9-]{1,63}$
+        x-scope: edge
+        x-sealed: false
+        x-source: user
+        x-order: 2
+      access-key-id:
+        type: string
+        title: Access key ID
+        description: The access key ID of the IAM user. Sealed, because it names the account and the user.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 3
+      secret-key:
+        type: string
+        title: Secret access key
+        description: The secret access key of the IAM user. Sealed. The edge signs with it and never sends it.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 4
+  filters:
+    - type: aws-sigv4
+      service: qldb
+      region: ${ref.region}
+      access-key-id: ${ref.access-key-id}
+      secret-key: ${ref.secret-key}
+  docs: https://docs.aws.amazon.com/qldb/latest/developerguide/what-is.html
+  x-maturity: alpha
+  x-categories:
+    - dev-tools
+  scopes:
+    - id: ledgers.read
+      title: Read ledgers
+      description: List and describe ledgers, journal exports and streams, and read the digest, blocks and revisions.
+      operations:
+        - GET /ledgers
+        - GET /ledgers/{name}
+        - GET /journal-s3-exports
+        - GET /ledgers/{name}/journal-s3-exports
+        - GET /ledgers/{name}/journal-s3-exports/{exportId}
+        - GET /ledgers/{name}/journal-kinesis-streams
+        - GET /ledgers/{name}/journal-kinesis-streams/{streamId}
+        - POST /ledgers/{name}/block
+        - POST /ledgers/{name}/digest
+        - POST /ledgers/{name}/revision
+    - id: ledgers.write
+      title: Manage ledgers
+      description: Create, update and delete ledgers, export the journal to S3 and stream it to Kinesis.
+      operations:
+        - POST /ledgers
+        - PATCH /ledgers/{name}
+        - DELETE /ledgers/{name}
+        - POST /ledgers/{name}/journal-s3-exports
+        - POST /ledgers/{name}/journal-kinesis-streams
+        - DELETE /ledgers/{name}/journal-kinesis-streams/{streamId}
+    - id: tags.read
+      title: Read tags
+      description: List the tags of a ledger or stream.
+      operations:
+        - GET /tags/{resourceArn}
+    - id: tags.write
+      title: Change tags
+      description: Add and remove tags on ledgers and streams.
+      operations:
+        - POST /tags/{resourceArn}
+        - DELETE /tags/{resourceArn}
+    - id: access-control.write
+      title: Change ledger permissions mode
+      description: Switches a ledger between allow-all and standard permissions. Grant with care.
+      operations:
+        - PATCH /ledgers/{name}/permissions-mode
+  operations:
+    - id: GET /ledgers
+      title: List Ledgers
+      read-only: true
+      description: List Ledgers.
+      input-schema:
+        type: object
+        properties:
+          max_results:
+            type: integer
+            description: The max_results query parameter.
+          next_token:
+            type: string
+            description: The next_token query parameter.
+          MaxResults:
+            type: string
+            description: The MaxResults query parameter.
+          NextToken:
+            type: string
+            description: The NextToken query parameter.
+    - id: GET /ledgers/{name}
+      title: Describe Ledger
+      read-only: true
+      description: Describe Ledger.
+      input-schema:
+        type: object
+        properties:
+          name:
+            type: string
+            description: The name path parameter.
+        required:
+          - name
+    - id: GET /journal-s3-exports
+      title: List Journal S3 Exports
+      read-only: true
+      description: List Journal S3 Exports.
+      input-schema:
+        type: object
+        properties:
+          max_results:
+            type: integer
+            description: The max_results query parameter.
+          next_token:
+            type: string
+            description: The next_token query parameter.
+          MaxResults:
+            type: string
+            description: The MaxResults query parameter.
+          NextToken:
+            type: string
+            description: The NextToken query parameter.
+    - id: GET /ledgers/{name}/journal-s3-exports
+      title: List Journal S3 Exports For Ledger
+      read-only: true
+      description: List Journal S3 Exports For Ledger.
+      input-schema:
+        type: object
+        properties:
+          name:
+            type: string
+            description: The name path parameter.
+          max_results:
+            type: integer
+            description: The max_results query parameter.
+          next_token:
+            type: string
+            description: The next_token query parameter.
+          MaxResults:
+            type: string
+            description: The MaxResults query parameter.
+          NextToken:
+            type: string
+            description: The NextToken query parameter.
+        required:
+          - name
+    - id: GET /ledgers/{name}/journal-s3-exports/{exportId}
+      title: Describe Journal S3 Export
+      read-only: true
+      description: Describe Journal S3 Export.
+      input-schema:
+        type: object
+        properties:
+          name:
+            type: string
+            description: The name path parameter.
+          exportId:
+            type: string
+            description: The exportId path parameter.
+        required:
+          - name
+          - exportId
+    - id: GET /ledgers/{name}/journal-kinesis-streams
+      title: List Journal Kinesis Streams For Ledger
+      read-only: true
+      description: List Journal Kinesis Streams For Ledger.
+      input-schema:
+        type: object
+        properties:
+          name:
+            type: string
+            description: The name path parameter.
+          max_results:
+            type: integer
+            description: The max_results query parameter.
+          next_token:
+            type: string
+            description: The next_token query parameter.
+          MaxResults:
+            type: string
+            description: The MaxResults query parameter.
+          NextToken:
+            type: string
+            description: The NextToken query parameter.
+        required:
+          - name
+    - id: GET /ledgers/{name}/journal-kinesis-streams/{streamId}
+      title: Describe Journal Kinesis Stream
+      read-only: true
+      description: Describe Journal Kinesis Stream.
+      input-schema:
+        type: object
+        properties:
+          name:
+            type: string
+            description: The name path parameter.
+          streamId:
+            type: string
+            description: The streamId path parameter.
+        required:
+          - name
+          - streamId
+    - id: POST /ledgers/{name}/block
+      title: Get Block
+      read-only: true
+      description: Get Block.
+      input-schema:
+        type: object
+        properties:
+          name:
+            type: string
+            description: The name path parameter.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - name
+    - id: POST /ledgers/{name}/digest
+      title: Get Digest
+      read-only: true
+      description: Get Digest.
+      input-schema:
+        type: object
+        properties:
+          name:
+            type: string
+            description: The name path parameter.
+        required:
+          - name
+    - id: POST /ledgers/{name}/revision
+      title: Get Revision
+      read-only: true
+      description: Get Revision.
+      input-schema:
+        type: object
+        properties:
+          name:
+            type: string
+            description: The name path parameter.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - name
+    - id: POST /ledgers
+      title: Create Ledger
+      read-only: false
+      description: Create Ledger.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: PATCH /ledgers/{name}
+      title: Update Ledger
+      read-only: false
+      description: Update Ledger.
+      input-schema:
+        type: object
+        properties:
+          name:
+            type: string
+            description: The name path parameter.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - name
+    - id: DELETE /ledgers/{name}
+      title: Delete Ledger
+      read-only: false
+      description: Delete Ledger.
+      input-schema:
+        type: object
+        properties:
+          name:
+            type: string
+            description: The name path parameter.
+        required:
+          - name
+    - id: POST /ledgers/{name}/journal-s3-exports
+      title: Export Journal To S3
+      read-only: false
+      description: Export Journal To S3.
+      input-schema:
+        type: object
+        properties:
+          name:
+            type: string
+            description: The name path parameter.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - name
+    - id: POST /ledgers/{name}/journal-kinesis-streams
+      title: Stream Journal To Kinesis
+      read-only: false
+      description: Stream Journal To Kinesis.
+      input-schema:
+        type: object
+        properties:
+          name:
+            type: string
+            description: The name path parameter.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - name
+    - id: DELETE /ledgers/{name}/journal-kinesis-streams/{streamId}
+      title: Cancel Journal Kinesis Stream
+      read-only: false
+      description: Cancel Journal Kinesis Stream.
+      input-schema:
+        type: object
+        properties:
+          name:
+            type: string
+            description: The name path parameter.
+          streamId:
+            type: string
+            description: The streamId path parameter.
+        required:
+          - name
+          - streamId
+    - id: GET /tags/{resourceArn}
+      title: List Tags For Resource
+      read-only: true
+      description: List Tags For Resource.
+      input-schema:
+        type: object
+        properties:
+          resourceArn:
+            type: string
+            description: The resourceArn path parameter.
+        required:
+          - resourceArn
+    - id: POST /tags/{resourceArn}
+      title: Tag Resource
+      read-only: false
+      description: Tag Resource.
+      input-schema:
+        type: object
+        properties:
+          resourceArn:
+            type: string
+            description: The resourceArn path parameter.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - resourceArn
+    - id: DELETE /tags/{resourceArn}
+      title: Untag Resource
+      read-only: false
+      description: Untag Resource.
+      input-schema:
+        type: object
+        properties:
+          resourceArn:
+            type: string
+            description: The resourceArn path parameter.
+          tagKeys:
+            type: string
+            description: The tagKeys query parameter.
+        required:
+          - resourceArn
+          - tagKeys
+    - id: PATCH /ledgers/{name}/permissions-mode
+      title: Update Ledger Permissions Mode
+      read-only: false
+      description: Update Ledger Permissions Mode.
+      input-schema:
+        type: object
+        properties:
+          name:
+            type: string
+            description: The name path parameter.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - name
