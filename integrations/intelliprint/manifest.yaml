@@ -1,0 +1,492 @@
+vendor:
+  name: intelliprint
+  description: 'Intelliprint. Category: communication.'
+
+provider:
+  name: intelliprint
+  auth-type: api-key
+  description: |
+    The Intelliprint API for sending printed and posted letters, managing backgrounds and mailing lists, authenticated
+    with an API key sent as a bearer token. Alpha: written from the vendor's public docs, not yet checked against the
+    live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.intelliprint.net/v1
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API Key
+        description: API key for your Intelliprint account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: Authorization
+      value: Bearer ${ref.api-key}
+  docs: https://docs.intelliprint.net/api
+  x-categories:
+    - communication
+  x-maturity: alpha
+  scopes:
+    - id: backgrounds.write
+      title: Change backgrounds
+      description: Create, change and delete operations on backgrounds.
+      operations:
+        - POST /backgrounds
+        - POST /backgrounds/{id}
+        - DELETE /backgrounds/{id}
+    - id: backgrounds.read
+      title: Read backgrounds
+      description: Read-only operations on backgrounds.
+      operations:
+        - GET /backgrounds
+        - GET /backgrounds/{id}
+    - id: mailing-list-recipients.write
+      title: Change mailing list recipients
+      description: Create, change and delete operations on mailing list recipients.
+      operations:
+        - POST /mailing_lists/{mailing_list}/recipients
+        - POST /mailing_lists/{mailing_list}/recipients/{id}
+        - DELETE /mailing_lists/{mailing_list}/recipients/{id}
+    - id: mailing-list-recipients.read
+      title: Read mailing list recipients
+      description: Read-only operations on mailing list recipients.
+      operations:
+        - GET /mailing_lists/{mailing_list}/recipients
+        - GET /mailing_lists/{mailing_list}/recipients/{id}
+    - id: mailing-lists.write
+      title: Change mailing lists
+      description: Create, change and delete operations on mailing lists.
+      operations:
+        - POST /mailing_lists
+        - POST /mailing_lists/{id}
+        - DELETE /mailing_lists/{id}
+    - id: mailing-lists.read
+      title: Read mailing lists
+      description: Read-only operations on mailing lists.
+      operations:
+        - GET /mailing_lists
+        - GET /mailing_lists/{id}
+    - id: prints.write
+      title: Change prints
+      description: Create, change and delete operations on prints.
+      operations:
+        - POST /prints
+        - POST /prints/{id}
+        - DELETE /prints/{id}
+    - id: prints.read
+      title: Read prints
+      description: Read-only operations on prints.
+      operations:
+        - GET /prints
+        - GET /prints/{id}
+  operations:
+    - id: GET /prints
+      title: List all print jobs
+      read-only: true
+      description: Returns a paginated list of all the available print jobs with optional filtering.
+      input-schema:
+        type: object
+        properties:
+          limit:
+            type: integer
+            description: The number of objects to return in the response.
+          skip:
+            type: integer
+            description: The number of objects to skip (For pagination).
+          sort_field:
+            type: string
+            description: The field to sort the print jobs by.
+          sort_order:
+            type: string
+            description: The order to sort the print jobs in.
+          fields:
+            type: array
+            items:
+              type: string
+            description: |
+              A filtered down list of fields to return in the response. Example: "id", "reference", "letters.status". By
+              default, all fields are returned.
+          testmode:
+            type: boolean
+            description: |
+              Filters the results to only those print jobs that are in test mode (true) or live mode (false). By default,
+              only live mode print jobs are returned.
+          confirmed:
+            type: boolean
+            description: |
+              Filters the results to only those print jobs that are confirmed (true) or not confirmed (false). By default,
+              both kinds are returned.
+          type:
+            type: string
+            description: Filters the results to only those print jobs that are of this type. By default, both types are returned.
+          reference:
+            type: string
+            description: Filters the results to only those print jobs that have this exact reference (Case-sensitive)
+          letters.status:
+            type: string
+            description: |
+              Filters the results to only those print jobs that have at least one letter with this status. Multiple values
+              are possible by separating them with a comma. Example: waiting_to_print,printing.
+          letters.returned.acknowledged:
+            type: boolean
+            description: |
+              Filters the results to only those print jobs that have at least one letter that has been acknowledged (true)
+              or not acknowledged (false) as returned in the dashboard. By default, both kinds are returned.
+    - id: POST /prints
+      title: Create a print job
+      read-only: false
+      description: |
+        To quickly start sending, use the content field to provide the text/HTML content for your mail item and
+        provide the recipients you want to send your mail item to.
+
+        For advanced use cases, you can start sending pre-designed templates instead with the template field to
+        recipients or a mailing_list.
+
+        For cases where you generate the entire mail item on your own, you can just provide us the file with pre-
+        inserted addresses or the file along with recipients or a mailing_list.
+
+        Download file examples: Single letter example or Multi-letter example (Split by phrase "Dear")
+
+        !tip Print jobs are not sent out till you set the confirmed parameter to true.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /prints/{id}
+      title: Retrieve a print job
+      read-only: true
+      description: Retrieves a print job by ID.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The ID of the print job to retrieve.
+        required:
+          - id
+    - id: POST /prints/{id}
+      title: Update a print job
+      read-only: false
+      description: Updates a print job.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The ID of the print job to update.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: DELETE /prints/{id}
+      title: Delete or cancel a print job
+      read-only: false
+      description: |
+        This method attempts to cancel each waiting_to_print mail item in a confirmed print job. For unconfirmed print
+        jobs, it will delete the print job completely instead.
+
+        Your account will be refunded for the cost of the mail items that get cancelled.
+
+        !tip If some letters have already been sent or are in processing, those will not be cancelled or refunded.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The ID of the print job to delete.
+        required:
+          - id
+    - id: GET /backgrounds
+      title: List all backgrounds
+      read-only: true
+      description: Returns a paginated list of all the available backgrounds with optional filtering.
+      input-schema:
+        type: object
+        properties:
+          limit:
+            type: integer
+            description: The number of objects to return in the response.
+          skip:
+            type: integer
+            description: The number of objects to skip (For pagination).
+          sort_field:
+            type: string
+            description: The field to sort the backgrounds by.
+          sort_order:
+            type: string
+            description: The order to sort the backgrounds in.
+          fields:
+            type: array
+            items:
+              type: string
+            description: |
+              A filtered down list of fields to return in the response. Example: "id", "name", "file.name". By default, all
+              fields are returned.
+          team:
+            type: string
+            description: Filters the results to only those backgrounds that are assigned to this team ID.
+    - id: POST /backgrounds
+      title: Create a background
+      read-only: false
+      description: |
+        Store your background artwork with Intelliprint, making it easy to repeatedly use in print jobs by just
+        referencing the ID.
+
+        Specify the Background's ID to a print job's background.first_page or background.other_pages for it to be
+        applied.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /backgrounds/{id}
+      title: Retrieve a background
+      read-only: true
+      description: |
+        Retrieves a background by ID.
+
+        Each time a background is retrieved, the pdf field is updated to a new signed URL that will expire after 1
+        hour.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The ID of the background to retrieve.
+        required:
+          - id
+    - id: POST /backgrounds/{id}
+      title: Update a background
+      read-only: false
+      description: Updates a background.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The ID of the background to update.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: DELETE /backgrounds/{id}
+      title: Delete a background
+      read-only: false
+      description: |
+        Deletes a background.
+
+        !tip A deletion request will fail if any print job has utilized this background in the last 90 days, as we
+        need to keep the background available for reproduction till the print job is archived, 90 days from its
+        creation date.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The ID of the background to delete.
+        required:
+          - id
+    - id: GET /mailing_lists
+      title: List all mailing lists
+      read-only: true
+      description: Returns a paginated list of all the available mailing lists.
+      input-schema:
+        type: object
+        properties:
+          limit:
+            type: integer
+            description: The number of objects to return in the response.
+          skip:
+            type: integer
+            description: The number of objects to skip (For pagination).
+          sort_field:
+            type: string
+            description: The field to sort the mailing lists by.
+          sort_order:
+            type: string
+            description: The order to sort the mailing lists in.
+          fields:
+            type: array
+            items:
+              type: string
+            description: |
+              A filtered down list of fields to return in the response. Example: "id", "name", "recipients". By default, all
+              fields are returned.
+    - id: POST /mailing_lists
+      title: Create a mailing list
+      read-only: false
+      description: |
+        Store thousands of recipients in a single mailing list, and send mail items to all of them at once easily.
+
+        You can add recipients in bulk while creating the mailing list.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /mailing_lists/{id}
+      title: Retrieve a mailing list
+      read-only: true
+      description: Retrieves a mailing list by ID.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The ID of the mailing list to retrieve.
+        required:
+          - id
+    - id: POST /mailing_lists/{id}
+      title: Update a mailing list
+      read-only: false
+      description: |
+        Updates a mailing list.
+
+        You can add or replace recipients in bulk using this endpoint.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The ID of the mailing list to update.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: DELETE /mailing_lists/{id}
+      title: Delete a mailing list
+      read-only: false
+      description: Deletes a mailing list along with all the recipients in the mailing list.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The ID of the mailing list to delete.
+        required:
+          - id
+    - id: GET /mailing_lists/{mailing_list}/recipients
+      title: List all recipients in a mailing list
+      read-only: true
+      description: Returns a list of all the available mailing list recipients with pagination.
+      input-schema:
+        type: object
+        properties:
+          mailing_list:
+            type: string
+            description: The ID of the mailing list to retrieve recipients from.
+          limit:
+            type: integer
+            description: The number of objects to return in the response.
+          skip:
+            type: integer
+            description: The number of objects to skip (For pagination).
+          sort_field:
+            type: string
+            description: The field to sort the mailing lists by.
+          sort_order:
+            type: string
+            description: The order to sort the mailing lists in.
+          fields:
+            type: array
+            items:
+              type: string
+            description: |
+              A filtered down list of fields to return in the response. Example: "id", "name", "address.line". By default,
+              all fields are returned.
+        required:
+          - mailing_list
+    - id: POST /mailing_lists/{mailing_list}/recipients
+      title: Create a mailing list recipient
+      read-only: false
+      description: |
+        Creates a single new mailing list recipient.
+
+        !note You can add or replace recipients in bulk using the mailing lists endpoints.
+      input-schema:
+        type: object
+        properties:
+          mailing_list:
+            type: string
+            description: The ID of the mailing list the recipient belongs to.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - mailing_list
+    - id: GET /mailing_lists/{mailing_list}/recipients/{id}
+      title: Retrieve a mailing list recipient
+      read-only: true
+      description: Retrieves a mailing list recipient by its ID.
+      input-schema:
+        type: object
+        properties:
+          mailing_list:
+            type: string
+            description: The ID of the mailing list the recipient belongs to.
+          id:
+            type: string
+            description: The ID of the recipient to retrieve.
+        required:
+          - mailing_list
+          - id
+    - id: POST /mailing_lists/{mailing_list}/recipients/{id}
+      title: Update a mailing list recipient
+      read-only: false
+      description: Updates a mailing list recipient by its ID.
+      input-schema:
+        type: object
+        properties:
+          mailing_list:
+            type: string
+            description: The ID of the mailing list the recipient belongs to.
+          id:
+            type: string
+            description: The ID of the recipient to update.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - mailing_list
+          - id
+    - id: DELETE /mailing_lists/{mailing_list}/recipients/{id}
+      title: Delete a mailing list recipient
+      read-only: false
+      description: Deletes a mailing list recipient by its ID.
+      input-schema:
+        type: object
+        properties:
+          mailing_list:
+            type: string
+            description: The ID of the mailing list the recipient belongs to.
+          id:
+            type: string
+            description: The ID of the recipient to delete.
+        required:
+          - mailing_list
+          - id
+  x-operations-source: https://registry.scalar.com/@intelliprint/apis/intelliprint-api-reference?format=json

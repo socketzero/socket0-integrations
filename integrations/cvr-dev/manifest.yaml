@@ -1,0 +1,296 @@
+vendor:
+  name: cvr-dev
+  description: 'cvr.dev. Danish company register (CVR) data API. Category: dev-tools.'
+
+provider:
+  name: cvr-dev
+  auth-type: api-key
+  description: |
+    The cvr.dev API, authenticated with an API key sent as a Bearer token. Alpha: written from the vendor's public
+    docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.cvr.dev
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API Key
+        description: API key from your cvr.dev account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: Authorization
+      value: Bearer ${ref.api-key}
+  docs: https://docs.cvr.dev
+  x-categories:
+    - dev-tools
+  x-maturity: alpha
+  scopes:
+    - id: ansatte-og-rsv-rk.read
+      title: Read ansatte og rsv rk
+      description: Read-only operations on ansatte og rsv rk.
+      operations:
+        - GET /api/cvrdev/virksomhed/ansatte
+    - id: ejerskabshierarki.read
+      title: Read ejerskabshierarki
+      description: Read-only operations on ejerskabshierarki.
+      operations:
+        - GET /api/cvrdev/virksomhed/datterselskaber
+        - GET /api/cvrdev/virksomhed/ejere
+    - id: r-data-fra-cvr.read
+      title: Read r data fra cvr
+      description: Read-only operations on r data fra cvr.
+      operations:
+        - GET /api/cvr/virksomhed
+        - GET /api/cvr/produktionsenhed
+        - GET /api/cvr/regnskab
+    - id: roller.read
+      title: Read roller
+      description: Read-only operations on roller.
+      operations:
+        - GET /api/cvrdev/virksomhed/roller
+    - id: segmentering.read
+      title: Read segmentering
+      description: Read-only operations on segmentering.
+      operations:
+        - GET /api/cvrdev/virksomhed/search
+  operations:
+    - id: GET /api/cvr/virksomhed
+      title: Data om Virksomheder
+      read-only: true
+      description: |
+        Dette endpoint returnerer alt data om en virksomhed, som den er i CVR. Dette dataformat er bestemt af Virk,
+        ikke af cvr.dev.
+
+        Data Bemærk feltet virksomhedMetadata, der indeholder en simplificeret opsummering af resten af data. Det er
+        meget ofte denne information, man ønsker at benytte.
+
+        Query parametre **OBS**: *Sendes begge query parametre samtidig, vil kun cvr_nummer blive brugt.*
+      input-schema:
+        type: object
+        properties:
+          cvr_nummer:
+            type: string
+            description: CVR-nummer på virksomheden, der søges efter
+          navn:
+            type: string
+            description: Navn på virksomheden, der søges efter
+    - id: GET /api/cvr/produktionsenhed
+      title: Data om Produktionsenheder
+      read-only: true
+      description: |
+        Dette endpoint returnerer alt data om en produktionsenhed, som den er i CVR. Dette dataformat er bestemt af
+        Virk, ikke af cvr.dev.
+
+        Data Bemærk feltet produktionsEnhedMetadata, der indeholder en simplificeret opsummering af resten af data.
+        Det er meget ofte denne information, man ønsker at benytte.
+
+        Query parametre **OBS**: *Sendes begge query parametre samtidig, vil kun p_nummer blive brugt.*
+      input-schema:
+        type: object
+        properties:
+          p_nummer:
+            type: string
+            description: P-nummer på produktionsenheden, der søges efter
+          adresse:
+            type: string
+            description: Adresse på produktionsenheden, der søges efter
+    - id: GET /api/cvr/regnskab
+      title: Data om Regnskaber
+      read-only: true
+      description: |
+        Dette endpoint returnerer regnskabsdata for en virksomhed, som den er i CVR. Dette dataformat er bestemt af
+        Virk, ikke af cvr.dev.
+
+        Data Endpointet returnerer en liste af regnskaber for den givne virksomhed. Hvert regnskab indeholder bl.a.
+        links til dokumenter (PDF og/eller XBRL), regnskabsperiode og offentliggørelsestidspunkt.
+
+        Se også vores sektion om regnskaber generelt.
+
+        Omgjorte regnskaber Som standard returneres kun det aktive (ikke-omgjorte) regnskab for hver regnskabsperiode.
+        Sættes omgjort=true, returneres også omgjorte regnskaber.
+      input-schema:
+        type: object
+        properties:
+          cvr_nummer:
+            type: string
+            description: CVR-nummer på virksomheden, hvis regnskaber ønskes
+          dato:
+            type: string
+            description: |
+              Dato for regnskabsperioden, der søges efter. Returnerer regnskaber hvor den givne dato falder inden for
+              regnskabsperioden. Hvis ingen dato angives, returneres alle regnskaber
+          omgjort:
+            type: string
+            description: Sættes til true hvis omgjorte regnskaber ønskes returneret
+        required:
+          - cvr_nummer
+    - id: GET /api/cvrdev/virksomhed/datterselskaber
+      title: Data om virksomheds datterselskaber
+      read-only: true
+      description: |
+        Dette endpoint returnerer hierarkiet af alle datterselskaber som enheden (person eller virksomhed) står
+        noteret som ejer for i CVR-registret. Denne data inkluderer enhedens omtrentlige ejerskab og
+        stemmerettigheder, som det er angivet i CVR.
+
+        Ejerskab og stemmeret udgør ikke altid 100% Den danske lovgivning gør, at det ikke altid er muligt at se
+        ejerne af en virksomhed. Eksempelvis siger Selskabslovens § 55, at det kun er ejere med en kapitalandel eller
+        stemmeret over 5%, der skal offentliggøres.
+
+        Der er andre tilfælde, hvor eksempelvis en virksomheds ledelse er noteret som ejere, hvor ejerskabet ikke
+        fremgår direkte af CVRs data.
+
+        Query parametre **OBS**: *Sendes begge query parametre samtidig, vil kun enhedsnummer blive brugt.*
+      input-schema:
+        type: object
+        properties:
+          cvr_nummer:
+            type: string
+            description: CVR-nummer på virksomheden, hvis datterselskaber ønskes
+          enhedsnummer:
+            type: string
+            description: Enhedsnummer på enheden (virksomhed eller person), hvis datterselskaber ønskes
+    - id: GET /api/cvrdev/virksomhed/ejere
+      title: Data om virksomheds ejere
+      read-only: true
+      description: |
+        Dette endpoint returnerer hierarkiet af alle enheder der, direkte eller indirekte, er noteret som ejere af den
+        givne virksomhed i CVR-registret. Denne data inkluderer enhedens omtrentlige ejerskab og stemmerettigheder,
+        som det er angivet i CVR.
+
+        Ejerskab og stemmeret udgør ikke altid 100% Den danske lovgivning gør, at det ikke altid er muligt at se
+        ejerne af en virksomhed. Eksempelvis siger Selskabslovens § 55, at det kun er ejere med en kapitalandel eller
+        stemmeret over 5%, der skal offentliggøres.
+
+        Der er andre tilfælde, hvor eksempelvis en virksomheds ledelse er noteret som ejere, hvor ejerskabet ikke
+        fremgår direkte af CVRs data.
+
+        Query parametre **OBS**: *Sendes begge query parametre samtidig, vil kun enhedsnummer blive brugt.*
+      input-schema:
+        type: object
+        properties:
+          cvr_nummer:
+            type: string
+            description: CVR-nummer på virksomheden, hvis ejerhierarki ønskes
+          enhedsnummer:
+            type: string
+            description: Enhedsnummer på virksomheden, hvis ejerhierarki ønskes
+    - id: GET /api/cvrdev/virksomhed/search
+      title: Segmentering af virksomheder
+      read-only: true
+      description: |
+        Dette endpoint returnerer information om alle virksomheder, der matcher samtlige parametre. Dette kan
+        eksempelvis benyttes til segmentering af potentielle kunder. Endpointet er pagineret og kan returnere op til
+        100 virksomheder per forespørgsel.
+
+        Vær opmærksom på at dette endpoint i nogle tilfælde kan være langsomt, specielt første paginerede side;
+        endpointet er helt nyt, og vi har endnu ikke en god forståelse af hvilke attributter, der oftest bliver søgt
+        på sammen.
+
+        OBS: loven om reklamebeskyttelse skal overholdes.
+      input-schema:
+        type: object
+        properties:
+          pagination_token:
+            type: integer
+            description: |
+              Token som benyttes til at hente næste batch, såfremt der er flere virksomheder tilbage i søgningen. Værdien er
+              et internt id, der intet har med sidetal at gøre.
+          hovedbranchekoder:
+            type: string
+            description: Komma-separerede branchekoder, uden punktummer. Branchekoder kan findes her
+          bibranchekoder:
+            type: string
+            description: Komma-separerede branchekoder, uden punktummer. Branchekoder kan findes her
+          virksomhedsformer:
+            type: string
+            description: |
+              Komma-separerede virksomhedsformer, eksempelvis ENK (enkeltmand), ApS (anpartsselskab), FFO (frivillig
+              forening), I/S (interessentselskab), PMV (personligt ejet mindre virksomhed), A/S (aktieselskab), FOR
+              (forening), EFO (erhvervsdrivende forening) med flere
+          postnumre:
+            type: string
+            description: Komma-separerede postnumre for den registrerede hovedadresse. Postnumre kan findes på
+          kommunekoder:
+            type: string
+            description: Komma-separerede kommunekoder for den registrerede hovedadresse. Kommunekoder kan findes på
+          stiftelsesdato_min:
+            type: string
+            description: Dato fra og med hvornår virksomheden tidligst må være stiftet
+          stiftelsesdato_max:
+            type: string
+            description: Dato til og med hvornår virksomheden senest må være stiftet
+          reklamebeskyttet:
+            type: boolean
+            description: |
+              Om virksomheden skal være reklamebeskyttet eller ej. Denne skal være false for virksomheder, du ønsker at
+              kontakte med henblik på salg
+          kontaktoplysninger:
+            type: boolean
+            description: Om virksomheden skal have kontaktoplysninger registreret i CVR
+          ansatte_min:
+            type: integer
+            description: Det minimale antal ansatte virksomheden skal have haft ved virksomhedens seneste registrering af ansatte
+          ansatte_max:
+            type: integer
+            description: Det maksimale antal ansatte virksomheden skal have haft ved virksomhedens seneste registrering af ansatte
+          aarsvaerk_min:
+            type: number
+            description: Det minimale antal årsværk virksomheden skal have haft ved virksomhedens seneste registrering af ansatte
+          aarsvaerk_max:
+            type: number
+            description: Det maksimale antal årsværk virksomheden skal have haft ved virksomhedens seneste registrering af ansatte
+          limit:
+            type: integer
+            description: Det maksimale antal af virksomheder, der må returneres i hver forespørgsel
+    - id: GET /api/cvrdev/virksomhed/ansatte
+      title: Antal ansatte og årsværk
+      read-only: true
+      description: |
+        Dette endpoint returnerer historikken for en virksomheds antal ansatte og årsværk. Dette dataformat er bestemt
+        af cvr.dev.
+      input-schema:
+        type: object
+        properties:
+          cvr_nummer:
+            type: string
+            description: CVR-nummer på virksomheden, der søges efter
+        required:
+          - cvr_nummer
+    - id: GET /api/cvrdev/virksomhed/roller
+      title: Roller
+      read-only: true
+      description: |
+        Dette endpoint returnerer en virksomheds roller, eksempelvis stiftere, direktører, revisor mv.
+
+        Som standard returneres kun aktive roller, men sættes aktiv til false, kan historiske roller også returneres.
+        Dette dataformat er bestemt af cvr.dev.
+      input-schema:
+        type: object
+        properties:
+          cvr_nummer:
+            type: string
+            description: CVR-nummer på virksomheden, der søges efter
+          aktiv:
+            type: string
+            description: Sættes til false hvis historiske roller ønskes returneret
+        required:
+          - cvr_nummer
+  x-operations-source: https://docs.cvr.dev/cvrdev_openapi.yml

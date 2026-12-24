@@ -1,0 +1,1348 @@
+vendor:
+  name: luno
+  description: 'Luno. Category: payment.'
+
+provider:
+  name: luno
+  auth-type: basic
+  description: |
+    The Luno exchange API, authenticated with an API key ID and secret sent as HTTP basic authentication. Alpha:
+    written from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - username
+      - password
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.luno.com
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      username:
+        type: string
+        title: API Key ID
+        description: API key ID created in your Luno account settings. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+      password:
+        type: string
+        title: API Key Secret
+        description: API key secret for your Luno account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 2
+  docs: https://www.luno.com/en/developers/api
+  x-categories:
+    - payment
+  x-maturity: alpha
+  scopes:
+    - id: accounts.write
+      title: Change accounts
+      description: Create, change and delete operations on accounts.
+      operations:
+        - POST /api/1/accounts
+        - PUT /api/1/accounts/{id}/name
+        - POST /api/exchange/1/convert
+        - POST /api/exchange/1/move
+    - id: accounts.read
+      title: Read accounts
+      description: Read-only operations on accounts.
+      operations:
+        - GET /api/1/accounts/{id}/pending
+        - GET /api/1/accounts/{id}/transactions
+        - GET /api/1/balance
+        - GET /api/exchange/1/move
+        - GET /api/exchange/1/move/list_moves
+    - id: address.write
+      title: Change address
+      description: Create, change and delete operations on address.
+      operations:
+        - POST /api/1/address/validate
+    - id: beneficiaries.write
+      title: Change beneficiaries
+      description: Add or remove withdrawal bank accounts. Changes where funds can go. Grant with care.
+      operations:
+        - POST /api/1/beneficiaries
+        - DELETE /api/1/beneficiaries/{id}
+    - id: beneficiaries.read
+      title: Read beneficiaries
+      description: Read-only operations on beneficiaries.
+      operations:
+        - GET /api/1/beneficiaries
+    - id: market.read
+      title: Read market
+      description: Read-only operations on market.
+      operations:
+        - GET /api/1/orderbook
+        - GET /api/1/orderbook_top
+        - GET /api/1/ticker
+        - GET /api/1/tickers
+        - GET /api/1/trades
+        - GET /api/exchange/1/candles
+        - GET /api/exchange/1/markets
+    - id: orders.write
+      title: Change orders
+      description: Create, change and delete operations on orders.
+      operations:
+        - POST /api/1/marketorder
+        - POST /api/1/postorder
+        - POST /api/1/stoporder
+    - id: orders.read
+      title: Read orders
+      description: Read-only operations on orders.
+      operations:
+        - GET /api/1/fee_info
+        - GET /api/1/listorders
+        - GET /api/1/listtrades
+        - GET /api/1/orders/{id}
+        - GET /api/exchange/2/listorders
+        - GET /api/exchange/2/orders/{id}
+        - GET /api/exchange/3/order
+    - id: receive.write
+      title: Change receive
+      description: Create, change and delete operations on receive.
+      operations:
+        - POST /api/1/funding_address
+    - id: receive.read
+      title: Read receive
+      description: Read-only operations on receive.
+      operations:
+        - GET /api/1/funding_address
+    - id: send.write
+      title: Change send
+      description: Send cryptocurrency to an address. Moves funds out of the account. Grant with care.
+      operations:
+        - POST /api/1/send
+        - GET /api/1/send/networks
+        - GET /api/1/send_fee
+    - id: transfers.write
+      title: Change transfers
+      description: Request or cancel withdrawals to bank accounts. Moves funds out of the account. Grant with care.
+      operations:
+        - POST /api/1/withdrawals
+        - DELETE /api/1/withdrawals/{id}
+    - id: transfers.read
+      title: Read transfers
+      description: Read-only operations on transfers.
+      operations:
+        - GET /api/1/withdrawals
+        - GET /api/1/withdrawals/{id}
+        - GET /api/exchange/1/transfers
+    - id: users.read
+      title: Read users
+      description: Read-only operations on users.
+      operations:
+        - GET /api/1/users/linked
+  operations:
+    - id: POST /api/1/accounts
+      title: Create account
+      read-only: false
+      description: |
+        This request creates an Account for the specified currency. Please note that the balances for the Account will
+        be displayed based on the asset value, which is the currency the Account is based on.
+
+        Permissions required: Perm_W_Addresses
+      input-schema:
+        type: object
+        properties:
+          currency:
+            type: string
+            description: |
+              The currency code for the Account you want to create. Please see the Currency section for a detailed list of
+              currencies supported by the Luno platform.
+
+              Users must be verified to trade currency in order to be able to create an Account. For more information on the
+              verification process, please see…
+          name:
+            type: string
+            description: The label to use for this account
+          account_type:
+            type: string
+            description: The type to use for this account (if not provided, defaults to TRANSACTIONAL).
+        required:
+          - currency
+          - name
+    - id: PUT /api/1/accounts/{id}/name
+      title: Update Account Name
+      read-only: false
+      description: |
+        Update the name of an account with a given ID.
+
+        Permissions required: Perm_W_Addresses
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: Account ID - the unique identifier for the specific Account.
+          name:
+            type: string
+            description: The label to use for this account
+        required:
+          - id
+          - name
+    - id: GET /api/1/accounts/{id}/pending
+      title: List pending transactions
+      read-only: true
+      description: |
+        Return a list of all transactions that have not completed for the Account.
+
+        Pending transactions are not numbered, and may be reordered, deleted or updated at any time.
+
+        Permissions required: Perm_R_Transactions
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: Account ID
+        required:
+          - id
+    - id: GET /api/1/accounts/{id}/transactions
+      title: List transactions
+      read-only: true
+      description: |
+        Return a list of transaction entries from an account.
+
+        Transaction entry rows are numbered sequentially starting from 1, where 1 is the oldest entry. The range of
+        rows to return are specified with the min_row (inclusive) and max_row (exclusive) parameters. At most 1000
+        rows can be requested per call.
+
+        If min_row or max_row is non-positive, the range wraps around the most recent row. For example, to fetch the
+        100 most recent rows, use min_row=-100 and max_row=0 .
+
+        Permissions required: Perm_R_Transactions
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: Account ID - the unique identifier for the specific Account.
+          min_row:
+            type: integer
+            description: Minimum of the row range to return (inclusive)
+          max_row:
+            type: integer
+            description: Maximum of the row range to return (exclusive)
+        required:
+          - id
+          - min_row
+          - max_row
+    - id: POST /api/1/address/validate
+      title: Validate
+      read-only: false
+      description: |
+        Validates a counterparty against regulatory requirements such as travel rules. With type "send" (the default),
+        this screens and registers the counterparty's address as the destination of an outgoing send. With type
+        "receive", this submits originator identity information to resolve a quarantined deposit; A 200 response
+        confirms the validation request has been received.
+
+        Permissions required: Perm_W_Send
+      input-schema:
+        type: object
+        properties:
+          address:
+            type: string
+            description: |
+              Destination address or email address.
+
+              Required for send requests.
+
+              Note :
+
+              Ethereum addresses must be checksummed . Ethereum validations of email addresses are not supported.
+          currency:
+            type: string
+            description: |
+              Currency is the currency associated with the address.
+
+              Applies to send requests only.
+          address_name:
+            type: string
+            description: |
+              AddressName is the optional name under which to store the address as in the address book.
+
+              Applies to send requests only.
+          has_destination_tag:
+            type: boolean
+            description: |
+              Optional boolean flag indicating that a XRP destination tag is provided (even if zero). Required when currency
+              is XRP.
+
+              Applies to send requests only.
+          destination_tag:
+            type: integer
+            description: |
+              Optional XRP destination tag. Note that HasDestinationTag must be true if this value is provided. Required
+              when currency is XRP.
+
+              Applies to send requests only.
+          memo:
+            type: string
+            description: |
+              Optional memo string used to provide account information for ATOM, etc. where it holds "account" information
+              for a generic address. Required for currencies that use memo-based addressing.
+
+              Applies to send requests only.
+          is_self_send:
+            type: boolean
+            description: |
+              IsSelfSend to indicate that the address belongs to the customer. If this field is true then the remaining
+              optional fields should not be populated.
+
+              Applies to both send and receive requests.
+          is_private_wallet:
+            type: boolean
+            description: |
+              IsPrivateWallet indicates if the address is for private wallet and not held at an exchange.
+
+              Applies to both send and receive requests.
+          wallet_name:
+            type: string
+            description: |
+              PrivateWalletName is the name of the private wallet. Required when is_private_wallet is true, depending on
+              your account's compliance requirements.
+
+              Applies to both send and receive requests.
+          exchange_name:
+            type: string
+            description: |
+              ExchangeName is the name of the exchange that the funds were sent from.
+
+              Applies to receive requests only. Required when is_private_wallet is false.
+          beneficiary_name:
+            type: string
+            description: |
+              BeneficiaryName is the name of the counterparty if is it is a private address. Required when is_legal_entity
+              is false, depending on your account's compliance requirements.
+
+              Applies to both send and receive requests.
+          is_legal_entity:
+            type: boolean
+            description: |
+              IsLegalEntity indicates if the address is for a legal entity and not a private counterparty. If this field is
+              true then the fields BeneficiaryName, Nationality & DateOfBirth should be empty but the fields InstitutionName
+              and Country should be populated. If this field is false and IsSelfSend is…
+          institution_name:
+            type: string
+            description: |
+              InstitutionName is the name of the counterparty if is it is a legal entities address. Required when
+              is_legal_entity is true, depending on your account's compliance requirements.
+
+              Applies to both send and receive requests.
+          country:
+            type: string
+            description: |
+              Country is the ISO 3166-1 country code of the counterparty. Required depending on your account's compliance
+              requirements.
+
+              Applies to both send and receive requests.
+          physical_address:
+            type: string
+            description: |
+              PhysicalAddress is the legal physical address of the counterparty's crypto address. Required depending on your
+              account's compliance requirements.
+
+              Applies to both send and receive requests.
+          nationality:
+            type: string
+            description: |
+              Nationality ISO 3166-1 country code of the nationality of the (non-institutional) counterparty. Required when
+              is_legal_entity is false, depending on your account's compliance requirements.
+
+              Applies to both send and receive requests.
+          date_of_birth:
+            type: string
+            description: |
+              DateOfBirth is the date of birth of the (non-institutional) counterparty in the form "YYYY-MM-DD". Required
+              when is_legal_entity is false, depending on your account's compliance requirements.
+
+              Applies to both send and receive requests.
+          type:
+            type: string
+            description: |
+              Type is the optional input for the direction of the payment, send or receive.
+
+              send screens and registers the counterparty's address as the destination of an outgoing send (the default).
+
+              receive submits originator identity information to resolve a quarantined deposit.
+          payment_id:
+            type: integer
+            description: |
+              PaymentID is the Luno payment id of a transaction that has been quarantined.
+
+              This field is required only for receive validation requests.
+
+              PaymentID is discoverable through the List pending transactions request.
+    - id: GET /api/1/balance
+      title: List account balances
+      read-only: true
+      description: |
+        The list of all Accounts and their respective balances for the requesting user.
+
+        Permissions required: Perm_R_Balance
+      input-schema:
+        type: object
+        properties:
+          assets:
+            type: array
+            items:
+              type: string
+            description: |
+              Only return balances for wallets with these currencies (if not provided, all balances will be returned). To
+              request balances for multiple currencies, pass the parameter multiple times, e.g. assets=XBT&assets=ETH.
+          account_type:
+            type: array
+            items:
+              type: string
+            description: |
+              Only return balances for wallets of these types (if not provided, all account types are returned). To filter
+              by multiple types, pass the parameter multiple times, e.g. account_type=SPOT&account_type=SPOT_MARGIN.
+    - id: GET /api/1/beneficiaries
+      title: List beneficiaries
+      read-only: true
+      description: |
+        Returns a list of bank beneficiaries.
+
+        Permissions required: Perm_R_Beneficiaries
+      input-schema:
+        type: object
+        properties:
+          bank_recipient:
+            type: string
+            description: |
+              Bank Recipient name of the beneficiary. The wildcard character * can be used. Example: John* or *Smith or
+              *John*
+    - id: POST /api/1/beneficiaries
+      title: Create beneficiary
+      read-only: false
+      description: |
+        Create a new beneficiary.
+
+        Permissions required: Perm_W_Beneficiaries
+      input-schema:
+        type: object
+        properties:
+          bank_name:
+            type: string
+            description: Bank SWIFT code
+          bank_account_number:
+            type: string
+            description: Beneficiary bank account number
+          account_type:
+            type: string
+            description: Bank account type
+          bank_recipient:
+            type: string
+            description: The owner of the recipient account
+        required:
+          - bank_name
+          - bank_account_number
+          - account_type
+          - bank_recipient
+    - id: DELETE /api/1/beneficiaries/{id}
+      title: Delete beneficiary
+      read-only: false
+      description: |
+        Delete a beneficiary
+
+        Permissions required: Perm_W_Beneficiaries
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: ID of the Beneficiary to delete.
+        required:
+          - id
+    - id: GET /api/1/fee_info
+      title: Get fee information
+      read-only: true
+      description: |
+        Returns the fees and 30 day trading volume (as of midnight) for a given currency pair. For complete details,
+        please see Fees & Features .
+
+        Permissions required: Perm_R_Orders
+      input-schema:
+        type: object
+        properties:
+          pair:
+            type: string
+            description: Get fee information about this pair.
+        required:
+          - pair
+    - id: GET /api/1/funding_address
+      title: Get receive address
+      read-only: true
+      description: |
+        Returns the default receive address associated with your account and the amount received via the address.
+        Users can specify an optional address parameter to return information for a non-default receive address. In
+        the response, total_received is the total confirmed amount received excluding unconfirmed transactions.
+        total_unconfirmed is the total sum of unconfirmed receive transactions.
+
+        Permissions required: Perm_R_Addresses
+      input-schema:
+        type: object
+        properties:
+          asset:
+            type: string
+            description: Currency code of the asset.
+          address:
+            type: string
+            description: Specific cryptocurrency address to retrieve. If not provided, the default address will be used.
+          network:
+            type: integer
+            description: The blockchain network to use for the transaction. If none is provided the default network is used
+        required:
+          - asset
+    - id: POST /api/1/funding_address
+      title: Create receive address
+      read-only: false
+      description: |
+        Allocates a new receive address to your account. There is a rate limit of 1 address per hour, but bursts of up
+        to 10 addresses are allowed. Only 1 Ethereum receive address can be created.
+
+        Permissions required: Perm_W_Addresses
+      input-schema:
+        type: object
+        properties:
+          asset:
+            type: string
+            description: Currency code of the asset.
+          name:
+            type: string
+            description: An optional name for the new Receive Address
+          account_id:
+            type: integer
+            description: |
+              An optional account_id to assign the new Receive Address to. If omitted, Receive Address will be assigned to
+              the default account.
+          network:
+            type: integer
+            description: The blockchain network to use for the transaction. If none is provided the default network is used
+        required:
+          - asset
+    - id: GET /api/1/listorders
+      title: List orders
+      read-only: true
+      description: |
+        Returns a list of the most recently placed Orders. Users can specify an optional state=PENDING parameter to
+        restrict the results to only open Orders. Users can also specify the market by using the optional currency
+        pair parameter.
+
+        Permissions required: Perm_R_Orders
+      input-schema:
+        type: object
+        properties:
+          state:
+            type: string
+            description: Filter to only orders of this state
+          pair:
+            type: string
+            description: Filter to only orders of this currency pair
+          created_before:
+            type: integer
+            description: |
+              Filter to orders created before this timestamp (Unix milliseconds)
+
+              format: timestamp
+          limit:
+            type: integer
+            description: Limit to this many orders
+          margin_only:
+            type: boolean
+            description: Filter to only orders placed using spot margin wallets.
+    - id: GET /api/1/listtrades
+      title: List trades
+      read-only: true
+      description: |
+        Returns a list of the recent Trades for a given currency pair for this user, sorted by oldest first. If before
+        is specified, then Trades are returned sorted by most-recent first.
+
+        type in the response indicates the type of Order that was placed to participate in the trade. Possible types:
+        BID , ASK .
+
+        If is_buy in the response is true, then the Order which completed the trade (market taker) was a Bid Order.
+
+        Results of this query may lag behind the latest data.
+
+        Permissions required: Perm_R_Orders
+      input-schema:
+        type: object
+        properties:
+          pair:
+            type: string
+            description: Filter to trades of this currency pair.
+          since:
+            type: integer
+            description: Filter to trades on or after this timestamp (Unix milliseconds).
+          before:
+            type: integer
+            description: Filter to trades before this timestamp (Unix milliseconds).
+          after_seq:
+            type: integer
+            description: Filter to trades from (including) this sequence number. Default behaviour is not to include this filter.
+          before_seq:
+            type: integer
+            description: Filter to trades before (excluding) this sequence number. Default behaviour is not to include this filter.
+          sort_desc:
+            type: boolean
+            description: If set to true, sorts trades in descending order, otherwise ascending order will be assumed.
+          limit:
+            type: integer
+            description: Limit to this number of trades (default 100).
+        required:
+          - pair
+    - id: POST /api/1/marketorder
+      title: Post Market Order
+      read-only: false
+      description: |
+        A Market Order executes immediately, and either buys as much of the asset that can be bought for a set amount
+        of fiat currency, or sells a set amount of the asset for as much as possible.
+
+        Warning! Orders cannot be reversed once they have executed. Please ensure your program has been thoroughly
+        tested before submitting Orders.
+
+        If no base_account_id or counter_account_id are specified, the default base currency or counter currency
+        account will be used. Users can find their account IDs by calling the Balances request.
+
+        For a pair that settles in more than one asset, set settlement_currency to choose the counter asset of the
+        default account. If you also set counter_account_id , that account must be in this asset.
+
+        Permissions required: Perm_W_Orders
+      input-schema:
+        type: object
+        properties:
+          pair:
+            type: string
+            description: The currency pair to trade.
+          type:
+            type: string
+            description: BUY to buy an asset SELL to sell an asset
+          counter_volume:
+            type: string
+            description: |
+              For a BUY order: amount of the counter currency to use (e.g. how much EUR to use to buy BTC in the BTC/EUR
+              market)
+          base_volume:
+            type: string
+            description: 'For a SELL order: amount of the base currency to use (e.g. how much BTC to sell for EUR in the BTC/EUR market)'
+          base_account_id:
+            type: integer
+            description: The base currency account to use in the trade.
+          counter_account_id:
+            type: integer
+            description: The counter currency account to use in the trade.
+          settlement_currency:
+            type: string
+            description: |
+              The asset the order settles in, for a pair that settles in more than one asset (for example ZAR or ZARU). If
+              omitted and no counter_account_id is given, the default wallet in the pair's counter currency is used. If
+              counter_account_id is also given, that account must be in this asset.
+          timestamp:
+            type: integer
+            description: Unix timestamp in milliseconds of when the request was created and sent.
+          ttl:
+            type: integer
+            description: |
+              Specifies the number of milliseconds after timestamp the request is valid for. If timestamp is not specified,
+              ttl will not be used.
+          client_order_id:
+            type: string
+            description: |
+              Client order ID. May only contain alphanumeric (0-9, a-z, or A-Z) and special characters (_ ; , . -). Maximum
+              length: 100. It will be available in read endpoints, so you can use it to reconcile Luno with your internal
+              system. Values must be unique across all your successful order creation endpoint…
+        required:
+          - pair
+          - type
+    - id: GET /api/1/orderbook
+      title: Get full order book
+      read-only: true
+      description: |
+        This request returns all bids and asks, for the currency pair specified, in the Order Book.
+
+        asks are sorted by price ascending and bids are sorted by price descending.
+
+        Multiple orders at the same price are not aggregated.
+
+        WARNING: This may return a large amount of data. Users are recommended to use the top 100 bids and asks or the
+        Streaming API .
+      input-schema:
+        type: object
+        properties:
+          pair:
+            type: string
+            description: Currency pair of the Orders to retrieve
+        required:
+          - pair
+    - id: GET /api/1/orderbook_top
+      title: Get top order book
+      read-only: true
+      description: |
+        This request returns the best 100 bids and asks, for the currency pair specified, in the Order Book.
+
+        asks are sorted by price ascending and bids are sorted by price descending.
+
+        Multiple orders at the same price are aggregated.
+      input-schema:
+        type: object
+        properties:
+          pair:
+            type: string
+            description: Currency pair of the Orders to retrieve
+        required:
+          - pair
+    - id: GET /api/1/orders/{id}
+      title: Get order
+      read-only: true
+      description: |
+        Get an Order's details by its ID.
+
+        Permissions required: Perm_R_Orders
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Order reference
+        required:
+          - id
+    - id: POST /api/1/postorder
+      title: Post Limit Order
+      read-only: false
+      description: |
+        Warning! Orders cannot be reversed once they have executed. Please ensure your program has been thoroughly
+        tested before submitting Orders.
+
+        If no base_account_id or counter_account_id are specified, your default base currency or counter currency
+        account will be used. You can find your Account IDs by calling the Balances API.
+
+        For a pair that settles in more than one asset, set settlement_currency to choose the counter asset of the
+        default account. If you also set counter_account_id , that account must be in this asset.
+
+        Permissions required: Perm_W_Orders
+      input-schema:
+        type: object
+        properties:
+          pair:
+            type: string
+            description: The currency pair to trade.
+          type:
+            type: string
+            description: BID for a bid (buy) limit order ASK for an ask (sell) limit order
+          time_in_force:
+            type: string
+            description: |
+              GTC Good 'Til Cancelled. The order remains open until it is filled or cancelled by the user. IOC Immediate Or
+              Cancel. The part of the order that cannot be filled immediately will be cancelled. Cannot be post-only. FOK
+              Fill Or Kill. If the order cannot be filled immediately and completely it will…
+          post_only:
+            type: boolean
+            description: |
+              Post-only Orders will be cancelled if they would otherwise have traded immediately. For example, if there's a
+              bid at ZAR 100,000 and you place a post-only ask at ZAR 100,000, your order will be cancelled instead of
+              trading. If the best bid is ZAR 100,000 and you place a post-only ask at ZAR…
+          volume:
+            type: string
+            description: Amount of cryptocurrency to buy or sell as a decimal string in units of the currency.
+          price:
+            type: string
+            description: Limit price as a decimal string in units of ZAR/BTC.
+          stop_price:
+            type: string
+            description: |
+              Trigger trade price to activate this order as a decimal string. If this is set then this is treated as a Stop
+              Limit Order and stop_direction is expected to be set too.
+          stop_direction:
+            type: string
+            description: |
+              Side of the trigger price to activate the order. This should be set if stop_price is also set.
+
+              RELATIVE_LAST_TRADE will automatically infer the direction based on the last trade price and the stop price.
+              If last trade price is less than stop price then stop direction is ABOVE otherwise is BELOW.
+          base_account_id:
+            type: integer
+            description: The base currency Account to use in the trade.
+          counter_account_id:
+            type: integer
+            description: The counter currency Account to use in the trade.
+          settlement_currency:
+            type: string
+            description: |
+              The asset the order settles in, for a pair that settles in more than one asset (for example ZAR or ZARU). If
+              omitted and no counter_account_id is given, the default wallet in the pair's counter currency is used. If
+              counter_account_id is also given, that account must be in this asset.
+          timestamp:
+            type: integer
+            description: Unix timestamp in milliseconds of when the request was created and sent.
+          ttl:
+            type: integer
+            description: |
+              Specifies the number of milliseconds after timestamp the request is valid for. If timestamp is not specified,
+              ttl will not be used.
+          client_order_id:
+            type: string
+            description: |
+              Client order ID. May only contain alphanumeric (0-9, a-z, or A-Z) and special characters (_ ; , . -). Maximum
+              length: 100. It will be available in read endpoints, so you can use it to reconcile Luno with your internal
+              system. Values must be unique across all your successful order creation endpoint…
+        required:
+          - pair
+          - type
+          - volume
+          - price
+    - id: POST /api/1/send
+      title: Send
+      read-only: false
+      description: |
+        Send assets from an Account. Please note that the asset type sent must match the receive address of the same
+        cryptocurrency of the same type - Bitcoin to Bitcoin, Ethereum to Ethereum, etc.
+
+        Sends can be made to cryptocurrency receive addresses.
+
+        Note: This is currently unavailable to users who are verified in countries with money travel rules.
+
+        Permissions required: Perm_W_Send
+      input-schema:
+        type: object
+        properties:
+          amount:
+            type: string
+            description: Amount to send as a decimal string.
+          currency:
+            type: string
+            description: Currency to send.
+          address:
+            type: string
+            description: |
+              Destination address or email address.
+
+              Note :
+
+              Ethereum addresses must be checksummed . Ethereum sends to email addresses are not supported.
+          description:
+            type: string
+            description: User description for the transaction to record on the account statement.
+          message:
+            type: string
+            description: Message to send to the recipient. This is only relevant when sending to an email address.
+          external_id:
+            type: string
+            description: |
+              Optional unique ID to associate with this withdrawal. Useful to prevent duplicate sends in case of failure.
+              This supports all alphanumeric characters, as well as "-" and "_".
+          has_destination_tag:
+            type: boolean
+            description: Optional boolean flag indicating that a XRP destination tag is provided (even if zero).
+          destination_tag:
+            type: integer
+            description: Optional XRP destination tag. Note that HasDestinationTag must be true if this value is provided.
+          memo:
+            type: string
+            description: |
+              Optional memo string used to provide account information for ATOM, etc. where it holds "account" information
+              for a generic address.
+          is_forex_send:
+            type: boolean
+            description: |
+              Only required for Foreign Exchange Notification under the Malaysia FEN rules. IsForexSend must be true if
+              sending to an address hosted outside of Malaysia.
+          is_drb:
+            type: boolean
+            description: |
+              Only required for Foreign Exchange Notification under the Malaysia FEN rules. IsDRB must be true if the user
+              has Domestic Ringgit Borrowing (DRB).
+          forex_notice_self_declaration:
+            type: boolean
+            description: |
+              Only required for Foreign Exchange Notification under the Malaysia FEN rules. ForexNoticeSelfDeclaration must
+              be true if the user has exceeded his/her annual investment limit in foreign currency assets.
+          account_id:
+            type: integer
+            description: |
+              Optional source account. In case of multiple accounts for a single currency, the source account that will
+              provide the funds for the transaction may be specified. If omitted, the default account will be used.
+          network:
+            type: integer
+            description: The blockchain network to use for the transaction. If none is provided the default network is used
+        required:
+          - amount
+          - currency
+          - address
+    - id: GET /api/1/send/networks
+      title: List supported networks
+      read-only: false
+      description: |
+        Returns a list of supported send networks for the user and currency. The network identifiers are to be used in
+        the POST /api/1/send call.
+
+        Permissions required: MP_None
+      input-schema:
+        type: object
+        properties:
+          currency:
+            type: string
+            description: Currency to send
+        required:
+          - currency
+    - id: GET /api/1/send_fee
+      title: Estimate send fees
+      read-only: false
+      description: |
+        Calculate fees involved with a crypto send request.
+
+        Send address can be to a cryptocurrency receive address, or the email address of another Luno platform user.
+
+        Permissions required: MP_None
+      input-schema:
+        type: object
+        properties:
+          amount:
+            type: string
+            description: Amount to send as a decimal string.
+          currency:
+            type: string
+            description: Currency to send.
+          address:
+            type: string
+            description: |
+              Destination address or email address.
+
+              Note :
+
+              Ethereum addresses must be checksummed . Ethereum sends to email addresses are not supported.
+        required:
+          - amount
+          - currency
+          - address
+    - id: POST /api/1/stoporder
+      title: Cancel Order
+      read-only: false
+      description: |
+        Request to cancel an Order.
+
+        Note! : Once an Order has been completed, it can not be reversed. The return value from this request will
+        indicate if the Stop request was successful or not.
+
+        Permissions required: Perm_W_Orders
+      input-schema:
+        type: object
+        properties:
+          order_id:
+            type: string
+            description: The Order identifier as a string.
+        required:
+          - order_id
+    - id: GET /api/1/ticker
+      title: Get ticker for currency pair
+      read-only: true
+      description: |
+        Returns the latest ticker indicators for the specified currency pair.
+
+        Please see the Currency list for the complete list of supported currency pairs.
+      input-schema:
+        type: object
+        properties:
+          pair:
+            type: string
+            description: Currency pair
+        required:
+          - pair
+    - id: GET /api/1/tickers
+      title: List tickers for all currency pairs
+      read-only: true
+      description: |
+        Returns the latest ticker indicators from all active Luno exchanges.
+
+        Please see the Currency list for the complete list of supported currency pairs.
+      input-schema:
+        type: object
+        properties:
+          pair:
+            type: array
+            items:
+              type: string
+            description: |
+              Return tickers for multiple markets (if not provided, all tickers will be returned). To request tickers for
+              multiple markets, pass the parameter multiple times, e.g. pair=XBTZAR&pair=ETHZAR.
+    - id: GET /api/1/trades
+      title: List recent trades
+      read-only: true
+      description: |
+        Returns a list of recent trades for the specified currency pair. At most 100 trades are returned per call and
+        never trades older than 24h. The trades are sorted from newest to oldest.
+
+        Please see the Currency list for the complete list of supported currency pairs.
+      input-schema:
+        type: object
+        properties:
+          pair:
+            type: string
+            description: Currency pair of the market to list the trades from
+          since:
+            type: integer
+            description: |
+              Fetch trades executed after this time, specified as a Unix timestamp in milliseconds. An error will be
+              returned if this is before 24h ago. Use this parameter to either restrict to a shorter window or to iterate
+              over the trades in case you need more than the 100 most recent trades.
+        required:
+          - pair
+    - id: GET /api/1/users/linked
+      title: Linked Users
+      read-only: true
+      description: |
+        Returns a list of users linked to this API key with additional permissions.
+
+        Permissions required: MP_None
+      input-schema:
+        type: object
+        properties:
+          offset:
+            type: integer
+            description: Page through records
+          limit:
+            type: integer
+            description: Limit to this many users.
+    - id: GET /api/1/withdrawals
+      title: List withdrawal requests
+      read-only: true
+      description: |
+        Returns a list of withdrawal requests.
+
+        Permissions required: Perm_R_Withdrawals
+      input-schema:
+        type: object
+        properties:
+          before_id:
+            type: integer
+            description: Filter to withdrawals requested on or before the withdrawal with this ID. Can be used for pagination.
+          limit:
+            type: integer
+            description: Limit to this many withdrawals
+    - id: POST /api/1/withdrawals
+      title: Request a withdrawal
+      read-only: false
+      description: |
+        Creates a new withdrawal request to the specified beneficiary.
+
+        Permissions required: Perm_W_Withdrawals
+      input-schema:
+        type: object
+        properties:
+          type:
+            type: string
+            description: Withdrawal method.
+          amount:
+            type: string
+            description: Amount to withdraw. The currency withdrawn depends on the type setting.
+          beneficiary_id:
+            type: integer
+            description: |
+              The beneficiary ID of the bank account the withdrawal will be paid out to. This parameter is required if the
+              user has set up multiple beneficiaries. The beneficiary ID can be found by selecting on the beneficiary name
+              on the user’s Beneficiaries page.
+          fast:
+            type: boolean
+            description: |
+              If true, it will be a fast withdrawal if possible. Fast withdrawals come with a fee. Currently fast
+              withdrawals are only available for type=ZAR_EFT; for other types, an error is returned. Fast withdrawals are
+              not possible for Bank of Baroda, Deutsche Bank, Merrill Lynch South Africa, UBS, Postbank…
+          reference:
+            type: string
+            description: 'For internal use. Deprecated: We don''t allow custom references and will remove this soon.'
+          external_id:
+            type: string
+            description: |
+              Optional unique ID to associate with this withdrawal. Useful to prevent duplicate sends. This field supports
+              all alphanumeric characters including "-" and "_".
+          source_account_id:
+            type: integer
+            description: |
+              Optional source account ID representing the account from which the Withdrawal will be made, fall back to the
+              default account if not provided.
+        required:
+          - type
+          - amount
+    - id: GET /api/1/withdrawals/{id}
+      title: Get withdrawal request
+      read-only: true
+      description: |
+        Returns the status of a particular withdrawal request.
+
+        Permissions required: Perm_R_Withdrawals
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: Withdrawal ID to retrieve.
+        required:
+          - id
+    - id: DELETE /api/1/withdrawals/{id}
+      title: Cancel withdrawal request
+      read-only: false
+      description: |
+        Cancels a withdrawal request. This can only be done if the request is still in state PENDING .
+
+        Permissions required: Perm_W_Withdrawals
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: ID of the withdrawal to cancel.
+        required:
+          - id
+    - id: GET /api/exchange/1/candles
+      title: Get candles
+      read-only: true
+      description: |
+        Get candlestick market data from the specified time until now, from the oldest to the most recent.
+
+        Permissions required: MP_None
+      input-schema:
+        type: object
+        properties:
+          pair:
+            type: string
+            description: Currency pair
+          since:
+            type: integer
+            description: |
+              Filter to candles starting on or after this timestamp (Unix milliseconds). Only up to 1000 of the earliest
+              candles are returned.
+
+              format: timestamp
+          duration:
+            type: integer
+            description: |
+              Candle duration in seconds. For example, 300 corresponds to 5m candles. Currently supported durations are: 60
+              (1m), 300 (5m), 900 (15m), 1800 (30m), 3600 (1h), 10800 (3h), 14400 (4h), 28800 (8h), 86400 (24h), 259200
+              (3d), 604800 (7d).
+        required:
+          - pair
+          - since
+          - duration
+    - id: POST /api/exchange/1/convert
+      title: Convert
+      read-only: false
+      description: |
+        Instantly convert between two currencies. Only conversions between ZAR and ZARU are supported. Conversions
+        will be done at a 1:1 rate.
+
+        Permissions required: MP_Transfers
+      input-schema:
+        type: object
+        properties:
+          amount:
+            type: string
+            description: Amount to convert from the source account. Must be positive.
+          source_account_id:
+            type: integer
+            description: The account to convert funds from.
+          target_account_id:
+            type: integer
+            description: The account to receive the converted funds.
+          idempotency_key:
+            type: string
+            description: |
+              A unique key to prevent duplicate conversions. If a conversion with the same key already exists and completed
+              successfully, the original result is returned. Use a new key to retry a failed conversion.
+        required:
+          - amount
+          - source_account_id
+          - target_account_id
+          - idempotency_key
+    - id: GET /api/exchange/1/markets
+      title: Get markets info
+      read-only: true
+      description: List all supported markets parameter information like price scale, min and max order volumes and market ID.
+      input-schema:
+        type: object
+        properties:
+          pair:
+            type: array
+            items:
+              type: string
+            description: List of market pairs to return. Requesting only the required pairs will improve response times.
+    - id: GET /api/exchange/1/move
+      title: Move
+      read-only: true
+      description: |
+        Get a specific move funds instruction by either id or client_move_id . If both are provided an API error will
+        be returned.
+
+        Permissions required: MP_None
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: |
+              Get by the system ID. This is mutually exclusive with client_move_id and is required if client_move_id is not
+              provided.
+          client_move_id:
+            type: string
+            description: Get by the user defined ID. This is mutually exclusive with id and is required if id is not provided.
+    - id: POST /api/exchange/1/move
+      title: Move
+      read-only: false
+      description: |
+        Move funds between two of your transactional accounts with the same currency The funds may not be moved by the
+        time the request returns. The GET method can be used to poll for the move's status.
+
+        Note: moves will show as transactions, but not as transfers.
+
+        Permissions required: MP_None_Write
+      input-schema:
+        type: object
+        properties:
+          amount:
+            type: string
+            description: Amount to transfer. Must be positive.
+          debit_account_id:
+            type: integer
+            description: The account to debit the funds from.
+          credit_account_id:
+            type: integer
+            description: The account to credit the funds to.
+          client_move_id:
+            type: string
+            description: |
+              Client move ID. May only contain alphanumeric (0-9, a-z, or A-Z) and special characters (_ ; , . -). Maximum
+              length: 255. It will be available in read endpoints, so you can use it to avoid duplicate moves between the
+              same accounts. Values must be unique across all your successful calls of this…
+        required:
+          - amount
+          - debit_account_id
+          - credit_account_id
+    - id: GET /api/exchange/1/move/list_moves
+      title: List Moves
+      read-only: true
+      description: |
+        Returns a list of the most recent moves ordered from newest to oldest. This endpoint will list up to 100 most
+        recent moves by default.
+
+        Permissions required: MP_None
+      input-schema:
+        type: object
+        properties:
+          before:
+            type: integer
+            description: |
+              Filter to moves requested before this timestamp (Unix milliseconds)
+
+              format: timestamp
+          limit:
+            type: integer
+            description: Limit to this many moves
+    - id: GET /api/exchange/1/transfers
+      title: List transfers
+      read-only: true
+      description: |
+        Returns a list of the most recent confirmed transfers ordered from newest to oldest. This includes bank
+        transfers, card payments, or on-chain transactions that have been reflected on your account available balance.
+
+        Note that the Transfer amount is always a positive value and you should use the inbound flag to determine the
+        direction of the transfer.
+
+        If you need to paginate the results you can set the before parameter to the last returned transfer created_at
+        field value and repeat the request until you have all the transfers you need. This endpoint will list up to
+        100 transfers at a time by default.
+
+        Permissions required: Perm_R_Transfers
+      input-schema:
+        type: object
+        properties:
+          account_id:
+            type: integer
+            description: Unique identifier of the account to list the transfers from.
+          limit:
+            type: integer
+            description: Limit to this many transfers.
+          before:
+            type: integer
+            description: |
+              Filter to transfers created before this timestamp (Unix milliseconds). The default value (0) will return the
+              latest transfers on the account.
+
+              format: timestamp
+        required:
+          - account_id
+    - id: GET /api/exchange/2/listorders
+      title: List Orders v2
+      read-only: true
+      description: |
+        Returns a list of the most recently placed orders ordered from newest to oldest. This endpoint will list up to
+        100 most recent open orders by default.
+
+        Please note: This data is archived 100 days after an exchange order is completed.
+
+        Permissions required: Perm_R_Orders
+      input-schema:
+        type: object
+        properties:
+          pair:
+            type: string
+            description: Filter to only orders of this currency pair.
+          closed:
+            type: boolean
+            description: If true, will return closed orders instead of open orders.
+          created_before:
+            type: integer
+            description: |
+              Filter to orders created before this timestamp (Unix milliseconds)
+
+              format: timestamp
+          limit:
+            type: integer
+            description: Limit to this many orders
+          settlement_currency:
+            type: string
+            description: |
+              Filter to only orders that settle in this currency.
+
+              Orders placed before the settlement currency was recorded are excluded, even if they settled in this currency.
+    - id: GET /api/exchange/2/orders/{id}
+      title: Get Order v2
+      read-only: true
+      description: |
+        Get the details for an order.
+
+        Permissions required: Perm_R_Orders
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Order reference
+        required:
+          - id
+    - id: GET /api/exchange/3/order
+      title: Get Order v3
+      read-only: true
+      description: |
+        Get the details for an order by order reference or client order ID. Exactly one of the two parameters must be
+        provided, otherwise an error is returned. Permissions required: Perm_R_Orders
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Order reference
+          client_order_id:
+            type: string
+            description: Client Order ID has the value that was passed in when the Order was posted.
+  x-operations-source: https://www.luno.com/en/developers/api

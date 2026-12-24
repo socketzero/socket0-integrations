@@ -1,0 +1,546 @@
+vendor:
+  name: cometly
+  description: 'Cometly. Category: marketing.'
+
+provider:
+  name: cometly
+  auth-type: api-key
+  description: |
+    The Cometly public API for conversion events, contacts and companies, authenticated with an API key sent as a
+    Bearer token. Alpha: written from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://app.cometly.com/public-api/v1
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API key
+        description: API key generated on the Cometly API integration page.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: Authorization
+      value: Bearer ${ref.api-key}
+  docs: https://docs.cometly.com
+  x-categories:
+    - marketing
+    - analytics
+  x-maturity: alpha
+  scopes:
+    - id: companies.write
+      title: Change companies
+      description: Create, change and delete operations on companies.
+      operations:
+        - PUT /companies/{id}
+    - id: companies.read
+      title: Read companies
+      description: Read-only operations on companies.
+      operations:
+        - GET /companies
+        - GET /companies/{id}
+    - id: contacts.write
+      title: Change contacts
+      description: Create, change and delete operations on contacts.
+      operations:
+        - POST /contacts
+        - PUT /contacts/{id}
+        - PUT /contacts/{id}/company
+        - DELETE /contacts/{id}/company
+        - DELETE /contacts/{id}/pii
+        - DELETE /contacts/pii
+    - id: contacts.read
+      title: Read contacts
+      description: Read-only operations on contacts.
+      operations:
+        - GET /contacts
+        - GET /contacts/{id}
+        - GET /contacts/by-email/{email}
+        - GET /contacts/by-email
+    - id: events.write
+      title: Change events
+      description: Create, change and delete operations on events.
+      operations:
+        - POST /events/track
+        - PUT /events/{event_id}
+        - DELETE /events/{event_id}
+    - id: events.read
+      title: Read events
+      description: Read-only operations on events.
+      operations:
+        - GET /events
+        - GET /events/{event_id}
+  operations:
+    - id: GET /events
+      title: List Events
+      read-only: true
+      description: Retrieve a paginated list of events with optional attribution filtering.
+      input-schema:
+        type: object
+        properties:
+          start_date:
+            type: string
+            description: Start date for the query range in YYYY-MM-DD HH:MM:SS format. Interpreted in your space's timezone.
+          end_date:
+            type: string
+            description: |
+              End date for the query range in YYYY-MM-DD HH:MM:SS format. Must be after start_date and is interpreted in
+              your space's timezone.
+          query_mode:
+            type: string
+            description: Determines whether to report metrics by contact or company level.
+          event_names:
+            type: array
+            items:
+              type: string
+            description: |
+              Filter results to specific event names. Values: add_payment_info, add_to_cart, complete_registration, contact,
+              initiate_checkout, lead_generated, purchase, schedule, sign_up, start_trial, submit_application, subscribe,
+              upsell_purchase, view_content, webinar_registration. Custom events…
+          sources:
+            type: array
+            items:
+              type: string
+            description: Filter events by traffic sources. When provided, attribution_model and attribution_window are required.
+          attribution_model:
+            type: string
+            description: Attribution model to use for filtering events. Required when sources are provided.
+          attribution_window:
+            type: integer
+            description: Attribution lookback window in days. Required when sources are provided.
+          fields:
+            type: array
+            items:
+              type: string
+            description: |
+              Specify which fields to include in the response. Note: id and event_time_utc are always included for cursor
+              pagination. When sources are provided, touchpoint_id is also automatically included.
+          per_page:
+            type: integer
+            description: Number of events to return per page.
+          cursor:
+            type: string
+            description: Pagination cursor from a previous response.
+          custom_field_filters:
+            type: array
+            items:
+              type: string
+            description: |
+              Filter events by the owning contact's custom profile field values. Array of AND-joined conditions, each field,
+              operator, value (or field, operator, start, end for the between operator). The field must reference a custom
+              field slot that has been configured with a label in your space (e.g.…
+        required:
+          - start_date
+          - end_date
+    - id: POST /events/track
+      title: Create Event
+      read-only: false
+      description: Create a new event to track conversions and user interactions.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /events/{event_id}
+      title: Get Event
+      read-only: true
+      description: Retrieve details of a specific event by its ID.
+      input-schema:
+        type: object
+        properties:
+          event_id:
+            type: string
+            description: The unique identifier of the event to retrieve.
+        required:
+          - event_id
+    - id: PUT /events/{event_id}
+      title: Update Event
+      read-only: false
+      description: |
+        Update fields on an already-ingested event using sparse PUT semantics: fields you include are replaced, fields
+        you omit are left as they are. At least one updatable field must be provided; unknown fields are ignored.
+        Currently amount is the updatable field.
+      input-schema:
+        type: object
+        properties:
+          event_id:
+            type: integer
+            description: The unique identifier of the event to update.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - event_id
+    - id: DELETE /events/{event_id}
+      title: Delete Event
+      read-only: false
+      description: |
+        Delete a specific event by its ID. This endpoint implements idempotent delete behavior - attempting to delete
+        an event that doesn't exist will still return a success response.
+      input-schema:
+        type: object
+        properties:
+          event_id:
+            type: string
+            description: The unique identifier of the event to delete.
+        required:
+          - event_id
+    - id: GET /companies
+      title: List Companies
+      read-only: true
+      description: |
+        Retrieve a paginated list of companies with optional date filtering. Results are ordered by id in descending
+        order.
+      input-schema:
+        type: object
+        properties:
+          per_page:
+            type: integer
+            description: 'Number of companies to return per page. Minimum: 1, Maximum: 5000'
+          cursor:
+            type: string
+            description: Pagination cursor from a previous response.
+          start_date:
+            type: string
+            description: |
+              Filter companies created on or after this date. Format: YYYY-MM-DD HH:MM:SS. Interpreted in your space's
+              timezone.
+          end_date:
+            type: string
+            description: |
+              Filter companies created on or before this date. Format: YYYY-MM-DD HH:MM:SS. Must be after start_date.
+              Interpreted in your space's timezone.
+    - id: GET /companies/{id}
+      title: Get Company
+      read-only: true
+      description: Retrieve details of a specific company by its ID.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: The unique identifier of the company to retrieve
+        required:
+          - id
+    - id: PUT /companies/{id}
+      title: Update Company
+      read-only: false
+      description: |
+        Update an existing company's domain, external ID, or name using sparse PUT semantics. Any field you include
+        replaces the existing value; any field you omit is left untouched. At least one of domain, external_id or name
+        must be provided.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: The unique identifier of the company to update
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: GET /contacts
+      title: List Contacts
+      read-only: true
+      description: Retrieve a paginated list of contacts with primary data only, filtered by creation date and/or email address.
+      input-schema:
+        type: object
+        properties:
+          email:
+            type: array
+            items:
+              type: string
+            description: |
+              Filter contacts by email address. Accepts a single address, a comma-separated list (the serialization this
+              spec generates), or a repeated email parameter. Maximum 100 addresses per request. Matching is exact and case-
+              insensitive (whitespace trimmed), and matches both the contact's primary address…
+          start_date:
+            type: string
+            description: |
+              Start date and time for filtering contacts by creation date in YYYY-MM-DD HH:MM:SS format. Interpreted in your
+              space's timezone. Required unless email is supplied; when present, end_date must also be present.
+          end_date:
+            type: string
+            description: |
+              End date and time for filtering contacts by creation date in YYYY-MM-DD HH:MM:SS format. Must be after
+              start_date. Interpreted in your space's timezone. Required unless email is supplied; when present, start_date
+              must also be present.
+          per_page:
+            type: integer
+            description: 'Number of contacts to return per page. Minimum: 1, Maximum: 5000'
+          cursor:
+            type: string
+            description: Pagination cursor from a previous response.
+          include_comet_tokens:
+            type: integer
+            description: |
+              When set to 1, includes the last 5 comet tokens for each contact, ordered by most recent first. Accepts: 1 or
+              0.
+          include_all_emails:
+            type: integer
+            description: |
+              When set to 1, includes all email addresses associated with the contact, including emails from merged
+              profiles. Accepts: 1 or 0.
+          include_custom_fields:
+            type: integer
+            description: |
+              When set to 1, includes all 30 custom field columns for each contact. Fields 1-15 are text, 16-25 are numeric,
+              26-30 are date. Accepts: 1 or 0.
+          use_custom_field_labels:
+            type: integer
+            description: |
+              When set to 1, custom field keys will use user-defined labels instead of raw column names (e.g. 'Customer Age'
+              instead of 'profile_field_1'). Only applies when include_custom_fields=1. Fields without a configured label
+              keep their raw column name. Your label is used exactly as you wrote it, without…
+          custom_field_filters:
+            type: array
+            items:
+              type: string
+            description: |
+              Filter contacts by their custom profile field values. Array of AND-joined conditions, each field, operator,
+              value (or field, operator, start, end for the between operator). The field must reference a custom field slot
+              that has been configured with a label in your space (e.g. profile_field_5). See…
+    - id: POST /contacts
+      title: Create Contact
+      read-only: false
+      description: Create a new contact with arrays of emails, phones, names, and locations.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /contacts/{id}
+      title: Get Contact
+      read-only: true
+      description: Retrieve details of a specific contact by its ID. Automatically resolves merged profiles.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: The unique identifier of the contact to retrieve
+          include_comet_tokens:
+            type: integer
+            description: |
+              When set to 1, includes the last 5 comet tokens associated with this contact, ordered by most recent first.
+              Accepts: 1 or 0.
+          include_events:
+            type: integer
+            description: |
+              When set to 1, includes the contact's full event journey — all conversions and touchpoints sorted by most
+              recent first. Accepts: 1 or 0.
+          hide_direct_touchpoints:
+            type: integer
+            description: |
+              When set to 1 (default), direct touchpoints are excluded from the events list. Set to 0 to include them. Only
+              applies when include_events=1. Accepts: 1 or 0.
+          use_custom_field_labels:
+            type: integer
+            description: |
+              When set to 1, custom field keys in the custom_fields object will use user-defined labels instead of raw
+              column names (e.g. 'Customer Age' instead of 'profile_field_1'). Fields without a configured label keep their
+              raw column name. Your label is used exactly as you wrote it, without the spaces…
+          include_browsing_session_data:
+            type: integer
+            description: |
+              When set to 1, includes up to the last 1000 raw browsing session hits (page views) for this contact, ordered
+              by most recent first. Accepts: 1 or 0.
+        required:
+          - id
+    - id: PUT /contacts/{id}
+      title: Update Contact
+      read-only: false
+      description: |
+        Update an existing contact's emails, phones, names, locations, or custom fields using sparse PUT semantics.
+        Any field you include is treated as the full, authoritative list for that collection — existing values are
+        deleted and replaced. Any field you omit is left untouched. Empty arrays wipe a collection. Providing
+        custom_fields clears every key not in the object. At least one of emails, phones, names, locations, or
+        custom_fields must be provided.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: The unique identifier of the contact to update. Merged profile aliases are automatically resolved.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: PUT /contacts/{id}/company
+      title: Attach Contact Company
+      read-only: false
+      description: |
+        Attach a contact to a company. A contact belongs to at most one company per Space, so this moves it off any
+        company it currently belongs to. The contact's conversions, touchpoints, and visit metadata are re-stamped
+        with the new company id in the same transaction. Idempotent: repeating with the current company id re-stamps
+        the rows again, repairing any that drifted.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: The unique identifier of the contact to attach. Merged profile aliases are automatically resolved.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: DELETE /contacts/{id}/company
+      title: Detach Contact Company
+      read-only: false
+      description: |
+        Detach a contact from its company, leaving it with no company. The contact's conversions, touchpoints, and
+        visit metadata are re-stamped with a null company id in the same transaction. No request body. Idempotent:
+        returns 200 when the contact already had no company.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: The unique identifier of the contact to detach. Merged profile aliases are automatically resolved.
+        required:
+          - id
+    - id: GET /contacts/by-email/{email}
+      title: Get Contact by Email
+      read-only: true
+      description: |
+        Retrieve a single contact by its email address, addressed as a path segment. Resolution matches the email
+        filter on List Contacts: exact, case-insensitive, whitespace-trimmed, and spanning the contact's primary
+        email, secondary emails, and emails captured on profiles later merged into the contact. Returns 404 if no
+        contact matches and 409 if more than one contact matches. The response body is identical to GET /contacts/id.
+      input-schema:
+        type: object
+        properties:
+          email:
+            type: string
+            description: |
+              The email address of the contact to retrieve. Accepts a raw @ or a percent-encoded %40. Matches both the
+              contact's primary address and any of its alternate addresses, including addresses captured on profiles later
+              merged into the contact. Matching is exact (not partial or fuzzy) and…
+          include_comet_tokens:
+            type: integer
+            description: |
+              When set to 1, includes the last 5 comet tokens associated with this contact, ordered by most recent first.
+              Accepts: 1 or 0.
+          include_events:
+            type: integer
+            description: |
+              When set to 1, includes the contact's full event journey — all conversions and touchpoints sorted by most
+              recent first. Accepts: 1 or 0.
+          hide_direct_touchpoints:
+            type: integer
+            description: |
+              When set to 1 (default), direct touchpoints are excluded from the events list. Set to 0 to include them. Only
+              applies when include_events=1. Accepts: 1 or 0.
+          use_custom_field_labels:
+            type: integer
+            description: |
+              When set to 1, custom field keys in the custom_fields object will use user-defined labels instead of raw
+              column names (e.g. 'Customer Age' instead of 'profile_field_1'). Fields without a configured label keep their
+              raw column name. Your label is used exactly as you wrote it, without the spaces…
+          include_browsing_session_data:
+            type: integer
+            description: |
+              When set to 1, includes up to the last 1000 raw browsing session hits (page views) for this contact, ordered
+              by most recent first. Accepts: 1 or 0.
+        required:
+          - email
+    - id: GET /contacts/by-email
+      title: Get Contact by Email (Query String)
+      read-only: true
+      description: |
+        Retrieve a single contact by its email address, addressed as a query parameter. Behaves identically to GET
+        /public-api/v1/contacts/by-email/email, including resolution rules and status codes.
+      input-schema:
+        type: object
+        properties:
+          email:
+            type: string
+            description: |
+              The email address of the contact to retrieve. Matches both the contact's primary address and any of its
+              alternate addresses, including addresses captured on profiles later merged into the contact. Matching is exact
+              (not partial or fuzzy) and case-insensitive; surrounding whitespace is trimmed.…
+          include_comet_tokens:
+            type: integer
+            description: |
+              When set to 1, includes the last 5 comet tokens associated with this contact, ordered by most recent first.
+              Accepts: 1 or 0.
+          include_events:
+            type: integer
+            description: |
+              When set to 1, includes the contact's full event journey — all conversions and touchpoints sorted by most
+              recent first. Accepts: 1 or 0.
+          hide_direct_touchpoints:
+            type: integer
+            description: |
+              When set to 1 (default), direct touchpoints are excluded from the events list. Set to 0 to include them. Only
+              applies when include_events=1. Accepts: 1 or 0.
+          use_custom_field_labels:
+            type: integer
+            description: |
+              When set to 1, custom field keys in the custom_fields object will use user-defined labels instead of raw
+              column names (e.g. 'Customer Age' instead of 'profile_field_1'). Fields without a configured label keep their
+              raw column name. Your label is used exactly as you wrote it, without the spaces…
+          include_browsing_session_data:
+            type: integer
+            description: |
+              When set to 1, includes up to the last 1000 raw browsing session hits (page views) for this contact, ordered
+              by most recent first. Accepts: 1 or 0.
+        required:
+          - email
+    - id: DELETE /contacts/{id}/pii
+      title: Delete Contact PII
+      read-only: false
+      description: |
+        Permanently scrub a contact's personally identifiable information by contact ID. Preserves the contact record,
+        its events, and merge history. Resolution and validation happen synchronously; the scrub itself is queued and
+        this endpoint returns 202 Accepted immediately.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: |
+              The unique identifier of the contact whose PII should be deleted. Merged profile aliases are automatically
+              resolved to the current canonical contact.
+        required:
+          - id
+    - id: DELETE /contacts/pii
+      title: Delete Contact PII by Email
+      read-only: false
+      description: |
+        Permanently scrub a contact's personally identifiable information by email address. Preserves the contact
+        record, its events, and merge history. Resolution and validation happen synchronously; the scrub itself is
+        queued and this endpoint returns 202 Accepted immediately. Rejects with 409 if the email matches more than one
+        distinct contact.
+      input-schema:
+        type: object
+        properties:
+          email:
+            type: string
+            description: |
+              The email address of the contact whose PII should be deleted. Matches against both the contact's full email
+              history (including emails inherited from merged profiles) and its current primary email.
+        required:
+          - email
+  x-operations-source: https://docs.cometly.com/api-reference/openapi.json

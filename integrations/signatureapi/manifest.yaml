@@ -1,0 +1,642 @@
+vendor:
+  name: signatureapi
+  description: 'SignatureAPI. Category: legal.'
+
+provider:
+  name: signatureapi
+  auth-type: api-key
+  description: |
+    The SignatureAPI REST API for sending documents for electronic signature, authenticated with an API key.
+    Alpha: written from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.signatureapi.com/v1
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API key
+        description: API key from your SignatureAPI account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: X-API-Key
+      value: ${ref.api-key}
+  docs: https://signatureapi.com/docs
+  x-categories:
+    - legal
+    - productivity
+  x-maturity: alpha
+  scopes:
+    - id: deliverables.write
+      title: Change deliverables
+      description: Create, change and delete operations on deliverables.
+      operations:
+        - POST /envelopes/{envelopeId}/deliverables
+    - id: deliverables.read
+      title: Read deliverables
+      description: Read-only operations on deliverables.
+      operations:
+        - GET /envelopes/{envelopeId}/deliverables
+        - GET /deliverables/{deliverableId}
+    - id: envelopes.write
+      title: Change envelopes
+      description: Create, change and delete operations on envelopes.
+      operations:
+        - POST /envelopes
+        - PATCH /envelopes/{envelopeId}
+        - DELETE /envelopes/{envelopeId}
+        - POST /envelopes/{envelopeId}/cancel
+    - id: envelopes.read
+      title: Read envelopes
+      description: Read-only operations on envelopes.
+      operations:
+        - GET /envelopes
+        - GET /envelopes/{envelopeId}
+    - id: events.read
+      title: Read events
+      description: Read-only operations on events.
+      operations:
+        - GET /envelopes/{envelopeId}/events
+        - GET /recipients/{recipientId}/events
+        - GET /events
+    - id: recipients.write
+      title: Change recipients
+      description: Create, change and delete operations on recipients.
+      operations:
+        - POST /recipients/{recipientId}/replace
+        - POST /recipients/{recipientId}/resend
+    - id: recipients.read
+      title: Read recipients
+      description: Read-only operations on recipients.
+      operations:
+        - GET /recipients/{recipientId}
+    - id: senders.write
+      title: Change senders
+      description: Create, change and delete operations on senders.
+      operations:
+        - POST /senders
+        - DELETE /senders/{senderId}
+    - id: senders.read
+      title: Read senders
+      description: Read-only operations on senders.
+      operations:
+        - GET /senders/{senderId}
+    - id: uploads.write
+      title: Change uploads
+      description: Create, change and delete operations on uploads.
+      operations:
+        - POST /uploads
+        - POST /uploads/{uploadId}/store
+        - POST /upload-urls
+    - id: uploads.read
+      title: Read uploads
+      description: Read-only operations on uploads.
+      operations:
+        - GET /uploads/{uploadId}
+        - GET /uploads/{uploadId}/structure
+  operations:
+    - id: GET /envelopes
+      title: List envelopes
+      read-only: true
+      description: |
+        Returns a paginated list of envelopes in the current account, sorted by creation date with the most recent
+        envelopes first.
+
+        Use the status parameter to filter by envelope status (e.g., completed, in_progress). Use the topic parameter
+        to filter by a specific topic tag.
+
+        Results are paginated with a default and maximum limit of 20 envelopes per page. Use the links.next and
+        links.previous URLs in the response to navigate between pages.
+      input-schema:
+        type: object
+        properties:
+          status:
+            type: string
+            description: Filter by envelope status.
+          topic:
+            type: string
+            description: Filter by envelope topic.
+          limit:
+            type: integer
+            description: |
+              The maximum number of objects to return in the response, at least 1. Accounts with expanded pagination limits
+              can request up to 100.
+          cursor:
+            type: string
+            description: |
+              Opens a page of the list. Take it from the links.next or links.previous URL of a previous response, which
+              already carries it; do not parse, build or store it, because its format may change.
+
+              A cursor is valid only for the list that issued it. Keep the same filters when you follow it; limit…
+    - id: POST /envelopes
+      title: Create an envelope
+      read-only: false
+      description: |
+        Creates a new envelope and starts the signing process. The envelope begins in processing status while
+        documents are validated and prepared, then transitions to in_progress once recipients are notified.
+
+        At minimum, you must provide a title, at least one document, and at least one recipient. All other fields are
+        optional and have sensible defaults.
+
+        Documents must be publicly accessible PDF or DOCX files. Each document can include interactive elements
+        (places) such as signature fields, text inputs, and checkboxes.
+
+        By default, recipients receive the envelope sequentially in the order listed. Set routing to parallel to send
+        to all recipients at the same time.
+
+        A standard deliverable (signed documents plus audit log) is generated automatically upon completion. You can
+        customize the deliverable type, password-protect it, or select which documents to include.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /envelopes/{envelopeId}
+      title: Retrieve an envelope
+      read-only: true
+      description: |
+        Retrieves the full details of an envelope, including its documents, recipients, deliverable, sender
+        information, and captures.
+
+        Use this endpoint to check the current status of an envelope, retrieve recipient ceremony URLs, or access the
+        deliverable download URL after completion.
+
+        The response includes all envelope properties regardless of the envelope's current status. Fields that are not
+        yet available (such as completed_at for an in-progress envelope) are returned as null.
+      input-schema:
+        type: object
+        properties:
+          envelopeId:
+            type: string
+            description: The unique identifier of an envelope.
+        required:
+          - envelopeId
+    - id: PATCH /envelopes/{envelopeId}
+      title: Update an envelope
+      read-only: false
+      description: |
+        Updates an envelope by setting the values of the parameters passed. Any parameters not provided are left
+        unchanged.
+
+        Currently, only the label parameter can be updated. The label is for internal use only and is not shown to
+        recipients. You can update the label regardless of the envelope's status.
+      input-schema:
+        type: object
+        properties:
+          envelopeId:
+            type: string
+            description: The unique identifier of an envelope.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - envelopeId
+    - id: DELETE /envelopes/{envelopeId}
+      title: Delete an envelope
+      read-only: false
+      description: |
+        Permanently deletes an envelope. The envelope immediately becomes inaccessible through the API.
+
+        Only envelopes with status canceled, completed, or failed can be deleted. To delete an envelope that is
+        processing or in_progress, cancel it first using the Cancel Envelope endpoint.
+
+        Deleted envelopes can be recovered via a support request within 14 days. After 14 days, the data is
+        permanently removed.
+      input-schema:
+        type: object
+        properties:
+          envelopeId:
+            type: string
+            description: The unique identifier of an envelope.
+        required:
+          - envelopeId
+    - id: POST /envelopes/{envelopeId}/cancel
+      title: Cancel an envelope
+      read-only: false
+      description: |
+        Cancels an envelope, immediately halting all signing activity. This action is irreversible and permanent.
+
+        Only envelopes with status in_progress can be canceled. Once canceled, the envelope's status changes to
+        canceled and recipients can no longer access the signing ceremony.
+
+        An optional reason can be provided for internal tracking. The reason is included in the envelope.canceled
+        webhook event but is not shown to recipients.
+      input-schema:
+        type: object
+        properties:
+          envelopeId:
+            type: string
+            description: The unique identifier of an envelope.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - envelopeId
+    - id: GET /envelopes/{envelopeId}/events
+      title: List envelope events
+      read-only: true
+      description: |
+        Returns a list of events for a specific envelope. Events are sorted by timestamp, with the most recent
+        appearing first.
+
+        Results include envelope events, recipient events, and deliverable events associated with this envelope. Use
+        the type query parameter to filter by a specific event type.
+
+        The response is paginated. Use the links.next and links.previous URLs to navigate between pages.
+      input-schema:
+        type: object
+        properties:
+          envelopeId:
+            type: string
+            description: The unique identifier of an envelope.
+          type:
+            type: string
+            description: Filter by event type.
+          limit:
+            type: integer
+            description: |
+              The maximum number of objects to return in the response, at least 1. Accounts with expanded pagination limits
+              can request up to 100.
+          cursor:
+            type: string
+            description: |
+              Opens a page of the list. Take it from the links.next or links.previous URL of a previous response, which
+              already carries it; do not parse, build or store it, because its format may change.
+
+              A cursor is valid only for the list that issued it. Keep the same filters when you follow it; limit…
+        required:
+          - envelopeId
+    - id: GET /envelopes/{envelopeId}/deliverables
+      title: List deliverables
+      read-only: true
+      description: |
+        Returns a list of deliverables for an envelope. Each envelope has at least one deliverable created
+        automatically when the envelope completes. Additional deliverables may exist if created via the Create
+        Deliverable endpoint.
+
+        The deliverables are sorted chronologically by creation date, with the earliest created deliverable appearing
+        first.
+      input-schema:
+        type: object
+        properties:
+          envelopeId:
+            type: string
+            description: The unique identifier of an envelope.
+          limit:
+            type: integer
+            description: |
+              The maximum number of objects to return in the response, at least 1. Accounts with expanded pagination limits
+              can request up to 100.
+          cursor:
+            type: string
+            description: |
+              Opens a page of the list. Take it from the links.next or links.previous URL of a previous response, which
+              already carries it; do not parse, build or store it, because its format may change.
+
+              A cursor is valid only for the list that issued it. Keep the same filters when you follow it; limit…
+        required:
+          - envelopeId
+    - id: POST /envelopes/{envelopeId}/deliverables
+      title: Create a deliverable
+      read-only: false
+      description: |
+        Creates a new deliverable from a completed envelope. The envelope must have a status of completed.
+
+        Use this endpoint to generate additional deliverables after an envelope completes. For example, you might
+        create a simple deliverable containing only specific documents, or a password-protected copy for secure
+        distribution.
+
+        The deliverable starts in processing status and transitions to generated once the PDF is ready. This usually
+        takes a few seconds. Subscribe to the deliverable.generated webhook to be notified when the deliverable is
+        available for download.
+      input-schema:
+        type: object
+        properties:
+          envelopeId:
+            type: string
+            description: The unique identifier of an envelope.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - envelopeId
+    - id: GET /recipients/{recipientId}
+      title: Retrieve a recipient
+      read-only: true
+      description: |
+        Retrieves the details of a recipient, including their current status, ceremony information, and completion
+        timestamp.
+
+        Use this endpoint to check a recipient's progress through the signing workflow. The response includes the full
+        recipient object with all properties for the recipient's type (signer, approver, or preparer).
+      input-schema:
+        type: object
+        properties:
+          recipientId:
+            type: string
+            description: The unique identifier of a recipient.
+        required:
+          - recipientId
+    - id: POST /recipients/{recipientId}/replace
+      title: Replace a recipient
+      read-only: false
+      description: |
+        Replaces a recipient with a new person. The original recipient's status changes to replaced, and a new
+        recipient is created with the provided name and email.
+
+        Use this when a recipient can no longer complete the envelope — for example, after a hard bounce or if the
+        wrong person was assigned.
+
+        Recipients can be replaced as long as they have not completed yet and the envelope status is processing or
+        in_progress. The new recipient inherits the original recipient's type, key, routing position, and assigned
+        places.
+      input-schema:
+        type: object
+        properties:
+          recipientId:
+            type: string
+            description: The unique identifier of a recipient.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - recipientId
+    - id: POST /recipients/{recipientId}/resend
+      title: Resend Request To Recipient
+      read-only: false
+      description: |
+        Resends the invitation email to a recipient who has not yet completed the envelope.
+
+        The request can be resent when the recipient status is sent or soft_bounced and the envelope status is
+        in_progress.
+
+        The response includes a can_resend_at timestamp that indicates when the next resend is allowed. You must wait
+        until after this time before resending again.
+
+        You can optionally customize the email subject and message for this specific resend. If not provided, the
+        original subject and message are used.
+      input-schema:
+        type: object
+        properties:
+          recipientId:
+            type: string
+            description: The unique identifier of a recipient.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - recipientId
+    - id: GET /recipients/{recipientId}/events
+      title: List recipient events
+      read-only: true
+      description: |
+        Returns a list of events for a specific recipient. Events are sorted by timestamp, with the most recent
+        appearing first.
+
+        Results include only recipient events, such as delivery, signing, and bounce events. Use the type query
+        parameter to filter by a specific event type.
+
+        The response is paginated. Use the links.next and links.previous URLs to navigate between pages.
+      input-schema:
+        type: object
+        properties:
+          recipientId:
+            type: string
+            description: The unique identifier of a recipient.
+          type:
+            type: string
+            description: Filter by event type.
+          limit:
+            type: integer
+            description: |
+              The maximum number of objects to return in the response, at least 1. Accounts with expanded pagination limits
+              can request up to 100.
+          cursor:
+            type: string
+            description: |
+              Opens a page of the list. Take it from the links.next or links.previous URL of a previous response, which
+              already carries it; do not parse, build or store it, because its format may change.
+
+              A cursor is valid only for the list that issued it. Keep the same filters when you follow it; limit…
+        required:
+          - recipientId
+    - id: GET /deliverables/{deliverableId}
+      title: Retrieve a deliverable
+      read-only: true
+      description: |
+        Retrieves the details of a deliverable, including its current status and download URL.
+
+        When the deliverable status is generated, the response includes a url field with a download link. By default,
+        this is a pre-signed URL that expires after 1 hour. Call this endpoint again to get a fresh URL if the
+        previous one has expired.
+      input-schema:
+        type: object
+        properties:
+          deliverableId:
+            type: string
+            description: The unique identifier of a deliverable.
+        required:
+          - deliverableId
+    - id: GET /events
+      title: List all events
+      read-only: true
+      description: |
+        Returns a list of all events across your account. Events are sorted by timestamp, with the most recent
+        appearing first.
+
+        Results include envelope, recipient, deliverable, and sender events. Use the type query parameter to filter by
+        a specific event type.
+
+        The response is paginated. Use the links.next and links.previous URLs to navigate between pages.
+      input-schema:
+        type: object
+        properties:
+          type:
+            type: string
+            description: Filter by event type.
+          limit:
+            type: integer
+            description: |
+              The maximum number of objects to return in the response, at least 1. Accounts with expanded pagination limits
+              can request up to 100.
+          cursor:
+            type: string
+            description: |
+              Opens a page of the list. Take it from the links.next or links.previous URL of a previous response, which
+              already carries it; do not parse, build or store it, because its format may change.
+
+              A cursor is valid only for the list that issued it. Keep the same filters when you follow it; limit…
+    - id: POST /uploads
+      title: Create an Upload
+      read-only: false
+      description: |
+        Uploads a file to SignatureAPI for use as a document source in an envelope.
+
+        The upload is **temporary** and automatically deleted after **24 hours**. Send the raw file bytes in the
+        request body with the appropriate Content-Type header. Maximum file size: **4.5 MB (4,500,000 bytes)**. For a
+        larger file, up to your account's maximum document size (10 MiB, 10,485,760 bytes, by default), use Create an
+        upload URL.
+
+        The response includes a url field that can be used anywhere a file URL is accepted, such as in the
+        document.url field when adding documents to an envelope.
+
+        To store a **permanent file** that can be reused, use the Store Upload endpoint or the file library in your
+        dashboard.
+
+        Accepted media types:**
+
+        Media Type Format -----------------------------------------------------------------------------------
+        application/pdf pdf application/vnd.openxmlformats-officedocument.wordprocessingml.document docx image/png png
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /uploads/{uploadId}
+      title: Retrieve an upload
+      read-only: true
+      description: |
+        Retrieves the metadata of an existing upload. Returns details such as the file format, size, SHA-256 hash, and
+        retention type.
+
+        This endpoint returns upload metadata only. The file content cannot be downloaded through the API.
+      input-schema:
+        type: object
+        properties:
+          uploadId:
+            type: string
+            description: The unique identifier of an upload.
+        required:
+          - uploadId
+    - id: GET /uploads/{uploadId}/structure
+      title: Retrieve the structure of an upload
+      read-only: true
+      description: |
+        Retrieves the analyzed structure of an uploaded file. The structure includes page dimensions, detected
+        placeholders, and -- for DOCX templates -- detected template fields.
+
+        Use this endpoint to verify that placeholders and template fields are correctly detected before creating an
+        envelope.
+
+        Available for the following file formats:
+
+        Media Type Format -----------------------------------------------------------------------------------
+        application/pdf pdf application/vnd.openxmlformats-officedocument.wordprocessingml.document docx
+      input-schema:
+        type: object
+        properties:
+          uploadId:
+            type: string
+            description: The unique identifier of an upload.
+        required:
+          - uploadId
+    - id: POST /uploads/{uploadId}/store
+      title: Store an upload
+      read-only: false
+      description: |
+        Converts a temporary upload into a permanent upload. The file is moved to permanent storage and will no longer
+        expire. A unique key is required to identify the permanent upload.
+      input-schema:
+        type: object
+        properties:
+          uploadId:
+            type: string
+            description: The unique identifier of an upload.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - uploadId
+    - id: POST /upload-urls
+      title: Create an upload URL
+      read-only: false
+      description: |
+        Returns a signed, single-use URL to upload a file to, for use as a document source in an envelope. The file
+        may be up to the account's maximum document size: **10 MiB (10,485,760 bytes)** by default. To raise the limit
+        for your account, contact support. A larger size fails with a validation error.
+
+        Declare the file's media type, its exact size in bytes and the SHA-256 of its bytes. Then PUT the exact bytes
+        to upload_url within expires_in seconds, with these headers:
+
+        Header Value ---------------------------------------------------------------- content-type The declared
+        media_type content-length The declared size x-amz-content-sha256 The declared sha256
+
+        No upload exists until the PUT lands. Once it does, reference can be used anywhere a file URL is accepted,
+        such as the document.url field when adding documents to an envelope. The upload is **temporary** and
+        automatically deleted after **24 hours**, unless it is stored as a permanent upload with the Store Upload
+        endpoint.
+
+        Accepted media types:**
+
+        Media Type Format -----------------------------------------------------------------------------------
+        application/pdf pdf application/vnd.openxmlformats-officedocument.wordprocessingml.document docx image/png png
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /senders
+      title: Create a sender
+      read-only: false
+      description: |
+        Registers a new sender email address and starts the verification process. SignatureAPI sends a verification
+        email to the provided address. The sender is returned with pending_verification status.
+
+        Once the email owner clicks the confirmation link, the sender status changes to verified and can be used on
+        envelopes. SignatureAPI sends signing requests to recipients on behalf of verified senders. Listen for the
+        sender.verified or sender.failed webhook events to track the outcome.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /senders/{senderId}
+      title: Retrieve a Sender
+      read-only: true
+      description: |
+        Retrieves the details of a sender. Use this endpoint to check the current verification status of a sender
+        after creation.
+      input-schema:
+        type: object
+        properties:
+          senderId:
+            type: string
+            description: The unique identifier of a sender.
+        required:
+          - senderId
+    - id: DELETE /senders/{senderId}
+      title: Delete a sender
+      read-only: false
+      description: |
+        Deletes a sender. Once deleted, this email address can no longer be used on new envelopes. Envelopes already
+        sent with this sender are not affected.
+      input-schema:
+        type: object
+        properties:
+          senderId:
+            type: string
+            description: The unique identifier of a sender.
+        required:
+          - senderId
+  x-operations-source: https://spec.signatureapi.com/openapi.yaml

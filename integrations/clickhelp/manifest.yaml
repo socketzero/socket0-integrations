@@ -1,0 +1,927 @@
+vendor:
+  name: clickhelp
+  description: 'ClickHelp. Category: knowledge-base.'
+
+provider:
+  name: clickhelp
+  auth-type: basic
+  description: |
+    The ClickHelp portal REST API for projects, publications, topics and users, authenticated with the account login
+    and an API key sent as HTTP basic authentication. Each portal has its own host. Alpha: written from the vendor's
+    public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - username
+      - password
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: |
+          The API address of your own ClickHelp portal, for example `https://your-portal.clickhelp.co/api/v1`. Only that
+          domain is accepted.
+        pattern: ^https://[a-z0-9-]+\.clickhelp\.co/api/v1$
+        x-scope: edge
+        x-sealed: false
+        x-source: user
+        x-order: 0
+      username:
+        type: string
+        title: Login
+        description: The login of the ClickHelp account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+      password:
+        type: string
+        title: API key
+        description: The API key from the user profile of the ClickHelp account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 2
+  docs: https://docs.clickhelp.com/articles/clickhelp-user-manual/clickhelp-api
+  x-categories:
+    - knowledge-base
+  x-maturity: alpha
+  scopes:
+    - id: answer-genius.write
+      title: Change answer genius
+      description: Create, change and delete operations on answer genius.
+      operations:
+        - POST /answergenius/ask
+    - id: projects-publications.write
+      title: Change projects publications
+      description: Create, change and delete operations on projects publications.
+      operations:
+        - POST /projects
+        - POST /projects/{id}
+        - PATCH /projects/{id}
+        - DELETE /projects/{id}
+    - id: projects-publications.read
+      title: Read projects publications
+      description: Read-only operations on projects publications.
+      operations:
+        - GET /projects
+        - GET /projects/{id}
+        - GET /projects/{projectId}/publications
+        - GET /projects/{project-id}/users
+        - GET /tasks/{taskKey}
+        - GET /users/{user-login}/projects
+    - id: reporting-analytics.read
+      title: Read reporting analytics
+      description: Read-only operations on reporting analytics.
+      operations:
+        - GET /reports/user-events/{user-login}/articles
+        - GET /reports/user-events/{user-login}/search-queries
+    - id: search.read
+      title: Read search
+      description: Read-only operations on search.
+      operations:
+        - GET /search
+    - id: storage.write
+      title: Change storage
+      description: Create, change and delete operations on storage.
+      operations:
+        - POST /storage/{filePath}
+        - PUT /storage/{filePath}
+        - PATCH /storage/{filePath}
+        - DELETE /storage/{filePath}
+        - DELETE /storage
+    - id: storage.read
+      title: Read storage
+      description: Read-only operations on storage.
+      operations:
+        - GET /storage/{filePath}
+        - HEAD /storage/{filePath}
+    - id: toc-nodes.write
+      title: Change toc nodes
+      description: Create, change and delete operations on toc nodes.
+      operations:
+        - POST /projects/{project-id}/toc/nodes
+        - DELETE /projects/{project-id}/toc/nodes
+        - PATCH /projects/{project-id}/toc/nodes/{node-id}
+        - DELETE /projects/{project-id}/toc/nodes/{node-id}
+    - id: toc-nodes.read
+      title: Read toc nodes
+      description: Read-only operations on toc nodes.
+      operations:
+        - GET /projects/{project-id}/toc/nodes
+        - GET /projects/{project-id}/toc/nodes/{node-id}
+        - GET /projects/{project-id}/toc/nodes/{toc-node-id}/children
+    - id: topics.write
+      title: Change topics
+      description: Create, change and delete operations on topics.
+      operations:
+        - DELETE /projects/{id}/articles
+        - POST /projects/{project-id}/articles
+        - DELETE /projects/{id}/articles/{topic-id}
+        - PATCH /projects/{project-id}/articles/{topic-id}
+    - id: topics.read
+      title: Read topics
+      description: Read-only operations on topics.
+      operations:
+        - GET /projects/{id}/articles
+        - GET /projects/{id}/articles/{topic-id}
+    - id: users.read
+      title: Read users
+      description: Read-only operations on users.
+      operations:
+        - GET /users
+        - GET /users/{user-login}
+    - id: workflow-statuses.write
+      title: Change workflow statuses
+      description: Create, change and delete operations on workflow statuses.
+      operations:
+        - POST /workflow/statuses
+        - PATCH /workflow/statuses/{statusName}
+        - DELETE /workflow/statuses/{statusName}
+    - id: workflow-statuses.read
+      title: Read workflow statuses
+      description: Read-only operations on workflow statuses.
+      operations:
+        - GET /workflow/statuses
+        - GET /workflow/statuses/{statusName}
+    - id: workflow-transitions.write
+      title: Change workflow transitions
+      description: Create, change and delete operations on workflow transitions.
+      operations:
+        - POST /workflow/transitions
+        - DELETE /workflow/transitions/{transitionId}
+    - id: workflow-transitions.read
+      title: Read workflow transitions
+      description: Read-only operations on workflow transitions.
+      operations:
+        - GET /workflow/transitions
+    - id: access-control.write
+      title: Access control write
+      description: Change users, roles, groups, invitations or sharing. Changes who can act in the account.
+      operations:
+        - POST /users
+        - PATCH /users/{user-login}
+  operations:
+    - id: GET /projects
+      title: Get all projects and publications
+      read-only: true
+      description: Returns information on all projects and publications available to the user making the request.
+      input-schema:
+        type: object
+        properties:
+          types:
+            type: string
+            description: |
+              Filter by entity types. Allowed values are 'Project' and 'Publication'. If not specified, returns both
+              projects and publications.
+          parentId:
+            type: string
+            description: The Id of a project. If specified returns publications only of the specified project.
+    - id: POST /projects
+      title: Create or import a new project
+      read-only: false
+      description: |
+        Creates a new project or imports content as a new project, depending on the action query parameter. -
+        **action=create**: Creates an empty project, a project from a template, or a copy of an existing project. -
+        Required body fields: projectName. - Optional body fields: projectId, sourceType, sourceProjectId,
+        languageFourLetterCode. - **action=import**: Creates a project from imported content. Also requires the format
+        query parameter, which defines how the input file is passed: url or base64. Don't confuse it with the
+        importFormat body field, which defines the format of the content itself. - Required body fields: importFormat,
+        options, and either newProjectName or newProjectId. - With format=url, also required: inputFileUrl. - With
+        format=base64, also required: inputFileName, inputFileContent.
+      input-schema:
+        type: object
+        properties:
+          action:
+            type: string
+            description: 'Action to perform: create or import.'
+          format:
+            type: string
+            description: Specifies how the import data is provided. Required when action=import. Can be url or base64.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - action
+    - id: GET /projects/{id}
+      title: Get project/publication
+      read-only: true
+      description: Returns information about a single project or publication.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The ID of the project/publication to retrieve information about.
+        required:
+          - id
+    - id: POST /projects/{id}
+      title: Perform action with project or publication
+      read-only: false
+      description: |
+        Performs an action on the project or publication (export, download, publish, or import). - **action=publish**:
+        Creates a new online publication. Required request body fields: pubId, pubName. - **action=publish**: Updates
+        an existing online publication. Required request body fields: updatedPubId, pubName, updateMode. -
+        **action=import**: Imports new content into an existing project. Requires the format query parameter. For
+        format=base64 required request body fields: importFormat, options, inputFileContent, inputFileName. For
+        format=url required request body fields: importFormat, options, inputFileUrl. - **action=export**: Exports a
+        project or publication to one of the supported formats. Required request body fields: format, outputFileName.
+        - **action=download**: Creates a backup of a project in the specified location in your portal Storage with the
+        specified file name. Required request body fields: outputFileName.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The ID of the project or publication.
+          action:
+            type: string
+            description: 'Action to perform: export, download, publish, or import.'
+          format:
+            type: string
+            description: Specifies how the import data is provided. Required when action=import. Can be url or base64.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+          - action
+    - id: PATCH /projects/{id}
+      title: Change publication visibility
+      read-only: false
+      description: Changes publication's visibility.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The ID of the publication to change the visibility for.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: DELETE /projects/{id}
+      title: Delete project/publication
+      read-only: false
+      description: Deletes a project or publication.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The ID of the project or publication to delete.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: GET /projects/{projectId}/publications
+      title: Get project publications
+      read-only: true
+      description: Returns a list of publications belonging to a specific project.
+      input-schema:
+        type: object
+        properties:
+          projectId:
+            type: string
+            description: The ID of the project to get publications for.
+        required:
+          - projectId
+    - id: GET /projects/{project-id}/users
+      title: Get users with access to project/publication
+      read-only: true
+      description: Returns a list of users who has access to a specific project or publication.
+      input-schema:
+        type: object
+        properties:
+          project-id:
+            type: string
+            description: The ID of the project/publication to retrieve information about.
+          types:
+            type: string
+            description: Filter by user types (comma-separated).
+        required:
+          - project-id
+    - id: GET /tasks/{taskKey}
+      title: Get project management task status
+      read-only: true
+      description: |
+        Returns a status of a project management task. Once the job finishes, the server will wait for you to retrieve
+        the status, after which the task object is terminated — i.e., you'll get 404 for every subsequent requests for
+        the same finished task.
+      input-schema:
+        type: object
+        properties:
+          taskKey:
+            type: string
+            description: The key of the task to get the status of.
+        required:
+          - taskKey
+    - id: GET /users/{user-login}/projects
+      title: Get projects/publications available to user
+      read-only: true
+      description: Returns a list of projects and publications available to a specific user.
+      input-schema:
+        type: object
+        properties:
+          user-login:
+            type: string
+            description: The login of the user to get a list of available publications for.
+        required:
+          - user-login
+    - id: GET /projects/{id}/articles
+      title: Get all topics from project/publication
+      read-only: true
+      description: Returns information on all topics from a project.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The ID of the project or publication to get topics from.
+          q:
+            type: string
+            description: Full-text search query. May contain any supported search operators.
+          count:
+            type: integer
+            description: |
+              The maximum number of results to return. When not specified, the top 10 results are returned. When a negative
+              number is specified, returns all search results regardless of their total count. Sent along with q query
+              parameter.
+          isReturnSnippets:
+            type: integer
+            description: |
+              If true, returns ftsTitleHtml and ftsSnippetHtml in the response body. 0 = false, 1 = true. Sent along with q
+              query parameter.
+        required:
+          - id
+    - id: DELETE /projects/{id}/articles
+      title: Delete several topics
+      read-only: false
+      description: Deletes multiple topics from a project.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The ID of the project to delete topics from.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: POST /projects/{project-id}/articles
+      title: Create topic
+      read-only: false
+      description: Creates a new topic in a project.
+      input-schema:
+        type: object
+        properties:
+          project-id:
+            type: string
+            description: The ID of the project to create topic in.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - project-id
+    - id: GET /projects/{id}/articles/{topic-id}
+      title: Get topic
+      read-only: true
+      description: Returns information on a single topic.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The ID of the project or publication to get the specified topic from.
+          topic-id:
+            type: string
+            description: The ID of the topic to get information about.
+        required:
+          - id
+          - topic-id
+    - id: DELETE /projects/{id}/articles/{topic-id}
+      title: Delete topic
+      read-only: false
+      description: Deletes a single topic from a project.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: The ID of the project to delete the topic from.
+          topic-id:
+            type: string
+            description: The ID of the topic to delete.
+        required:
+          - id
+          - topic-id
+    - id: PATCH /projects/{project-id}/articles/{topic-id}
+      title: Update topic
+      read-only: false
+      description: Updates topic content and/or metadata.
+      input-schema:
+        type: object
+        properties:
+          project-id:
+            type: string
+            description: The ID of the project to update the topic in.
+          topic-id:
+            type: string
+            description: The ID of the topic to update.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - project-id
+          - topic-id
+    - id: GET /projects/{project-id}/toc/nodes
+      title: Get Several TOC Nodes
+      read-only: true
+      description: Returns information on all TOC nodes from a project.
+      input-schema:
+        type: object
+        properties:
+          project-id:
+            type: string
+            description: The ID of the project to get a list of TOC nodes from.
+          isRootNodesOnly:
+            type: boolean
+            description: If true, returns only root-level TOC nodes. Defaults to false.
+        required:
+          - project-id
+    - id: POST /projects/{project-id}/toc/nodes
+      title: Create TOC Node (Folder)
+      read-only: false
+      description: Creates a folder in the table of contents of a project.
+      input-schema:
+        type: object
+        properties:
+          project-id:
+            type: string
+            description: The ID of the project to create the folder in.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - project-id
+    - id: DELETE /projects/{project-id}/toc/nodes
+      title: Delete Several TOC Nodes
+      read-only: false
+      description: Deletes multiple TOC nodes along with the linked topics from a project.
+      input-schema:
+        type: object
+        properties:
+          project-id:
+            type: string
+            description: The ID of the project to delete TOC nodes from.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - project-id
+    - id: GET /projects/{project-id}/toc/nodes/{node-id}
+      title: Get TOC Node
+      read-only: true
+      description: Returns information on a single TOC node.
+      input-schema:
+        type: object
+        properties:
+          project-id:
+            type: string
+            description: The ID of the project to get the specified TOC node from.
+          node-id:
+            type: string
+            description: The ID of the TOC node to get information about.
+        required:
+          - project-id
+          - node-id
+    - id: PATCH /projects/{project-id}/toc/nodes/{node-id}
+      title: Update TOC Node
+      read-only: false
+      description: Updates TOC node metadata.
+      input-schema:
+        type: object
+        properties:
+          project-id:
+            type: string
+            description: The ID of the project to update the specified TOC node in.
+          node-id:
+            type: string
+            description: The ID of the TOC node to update.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - project-id
+          - node-id
+    - id: DELETE /projects/{project-id}/toc/nodes/{node-id}
+      title: Delete TOC Node
+      read-only: false
+      description: Deletes a single TOC node from a project.
+      input-schema:
+        type: object
+        properties:
+          project-id:
+            type: string
+            description: The ID of the project to delete the TOC node from.
+          node-id:
+            type: string
+            description: The ID of the TOC node to delete.
+        required:
+          - project-id
+          - node-id
+    - id: GET /projects/{project-id}/toc/nodes/{toc-node-id}/children
+      title: Get Сhild TOC Nodes
+      read-only: true
+      description: Returns a list of children nodes of a TOC node.
+      input-schema:
+        type: object
+        properties:
+          project-id:
+            type: string
+            description: The ID of the project to get children of a node from.
+          toc-node-id:
+            type: string
+            description: The ID of the TOC node to get child nodes of.
+          isRecursive:
+            type: boolean
+            description: Whether or not to get information about all child nodes as well. false by default.
+        required:
+          - project-id
+          - toc-node-id
+    - id: GET /reports/user-events/{user-login}/articles
+      title: Get Topic Views
+      read-only: true
+      description: Returns information on topics viewed by anonymous users or a specific user.
+      input-schema:
+        type: object
+        properties:
+          user-login:
+            type: string
+            description: The login of the user to get topic views for. Use - instead of the login to get the data for anonymous users.
+          startDate:
+            type: string
+            description: An ISO 8601 timestamp of the report range start date. GMT timezone.
+          endDate:
+            type: string
+            description: An ISO 8601 timestamp of the report range end date. GMT timezone.
+        required:
+          - user-login
+          - startDate
+          - endDate
+    - id: GET /reports/user-events/{user-login}/search-queries
+      title: Get Search Queries
+      read-only: true
+      description: Returns information on the search queries by anonymous or a specific user.
+      input-schema:
+        type: object
+        properties:
+          user-login:
+            type: string
+            description: |
+              The login of the user to get search queries for. Use - instead of the login to get the data for anonymous
+              users.
+          startDate:
+            type: string
+            description: Start date for the report period.
+          endDate:
+            type: string
+            description: End date for the report period.
+          projectId:
+            type: string
+            description: Filter by project ID.
+        required:
+          - user-login
+          - startDate
+          - endDate
+    - id: GET /search
+      title: Search the Portal
+      read-only: true
+      description: |
+        Returns results of a full-text search query. Projects/publications unavailable to the user sending request
+        will be skipped. For unauthorized users, returns results from public publications only.
+      input-schema:
+        type: object
+        properties:
+          q:
+            type: string
+            description: Full-text search query. May contain any supported search operators.
+          count:
+            type: integer
+            description: |
+              The maximum number of results to return. When not specified, the top 10 results are returned. When a negative
+              number is specified, returns all search results regardless of their total count.
+          projectUrls:
+            type: string
+            description: Same as projectIds.
+          projectIds:
+            type: string
+            description: |
+              Comma-separated list of project/publication IDs to search in. IDs of projects/publications you don't have
+              access to will be ignored.
+          lang:
+            type: string
+            description: Four-letter language code. If specified, only projects/publications in that language are searched.
+          isReturnSnippets:
+            type: integer
+            description: If true, returns ftsTitleHtml and ftsSnippetHtml in the response body. 0 = false, 1 = true
+        required:
+          - q
+    - id: GET /storage/{filePath}
+      title: Get file(s) or folder info
+      read-only: true
+      description: |
+        Retrieves information about a specific file, a folder, or several files.
+
+        Scenario 1: Get a Single File** * Use format=base64 to get the file content as a **Base64** string in the JSON
+        response. Files over the size limit (100 MB by default) can't be returned this way: the request fails with
+        400, and the error message states the limit. * Use format=raw to download the file itself. This works for
+        files of any size and supports the Range header, so you can download a large file in parts. The file name is
+        returned in the Content-Disposition header. * **Do not use** filter or isRecursive.
+
+        Scenario 2: Get Several Files** * Use filter to specify what to retrieve (e.g., * for everything, *.png for
+        images). * Use isRecursive=true if you want to include subfolders. * **Do not use** format.
+
+        Scenario 3: Get Folder Information** * **Do not use** format or filter.
+      input-schema:
+        type: object
+        properties:
+          filePath:
+            type: string
+            description: |
+              The path relative to the root (...resources/Storage/). Encode forward slashes in path - use %2F instead of /.
+              - For a **single file**, specify the full file path with its extension. - For **several files** or **folder
+              information**, specify the folder path.
+          format:
+            type: string
+            description: |
+              Single File Only**: How to return the file content. Do not use this parameter when querying a folder or
+              several files. - base64: the file content is added to the JSON response as a Base64 string. The maximum file
+              size is 100 MB by default. - raw: the response body is the file itself…
+          filter:
+            type: string
+            description: |
+              Several Files Only**: File name mask to filter the results. Use * to get all files, or specify an extension
+              like *.png.
+          isRecursive:
+            type: boolean
+            description: 'Several Files Only**: Whether to return files from all nested subfolders recursively.'
+        required:
+          - filePath
+    - id: HEAD /storage/{filePath}
+      title: Check file exists
+      read-only: true
+      description: Returns information on whether a file or folder exists.
+      input-schema:
+        type: object
+        properties:
+          filePath:
+            type: string
+            description: |
+              File or folder path relative to the root. i.e., everything after ...resources/Storage/. Encode forward slashes
+              in path - use %2F instead of /.
+        required:
+          - filePath
+    - id: POST /storage/{filePath}
+      title: Create File or Folder / Start Resumable Upload
+      read-only: false
+      description: |
+        Creates a file or folder in the Storage.
+
+        Upload Methods:** - **Base64 Upload (format=base64)**: Best for small files (less than 5 MB). Send an
+        application/json body with the content property. - **Create Folder (format=base64)**: Send an application/json
+        body with isFolder: true. - **Multipart Upload (format=multipart)**: Best for standard uploads (up to 10 MB).
+        The maximum file size that you can upload is 10 MB. - **Resumable Upload Step 1 (format=resumable)**:
+        Initializes a chunked upload for large files. Request and Response bodies are empty for this method.
+      input-schema:
+        type: object
+        properties:
+          filePath:
+            type: string
+            description: |
+              File or folder path relative to the root. i.e., everything after ...resources/Storage/. Encode forward slashes
+              in path - use %2F instead of /.
+          format:
+            type: string
+            description: File encoding format.
+          isOverwrite:
+            type: boolean
+            description: Whether to overwrite an existing file. false by default.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - filePath
+          - format
+    - id: PUT /storage/{filePath}
+      title: Upload file chunks (Resumable Step 2)
+      read-only: false
+      description: |
+        Uploads a piece of the file. The maximum size of one chunk is 10 MB. Chunks are uploaded sequentially until
+        the entire file is transferred.
+
+        Samples:**
+
+        Uploading the first chunk:** bash curl --location -g --request PUT ' --header 'Content-Range: bytes
+        0-10485759/52428800' --data-binary @chunk1.bin
+
+        Uploading the last chunk:** bash curl --location -g --request PUT ' --header 'Content-Range: bytes
+        41943040-52428799/52428800' --data-binary @last_chunk.bin
+      input-schema:
+        type: object
+        properties:
+          filePath:
+            type: string
+            description: The same path specified when initializing the upload at Step 1.
+          format:
+            type: string
+            description: Must be 'resumable'.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - filePath
+          - format
+    - id: PATCH /storage/{filePath}
+      title: Update file content
+      read-only: false
+      description: Updates existing file content. The maximum file size that you can upload via API is 1 GB.
+      input-schema:
+        type: object
+        properties:
+          filePath:
+            type: string
+            description: |
+              File path relative to the root, i.e., everything after ...resources/Storage/. Encode forward slashes in path -
+              use %2F instead of /.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - filePath
+    - id: DELETE /storage/{filePath}
+      title: Delete file
+      read-only: false
+      description: Deletes a single file from storage.
+      input-schema:
+        type: object
+        properties:
+          filePath:
+            type: string
+            description: File path relative to the root. Encode forward slashes in path - use %2F instead of /.
+        required:
+          - filePath
+    - id: DELETE /storage
+      title: Delete multiple files
+      read-only: false
+      description: Deletes multiple files from storage.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /users
+      title: Get users
+      read-only: true
+      description: Returns information about all users on the portal.
+    - id: POST /users
+      title: Create user
+      read-only: false
+      description: Creates a new user account.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /users/{user-login}
+      title: Get user profile
+      read-only: true
+      description: Returns information on the user.
+      input-schema:
+        type: object
+        properties:
+          user-login:
+            type: string
+            description: The login of the user to get information about.
+        required:
+          - user-login
+    - id: PATCH /users/{user-login}
+      title: Change user profile
+      read-only: false
+      description: Updates user's profile information.
+      input-schema:
+        type: object
+        properties:
+          user-login:
+            type: string
+            description: The login of the user to update the profile of.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - user-login
+    - id: POST /answergenius/ask
+      title: Ask AnswerGenius
+      read-only: false
+      description: Send a query to AnswerGenius.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /workflow/statuses
+      title: Get all workflow statuses
+      read-only: true
+      description: Returns a list of all workflow statuses.
+      input-schema:
+        type: object
+        properties:
+          isTranslation:
+            type: boolean
+            description: If specified, filters workflow statuses by whether they are translation statuses.
+    - id: POST /workflow/statuses
+      title: Create workflow status
+      read-only: false
+      description: Creates a new workflow status (non-translation statuses only).
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /workflow/statuses/{statusName}
+      title: Get workflow status
+      read-only: true
+      description: Returns workflow status details by its name.
+      input-schema:
+        type: object
+        properties:
+          statusName:
+            type: string
+            description: The name of the workflow status.
+        required:
+          - statusName
+    - id: PATCH /workflow/statuses/{statusName}
+      title: Update workflow status
+      read-only: false
+      description: Updates an existing workflow status (non-translation statuses only).
+      input-schema:
+        type: object
+        properties:
+          statusName:
+            type: string
+            description: The name of the workflow status to update.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - statusName
+    - id: DELETE /workflow/statuses/{statusName}
+      title: Delete workflow status
+      read-only: false
+      description: Deletes a workflow status by its name (non-translation statuses only).
+      input-schema:
+        type: object
+        properties:
+          statusName:
+            type: string
+            description: The name of the workflow status to delete.
+        required:
+          - statusName
+    - id: GET /workflow/transitions
+      title: Get all workflow transitions
+      read-only: true
+      description: Returns a list of all workflow transitions.
+    - id: POST /workflow/transitions
+      title: Create workflow transition
+      read-only: false
+      description: Creates a new workflow transition between two statuses (non-translation statuses only).
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: DELETE /workflow/transitions/{transitionId}
+      title: Delete workflow transition
+      read-only: false
+      description: Deletes a workflow transition by its ID (non-translation status transitions only).
+      input-schema:
+        type: object
+        properties:
+          transitionId:
+            type: string
+            description: The ID of the workflow transition to delete.
+        required:
+          - transitionId
+  x-operations-source: https://docs.clickhelp.com/resources/Storage/clickhelp-user-manual/OpenAPI%20files/clickhelp-api-v1.yaml

@@ -1,0 +1,264 @@
+vendor:
+  name: loopmessage
+  description: 'LoopMessage. Category: communication.'
+
+provider:
+  name: loopmessage
+  auth-type: api-key
+  description: |
+    The LoopMessage API for sending iMessage, SMS, RCS and WhatsApp messages, authenticated with an organization API
+    key. Alpha: written from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://a.loopmessage.com/api/v1
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API Key
+        description: Organization API key from the LoopMessage dashboard. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: Authorization
+      value: ${ref.api-key}
+  docs: https://loopmessage.com/apidocs
+  x-categories:
+    - communication
+  x-maturity: alpha
+  scopes:
+    - id: messages.read
+      title: Read messages
+      description: Read-only operations on messages and message history.
+      operations:
+        - GET /message/status/{id}/
+        - GET /audience/messages/{contact}/
+    - id: messages.write
+      title: Send and change messages
+      description: Send, edit and unsend messages, and show typing indicators.
+      operations:
+        - POST /message/send/
+        - POST /message/show-typing/
+        - POST /message/edit/{message_id}/
+        - POST /message/unsend/{message_id}/
+    - id: audience.read
+      title: Read audience
+      description: Read-only operations on the audience of contacts.
+      operations:
+        - GET /audience/list/
+        - GET /audience/check-status/{contact}/
+    - id: audience.write
+      title: Change audience
+      description: Unsubscribe contacts from the audience.
+      operations:
+        - DELETE /audience/delete/{contact}/
+  operations:
+    - id: GET /message/status/{id}/
+      title: Get message status
+      read-only: true
+      description: Check the delivery status of a message by the identifier returned when it was sent.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Message identifier returned by the send call.
+        required:
+          - id
+    - id: GET /audience/messages/{contact}/
+      title: List message history for a contact
+      read-only: true
+      description: Return the paginated message history between the organization and one contact.
+      input-schema:
+        type: object
+        properties:
+          contact:
+            type: string
+            description: Phone number in international format starting with `+`, or an email address.
+          page:
+            type: integer
+            description: Page number. Default 1.
+          per_page:
+            type: integer
+            description: Items per page. Default 20, maximum 1000.
+          sort_by:
+            type: string
+            description: Sort order, `asc` or `desc`.
+          from_date:
+            type: string
+            description: Start date, `YYYY-MM-DD`.
+          to_date:
+            type: string
+            description: End date, `YYYY-MM-DD`.
+          direction:
+            type: string
+            description: Filter by `inbound` or `outbound`.
+          type:
+            type: string
+            description: Filter by `text`, `audio`, `attachments`, `sticker`, `location` or `opt_in`.
+        required:
+          - contact
+    - id: POST /message/send/
+      title: Send a message
+      read-only: false
+      description: Send a message or reply to a contact or group. Voice messages and reactions use the same call.
+      input-schema:
+        type: object
+        properties:
+          contact:
+            type: string
+            description: Phone number or iMessage email of the recipient.
+          group:
+            type: string
+            description: Group identifier, used instead of contact for group sends.
+          text:
+            type: string
+            description: Message text.
+          sender:
+            type: string
+            description: Sender name identifier. Required when starting a conversation with a new contact.
+          subject:
+            type: string
+            description: Bold title shown before the text.
+          attachments:
+            type: array
+            description: Up to 10 public HTTPS URLs of files to attach.
+            items:
+              type: string
+          effect:
+            type: string
+            description: Expressive effect, for example `slam`, `loud` or `confetti`.
+          reply_to_id:
+            type: string
+            description: Identifier of the inbound message to reply to.
+          passthrough:
+            type: string
+            description: Metadata returned in webhooks, up to 1000 characters.
+          channel:
+            type: string
+            description: Delivery channel override, `imessage`, `sms`, `rcs` or `whatsapp`.
+          media_url:
+            type: string
+            description: URL of an audio file, for a voice message.
+          message_id:
+            type: string
+            description: Identifier of the message to react to, for a reaction.
+          reaction:
+            type: string
+            description: Reaction such as `love`, `like` or `laugh`. Prefix with `-` to remove.
+    - id: POST /message/show-typing/
+      title: Show typing indicator
+      read-only: false
+      description: Show a typing indicator in a conversation and optionally mark it as read.
+      input-schema:
+        type: object
+        properties:
+          message_id:
+            type: string
+            description: Identifier of an inbound message. Alternative to contact and sender.
+          contact:
+            type: string
+            description: Phone number or email, used together with sender.
+          sender:
+            type: string
+            description: Sender name identifier, used together with contact.
+          typing:
+            type: integer
+            description: Seconds to show the indicator, at most 60.
+          read:
+            type: boolean
+            description: Mark the conversation as read.
+    - id: POST /message/edit/{message_id}/
+      title: Edit a message
+      read-only: false
+      description: Change the text of an outbound message within 15 minutes of sending. iMessage and WhatsApp only.
+      input-schema:
+        type: object
+        properties:
+          message_id:
+            type: string
+            description: Identifier of the message to edit.
+          text:
+            type: string
+            description: New message text.
+        required:
+          - message_id
+          - text
+    - id: POST /message/unsend/{message_id}/
+      title: Unsend a message
+      read-only: false
+      description: Remove an outbound message from the conversation, within the time limit the channel allows.
+      input-schema:
+        type: object
+        properties:
+          message_id:
+            type: string
+            description: Identifier of the message to remove.
+        required:
+          - message_id
+    - id: GET /audience/list/
+      title: List audience contacts
+      read-only: true
+      description: Return a paginated list of the organization's audience contacts.
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+            description: Page number. Default 1.
+          per_page:
+            type: integer
+            description: Items per page. Default 20, maximum 1000.
+          sort_by:
+            type: string
+            description: Sort order, `asc` or `desc`.
+          from_date:
+            type: string
+            description: Start date, `YYYY-MM-DD`.
+          to_date:
+            type: string
+            description: End date, `YYYY-MM-DD`.
+          search:
+            type: string
+            description: Phone number or email to search for.
+    - id: GET /audience/check-status/{contact}/
+      title: Check audience status of a contact
+      read-only: true
+      description: Return whether a contact is active, unsubscribed or unknown.
+      input-schema:
+        type: object
+        properties:
+          contact:
+            type: string
+            description: Phone number in international format starting with `+`, or an email address.
+        required:
+          - contact
+    - id: DELETE /audience/delete/{contact}/
+      title: Unsubscribe a contact
+      read-only: false
+      description: Unsubscribe a contact from the organization's audience.
+      input-schema:
+        type: object
+        properties:
+          contact:
+            type: string
+            description: Phone number in international format starting with `+`, or an email address.
+        required:
+          - contact
+  x-operations-source: https://loopmessage.com/apidocs

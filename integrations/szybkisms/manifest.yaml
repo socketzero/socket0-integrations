@@ -1,0 +1,535 @@
+vendor:
+  name: szybkisms
+  description: 'SzybkiSMS. Category: communication.'
+
+provider:
+  name: szybkisms
+  auth-type: api-key
+  description: |
+    The SzybkiSMS messaging REST API, authenticated with an API access token sent as a bearer token. Alpha: written
+    from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.szybkisms.pl/rest
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API access token
+        description: API access token of your SzybkiSMS account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: Authorization
+      value: Bearer ${ref.api-key}
+  docs: https://api.szybkisms.pl/rest/
+  x-categories:
+    - communication
+  x-maturity: alpha
+  scopes:
+    - id: accounts.read
+      title: Read accounts
+      description: Read-only operations on accounts.
+      operations:
+        - GET /account
+        - GET /account/{user_login}
+    - id: common.read
+      title: Read common
+      description: Read-only operations on common.
+      operations:
+        - GET /ping
+    - id: incoming-messages.write
+      title: Change incoming messages
+      description: Create, change and delete operations on incoming messages.
+      operations:
+        - DELETE /incoming/{ids}
+    - id: incoming-messages.read
+      title: Read incoming messages
+      description: Read-only operations on incoming messages.
+      operations:
+        - GET /incoming
+        - GET /incoming/{ids}
+    - id: outgoing-messages.write
+      title: Change outgoing messages
+      description: Create, change and delete operations on outgoing messages.
+      operations:
+        - DELETE /messages/{ids}
+        - POST /messages/mms/price
+        - POST /messages/sms/price
+        - POST /messages/mms
+        - POST /messages/sms
+    - id: outgoing-messages.read
+      title: Read outgoing messages
+      description: Read-only operations on outgoing messages.
+      operations:
+        - GET /messages/{ids}
+        - GET /messages
+    - id: senders.write
+      title: Change senders
+      description: Create, change and delete operations on senders.
+      operations:
+        - POST /senders
+        - PATCH /senders/{sender}
+        - DELETE /senders/{sender}
+    - id: senders.read
+      title: Read senders
+      description: Read-only operations on senders.
+      operations:
+        - GET /senders
+  operations:
+    - id: GET /account
+      title: Get account details
+      read-only: true
+      description: |
+        Get current account balance and other details of your account. You can check also account limit and if account
+        is main one. Main accounts have unlimited privileges and using User Panel you can create as many subaccounts
+        as you need.
+
+        The request doesn't contain a body or any parameters. As a successful result an AccountResponse object will be
+        returned with properties describing details of current account you are logged in to using API Access Token.
+        This request have to be authenticated using **API Access Token**.
+
+        In case of an error, the ErrorResponse object will be returned with proper HTTP header status code (our error
+        response complies with RFC 9457).
+    - id: GET /account/{user_login}
+      title: Get subaccount details
+      read-only: true
+      description: |
+        Check account balance and other details such subcredit balance of a subaccount. Subaccounts are additional
+        users who can access your account services and the details. You can restrict access level and setup privileges
+        to subaccounts using user panel.
+
+        This endpoint accepts a path user_login parameter with empty request body. You should pass the full subaccount
+        login to access its data.
+
+        As a successful result an AccountResponse object will be returned with properties describing details of
+        subaccount with provided login. This request have to be authenticated using **API Access Token**.
+
+        In case of an error, the ErrorResponse object will be returned with proper HTTP header status code (our error
+        response complies with RFC 9457).
+      input-schema:
+        type: object
+        properties:
+          user_login:
+            type: string
+            description: Login of the subaccount (user) to get the data for
+        required:
+          - user_login
+    - id: GET /messages/{ids}
+      title: Get the messages details and status by IDs
+      read-only: true
+      description: |
+        Check the current status and details of one or more messages using their ids. You have to pass the unique
+        message *IDs* as path parameter, which were returned after sending a message. If you want to get the details
+        of multiple messages at once, please separate their IDs with a comma. The system will accept maximum 50
+        identifiers in one call. If you need to get details of larger volume of messages, please split it to several
+        separate requests.
+
+        As a successful result an array with Message objects will be returned, each object per single found message.
+        Response will also include meta-data headers: X-Success-Count (a count of messages which were found and
+        returned correctly) and X-Error-Count (count of messages which were not found).
+
+        If you pass duplicated IDs, API will return data of this message only once. This request have to be
+        authenticated using **API Access Token**.
+
+        In case of an error, the ErrorResponse object will be returned with proper HTTP header status code (our error
+        response complies with RFC 9457).
+      input-schema:
+        type: object
+        properties:
+          ids:
+            type: array
+            items:
+              type: string
+            description: |
+              Message IDs assigned by the system (separated by comma). The system will accept a maximum of 50 identifiers in
+              one call.
+        required:
+          - ids
+    - id: DELETE /messages/{ids}
+      title: Cancel a scheduled messages
+      read-only: false
+      description: |
+        Cancel messages using their ids which were scheduled to be sent at a specific time. You have to pass the
+        unique message IDs as path parameter, which were returned after sending a message. If you want to cancel
+        multiple messages at once, please separate their IDs with a comma. The system will accept maximum 50
+        identifiers in one call. If you need to cancel larger volume of messages, please split it to several separate
+        requests. You can cancel only messages with *SCHEDULED* status.
+
+        As a successful result an array with CancelledMessage objects will be returned, each object per single message
+        id. The status property will contain a status code of operation - 204 if message was cancelled successfully
+        and other code if an error occured with cancelling a given message. In case of an error, an error property
+        will contain ErrorResponse object with the details of an error.
+
+        Response will also include meta-data headers: X-Success-Count (a count of messages which were cancelled
+        successfully), X-Error-Count (count of messages which were not cancelled) and X-Sandbox (if a request was made
+        in Sandbox or Production system).
+
+        If you pass duplicated message IDs in one call, API will process them only once. This request have to be
+        authenticated using **API Access Token**.
+
+        In case of an error, the ErrorResponse object will be returned with proper HTTP header status code (our error
+        response complies with RFC 9457).
+      input-schema:
+        type: object
+        properties:
+          ids:
+            type: array
+            items:
+              type: string
+            description: |
+              Message IDs assigned by the system (separated by comma). The system will accept a maximum of 50 identifiers in
+              one call.
+        required:
+          - ids
+    - id: GET /incoming
+      title: List the received SMS messages
+      read-only: true
+      description: |
+        Get the details of all of received messages from your account incoming messages box. This endpoint supports
+        pagination so you have to pass as query parameters a page value (number of page with received messages which
+        you want to access) and a limit value (max of received messages per page). Messages are fetched from the
+        latest one. The system will accept maximum **50** as limit parameter value. If you need to get details of
+        larger volume of messages, please access them with next pages.
+
+        As a successful result an array with IncomingMessage objects will be returned, each object per single received
+        message. Response will also include meta-data headers: X-Total-Results (a total count of all received messages
+        which are available in incoming box on your account), X-Total-Pages (a total number of all pages with
+        results), X-Current-Page (A current page number) and X-Limit (messages count per single page). This request
+        have to be authenticated using **API Access Token**.
+
+        A response contains also a special Link header which includes *URIs* to access next, previous, first and last
+        page with received messages (which complies with RFC 5988).
+
+        In case of an error, the ErrorResponse object will be returned with proper HTTP header status code (our error
+        response complies with RFC 9457).
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+            description: Page number of results
+          limit:
+            type: integer
+            description: Number of results on one page
+    - id: GET /incoming/{ids}
+      title: Get the incoming messages by IDs
+      read-only: true
+      description: |
+        Get the details of one or more received messages using their ids. You have to pass the unique incoming message
+        *IDs* as path parameter, which were given while receiving a messages. If you want to get the details of
+        multiple messages at once, please separate their IDs with a comma. The system will accept maximum 50
+        identifiers in one call. If you need to get details of larger volume of incoming messages, please split it to
+        several separate requests.
+
+        As a successful result an array with IncomingMessage objects will be returned, each object per single found
+        message. Response will also include meta-data headers: X-Success-Count (a count of incoming messages which
+        were found and returned correctly) and X-Error-Count (count of incoming messages which were not found).
+
+        If you pass duplicated IDs, API will return data of this message only once. This request have to be
+        authenticated using **API Access Token**.
+
+        In case of an error, the ErrorResponse object will be returned with proper HTTP header status code (our error
+        response complies with RFC 9457).
+      input-schema:
+        type: object
+        properties:
+          ids:
+            type: array
+            items:
+              type: string
+            description: |
+              Message IDs assigned by the system (separated by comma). The system will accept a maximum of 50 identifiers in
+              one call.
+        required:
+          - ids
+    - id: DELETE /incoming/{ids}
+      title: Remove the incoming messages from your inbox
+      read-only: false
+      description: |
+        Remove incoming messages from your inbox using their ids. You have to pass the unique incoming message IDs as
+        path parameter. If you want to remove multiple incoming messages at once, please separate their IDs with a
+        comma. The system will accept maximum 50 identifiers in one call. If you need to remove larger volume of
+        incoming messages, please split it to several separate requests.
+
+        As a successful result an array with RemovedIncomingMessage objects will be returned, each object per single
+        incoming message id. The status property will contain a status code of operation - 204 if incoming message was
+        removed successfully and other code if an error occured with removing a given incoming message. In case of an
+        error, an error property will contain ErrorResponse object with the details of an error.
+
+        Response will also include meta-data headers: X-Success-Count (a count of incoming messages which were removed
+        successfully), X-Error-Count (count of incoming messages which were not removed) and X-Sandbox (if a request
+        was made in Sandbox or Production system).
+
+        If you pass duplicated incoming message IDs in one call, API will process them only once. This request have to
+        be authenticated using **API Access Token**.
+
+        In case of an error, the ErrorResponse object will be returned with proper HTTP header status code (our error
+        response complies with RFC 9457).
+      input-schema:
+        type: object
+        properties:
+          ids:
+            type: array
+            items:
+              type: string
+            description: |
+              Message IDs assigned by the system (separated by comma). The system will accept a maximum of 50 identifiers in
+              one call.
+        required:
+          - ids
+    - id: GET /ping
+      title: Checks API availability and version
+      read-only: true
+      description: |
+        Check the API connection and the current API availability status. Also you will get the current API version
+        number. The request doesn't contain a body or any parameters.
+
+        As a successful result a PingResponse object will be returned. This request doesn't need to be authenticated.
+
+        In case of an error, the ErrorResponse object will be returned with proper HTTP header status code (our error
+        response complies with RFC 9457).
+    - id: POST /messages/mms/price
+      title: Check the price of MMS Messages
+      read-only: false
+      description: |
+        Check the price of single or multiple MMS messages at the same time before sending them. You have to pass as
+        request body the MmsMessage object (for single message) or array of MmsMessage objects (for multiple
+        messages). Each object has several properties, describing message parameters such recipient phone number,
+        content of the message, attachments, etc. Please mind that some of them are required. The system will accept
+        maximum **50** messages in one call. If you need to check the price of larger volume of messages, please split
+        it to several separate requests.
+
+        As a successful result an array of Price objects will be returned, one object per each single message. You
+        should check the error property of each message in a response body to make sure which were priced successfully
+        and which finished with an error. Successfully priced messages will have null value of error property.
+        Response will also include meta-data headers: X-Success-Count (a count of messages which were processed
+        successfully) and X-Error-Count (count of messages which were rejected).
+
+        If you check duplicated messages in one call, API will process such message only once. This request have to be
+        authenticated using **API Access Token**.
+
+        In case of an error, the ErrorResponse object will be returned with proper HTTP header status code (our error
+        response complies with RFC 9457).
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /messages/sms/price
+      title: Check the price of SMS Messages
+      read-only: false
+      description: |
+        Check the price of single or multiple SMS messages at the same time before sending them. You have to pass as
+        request body the SmsMessage object (for single message) or array of SmsMessage objects (for multiple
+        messages). Each object has several properties, describing message parameters such recipient phone number,
+        content of the message, type, etc. Please mind that some of them are required. The system will accept maximum
+        **100** messages in one call. If you need to check the price of larger volume of messages, please split it to
+        several separate requests.
+
+        As a successful result an array of Price objects will be returned, one object per each single message. You
+        should check the error property of each message in a response body to make sure which were priced successfully
+        and which finished with an error. Successfully priced messages will have null value of error property.
+        Response will also include meta-data headers: X-Success-Count (a count of messages which were processed
+        successfully) and X-Error-Count (count of messages which were rejected).
+
+        If you check duplicated messages in one call, API will process such message only once. This request have to be
+        authenticated using **API Access Token**.
+
+        In case of an error, the ErrorResponse object will be returned with proper HTTP header status code (our error
+        response complies with RFC 9457).
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /messages/mms
+      title: Send MMS Messages
+      read-only: false
+      description: |
+        Send single or multiple MMS messages at the same time. You have to pass as request body the MmsMessage object
+        (for single message) or array of MmsMessage objects (for multiple messages). Each object has several
+        properties, describing message parameters such recipient phone number, content of the message, attachments or
+        scheduled sending date, etc. Please mind that some of them are required. The system will accept maximum 50
+        messages in one call. If you need to send larger volume of messages, please split it to several separate
+        requests.
+
+        As a successful result an array with Message objects will be returned, one object per each single message. You
+        should check the status_code property of each message in a response body to make sure which were accepted by
+        gateway (queued) and which were rejected. In case of rejection, status_description property will include a
+        reason. Response will also include meta-data headers: X-Success-Count (a count of messages which were
+        processed successfully), X-Error-Count (count of messages which were rejected) and X-Sandbox (if a request was
+        made in Sandbox or Production system).
+
+        If you send duplicated messages in one call, API will process such message only once. This request have to be
+        authenticated using **API Access Token**.
+
+        In case of an error, the ErrorResponse object will be returned with proper HTTP header status code (our error
+        response complies with RFC 9457).
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /messages/sms
+      title: Send SMS Messages
+      read-only: false
+      description: |
+        Send single or multiple SMS messages at the same time. You have to pass as request body the SmsMessage object
+        (for single message) or array of SmsMessage objects (for multiple messages). Each object has several
+        properties, describing message parameters such recipient phone number, content of the message, type or
+        scheduled sending date, etc. Please mind that some of them are required. The system will accept maximum 100
+        messages in one call. If you need to send larger volume of messages, please split it to several separate
+        requests.
+
+        As a successful result an array with Message objects will be returned, one object per each single message. You
+        should check the status_code property of each message in a response body to make sure which were accepted by
+        gateway (queued) and which were rejected. In case of rejection, status_description property will include a
+        reason. Response will also include meta-data headers: X-Success-Count (a count of messages which were
+        processed successfully), X-Error-Count (count of messages which were rejected) and X-Sandbox (if a request was
+        made in Sandbox or Production system).
+
+        If you send duplicated messages in one call, API will process such message only once. This request have to be
+        authenticated using **API Access Token**.
+
+        In case of an error, the ErrorResponse object will be returned with proper HTTP header status code (our error
+        response complies with RFC 9457).
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /senders
+      title: List allowed senders names
+      read-only: true
+      description: |
+        Get a list of allowed senders defined in your account. The request doesn't contain a body or any parameters.
+
+        As a successful result an array with Sender objects will be returned, each object per single sender. Senders
+        are being registered by providers and operators. Registered senders get *Active* status and can be used then
+        to send messages. *Pending* senders are also returned by API (with proper status) but until registration they
+        cannot be used. This request have to be authenticated using **API Access Token**.
+
+        In case of an error, the ErrorResponse object will be returned with proper HTTP header status code (our error
+        response complies with RFC 9457).
+    - id: POST /senders
+      title: Add a new sender name
+      read-only: false
+      description: |
+        Define a new allowed sender on your account. The request body should contain a Sender object with two
+        properties: sender (defines sender name) and description. The secont parameter is very important - sender
+        names are being registered by providers and operators. Only fully registered sender names can be used to send
+        messages. Providers need sometimes detailed description of case in which the sender will be used to eliminate
+        frauds. After verifing it they make a decisions if such sender name can be registered. Please carefully fill
+        this property with the extensive description of a sender name (what will be its use, what the name mean, etc).
+
+        As a successful result a single Sender object will be returned. Registered senders get *Active* status and can
+        be used then to send messages. Pending Senders are also returned by API (with proper status) but until
+        registration they cannot be used. Response will also include meta-data header: X-Sandbox (if a request was
+        made in Sandbox or Production system). This request have to be authenticated using **API Access Token**.
+
+        In case of an error, the ErrorResponse object will be returned with proper HTTP header status code (our error
+        response complies with RFC 9457).
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: PATCH /senders/{sender}
+      title: Set default sender name
+      read-only: false
+      description: |
+        Set default sender name to one of the senders names already defined on your account. Default sender name can
+        be used while sending messages when you not pass any other defined sender to SmsMessage object while sending
+        message.
+
+        This endpoint accepts a path sender parameter with empty request body. You should pass the full sender name to
+        set it as default on your account.
+
+        As a successful response only HTTP status code of *204* will be returned in header with empty response body.
+        Response will also include meta-data header: X-Sandbox (if a request was made in Sandbox or Production
+        system). This request have to be authenticated using **API Access Token**.
+
+        In case of an error, the ErrorResponse object will be returned with proper HTTP header status code (our error
+        response complies with RFC 9457).
+      input-schema:
+        type: object
+        properties:
+          sender:
+            type: string
+            description: Sender name to set as default
+        required:
+          - sender
+    - id: DELETE /senders/{sender}
+      title: Delete a sender name
+      read-only: false
+      description: |
+        Removes defined sender name from your account. This endpoint accepts a path sender parameter with empty
+        request body. You should pass the full sender name to delete it. Sender name will be deleted immediately.
+
+        As a successful response only HTTP status code of *204* will be returned in header with empty response body.
+        Response will also include meta-data header: X-Sandbox (if a request was made in Sandbox or Production
+        system). This request have to be authenticated using **API Access Token**.
+
+        In case of an error, the ErrorResponse object will be returned with proper HTTP header status code (our error
+        response complies with RFC 9457).
+      input-schema:
+        type: object
+        properties:
+          sender:
+            type: string
+            description: Sender name to be removed
+        required:
+          - sender
+    - id: GET /messages
+      title: Lists the history of sent messages
+      read-only: true
+      description: |
+        Get the details and current status of all of sent messages from your account message history. This endpoint
+        supports pagination so you have to pass as query parameters a page value (number of page with messages which
+        you want to access) and a limit value (max of messages per page). Messages are fetched from the latest one.
+        The system will accept maximum **50** as limit parameter value. If you need to get details of larger volume of
+        messages, please access them with next pages.
+
+        As a successful result an array with Message objects will be returned, each object per single message.
+        Response will also include meta-data headers: X-Total-Results (a total count of all messages which are
+        available in history on your account), X-Total-Pages (a total number of all pages with results), X-Current-
+        Page (A current page number) and X-Limit (messages count per single page). This request have to be
+        authenticated using **API Access Token**.
+
+        A response contains also a special Link header which includes *URIs* to access next, previous, first and last
+        page with messages (which complies with RFC 5988).
+
+        In case of an error, the ErrorResponse object will be returned with proper HTTP header status code (our error
+        response complies with RFC 9457).
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+            description: Page number of results
+          limit:
+            type: integer
+            description: Number of results on one page
+  x-operations-source: https://api.szybkisms.pl/rest/swagger/messaging.yaml

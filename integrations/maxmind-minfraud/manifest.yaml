@@ -1,0 +1,137 @@
+vendor:
+  name: maxmind
+  description: 'MaxMind. Category: analytics.'
+
+provider:
+  name: maxmind-minfraud
+  auth-type: basic
+  description: |
+    The MaxMind minFraud web services for scoring, enriching and reporting online transactions, authenticated with a
+    MaxMind account ID and license key as HTTP basic authentication. Alpha: written from the vendor's public docs, not
+    yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - username
+      - password
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://minfraud.maxmind.com
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      username:
+        type: string
+        title: Account ID
+        description: Your MaxMind account ID. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+      password:
+        type: string
+        title: License key
+        description: A MaxMind license key for your account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 2
+  docs: https://dev.maxmind.com/minfraud/api-documentation/
+  x-categories:
+    - analytics
+  x-maturity: alpha
+  scopes:
+    - id: dispositions.read
+      title: Read dispositions
+      description: Read-only operations on dispositions.
+      operations:
+        - GET /minfraud/disposition/v1.0/updates
+    - id: report-a-transaction.write
+      title: Change report a transaction
+      description: Create, change and delete operations on report a transaction.
+      operations:
+        - POST /minfraud/v2.0/transactions/report
+    - id: score-insights-and-factors.write
+      title: Change score insights and factors
+      description: Create, change and delete operations on score insights and factors.
+      operations:
+        - POST /minfraud/v2.0/score
+        - POST /minfraud/v2.0/insights
+        - POST /minfraud/v2.0/factors
+  operations:
+    - id: POST /minfraud/v2.0/score
+      title: Score a transaction
+      read-only: false
+      description: Returns the overall risk score and the risk for the IP address, but no other risk factor data.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /minfraud/v2.0/insights
+      title: Score a transaction with IP intelligence
+      read-only: false
+      description: |
+        Returns every field in the Score response, plus IP intelligence data such as anonymizer detection, and risk
+        data about the device, email, billing address, shipping address, and credit card.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /minfraud/v2.0/factors
+      title: Score a transaction with risk factors
+      read-only: false
+      description: Returns every field in the Insights response, plus the risk score reasons that explain the risk score.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /minfraud/v2.0/transactions/report
+      title: Report a transaction's outcome
+      read-only: false
+      description: |
+        Reports a transaction as fraud, legitimate, or another outcome, so MaxMind can use it to improve future risk
+        scores. Give at least one of maxmind_id, minfraud_id, and transaction_id in the request body so MaxMind can
+        match the report to the original transaction.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /minfraud/disposition/v1.0/updates
+      title: List disposition and note updates
+      read-only: true
+      description: |
+        Returns transactions whose disposition or note changed, through the account portal's manual review, after
+        updates_after or cursor. Use this only if you set dispositions or notes from the account portal and need those
+        changes in your own system.
+
+        Send updates_after on the first request. To get the next page, send the response's next_cursor as cursor.
+        MaxMind returns a change one minute or more after it happens.
+      input-schema:
+        type: object
+        properties:
+          updates_after:
+            type: string
+            description: |
+              An exclusive lower bound, as an RFC 3339 timestamp. MaxMind returns only updates made after this time. URL-
+              encode the value, for example send a + in the UTC offset as %2B. Send updates_after or cursor, not both.
+          cursor:
+            type: string
+            description: |
+              The next_cursor value from the previous response. MaxMind returns the updates after the position that
+              next_cursor marks. Send updates_after or cursor, not both.
+  x-operations-source: https://raw.githubusercontent.com/maxmind/openapi/main/bundled/minfraud.yaml

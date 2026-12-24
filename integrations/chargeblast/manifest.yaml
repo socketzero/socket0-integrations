@@ -1,0 +1,511 @@
+vendor:
+  name: chargeblast
+  description: Chargeblast, a service that alerts merchants about card disputes and helps prevent chargebacks.
+
+provider:
+  name: chargeblast
+  auth-type: api-key
+  description: |
+    The Chargeblast API, authenticated with an API key sent in the X-API-Key header. Alpha: written from the vendor's
+    public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.chargeblast.com
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API Key
+        description: API key from the developer settings of your Chargeblast account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: X-API-Key
+      value: ${ref.api-key}
+  docs: https://docs.chargeblast.com
+  x-categories:
+    - payment
+  x-maturity: alpha
+  scopes:
+    - id: alerts.write
+      title: Change alerts
+      description: Create, change and delete operations on alerts.
+      operations:
+        - POST /api/v2/alerts/update/{id}
+        - POST /api/alerts/update/{id}
+    - id: alerts.read
+      title: Read alerts
+      description: Read-only operations on alerts.
+      operations:
+        - GET /api/alerts
+        - GET /api/v2/alert/{id}
+        - GET /api/alert/{id}
+        - GET /api/v2/alerts
+        - GET /api/v3/alerts
+    - id: credit-requests.write
+      title: Change credit requests
+      description: Create, change and delete operations on credit requests.
+      operations:
+        - POST /api/v2/credit-request/create
+    - id: deflections.read
+      title: Read deflections
+      description: Read-only operations on deflections.
+      operations:
+        - GET /api/v3/deflections/logs
+    - id: disputes.read
+      title: Read disputes
+      description: Read-only operations on disputes.
+      operations:
+        - GET /api/v2/disputes
+    - id: enrollment.write
+      title: Change enrollment
+      description: Create, change and delete operations on enrollment.
+      operations:
+        - POST /api/enroll_merchant
+        - POST /api/unenroll
+    - id: enrollment.read
+      title: Read enrollment
+      description: Read-only operations on enrollment.
+      operations:
+        - GET /api/v2/merchants
+        - GET /api/merchant
+        - GET /api/descriptors
+        - GET /api/v2/descriptors
+        - GET /api/enrollment_status
+    - id: orders.read
+      title: Read orders
+      description: Read-only operations on orders.
+      operations:
+        - GET /api/v2/orders/{id}
+        - GET /api/v2/orders
+    - id: sync-data.write
+      title: Change sync data
+      description: Create, change and delete operations on sync data.
+      operations:
+        - POST /api/v2/track
+        - POST /api/v2/orders/upload
+        - POST /api/v3/disputes/upload
+  operations:
+    - id: GET /api/v3/deflections/logs
+      title: Fetch Deflection Logs
+      read-only: true
+      description: Get a list of all look up requests.
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+            description: The starting page of the request. Default value of 1.
+          per:
+            type: integer
+            description: How many objects to request per page. Default value of 10.
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /api/v2/track
+      title: Upload IP Data
+      read-only: false
+      description: |
+        This is used to upload IP data. Not needed if you are implementing /orders/upload (instead pass IP data there)
+        - only used if you are on a supported integration and want to board with compelling evidence.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /api/v2/orders/{id}
+      title: Fetch Order
+      read-only: true
+      description: Get a specific the order from your chargeblast account. Receipt info is included with this endpoint.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: POST /api/enroll_merchant
+      title: Enroll Merchant
+      read-only: false
+      description: |
+        Enroll a merchant in an alert or refund program. Send a program discriminator with that program's fields.
+        ethoca and cdrn require descriptors. rdr requires arns and/or equal-length paired bins/caids (its bins/caids
+        are persisted as queryable RDR descriptors). amex and discover require legal name, DBA, address, and their SE
+        identifiers (they now persist a Pending descriptor you can poll). Enrollment files a request; records start
+        Pending and become Enrolled once the provider-side enrollment confirms. Pass merchant_id to target a specific
+        merchant, or omit it to create a brand-new merchant. Poll GET /api/enrollment_status for per-program state.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /api/v2/merchants
+      title: Fetch Merchants
+      read-only: true
+      description: |
+        Get all the merchants from your chargeblast account. Response is paginated. The name field is set during
+        onboarding of the merchant and corresponds to the individual name of the merchant for multi-merchant accounts
+        (usually associated with the DBA or billing descriptor).
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+            description: The starting page of the request. Default value of 1.
+          per:
+            type: integer
+            description: How many merchants to return per page. Default value of 10.
+    - id: GET /api/alerts
+      title: Fetch Alerts
+      read-only: true
+      description: Get all the alerts from your chargeblast account.
+      input-schema:
+        type: object
+        properties:
+          merchant_id:
+            type: string
+    - id: GET /api/merchant
+      title: Fetch Merchant
+      read-only: true
+      description: Get an individual merchant from your chargeblast account.
+      input-schema:
+        type: object
+        properties:
+          merchant_id:
+            type: string
+    - id: GET /api/v2/alert/{id}
+      title: Fetch an Alert
+      read-only: true
+      description: Get a specific alert.
+      input-schema:
+        type: object
+        properties:
+          expand[]:
+            type: string
+            description: |
+              Pass activity to include the alert's activity array and activityHasMore. This route returns every event,
+              oldest first, so activityHasMore is false. An empty array means the alert has no events. Enabled per account:
+              when it is off, or when this parameter is omitted, those keys are absent. Once it…
+          id:
+            type: string
+        required:
+          - id
+    - id: POST /api/v2/alerts/update/{id}
+      title: Update Alert
+      read-only: false
+      description: |
+        Update the status of an alert to inform the issuing bank whether a refund will be issued. If an alert is left
+        unactioned for 48 hours, it will be automatically declined. For the best outcome, mark alerts as resolved
+        within 24 hours of receiving them (some smaller banks will escalate quarantined transactions as soon as 24
+        hours within propagating an alert). Although our API allows multiple status updates, only the first response
+        is recognized and acted upon by the issuing bank. Optionally pass automatically_request_credit: true with a
+        credit-eligible reason code to request and auto-grant a credit when eligible; when a credit is granted the
+        response body includes credit_granted: true.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: GET /api/alert/{id}
+      title: Fetch an Alert
+      read-only: true
+      description: Get all the alerts from your chargeblast account.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: POST /api/unenroll
+      title: Unenroll Merchant
+      read-only: false
+      description: |
+        Unenroll one or more descriptors. Pass descriptor_ids (obtain ids from GET /api/v2/descriptors); a single
+        legacy descriptor_id is also accepted. Descriptors that were still Pending (never live with the provider) are
+        removed immediately and returned under removed. Descriptors that were live are marked PendingRemoval — a
+        visible "removing" state on the API and dashboard — and returned under queued; Chargeblast completes the
+        provider-side de-registration (Ethoca ~48 hours, RDR ~2 weeks, CDRN ~24 hours), after which the record is
+        deleted and your settings reflect the removal. Any ids that do not belong to your account are returned under
+        notFound.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /api/v2/credit-request/create
+      title: Create Credit Request
+      read-only: false
+      description: |
+        Creates a credit request for an alert or a deflection. Send exactly one of alert_id or deflection_id. The
+        request opens with status Pending, and Chargeblast reviews it. Billed Chargeblast Discover alerts skip the
+        review and get an approved credit immediately. You can request credit for any actioned alert, except alerts
+        with status Resolved or WIP. A Resolved alert had a refund issued, which is a billable outcome. A WIP alert is
+        not actioned yet. A request for a Resolved or WIP alert returns 400 Bad Request. Each alert or deflection can
+        have one credit request only. A second request returns 409 Conflict. To request credit at the time you action
+        an alert, use automatically_request_credit on Update Alert instead.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /api/alerts/update/{id}
+      title: Update Alert
+      read-only: false
+      description: |
+        Update the status of an alert to inform the issuing bank whether a refund will be issued. If an alert is left
+        unactioned for 48 hours, it will be automatically declined. For the best outcome, mark alerts as resolved
+        within 24 hours of receiving them (some smaller banks will escalate quarantined transactions as soon as 24
+        hours within propagating an alert). Although our API allows multiple status updates, only the first response
+        is recognized and acted upon by the issuing bank. Optionally pass automatically_request_credit: true with a
+        credit-eligible reason code to request and auto-grant a credit when eligible; when a credit is granted the
+        response body includes credit_granted: true.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: GET /api/v2/orders
+      title: Fetch Orders
+      read-only: true
+      description: Get all the orders from your chargeblast account. Receipt info is omitted from this endpoint.
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+            description: The starting page of the request. Default value of 1.
+          per:
+            type: integer
+            description: How many objects to request per page. Default value of 10.
+    - id: POST /api/v2/orders/upload
+      title: Upload Orders
+      read-only: false
+      description: |
+        Upload orders so Chargeblast can match alerts and disputes to them. Send up to 100 orders per request. amount
+        is in cents: $19.99 is 1999.
+
+        A 200 response means the orders were accepted and queued. They are saved a few moments later. If one order
+        fails validation, the API answers 400 with the reason and saves none of the orders in that request. Sending an
+        order again with the same id updates it. To check that an order was saved, read it back with Get Order.
+
+        Rate limit:** POST requests to the API share a limit of 200 requests every 10 seconds per API key. Over the
+        limit, the API answers 429 with a Retry-After header. Retry after that delay, or the orders in that request
+        are not saved.
+
+        Fields used for alert matching
+
+        The schema requires only id, amount, currency, transactionDate and status. An order with only these fields is
+        saved, but it cannot be matched to an alert. Alert matching compares these order fields with the alert:
+
+        arn - authCode - bin - last4 - brand - descriptor - amount, currency and transactionDate
+
+        The fields marked **Required for alert matching** are optional in the schema, so the API accepts an order
+        without them. Send every one your processor gives you. network_id is also compared when you send it.
+
+        Descriptor:** send the statement descriptor only, as the cardholder sees it on the card statement. Do not add
+        the city or country suffix that some processors append (for example, Adyen adds LONDON GBR). The descriptor is
+        compared on its first 22 characters, ignoring case, spaces, *, + and ,. A suffix makes it differ from the
+        descriptor on the alert, so it will not match.
+
+        Fields used for Compelling Evidence 3.0
+
+        An order can be eligible for Visa Compelling Evidence 3.0 (CE3.0) only when Chargeblast has all of these:
+
+        Merchant name, website and support phone:** receipt.merchantInfo.name,
+        receipt.merchantInfo.merchantReceiptContact.websiteForReceipt (up to 100 characters) and
+        receipt.merchantInfo.merchantReceiptContact.phoneForReceipt. If you leave…
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /api/descriptors
+      title: Fetch Descriptors
+      read-only: true
+      description: Fetch all the descriptors for your merchants.
+    - id: GET /api/v2/descriptors
+      title: Fetch Descriptors (v2)
+      read-only: true
+      description: |
+        List every descriptor on your account as a flat, filterable record set: one row per descriptor with its
+        program (ethoca, cdrn, rdr, amex, discover; null for legacy types not tied to a program), status, descriptor
+        name or BIN/CAID, owning merchant id, and timestamps. Filter with program and/or status (case-insensitive; an
+        unknown value returns a 400 listing the valid ones) and paginate with page/per. Use GET /api/enrollment_status
+        for the per-program roll-up instead; record ids feed POST /api/unenroll.
+      input-schema:
+        type: object
+        properties:
+          program:
+            type: string
+            description: Filter by program (case-insensitive).
+          status:
+            type: string
+            description: Filter by descriptor status (case-insensitive).
+          page:
+            type: integer
+            description: The page to request. Default 1.
+          per:
+            type: integer
+            description: How many records per page. Default 10, max 1000.
+    - id: GET /api/enrollment_status
+      title: Enrollment Status
+      read-only: true
+      description: |
+        Report your merchant's enrollment status for every program (Ethoca, CDRN, RDR, Amex, Discover). Each entry is
+        none, pending, or enrolled. Enrollment via the API files a request, so a program stays pending until the
+        provider-side enrollment confirms (which flips it to enrolled). The contributing descriptor records are
+        included so you can correlate by descriptor name or BIN/CAID.
+    - id: GET /api/v2/alerts
+      title: Fetch Alerts
+      read-only: true
+      description: Get all the alerts from your chargeblast account.
+      input-schema:
+        type: object
+        properties:
+          filter:
+            type: string
+            description: 'The type of alerts to filter for, possible values: RDR, CDRN, Ethoca, TC40, SAFE'
+          page:
+            type: integer
+            description: The starting page of the request. Default value of 1.
+          per:
+            type: integer
+            description: How many objects to request per page. Default value of 10.
+          expand[]:
+            type: string
+            description: |
+              Pass activity to include each alert's activity array and activityHasMore. Events are oldest first. This list
+              returns the newest 50 and sets activityHasMore to true when older events were omitted. An empty array means
+              the alert has no events. Enabled per account: when it is off, or when this…
+    - id: GET /api/v3/alerts
+      title: Fetch Alerts
+      read-only: true
+      description: |
+        Get all the alerts from your Chargeblast account, filtered by network, status, match state or date range. Each
+        company has its own API key, so run the export once per key.
+      input-schema:
+        type: object
+        properties:
+          filter[type]:
+            type: string
+            description: |
+              Alert networks to include, comma-separated. Possible values: Ethoca, CDRN, RDR, Discover, AMEX, JCB, Cancel,
+              TC40, SAFE, PayPal. Case-insensitive. An unrecognised value is rejected with a 400 rather than ignored.
+          filter[status]:
+            type: string
+            description: |
+              Alert reason codes to include, comma-separated. Possible values: Resolved, ResolvedPartial, ResolvedCancelled,
+              AccountCancelled, CancellationProcessed, UnmatchedGeneral, UnmatchedCannotFindTransaction, Duplicate, MIDLost,
+              AlreadyRefunded, AlreadyChargeback, Ineligible, TDS, CannotCancel…
+          filter[isMatched]:
+            type: boolean
+            description: |
+              true returns only alerts matched to a transaction, false only unmatched ones. Mirrors the isMatched field on
+              each alert.
+          filter[startDate]:
+            type: string
+            description: |
+              Only return alerts created on or after this point. ISO 8601 date/time (2026-06-01T00:00:00Z) or a date
+              (2026-06-01).
+          filter[endDate]:
+            type: string
+            description: |
+              Only return alerts created on or before this point. ISO 8601 date/time (2026-06-01T00:00:00Z) or a date
+              (2026-06-01).
+          filter[updatedSince]:
+            type: string
+            description: |
+              Only return alerts created, or whose status changed, on or after this point, inclusive. ISO 8601 date/time
+              (2026-06-01T00:00:00Z) or a date (2026-06-01). Status changes count from 2026-12-07 on; changes to other
+              fields do not count. startDate and endDate still bound the creation date, so send…
+          page:
+            type: integer
+            description: The starting page of the request. Default value of 1.
+          per:
+            type: integer
+            description: How many objects to request per page. Default value of 10.
+          expand[]:
+            type: string
+            description: |
+              Pass activity to include each alert's activity array and activityHasMore. Events are oldest first. This list
+              returns the newest 50 and sets activityHasMore to true when older events were omitted. An empty array means
+              the alert has no events. Enabled per account: when it is off, or when this…
+    - id: GET /api/v2/disputes
+      title: Fetch Disputes
+      read-only: true
+      description: |
+        Get all the chargeback disputes from your Chargeblast account. Each dispute includes linked alert, deflection,
+        and evidence-submission data where available — roughly matching what the Chargeblast dashboard shows for a
+        dispute.
+      input-schema:
+        type: object
+        properties:
+          status:
+            type: string
+            description: |
+              Filter by dispute status. Possible values: needs_response, under_review, charge_refunded, won, lost,
+              protected, prevented.
+          startDate:
+            type: string
+            description: ISO8601 date (or date-only, e.g. 2026-06-01). Only return disputes opened on or after this date.
+          endDate:
+            type: string
+            description: ISO8601 date (or date-only, e.g. 2026-06-01). Only return disputes opened on or before this date.
+          managedByChargeblast:
+            type: boolean
+            description: |
+              Set to true to return only the disputes Chargeblast manages (the ones our team fights on your behalf). Omit to
+              include every dispute; false is rejected.
+          page:
+            type: integer
+            description: The starting page of the request. Default value of 1.
+          per:
+            type: integer
+            description: How many objects to request per page. Default value of 10, capped at 100.
+    - id: POST /api/v3/disputes/upload
+      title: Upload Disputes
+      read-only: false
+      description: |
+        Upload disputes with per-dispute validation. Each dispute must reference an existing order via chargeId or
+        include an order object to create it, so every dispute is linked to a charge. Valid disputes are saved even
+        when others in the batch fail. Returns succeeded and failed dispute ids with reasons. Maximum of 100 disputes
+        per request.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+  x-operations-source: https://docs.chargeblast.com/openapi.json

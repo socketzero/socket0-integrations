@@ -1,0 +1,242 @@
+vendor:
+  name: buzzsprout
+  description: 'Buzzsprout. Podcast hosting. Category: marketing.'
+
+provider:
+  name: buzzsprout
+  auth-type: api-key
+  description: |
+    The Buzzsprout API, authenticated with an API token.
+    Alpha: written from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-token
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://www.buzzsprout.com/api
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-token:
+        type: string
+        title: API token
+        description: API token of your Buzzsprout account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: authorization
+      value: Token token=${ref.api-token}
+  docs: https://github.com/Buzzsprout/buzzsprout-api
+  x-categories:
+    - marketing
+  x-maturity: alpha
+  scopes:
+    - id: podcast.read
+      title: Read podcasts
+      description: Read-only operations on podcasts, episodes and download statistics.
+      operations:
+        - GET /podcasts
+        - GET /podcasts/{id}
+        - GET /{podcast_id}/episodes
+        - GET /{podcast_id}/episodes/{id}
+        - GET /{podcast_id}/downloads
+        - GET /{podcast_id}/{episode_id}/downloads
+    - id: podcast.write
+      title: Change podcasts
+      description: Create, change and upload operations on podcasts and episodes.
+      operations:
+        - PATCH /podcasts/{id}
+        - POST /{podcast_id}/episodes
+        - PATCH /{podcast_id}/episodes/{id}
+        - POST /{podcast_id}/episodes/{episode_id}/uploads
+        - POST /{podcast_id}/episodes/{episode_id}/uploads/{upload_id}/complete
+        - DELETE /{podcast_id}/episodes/{episode_id}/uploads/{upload_id}/abort
+  operations:
+    - id: GET /podcasts
+      title: List podcasts
+      read-only: true
+      description: List the podcasts the token can access, with their numeric ids.
+    - id: GET /podcasts/{id}
+      title: Get a podcast
+      read-only: true
+      description: Get one podcast by its id.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: PATCH /podcasts/{id}
+      title: Update a podcast
+      read-only: false
+      description: Change podcast details such as title, description, author or language. Needs an admin or owner.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: GET /{podcast_id}/episodes
+      title: List episodes
+      read-only: true
+      description: List the episodes of a podcast.
+      input-schema:
+        type: object
+        properties:
+          podcast_id:
+            type: string
+        required:
+          - podcast_id
+    - id: GET /{podcast_id}/episodes/{id}
+      title: Get an episode
+      read-only: true
+      description: Get one episode, including its duration once encoding has finished.
+      input-schema:
+        type: object
+        properties:
+          podcast_id:
+            type: string
+          id:
+            type: string
+        required:
+          - podcast_id
+          - id
+    - id: POST /{podcast_id}/episodes
+      title: Create an episode
+      read-only: false
+      description: |
+        Create an episode with a title and optional description, tags and artwork.
+        It stays private unless a publish time is given.
+      input-schema:
+        type: object
+        properties:
+          podcast_id:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - podcast_id
+    - id: PATCH /{podcast_id}/episodes/{id}
+      title: Update an episode
+      read-only: false
+      description: Change episode fields, or publish or schedule it with the private and published_at fields.
+      input-schema:
+        type: object
+        properties:
+          podcast_id:
+            type: string
+          id:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - podcast_id
+          - id
+    - id: POST /{podcast_id}/episodes/{episode_id}/uploads
+      title: Start a media upload
+      read-only: false
+      description: Start an audio or video upload for an episode. The reply holds the address to send the file bytes to.
+      input-schema:
+        type: object
+        properties:
+          podcast_id:
+            type: string
+          episode_id:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - podcast_id
+          - episode_id
+    - id: POST /{podcast_id}/episodes/{episode_id}/uploads/{upload_id}/complete
+      title: Complete a media upload
+      read-only: false
+      description: Attach the uploaded file to the episode and start encoding.
+      input-schema:
+        type: object
+        properties:
+          podcast_id:
+            type: string
+          episode_id:
+            type: string
+          upload_id:
+            type: string
+        required:
+          - podcast_id
+          - episode_id
+          - upload_id
+    - id: DELETE /{podcast_id}/episodes/{episode_id}/uploads/{upload_id}/abort
+      title: Abort a media upload
+      read-only: false
+      description: Cancel an upload that is in progress.
+      input-schema:
+        type: object
+        properties:
+          podcast_id:
+            type: string
+          episode_id:
+            type: string
+          upload_id:
+            type: string
+        required:
+          - podcast_id
+          - episode_id
+          - upload_id
+    - id: GET /{podcast_id}/downloads
+      title: Get podcast downloads for a day
+      read-only: true
+      description: Get download statistics of a podcast for one podcast-local date.
+      input-schema:
+        type: object
+        properties:
+          podcast_id:
+            type: string
+          date:
+            type: string
+            description: Date as YYYY-MM-DD.
+        required:
+          - podcast_id
+          - date
+    - id: GET /{podcast_id}/{episode_id}/downloads
+      title: Get episode downloads for a day
+      read-only: true
+      description: Get download statistics of one episode for one podcast-local date, with paging.
+      input-schema:
+        type: object
+        properties:
+          podcast_id:
+            type: string
+          episode_id:
+            type: string
+          date:
+            type: string
+            description: Date as YYYY-MM-DD.
+          page:
+            type: integer
+          per_page:
+            type: integer
+        required:
+          - podcast_id
+          - episode_id
+          - date
+  x-operations-source: https://github.com/Buzzsprout/buzzsprout-api

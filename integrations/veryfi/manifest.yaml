@@ -1,0 +1,193 @@
+vendor:
+  name: veryfi
+  description: Veryfi, an OCR and data extraction service for receipts, invoices and other documents.
+
+provider:
+  name: veryfi
+  auth-type: api-key
+  description: |
+    The Veryfi document data extraction API, authenticated with a client ID and a Bearer API key. Alpha: written from
+    the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - client-id
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.veryfi.com
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      client-id:
+        type: string
+        title: Client ID
+        description: Client ID of your Veryfi account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+      api-key:
+        type: string
+        title: API Key
+        description: Bearer API key of your Veryfi account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 2
+  filters:
+    - type: set
+      in: header
+      name: CLIENT-ID
+      value: ${ref.client-id}
+    - type: set
+      in: header
+      name: Authorization
+      value: Bearer ${ref.api-key}
+  docs: https://docs.veryfi.com/api/getting-started/authentication/
+  x-categories:
+    - accounting
+    - productivity
+  x-maturity: alpha
+  scopes:
+    - id: documents.read
+      title: Read documents
+      description: Read-only operations on processed documents.
+      operations:
+        - GET /api/v8/partner/documents
+        - GET /api/v8/partner/documents/{document_id}
+    - id: documents.write
+      title: Change documents
+      description: Upload, update and delete documents.
+      operations:
+        - POST /api/v8/partner/documents
+        - PUT /api/v8/partner/documents/{document_id}
+        - DELETE /api/v8/partner/documents/{document_id}
+    - id: categories.read
+      title: Read categories
+      description: Read-only operations on expense categories.
+      operations:
+        - GET /api/v8/partner/categories
+    - id: webhooks-credentials.read
+      title: Read webhook settings
+      description: Read-only operations on webhook settings, which can include secrets.
+      operations:
+        - GET /api/v8/partner/settings/webhooks
+  operations:
+    - id: GET /api/v8/partner/documents
+      title: Search documents
+      read-only: true
+      description: List or search processed documents, with paging and filters such as text, tag, status and dates.
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+          page_size:
+            type: integer
+          q:
+            type: string
+          order_by:
+            type: string
+          external_id:
+            type: string
+          status:
+            type: string
+          tag:
+            type: string
+          created__gte:
+            type: string
+          created__lte:
+            type: string
+    - id: GET /api/v8/partner/documents/{document_id}
+      title: Get a document
+      read-only: true
+      description: Fetch one processed document by its identifier.
+      input-schema:
+        type: object
+        properties:
+          document_id:
+            type: integer
+          bounding_boxes:
+            type: boolean
+          confidence_details:
+            type: boolean
+        required:
+          - document_id
+    - id: POST /api/v8/partner/documents
+      title: Process a document
+      read-only: false
+      description: Submit a receipt, invoice or other document, as a file, base64 data or URL, for data extraction.
+      input-schema:
+        type: object
+        properties:
+          file_url:
+            type: string
+          file_data:
+            type: string
+          file_name:
+            type: string
+          external_id:
+            type: string
+          categories:
+            type: array
+            items:
+              type: string
+          tags:
+            type: array
+            items:
+              type: string
+          async:
+            type: boolean
+          boost_mode:
+            type: boolean
+    - id: PUT /api/v8/partner/documents/{document_id}
+      title: Update a document
+      read-only: false
+      description: Change extracted fields, flags or notes of a processed document.
+      input-schema:
+        type: object
+        properties:
+          document_id:
+            type: integer
+          external_id:
+            type: string
+          invoice_number:
+            type: string
+          total:
+            type: number
+          date:
+            type: string
+          category:
+            type: string
+          notes:
+            type: string
+        required:
+          - document_id
+    - id: DELETE /api/v8/partner/documents/{document_id}
+      title: Delete a document
+      read-only: false
+      description: Remove a processed document.
+      input-schema:
+        type: object
+        properties:
+          document_id:
+            type: integer
+        required:
+          - document_id
+    - id: GET /api/v8/partner/categories
+      title: Get categories
+      read-only: true
+      description: List the expense categories available to the account.
+    - id: GET /api/v8/partner/settings/webhooks
+      title: Get webhooks
+      read-only: true
+      description: List the pending and confirmed webhooks of the account.
+  x-operations-source: https://docs.veryfi.com/api/receipts-invoices/process-a-document/
