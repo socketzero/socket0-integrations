@@ -1,0 +1,463 @@
+vendor:
+  name: docketwise
+  description: 'Docketwise. Category: legal.'
+
+provider:
+  name: docketwise
+  auth-type: oauth2
+  description: |
+    The Docketwise API version 1, authenticated with an OAuth 2.0 access token from the authorization-code flow. API access
+    is granted by Docketwise on request. Alpha: written from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://app.docketwise.com/api/v1
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      access-token:
+        type: string
+        title: Access token
+        description: Written by the authorization flow, never typed. The relay presents it on every call.
+        x-sealed: true
+        x-scope: edge
+        x-source: oauth
+      expires-at:
+        type: integer
+        title: Access token expiry
+        description: 'UNIX seconds. Not secret: the relay reads it to decide when to renew.'
+        x-sealed: false
+        x-scope: edge
+        x-source: oauth
+      refresh-token:
+        type: string
+        title: Refresh token
+        description: 'Broker scope: never compiled into a bundle. Used only to renew the access token.'
+        x-sealed: true
+        x-scope: broker
+        x-source: oauth
+  filters:
+    - type: set
+      in: header
+      name: authorization
+      value: Bearer ${ref.access-token}
+  authorization-url: https://app.docketwise.com/oauth/authorize
+  token-url: https://app.docketwise.com/oauth/token
+  token-auth-method: client_secret_post
+  default-scopes:
+    - public
+    - write
+  docs: https://docketwise.gitbook.io/docketwise-api-docs
+  x-categories:
+    - legal
+  x-maturity: alpha
+  scopes:
+    - id: contacts.read
+      title: Read contacts
+      description: Read-only operations on contacts.
+      operations:
+        - GET /contacts
+        - GET /contacts/{id}
+    - id: contacts.write
+      title: Change contacts
+      description: Create, change and delete operations on contacts.
+      operations:
+        - POST /contacts
+        - PUT /contacts/{id}
+        - DELETE /contacts/{id}
+    - id: matters.read
+      title: Read matters
+      description: Read-only operations on matters.
+      operations:
+        - GET /matters
+        - GET /matters/{id}
+        - GET /matters/{id}/receipts
+    - id: matters.write
+      title: Change matters
+      description: Create, change and delete operations on matters.
+      operations:
+        - POST /matters
+        - PUT /matters/{id}
+        - DELETE /matters/{id}
+    - id: invoices.read
+      title: Read invoices and charges
+      description: Read-only operations on invoices and their charges.
+      operations:
+        - GET /invoices
+        - GET /invoices/{id}
+        - GET /invoices/{invoice_id}/charges
+    - id: invoices.write
+      title: Change invoices and charges
+      description: Create, change and delete operations on invoices and charges.
+      operations:
+        - POST /invoices
+        - PUT /invoices/{id}
+        - POST /invoices/{invoice_id}/charges
+        - PUT /charges/{id}
+        - DELETE /charges/{id}
+    - id: documents.read
+      title: Read documents
+      description: Read-only operations on document records.
+      operations:
+        - GET /documents
+        - GET /documents/{id}
+    - id: documents-credentials.read
+      title: Get document download links
+      description: Operations that return a temporary link able to download a document.
+      operations:
+        - GET /documents/{id}/download
+    - id: documents.write
+      title: Change documents
+      description: Create operations on documents.
+      operations:
+        - POST /documents
+    - id: notes.write
+      title: Change notes
+      description: Create, change and delete operations on notes.
+      operations:
+        - POST /notes
+        - PUT /notes/{id}
+        - DELETE /notes/{id}
+    - id: reference.read
+      title: Read reference data
+      description: Read-only operations on users, countries, matter types and matter statuses.
+      operations:
+        - GET /countries
+        - GET /matter_types
+        - GET /matter_statuses
+    - id: access-control.read
+      title: Access control read
+      description: Read users, members, roles and permissions.
+      operations:
+        - GET /users
+  operations:
+    - id: GET /contacts
+      title: List contacts
+      read-only: true
+      description: Lists the firm contacts, optionally narrowed by contact type.
+      input-schema:
+        type: object
+        properties:
+          type:
+            type: string
+            description: Person or Institution.
+          filter:
+            type: string
+            description: Set to all to include every contact.
+          page:
+            type: integer
+            description: Page number; up to 200 records per page.
+    - id: GET /contacts/{id}
+      title: Get a contact
+      read-only: true
+      description: Returns one contact of the firm.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: POST /contacts
+      title: Create a contact
+      read-only: false
+      description: Creates a person or institution contact, with optional addresses and phone numbers.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: PUT /contacts/{id}
+      title: Update a contact
+      read-only: false
+      description: Changes an existing contact.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: DELETE /contacts/{id}
+      title: Delete a contact
+      read-only: false
+      description: Removes a contact from the firm.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: GET /matters
+      title: List matters
+      read-only: true
+      description: Lists the matters of the firm.
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+            description: Page number; up to 200 records per page.
+    - id: GET /matters/{id}
+      title: Get a matter
+      read-only: true
+      description: Returns one matter.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: GET /matters/{id}/receipts
+      title: List receipts of a matter
+      read-only: true
+      description: Returns the receipts recorded on a matter.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: POST /matters
+      title: Create a matter
+      read-only: false
+      description: Creates a matter for a client contact; the body goes under a matter key.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: PUT /matters/{id}
+      title: Update a matter
+      read-only: false
+      description: Changes the details of an existing matter.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: DELETE /matters/{id}
+      title: Delete a matter
+      read-only: false
+      description: Removes a matter.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: GET /invoices
+      title: List invoices
+      read-only: true
+      description: Lists the invoices of the firm.
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+            description: Page number; up to 200 records per page.
+    - id: GET /invoices/{id}
+      title: Get an invoice
+      read-only: true
+      description: Returns one invoice.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: GET /invoices/{invoice_id}/charges
+      title: List charges of an invoice
+      read-only: true
+      description: Lists the charges recorded on an invoice.
+      input-schema:
+        type: object
+        properties:
+          invoice_id:
+            type: string
+        required:
+          - invoice_id
+    - id: POST /invoices
+      title: Create an invoice
+      read-only: false
+      description: Creates an invoice for a contact; the body goes under an invoice key.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: PUT /invoices/{id}
+      title: Update an invoice
+      read-only: false
+      description: Changes an existing invoice.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: POST /invoices/{invoice_id}/charges
+      title: Add a charge to an invoice
+      read-only: false
+      description: Adds a charge line to an invoice.
+      input-schema:
+        type: object
+        properties:
+          invoice_id:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - invoice_id
+    - id: PUT /charges/{id}
+      title: Update a charge
+      read-only: false
+      description: Changes a charge.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: DELETE /charges/{id}
+      title: Delete a charge
+      read-only: false
+      description: Removes a charge from its invoice.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: GET /documents
+      title: List documents
+      read-only: true
+      description: Lists the documents of the firm, optionally filtered by title.
+      input-schema:
+        type: object
+        properties:
+          search:
+            type: string
+            description: Text to match against document titles.
+          page:
+            type: integer
+            description: Page number; up to 200 records per page.
+    - id: GET /documents/{id}
+      title: Get a document
+      read-only: true
+      description: Returns the record of one document.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: GET /documents/{id}/download
+      title: Get a document download link
+      read-only: true
+      description: Returns a public link, valid for one hour, to download the document file.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: POST /documents
+      title: Create a document
+      read-only: false
+      description: Creates a document; the body goes under a document key.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /notes
+      title: Create a note
+      read-only: false
+      description: Creates a note.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: PUT /notes/{id}
+      title: Update a note
+      read-only: false
+      description: Changes a note.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: DELETE /notes/{id}
+      title: Delete a note
+      read-only: false
+      description: Removes a note.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: GET /users
+      title: List users
+      read-only: true
+      description: Lists the users of the firm.
+    - id: GET /countries
+      title: List countries
+      read-only: true
+      description: Lists the countries the API accepts.
+    - id: GET /matter_types
+      title: List matter types
+      read-only: true
+      description: Lists the matter types defined for the firm.
+    - id: GET /matter_statuses
+      title: List matter statuses
+      read-only: true
+      description: Lists the matter statuses defined for the firm.
+  x-operations-source: https://docketwise.gitbook.io/docketwise-api-docs

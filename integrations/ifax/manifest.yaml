@@ -1,0 +1,645 @@
+vendor:
+  name: ifax
+  description: 'iFax. Category: communication.'
+
+provider:
+  name: ifax
+  auth-type: api-key
+  description: |
+    The iFax cloud fax API for sending and receiving faxes, authenticated with an API key in the
+    accessToken header. Alpha: written from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.ifaxapp.com/v1
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API Key
+        description: API key from Settings, Developer API in the iFax dashboard. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: accessToken
+      value: ${ref.api-key}
+  docs: https://www.ifaxapp.com/docs/api/v1
+  x-categories:
+    - communication
+  x-maturity: alpha
+  scopes:
+    - id: fax.write
+      title: Use outbound faxes
+      description: Operations on outbound faxes (the API sends reads as POST calls too).
+      operations:
+        - POST /customer/fax-send
+        - POST /customer/schedule-fax-cancel
+        - POST /customer/fax-resend
+        - POST /customer/fax-forward
+        - POST /customer/fax-cancel
+        - POST /customer/fax-delete
+        - POST /customer/mark-as-done
+        - POST /customer/mark-as-not-done
+        - POST /customer/fax-status
+        - POST /customer/dashboard-fax-status
+        - POST /customer/fax-lists
+        - POST /customer/schedule-faxes
+        - POST /customer/fax-download
+        - POST /customer/fax-preview
+        - POST /customer/transmission-receipt
+    - id: inbound.write
+      title: Use received faxes
+      description: Operations on received faxes (the API sends reads as POST calls too).
+      operations:
+        - POST /customer/inbound/fax-list
+        - POST /customer/inbound/fax-list-all
+        - POST /customer/inbound/number-list
+        - POST /customer/inbound/fax-download
+        - POST /customer/inbound/fax-delete
+        - POST /customer/inbound/assign-fax
+        - POST /customer/inbound/unassign-fax
+    - id: numbers.write
+      title: Use fax numbers
+      description: Operations on fax numbers (the API sends reads as POST calls too).
+      operations:
+        - POST /customer/inbound/country-list
+        - POST /customer/inbound/area-list
+        - POST /customer/inbound/numbers
+        - POST /customer/inbound/search
+        - POST /customer/inbound/buy
+        - POST /customer/inbound/number-delete
+    - id: reports.write
+      title: Use reports
+      description: Operations on reports (the API sends reads as POST calls too).
+      operations:
+        - POST /customer/outbound/report
+    - id: labels.write
+      title: Use labels
+      description: Operations on labels (the API sends reads as POST calls too).
+      operations:
+        - POST /customer/label/label-list
+        - POST /customer/label/assign-label-to-fax
+        - POST /customer/label/remove-label-from-fax
+    - id: contacts.write
+      title: Use contacts
+      description: Operations on contacts (the API sends reads as POST calls too).
+      operations:
+        - POST /customer/contact/list
+        - POST /customer/contact/detail
+        - POST /customer/contact/create
+        - POST /customer/contact/update
+        - POST /customer/contact/delete
+  operations:
+    - id: POST /customer/fax-send
+      title: Send a fax
+      read-only: false
+      description: Send a fax to a number now or at a scheduled UTC time, with one or more attached files.
+      input-schema:
+        type: object
+        properties:
+          faxNumber:
+            type: string
+          callerId:
+            type: string
+          subject:
+            type: string
+          from_name:
+            type: string
+          to_name:
+            type: string
+          message:
+            type: string
+          send_at:
+            type: string
+            description: UTC time to send at.
+          faxQuality:
+            type: string
+            description: Low, Standard or HD.
+          faxData:
+            type: array
+            items:
+              type: object
+              properties:
+                fileName:
+                  type: string
+                fileUrl:
+                  type: string
+                fileData:
+                  type: string
+                  description: Base64 content.
+                pages:
+                  type: array
+                  items:
+                    type: string
+        required:
+          - faxNumber
+          - faxData
+    - id: POST /customer/schedule-fax-cancel
+      title: Cancel a scheduled fax
+      read-only: false
+      description: Cancel a fax that is scheduled for later.
+      input-schema:
+        type: object
+        properties:
+          jobId:
+            type: integer
+            description: Fax job identifier.
+        required:
+          - jobId
+    - id: POST /customer/fax-resend
+      title: Resend a fax
+      read-only: false
+      description: Send a fax again when its files are still stored.
+      input-schema:
+        type: object
+        properties:
+          jobId:
+            type: integer
+            description: Fax job identifier.
+        required:
+          - jobId
+    - id: POST /customer/fax-forward
+      title: Forward a fax
+      read-only: false
+      description: Forward a sent fax to another number.
+      input-schema:
+        type: object
+        properties:
+          jobId:
+            type: integer
+          faxNumber:
+            type: string
+          callerId:
+            type: string
+        required:
+          - jobId
+          - faxNumber
+          - callerId
+    - id: POST /customer/fax-cancel
+      title: Cancel a fax
+      read-only: false
+      description: Cancel an outbound fax.
+      input-schema:
+        type: object
+        properties:
+          jobId:
+            type: integer
+            description: Fax job identifier.
+        required:
+          - jobId
+    - id: POST /customer/fax-delete
+      title: Delete a fax
+      read-only: false
+      description: Delete an outbound fax.
+      input-schema:
+        type: object
+        properties:
+          jobId:
+            type: integer
+            description: Fax job identifier.
+        required:
+          - jobId
+    - id: POST /customer/fax-status
+      title: Get fax status
+      read-only: false
+      description: Return the delivery status of an outbound fax.
+      input-schema:
+        type: object
+        properties:
+          jobId:
+            type: integer
+            description: Fax job identifier.
+        required:
+          - jobId
+    - id: POST /customer/dashboard-fax-status
+      title: Get fax status in dashboard format
+      read-only: false
+      description: Return the status of an outbound fax in the dashboard layout.
+      input-schema:
+        type: object
+        properties:
+          jobId:
+            type: integer
+            description: Fax job identifier.
+        required:
+          - jobId
+    - id: POST /customer/fax-lists
+      title: List sent faxes
+      read-only: false
+      description: List outbound faxes with paging by last fax id.
+      input-schema:
+        type: object
+        properties:
+          sortBy:
+            type: string
+            description: Newest or Oldest.
+          lastFaxId:
+            type: string
+          startDate:
+            type: string
+          endDate:
+            type: string
+    - id: POST /customer/schedule-faxes
+      title: List scheduled faxes
+      read-only: false
+      description: List faxes that are scheduled to be sent.
+    - id: POST /customer/fax-download
+      title: Download a sent fax
+      read-only: false
+      description: Return the files of an outbound fax as Base64.
+      input-schema:
+        type: object
+        properties:
+          jobId:
+            type: integer
+            description: Fax job identifier.
+        required:
+          - jobId
+    - id: POST /customer/fax-preview
+      title: Get a fax preview
+      read-only: false
+      description: Return an embeddable preview address for a fax.
+      input-schema:
+        type: object
+        properties:
+          type:
+            type: string
+            description: outbound, inbound or document.
+          jobId:
+            type: integer
+        required:
+          - type
+          - jobId
+    - id: POST /customer/transmission-receipt
+      title: Get a transmission receipt
+      read-only: false
+      description: Return the transmission receipt PDF of a fax as Base64.
+      input-schema:
+        type: object
+        properties:
+          direction:
+            type: string
+            description: OB or IB.
+          transactionId:
+            type: string
+        required:
+          - direction
+          - transactionId
+    - id: POST /customer/mark-as-done
+      title: Mark a fax as done
+      read-only: false
+      description: Mark a fax as done.
+      input-schema:
+        type: object
+        properties:
+          type:
+            type: string
+          jobId:
+            type: integer
+        required:
+          - type
+          - jobId
+    - id: POST /customer/mark-as-not-done
+      title: Mark a fax as not done
+      read-only: false
+      description: Mark a fax as not done.
+      input-schema:
+        type: object
+        properties:
+          type:
+            type: string
+          jobId:
+            type: integer
+        required:
+          - type
+          - jobId
+    - id: POST /customer/inbound/fax-list
+      title: List received faxes for a number
+      read-only: false
+      description: List faxes received on one purchased number.
+      input-schema:
+        type: object
+        properties:
+          numberId:
+            type: string
+          orderId:
+            type: string
+          markedAs:
+            type: string
+          startDate:
+            type: string
+            description: MM/DD/YYYY.
+          endDate:
+            type: string
+            description: MM/DD/YYYY.
+          sortBy:
+            type: string
+          lastFaxId:
+            type: string
+        required:
+          - numberId
+          - orderId
+    - id: POST /customer/inbound/fax-list-all
+      title: List all received faxes
+      read-only: false
+      description: List received faxes across all numbers.
+      input-schema:
+        type: object
+        properties:
+          startDate:
+            type: string
+          endDate:
+            type: string
+          sortBy:
+            type: string
+          lastFaxId:
+            type: string
+    - id: POST /customer/inbound/number-list
+      title: List fax numbers
+      read-only: false
+      description: List the fax numbers on the account.
+    - id: POST /customer/inbound/fax-download
+      title: Download a received fax
+      read-only: false
+      description: Return a received fax as Base64.
+      input-schema:
+        type: object
+        properties:
+          jobId:
+            type: integer
+          transactionId:
+            type: string
+        required:
+          - jobId
+          - transactionId
+    - id: POST /customer/inbound/fax-delete
+      title: Delete a received fax
+      read-only: false
+      description: Delete a received fax.
+      input-schema:
+        type: object
+        properties:
+          jobId:
+            type: integer
+          transactionId:
+            type: string
+        required:
+          - jobId
+          - transactionId
+    - id: POST /customer/inbound/assign-fax
+      title: Assign a received fax
+      read-only: false
+      description: Assign a received fax to users by email.
+      input-schema:
+        type: object
+        properties:
+          jobId:
+            type: integer
+          emails:
+            type: string
+            description: Comma-separated emails.
+        required:
+          - jobId
+          - emails
+    - id: POST /customer/inbound/unassign-fax
+      title: Unassign a received fax
+      read-only: false
+      description: Remove user assignments from a received fax.
+      input-schema:
+        type: object
+        properties:
+          jobId:
+            type: integer
+          emails:
+            type: string
+            description: Comma-separated emails.
+        required:
+          - jobId
+          - emails
+    - id: POST /customer/inbound/country-list
+      title: List fax number countries
+      read-only: false
+      description: List countries where fax numbers are available.
+    - id: POST /customer/inbound/area-list
+      title: List areas of a country
+      read-only: false
+      description: List areas for a country abbreviation.
+      input-schema:
+        type: object
+        properties:
+          abbreviation:
+            type: string
+        required:
+          - abbreviation
+    - id: POST /customer/inbound/numbers
+      title: List available numbers in an area
+      read-only: false
+      description: List fax numbers that can be bought in an area.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Area id.
+        required:
+          - id
+    - id: POST /customer/inbound/search
+      title: Check number availability
+      read-only: false
+      description: Check whether a fax number is available.
+      input-schema:
+        type: object
+        properties:
+          faxNumber:
+            type: string
+        required:
+          - faxNumber
+    - id: POST /customer/inbound/buy
+      title: Buy a fax number
+      read-only: false
+      description: Purchase a fax number for the account.
+      input-schema:
+        type: object
+        properties:
+          faxNumber:
+            type: string
+          addLicense:
+            type: boolean
+        required:
+          - faxNumber
+    - id: POST /customer/inbound/number-delete
+      title: Delete a fax number
+      read-only: false
+      description: Delete a purchased fax number.
+      input-schema:
+        type: object
+        properties:
+          numberId:
+            type: string
+          orderId:
+            type: string
+        required:
+          - numberId
+          - orderId
+    - id: POST /customer/outbound/report
+      title: Get a usage report
+      read-only: false
+      description: Return usage and cost data for a date range.
+      input-schema:
+        type: object
+        properties:
+          startDate:
+            type: string
+          endDate:
+            type: string
+          direction:
+            type: string
+            description: OB or IB.
+        required:
+          - startDate
+          - endDate
+    - id: POST /customer/label/label-list
+      title: List labels
+      read-only: false
+      description: List labels and sub-labels.
+    - id: POST /customer/label/assign-label-to-fax
+      title: Assign labels to a fax
+      read-only: false
+      description: Attach labels to a fax.
+      input-schema:
+        type: object
+        properties:
+          jobId:
+            type: integer
+          faxType:
+            type: string
+            description: OB or IB.
+          labelId:
+            type: string
+            description: Comma-separated ids.
+        required:
+          - jobId
+          - faxType
+          - labelId
+    - id: POST /customer/label/remove-label-from-fax
+      title: Remove labels from a fax
+      read-only: false
+      description: Detach labels from a fax.
+      input-schema:
+        type: object
+        properties:
+          jobId:
+            type: integer
+          faxType:
+            type: string
+          labelId:
+            type: string
+        required:
+          - jobId
+          - faxType
+          - labelId
+    - id: POST /customer/contact/list
+      title: List contacts
+      read-only: false
+      description: List contacts with paging.
+      input-schema:
+        type: object
+        properties:
+          sortBy:
+            type: string
+          lastContactId:
+            type: string
+    - id: POST /customer/contact/detail
+      title: Get a contact
+      read-only: false
+      description: Return one contact.
+      input-schema:
+        type: object
+        properties:
+          contactId:
+            type: string
+        required:
+          - contactId
+    - id: POST /customer/contact/create
+      title: Create a contact
+      read-only: false
+      description: Create a contact.
+      input-schema:
+        type: object
+        properties:
+          firstName:
+            type: string
+          lastName:
+            type: string
+          companyName:
+            type: string
+          jobTitle:
+            type: string
+          phoneNumber:
+            type: string
+          workNumber:
+            type: string
+          faxNumber:
+            type: string
+          type:
+            type: string
+            description: Organization or Individual.
+          email:
+            type: string
+    - id: POST /customer/contact/update
+      title: Update a contact
+      read-only: false
+      description: Update a contact.
+      input-schema:
+        type: object
+        properties:
+          contactId:
+            type: string
+          firstName:
+            type: string
+          lastName:
+            type: string
+          companyName:
+            type: string
+          jobTitle:
+            type: string
+          phoneNumber:
+            type: string
+          workNumber:
+            type: string
+          faxNumber:
+            type: string
+          type:
+            type: string
+            description: Organization or Individual.
+          email:
+            type: string
+        required:
+          - contactId
+    - id: POST /customer/contact/delete
+      title: Delete a contact
+      read-only: false
+      description: Delete a contact.
+      input-schema:
+        type: object
+        properties:
+          contactId:
+            type: string
+        required:
+          - contactId
+  x-operations-source: https://www.ifaxapp.com/docs/api/v1

@@ -1,0 +1,779 @@
+vendor:
+  name: noko
+  description: Noko. Time tracking and invoicing service.
+
+provider:
+  name: noko
+  auth-type: api-key
+  description: |
+    The Noko API, authenticated with a personal access token.
+    Alpha: written from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.nokotime.com/v2
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: Personal access token
+        description: Personal access token from your Noko account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: X-NokoToken
+      value: ${ref.api-key}
+  docs: https://developer.nokotime.com/v2/
+  x-categories:
+    - productivity
+    - invoicing
+  x-maturity: alpha
+  scopes:
+    - id: entries.read
+      title: Read entries
+      description: Read-only operations on entries.
+      operations:
+        - GET /entries
+        - GET /entries/{id}
+    - id: entries.write
+      title: Change entries
+      description: Create, change and delete operations on entries.
+      operations:
+        - POST /entries
+        - PUT /entries/{id}
+        - PUT /entries/{id}/marked_as_invoiced
+        - DELETE /entries/{id}
+    - id: projects.read
+      title: Read projects
+      description: Read-only operations on projects.
+      operations:
+        - GET /projects
+        - GET /projects/{id}
+        - GET /projects/{id}/entries
+        - GET /projects/{id}/expenses
+    - id: projects.write
+      title: Change projects
+      description: Create, change and delete operations on projects.
+      operations:
+        - POST /projects
+        - PUT /projects/{id}
+        - PUT /projects/{id}/merge
+        - PUT /projects/{id}/archive
+        - PUT /projects/{id}/unarchive
+        - DELETE /projects/{id}
+    - id: tags.read
+      title: Read tags
+      description: Read-only operations on tags.
+      operations:
+        - GET /tags
+        - GET /tags/{id}
+        - GET /tags/{id}/entries
+    - id: tags.write
+      title: Change tags
+      description: Create, change and delete operations on tags.
+      operations:
+        - POST /tags
+        - PUT /tags/{id}
+        - DELETE /tags/{id}
+    - id: invoices.read
+      title: Read invoices
+      description: Read-only operations on invoices.
+      operations:
+        - GET /invoices
+        - GET /invoices/{id}
+        - GET /invoices/{id}/entries
+        - GET /invoices/{id}/expenses
+    - id: invoices.write
+      title: Change invoices
+      description: Create, change and delete operations on invoices.
+      operations:
+        - POST /invoices
+        - PUT /invoices/{id}
+        - PUT /invoices/{id}/paid
+        - PUT /invoices/{id}/unpaid
+        - DELETE /invoices/{id}
+    - id: access-control.read
+      title: Access control read
+      description: Read users, members, roles and permissions.
+      operations:
+        - GET /users
+        - GET /users/{id}
+        - GET /users/{id}/entries
+        - GET /users/{id}/expenses
+    - id: access-control.write
+      title: Access control write
+      description: Change users, members, roles, permissions or invitations. Changes who can act in the account. Grant with care.
+      operations:
+        - POST /users
+        - PUT /users/{id}
+        - PUT /users/{id}/give_access_to_projects
+        - PUT /users/{id}/revoke_access_to_projects
+        - PUT /users/{id}/activate
+        - PUT /users/{id}/deactivate
+        - DELETE /users/{id}
+    - id: approvals.write
+      title: Approvals write
+      description: Approve or unapprove time entries. Do not grant together with the scopes that log them. Grant with care.
+      operations:
+        - PUT /entries/{id}/approved
+        - PUT /entries/{id}/unapproved
+  operations:
+    - id: GET /entries
+      title: List entries
+      read-only: true
+      description: List time entries, optionally filtered by user, project, tag, dates or billing state.
+      input-schema:
+        type: object
+        properties:
+          user_ids:
+            type: string
+          description:
+            type: string
+          project_ids:
+            type: string
+          tag_ids:
+            type: string
+          from:
+            type: string
+          to:
+            type: string
+          invoiced:
+            type: boolean
+          billable:
+            type: boolean
+          page:
+            type: integer
+          per_page:
+            type: integer
+    - id: GET /entries/{id}
+      title: Get an entry
+      read-only: true
+      description: Fetch one time entry by id.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+        required:
+          - id
+    - id: POST /entries
+      title: Create an entry
+      read-only: false
+      description: Log a time entry for a date and a number of minutes.
+      input-schema:
+        type: object
+        properties:
+          date:
+            type: string
+          minutes:
+            type: integer
+          user_id:
+            type: integer
+          description:
+            type: string
+          project_id:
+            type: integer
+          project_name:
+            type: string
+        required:
+          - date
+          - minutes
+    - id: PUT /entries/{id}
+      title: Update an entry
+      read-only: false
+      description: Change fields of a time entry.
+      input-schema:
+        type: object
+        properties:
+          date:
+            type: string
+          minutes:
+            type: integer
+          user_id:
+            type: integer
+          description:
+            type: string
+          project_id:
+            type: integer
+          project_name:
+            type: string
+          id:
+            type: integer
+        required:
+          - id
+    - id: PUT /entries/{id}/approved
+      title: Approve an entry
+      read-only: false
+      description: Mark one time entry as approved.
+      input-schema:
+        type: object
+        properties:
+          approved_at:
+            type: string
+          id:
+            type: integer
+        required:
+          - id
+    - id: PUT /entries/{id}/unapproved
+      title: Unapprove an entry
+      read-only: false
+      description: Remove the approval of one time entry.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+        required:
+          - id
+    - id: PUT /entries/{id}/marked_as_invoiced
+      title: Mark an entry as invoiced
+      read-only: false
+      description: Mark one time entry as invoiced on a date.
+      input-schema:
+        type: object
+        properties:
+          date:
+            type: string
+          id:
+            type: integer
+        required:
+          - date
+          - id
+    - id: DELETE /entries/{id}
+      title: Delete an entry
+      read-only: false
+      description: Delete one time entry.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+        required:
+          - id
+    - id: GET /projects
+      title: List projects
+      read-only: true
+      description: List projects, optionally filtered by name, group, billing increment or state.
+      input-schema:
+        type: object
+        properties:
+          name:
+            type: string
+          project_group_ids:
+            type: string
+          billing_increment:
+            type: integer
+          enabled:
+            type: boolean
+          billable:
+            type: boolean
+          page:
+            type: integer
+          per_page:
+            type: integer
+    - id: GET /projects/{id}
+      title: Get a project
+      read-only: true
+      description: Fetch one project by id.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+        required:
+          - id
+    - id: GET /projects/{id}/entries
+      title: List entries of a project
+      read-only: true
+      description: List the time entries logged on one project.
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+          per_page:
+            type: integer
+          id:
+            type: integer
+        required:
+          - id
+    - id: GET /projects/{id}/expenses
+      title: List expenses of a project
+      read-only: true
+      description: List the expenses recorded on one project.
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+          per_page:
+            type: integer
+          id:
+            type: integer
+        required:
+          - id
+    - id: POST /projects
+      title: Create a project
+      read-only: false
+      description: Create a project with a name and optional billing settings.
+      input-schema:
+        type: object
+        properties:
+          name:
+            type: string
+          billable:
+            type: boolean
+          project_group_id:
+            type: integer
+          billing_increment:
+            type: integer
+          color:
+            type: string
+        required:
+          - name
+    - id: PUT /projects/{id}
+      title: Update a project
+      read-only: false
+      description: Change the name, group, billing increment or color of a project.
+      input-schema:
+        type: object
+        properties:
+          name:
+            type: string
+          project_group_id:
+            type: integer
+          billing_increment:
+            type: integer
+          color:
+            type: string
+          id:
+            type: integer
+        required:
+          - id
+    - id: PUT /projects/{id}/merge
+      title: Merge a project
+      read-only: false
+      description: Merge another project into this one.
+      input-schema:
+        type: object
+        properties:
+          project_id:
+            type: integer
+          id:
+            type: integer
+        required:
+          - project_id
+          - id
+    - id: PUT /projects/{id}/archive
+      title: Archive a project
+      read-only: false
+      description: Archive one project.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+        required:
+          - id
+    - id: PUT /projects/{id}/unarchive
+      title: Unarchive a project
+      read-only: false
+      description: Restore one archived project.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+        required:
+          - id
+    - id: DELETE /projects/{id}
+      title: Delete a project
+      read-only: false
+      description: Delete one project.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+        required:
+          - id
+    - id: GET /users
+      title: List users
+      read-only: true
+      description: List users, optionally filtered by name, email, role or state.
+      input-schema:
+        type: object
+        properties:
+          name:
+            type: string
+          email:
+            type: string
+          role:
+            type: string
+          state:
+            type: string
+          page:
+            type: integer
+          per_page:
+            type: integer
+    - id: GET /users/{id}
+      title: Get a user
+      read-only: true
+      description: Fetch one user by id.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+        required:
+          - id
+    - id: GET /users/{id}/entries
+      title: List entries of a user
+      read-only: true
+      description: List the time entries logged by one user.
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+          per_page:
+            type: integer
+          id:
+            type: integer
+        required:
+          - id
+    - id: GET /users/{id}/expenses
+      title: List expenses of a user
+      read-only: true
+      description: List the expenses recorded by one user.
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+          per_page:
+            type: integer
+          id:
+            type: integer
+        required:
+          - id
+    - id: POST /users
+      title: Invite a user
+      read-only: false
+      description: Invite a new user by email with an optional role.
+      input-schema:
+        type: object
+        properties:
+          email:
+            type: string
+          role:
+            type: string
+        required:
+          - email
+    - id: PUT /users/{id}
+      title: Update a user
+      read-only: false
+      description: Change the name or role of a user.
+      input-schema:
+        type: object
+        properties:
+          role:
+            type: string
+          id:
+            type: integer
+        required:
+          - id
+    - id: PUT /users/{id}/give_access_to_projects
+      title: Give a user access to projects
+      read-only: false
+      description: Grant a user access to the listed projects.
+      input-schema:
+        type: object
+        properties:
+          project_ids:
+            type: array
+            items:
+              type: integer
+          id:
+            type: integer
+        required:
+          - project_ids
+          - id
+    - id: PUT /users/{id}/revoke_access_to_projects
+      title: Revoke project access
+      read-only: false
+      description: Remove a user's access to the listed projects.
+      input-schema:
+        type: object
+        properties:
+          project_ids:
+            type: array
+            items:
+              type: integer
+          id:
+            type: integer
+        required:
+          - project_ids
+          - id
+    - id: PUT /users/{id}/activate
+      title: Activate a user
+      read-only: false
+      description: Activate a disabled user.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+        required:
+          - id
+    - id: PUT /users/{id}/deactivate
+      title: Deactivate a user
+      read-only: false
+      description: Deactivate a user.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+        required:
+          - id
+    - id: DELETE /users/{id}
+      title: Delete a user
+      read-only: false
+      description: Delete one user.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+        required:
+          - id
+    - id: GET /tags
+      title: List tags
+      read-only: true
+      description: List tags, optionally filtered by name or billable state.
+      input-schema:
+        type: object
+        properties:
+          name:
+            type: string
+          billable:
+            type: boolean
+          page:
+            type: integer
+          per_page:
+            type: integer
+    - id: GET /tags/{id}
+      title: Get a tag
+      read-only: true
+      description: Fetch one tag by id.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+        required:
+          - id
+    - id: GET /tags/{id}/entries
+      title: List entries of a tag
+      read-only: true
+      description: List the time entries that carry one tag.
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+          per_page:
+            type: integer
+          id:
+            type: integer
+        required:
+          - id
+    - id: POST /tags
+      title: Create tags
+      read-only: false
+      description: Create one or more tags from a list of names.
+      input-schema:
+        type: object
+        properties:
+          names:
+            type: array
+            items:
+              type: string
+        required:
+          - names
+    - id: PUT /tags/{id}
+      title: Update a tag
+      read-only: false
+      description: Rename a tag.
+      input-schema:
+        type: object
+        properties:
+          name:
+            type: string
+          id:
+            type: integer
+        required:
+          - id
+    - id: DELETE /tags/{id}
+      title: Delete a tag
+      read-only: false
+      description: Delete one tag.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+        required:
+          - id
+    - id: GET /invoices
+      title: List invoices
+      read-only: true
+      description: List invoices, optionally filtered by state, dates, project or amount.
+      input-schema:
+        type: object
+        properties:
+          state:
+            type: string
+          reference:
+            type: string
+          invoice_date_from:
+            type: string
+          invoice_date_to:
+            type: string
+          project_ids:
+            type: string
+          page:
+            type: integer
+          per_page:
+            type: integer
+    - id: GET /invoices/{id}
+      title: Get an invoice
+      read-only: true
+      description: Fetch one invoice by id.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+        required:
+          - id
+    - id: GET /invoices/{id}/entries
+      title: List entries of an invoice
+      read-only: true
+      description: List the time entries attached to one invoice.
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+          per_page:
+            type: integer
+          id:
+            type: integer
+        required:
+          - id
+    - id: GET /invoices/{id}/expenses
+      title: List expenses of an invoice
+      read-only: true
+      description: List the expenses attached to one invoice.
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+          per_page:
+            type: integer
+          id:
+            type: integer
+        required:
+          - id
+    - id: POST /invoices
+      title: Create an invoice
+      read-only: false
+      description: Create an invoice from a date and optional entries and expenses.
+      input-schema:
+        type: object
+        properties:
+          invoice_date:
+            type: string
+          reference:
+            type: string
+          description:
+            type: string
+          entry_ids:
+            type: array
+            items:
+              type: integer
+          expense_ids:
+            type: array
+            items:
+              type: integer
+        required:
+          - invoice_date
+    - id: PUT /invoices/{id}
+      title: Update an invoice
+      read-only: false
+      description: Change the details of an invoice.
+      input-schema:
+        type: object
+        properties:
+          invoice_date:
+            type: string
+          reference:
+            type: string
+          description:
+            type: string
+          id:
+            type: integer
+        required:
+          - id
+    - id: PUT /invoices/{id}/paid
+      title: Mark an invoice as paid
+      read-only: false
+      description: Mark one invoice as paid.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+        required:
+          - id
+    - id: PUT /invoices/{id}/unpaid
+      title: Mark an invoice as unpaid
+      read-only: false
+      description: Mark one invoice as unpaid.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+        required:
+          - id
+    - id: DELETE /invoices/{id}
+      title: Delete an invoice
+      read-only: false
+      description: Delete one invoice.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+        required:
+          - id
+  x-operations-source: https://developer.nokotime.com/v2/

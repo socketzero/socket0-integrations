@@ -1,0 +1,960 @@
+vendor:
+  name: billetweb
+  description: 'Billetweb. Category: ticketing.'
+
+provider:
+  name: billetweb
+  auth-type: basic
+  description: |
+    The Billetweb REST API for events, tickets, attendees, orders, payouts and contact lists, authenticated with the
+    organiser user name and API key sent as HTTP basic authentication. Alpha: written from the vendor's public docs,
+    not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - username
+      - password
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://www.billetweb.fr/api
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      username:
+        type: string
+        title: User
+        description: The user value of your Billetweb organiser account API access. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+      password:
+        type: string
+        title: API key
+        description: The API key of your Billetweb organiser account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 2
+  docs: https://www.billetweb.fr/bo/api.php
+  x-categories:
+    - ticketing
+  x-maturity: alpha
+  scopes:
+    - id: campagnes.read
+      title: Read campagnes
+      description: Read-only operations on campagnes.
+      operations:
+        - GET /campaigns
+        - GET /campaign/{id}/data
+    - id: commandes.write
+      title: Change commandes
+      description: Create, change and delete operations on commandes.
+      operations:
+        - POST /event/{id}/check
+        - POST /event/{id}/add_order
+        - POST /event/{id}/delete_order
+        - POST /event/{id}/pay_order
+        - POST /event/{id}/unpay_order
+        - POST /event/{id}/pay_request
+        - POST /event/{id}/update_order
+        - POST /event/{id}/update_product
+    - id: comptabilit.read
+      title: Read comptabilit
+      description: Read-only operations on comptabilit.
+      operations:
+        - GET /accounting
+        - GET /payouts
+        - GET /payout/{id}/data
+        - GET /payout/{id}/statement
+        - GET /event/{id}/statement
+        - GET /date_changes
+    - id: contingents.write
+      title: Change contingents
+      description: Create, change and delete operations on contingents.
+      operations:
+        - POST /event/{id}/contingents_update
+    - id: contingents.read
+      title: Read contingents
+      description: Read-only operations on contingents.
+      operations:
+        - GET /event/{id}/contingents
+    - id: crm.read
+      title: Read crm
+      description: Read-only operations on crm.
+      operations:
+        - GET /crm/contacts
+        - GET /crm/segments
+    - id: g-n-ral.read
+      title: Read g n ral
+      description: Read-only operations on g n ral.
+      operations:
+        - GET /events
+        - GET /attendees
+        - GET /event/{id}/attendees
+    - id: listes.write
+      title: Change listes
+      description: Create, change and delete operations on listes.
+      operations:
+        - POST /list/{id}/push
+        - POST /list/{id}/replace
+        - POST /list/{id}/remove
+    - id: listes.read
+      title: Read listes
+      description: Read-only operations on listes.
+      operations:
+        - GET /lists
+        - GET /list/{id}/data
+    - id: s-ances.write
+      title: Change s ances
+      description: Create, change and delete operations on s ances.
+      operations:
+        - POST /event/{id}/dates_update
+        - POST /event/{id}/dates_flush
+    - id: s-ances.read
+      title: Read s ances
+      description: Read-only operations on s ances.
+      operations:
+        - GET /event/{id}/dates
+    - id: tarifs.write
+      title: Change tarifs
+      description: Create, change and delete operations on tarifs.
+      operations:
+        - POST /event/{id}/tickets_update
+        - POST /event/{id}/tickets_reorder
+    - id: tarifs.read
+      title: Read tarifs
+      description: Read-only operations on tarifs.
+      operations:
+        - GET /event/{id}/tickets
+        - GET /event/{id}/forms
+        - GET /forms
+        - GET /fields
+    - id: v-nement.write
+      title: Change v nement
+      description: Create, change and delete operations on v nement.
+      operations:
+        - POST /event/{id}/update
+        - POST /event/{id}/poster
+        - POST /event/{id}/cover
+        - POST /event/{id}/clone
+        - POST /event/{id}/delete
+    - id: v-nement.read
+      title: Read v nement
+      description: Read-only operations on v nement.
+      operations:
+        - GET /event/{id}/avail
+        - GET /event/{id}/waiting
+  operations:
+    - id: GET /events
+      title: Lister les événements
+      read-only: true
+      description: Lister les événements
+      input-schema:
+        type: object
+        properties:
+          past:
+            type: integer
+            description: Inclure les événements passés (0 par défaut)
+          online:
+            type: integer
+            description: Uniquement les événements publiés
+          description:
+            type: integer
+            description: Inclure la description HTML
+          id:
+            type: integer
+            description: Filtrer sur un id d'événement
+    - id: GET /attendees
+      title: Participants — tous événements confondus
+      read-only: true
+      description: ⚠️ Limité à 10 appels/minute. Utilisez last_update pour récupérer de façon incrémentale.
+      input-schema:
+        type: object
+        properties:
+          last_update:
+            type: integer
+            description: Commandes créées ou modifiées après cette date (UNIX timestamp)
+          since:
+            type: integer
+            description: Commandes créées ou modifiées durant les X dernières minutes
+          to:
+            type: integer
+            description: Commandes créées ou modifiées avant cette date (UNIX timestamp)
+          created_from:
+            type: string
+            description: Commandes créées à partir de cette date — UNIX timestamp ou date YYYY-MM-DD
+          created_to:
+            type: string
+            description: Commandes créées avant cette date — UNIX timestamp (exclu) ou date YYYY-MM-DD (incluse)
+          tag:
+            type: string
+            description: Filtrer par mot-clé événement (alphanumérique)
+          futur:
+            type: integer
+            description: événements non terminés seulement
+          email:
+            type: string
+            description: Filtrer sur un acheteur
+          ticket:
+            type: integer
+            description: Filtrer sur un id de tarif
+          used:
+            type: integer
+            description: non composté, 1=composté, 2=sorti, 3=expiré
+          disabled:
+            type: integer
+            description: inclure remboursés, 2=seulement remboursés
+    - id: GET /event/{id}/attendees
+      title: Participants d'un événement
+      read-only: true
+      description: |
+        ⚠️ Limité à 10 appels/minute par compte et par événement.
+
+        Un appel renvoie au plus 25 000 billets. Par défaut, les billets sont triés du plus récemment modifié au plus
+        ancien.
+
+        Synchronisation incrémentale** : appelez avec sort=asc, last_update et last_id (last_id=0 au premier appel).
+        Les billets sont alors triés par last_update puis par id croissants. Pour la page suivante, renvoyez dans
+        last_update (converti en timestamp UNIX) et last_id les valeurs last_update et id du dernier billet reçu. Une
+        page de moins de 25 000 billets est la dernière. Un billet modifié pendant le parcours est renvoyé de nouveau
+        dans une page suivante.
+
+        Fuseau** : le champ last_update des billets est une date YYYY-MM-DD HH:MM:SS à l'heure de Paris
+        (Europe/Paris), sans indication de décalage. Lors du passage à l'heure d'hiver, l'heure de 02:00 à 03:00 se
+        répète et ne peut pas être distinguée : cette nuit-là, reculez votre curseur d'une heure.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: ID de l'événement
+          last_update:
+            type: integer
+            description: |
+              Billets créés ou modifiés à partir de cette date (UNIX timestamp). La borne est incluse, sauf si last_id est
+              supérieur à 0 (voir last_id)
+          last_id:
+            type: integer
+            description: |
+              À utiliser avec last_update. Supérieur à 0 : ne renvoie que les billets modifiés strictement après
+              last_update, ou modifiés à la même seconde avec un id supérieur à last_id. Égal à 0 : la borne last_update
+              reste incluse
+          sort:
+            type: string
+            description: 'asc = du plus anciennement modifié au plus récent. Par défaut : du plus récent au plus ancien'
+          since:
+            type: integer
+            description: Commandes créées ou modifiées durant les X dernières minutes
+          to:
+            type: integer
+            description: Commandes créées ou modifiées avant cette date (UNIX timestamp)
+          created_from:
+            type: string
+            description: Commandes créées à partir de cette date — UNIX timestamp ou date YYYY-MM-DD
+          created_to:
+            type: string
+            description: Commandes créées avant cette date — UNIX timestamp (exclu) ou date YYYY-MM-DD (incluse)
+          session:
+            type: integer
+            description: Filtrer sur un id de séance
+          futur_sessions:
+            type: integer
+            description: séances non passées uniquement
+          used:
+            type: integer
+            description: non composté, 1=composté, 2=sorti, 3=expiré
+          ticket:
+            type: integer
+            description: Filtrer sur un id de tarif
+          ext_id:
+            type: string
+            description: Filtrer sur un id de billet
+          product_id:
+            type: string
+            description: Filtrer sur un id interne de billet
+          barcode:
+            type: string
+            description: Filtrer sur un code barre
+          order_id:
+            type: string
+            description: Filtrer sur un id interne de commande
+          email:
+            type: string
+            description: Filtrer sur un acheteur
+          disabled:
+            type: integer
+            description: inclure remboursés/annulés, 2=seulement remboursés/annulés
+        required:
+          - id
+    - id: GET /event/{id}/avail
+      title: Disponibilité d'un événement
+      read-only: true
+      description: Si mode séance sans id de séance, retourne la disponibilité globale de toutes les séances. -1 = pas de limite.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+          temp:
+            type: integer
+            description: Inclure les paniers en cours
+          past:
+            type: integer
+            description: Inclure les séances passées
+          session:
+            type: string
+            description: ID ou heure de début de la séance
+        required:
+          - id
+    - id: GET /event/{id}/waiting
+      title: Liste d'attente d'un événement
+      read-only: true
+      description: Liste d'attente d'un événement
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+        required:
+          - id
+    - id: POST /event/{id}/update
+      title: Modifier un événement
+      read-only: false
+      description: Modifier un événement
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: POST /event/{id}/poster
+      title: Ajouter ou modifier l'affiche
+      read-only: false
+      description: Image carrée ou portrait, 200px minimum. Redimensionnée automatiquement.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: POST /event/{id}/cover
+      title: Ajouter ou modifier la photo de couverture
+      read-only: false
+      description: Image paysage, 1040px minimum. Redimensionnée automatiquement.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: POST /event/{id}/clone
+      title: Dupliquer un événement
+      read-only: false
+      description: |
+        ⚠️ Limite : 100 appels/an. À utiliser pour des événements au contenu distinct, **pas** pour ajouter des
+        séances (utilisez /dates_update à la place).
+
+        start et end sont ignorés si clone_dates=1.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: POST /event/{id}/delete
+      title: Supprimer un événement
+      read-only: false
+      description: |
+        Supprime un événement. Conditions : l'événement ne doit pas être archivé et ne doit avoir aucun billet vendu
+        (même anciens/remboursés).
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+        required:
+          - id
+    - id: GET /event/{id}/tickets
+      title: Lister les tarifs d'un événement
+      read-only: true
+      description: |
+        Les tarifs sont retournés dans leur ordre d'affichage. Avec categories=1, les catégories sont incluses
+        (is_category = 1) : c'est la liste à renvoyer, réordonnée, à /api/event/id/tickets_reorder.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+          categories:
+            type: integer
+            description: inclure les catégories dans la liste
+        required:
+          - id
+    - id: GET /event/{id}/forms
+      title: Lister les formulaires d'un événement
+      read-only: true
+      description: |
+        Retourne les formulaires utilisés par les tarifs de l'événement, avec les champs demandés par billet
+        (ticket_fields) et par commande (buyer_fields). Les ids de champs sont ceux attendus dans l'objet custom de
+        add_order, update_order et update_product. Un tarif dont le form vaut 0 dans /api/event/id/tickets utilise le
+        formulaire par défaut (default = 1).
+
+        Pour un guichet de vente, ne demander que les champs avec counter = 1 : ils sont obligatoires si mandatory =
+        1, les autres ne sont pas demandés.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+        required:
+          - id
+    - id: POST /event/{id}/tickets_update
+      title: Créer ou modifier des tarifs et des catégories
+      read-only: false
+      description: |
+        Créer un tarif ou une catégorie**
+
+        Un élément avec id: 0 et un name. Ajouter category: 1 pour créer une catégorie au lieu d'un tarif. after_id le
+        place (voir *Mise à jour des positions*).
+
+        Créer plusieurs tarifs et/ou catégories**
+
+        Plusieurs éléments dans data. Les ids créés sont renvoyés dans le même ordre.
+
+        Pour une arborescence complète (catégorie, sous-catégorie, tarifs), faire 3 appels successifs : chacun place
+        ses éléments avec after_id = un id renvoyé par l'appel précédent.
+
+        Mise à jour**
+
+        Un élément avec son id existant : seuls les champs envoyés sont modifiés. delete: 1 le supprime.
+
+        Mise à jour des positions**
+
+        Un tarif** : after_id = l'identifiant du tarif après lequel le placer, ou de la catégorie dans laquelle le
+        ranger (en dernier). - **Tous les éléments** : /api/event/id/tickets_reorder, avec la liste complète dans
+        l'ordre voulu. Seul moyen de déplacer une catégorie existante.
+
+        Validation**
+
+        Tout le lot est vérifié avant d'écrire : en cas d'erreur, rien n'est enregistré.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: POST /event/{id}/tickets_reorder
+      title: Réorganiser les tarifs et catégories
+      read-only: false
+      description: |
+        Remplace l'ordre et l'arborescence de **tous** les tarifs et catégories de l'événement. data est la liste
+        complète, dans l'ordre d'affichage voulu : récupérez-la avec /api/event/id/tickets?categories=1, réordonnez-
+        la, puis renvoyez-la.
+
+        Chaque élément donne son parent : 0 pour la racine, ou l'ID d'une catégorie listée **plus haut**, dont il fait
+        partie du bloc. Les enfants d'une catégorie suivent donc directement la catégorie. 3 niveaux d'imbrication au
+        maximum.
+
+        La liste est validée en entier avant toute modification : en cas d'erreur, rien n'est changé.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: GET /forms
+      title: Lister les formulaires partagés
+      read-only: true
+      description: Lister les formulaires partagés
+    - id: GET /fields
+      title: Lister les champs de formulaire de l'organisateur
+      read-only: true
+      description: |
+        Retourne les champs standard (basic = 1, ids identiques pour tous les organisateurs) et les champs
+        personnalisés de l'organisateur. L'id est la clé à utiliser dans l'objet custom des méthodes add_order,
+        update_order et update_product. Pour savoir quels champs s'appliquent à un tarif donné, voir
+        /api/event/id/forms.
+    - id: GET /event/{id}/dates
+      title: Lister les séances d'un événement
+      read-only: true
+      description: Lister les séances d'un événement
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+          past:
+            type: integer
+          last_update:
+            type: integer
+          disabled:
+            type: integer
+            description: ouvert, 1=masqué, 2=guichet, 3=web, 4=lien, 5=annulé
+          past_by:
+            type: integer
+            description: Séances terminées depuis X jours
+          start_from:
+            type: integer
+            description: UNIX timestamp — à partir de cette date
+          start_to:
+            type: integer
+            description: UNIX timestamp — jusqu'à cette date
+        required:
+          - id
+    - id: POST /event/{id}/dates_update
+      title: Créer ou modifier des séances
+      read-only: false
+      description: 'id** est obligatoire. id: 0 crée une nouvelle séance.'
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: POST /event/{id}/dates_flush
+      title: Supprimer les commandes d'une ou plusieurs séances
+      read-only: false
+      description: Seules les commandes hors paiement carte bancaire sont supprimées.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: GET /event/{id}/contingents
+      title: Lister les contingents d'un événement
+      read-only: true
+      description: |
+        Un contingent bloque des places d'un événement ou d'une séance pour de futures réservations ou des
+        réservations hors système. url est le lien boutique qui permet de vendre sur ce contingent.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+          session:
+            type: integer
+            description: Limiter aux contingents d'une séance
+        required:
+          - id
+    - id: POST /event/{id}/contingents_update
+      title: Créer, modifier ou supprimer des contingents
+      read-only: false
+      description: |
+        id** est obligatoire. id: 0 crée un nouveau contingent.
+
+        Sur un événement en mode séances, session est obligatoire à la création. Sur un événement avec placement
+        numéroté, les contingents se gèrent depuis le plan interactif et cette fonction renvoie une erreur
+        seating_mode.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: POST /event/{id}/check
+      title: Composter un ou des billets
+      read-only: false
+      description: |
+        La réponse liste les billets traités. Un billet inconnu, appartenant à un autre événement ou envoyé sans used
+        valide est ignoré sans erreur : il est simplement absent de la réponse. Composter un billet déjà composté
+        n'est pas une erreur et conserve la date du premier compostage. Un changement d'état met à jour le last_update
+        du billet.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: POST /event/{id}/add_order
+      title: Ajouter une ou plusieurs commandes hors ligne
+      read-only: false
+      description: |
+        Jusqu'à 100 commandes par appel, 100 produits par commande.
+
+        ⚠️ Fonctionne sur commandes basiques uniquement (pas de pass avec choix ni de pack).
+
+        payment_type** standards : card, cash, check, invitation, reservation, other. Les moyens de paiement
+        personnalisés de votre compte sont également acceptés. Une valeur inconnue est enregistrée comme other, sans
+        erreur.
+
+        Échec en cours d'appel** : si une commande est refusée, la réponse ne contient que l'erreur, sans la liste des
+        commandes déjà créées par le même appel.
+
+        Pour un paiement mixte, utilisez multiple avec le champ payment_split.
+
+        Placement numéroté** : sur un événement avec plan, chaque billet peut recevoir un siège via seating (libellé
+        du siège, tel que dans l'export de la page Placement). Tous les sièges d'une commande sont vérifiés avant sa
+        création : si l'un est introuvable ou déjà pris (vendu ou bloqué par un contingent), la commande n'est pas
+        créée et la réponse liste tous les sièges en échec dans seats. Les commandes précédentes d'un même appel
+        restent créées : pour une synchronisation, envoyez une commande par appel. Sans seating, le billet est créé
+        sans placement.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: POST /event/{id}/delete_order
+      title: Supprimer une ou plusieurs commandes hors ligne
+      read-only: false
+      description: Supprimer une ou plusieurs commandes hors ligne
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: POST /event/{id}/pay_order
+      title: Valider le paiement d'une réservation
+      read-only: false
+      description: Valider le paiement d'une réservation
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: POST /event/{id}/unpay_order
+      title: Annuler le paiement d'une réservation
+      read-only: false
+      description: |
+        ⚠️ À utiliser uniquement pour annuler une commande. Le passage en non-payé libère des ressources (placement,
+        réductions) qui ne pourront pas être récupérées si re-payé.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: POST /event/{id}/pay_request
+      title: Envoyer une demande de paiement par email
+      read-only: false
+      description: Envoie un email de rappel de paiement à l'acheteur pour une réservation.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: POST /event/{id}/update_order
+      title: Modifier une commande ou valider/refuser une accréditation
+      read-only: false
+      description: Modifier une commande ou valider/refuser une accréditation
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: POST /event/{id}/update_product
+      title: Modifier les données d'un billet ou produit
+      read-only: false
+      description: |
+        Le nom de famille se modifie avec name (il n'existe pas de champ lastname). Les valeurs de custom sont
+        fusionnées avec l'existant : un champ non envoyé est conservé. Pour un pass, elles sont recopiées sur les
+        billets du pass. Un billet inconnu ou appartenant à un autre événement est ignoré sans erreur : il est absent
+        de la réponse.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: GET /accounting
+      title: Historique comptable des ventes et remboursements
+      read-only: true
+      description: |
+        Une ligne par billet et par mouvement financier (encaissement ou remboursement). Période maximale : 1 an, au
+        plus tôt il y a 1 an.
+
+        line_id : identifiant unique et stable de la ligne comptable — **clé d'idempotence recommandée** pour l'import
+        - type : product_pay (encaissement) ou product_refund (remboursement) - price : montant TTC du mouvement,
+        **négatif pour un remboursement**. Un remboursement partiel produit une ligne product_refund du montant
+        remboursé - fees : frais et commission Billetweb TTC appliqués au mouvement (en ligne uniquement) - order :
+        commande, product : billet / participant (id renvoyé par attendees), session : séance (0 si événement sans
+        séance) - transaction_id : transaction de paiement. Une même transaction peut couvrir plusieurs billets et
+        plusieurs commandes (panier multi-commandes) : ce n'est pas une clé unique de ligne - payout_id : virement
+        dans lequel la ligne a été reversée (0 si pas encore reversée)
+
+        Une annulation sans paiement (réservation non payée) ne produit aucune ligne.
+      input-schema:
+        type: object
+        properties:
+          start:
+            type: integer
+            description: UNIX timestamp — depuis cette date
+          end:
+            type: integer
+            description: UNIX timestamp — avant cette date
+          canal:
+            type: string
+            description: Filtrer par canal de vente
+          event:
+            type: integer
+            description: Filtrer sur un événement
+        required:
+          - start
+    - id: GET /payouts
+      title: Lister les virements sortants
+      read-only: true
+      description: |
+        id : identifiant unique et stable du virement - amount : montant net effectivement viré sur le compte
+        bancaire. Il est égal à la somme des price moins la somme des fees des lignes renvoyées par
+        /api/payout/id/data. - type : out pour un virement vers l'organisateur, in pour un mouvement entrant
+        (approvisionnement du compte, virement rejeté et retourné). Pour un in, amount est négatif.
+      input-schema:
+        type: object
+        properties:
+          date:
+            type: string
+            description: Filtrer sur une date précise (YYYY-MM-DD)
+    - id: GET /payout/{id}/data
+      title: Détail d'un virement
+      read-only: true
+      description: |
+        Une ligne par mouvement reversé dans le virement. **Montant net viré = somme des price − somme des fees.** Le
+        montant brut des ventes est la somme des price des lignes product_pay.
+
+        line_id : identifiant unique et stable de la ligne (identique à celui de /api/accounting) - type : product_pay
+        (encaissement), product_refund (remboursement, price négatif) ou transfer (ajustement ou virement entrant,
+        sans billet) - id : billet / participant (0 pour un transfer) - ext_id : référence du billet, ou libellé de
+        l'opération pour un transfer - fees : frais et commission Billetweb TTC retenus sur la ligne - transaction_id
+        : transaction de paiement d'origine (peut être commune à plusieurs billets et commandes)
+
+        Avec une date à la place de l'id, renvoie les lignes de tous les virements de ce jour.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: ID numérique ou date du virement (YYYY-MM-DD)
+        required:
+          - id
+    - id: GET /payout/{id}/statement
+      title: Relevé comptable PDF d'un virement
+      read-only: true
+      description: |
+        Renvoie le PDF de synthèse du virement, identique à celui du bouton « Synthèse » de l'historique des
+        virements.
+
+        Une seule synthèse (virement ou événement) peut être générée à la fois par compte : un appel lancé pendant
+        qu'un autre est en cours reçoit une erreur 429, les téléchargements doivent donc être faits l'un après
+        l'autre.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: ID numérique du virement
+        required:
+          - id
+    - id: GET /event/{id}/statement
+      title: Relevé comptable PDF d'un événement
+      read-only: true
+      description: |
+        Renvoie le PDF de reddition de l'événement, identique à la synthèse disponible dans l'espace organisateur.
+
+        La synthèse n'est disponible qu'une fois l'événement **archivé** : elle est alors définitive et numérotée. Un
+        événement terminé n'est pas archivé immédiatement (demandes de remboursement en cours ou encore possibles) ;
+        tant qu'il ne l'est pas, l'appel renvoie une erreur 409.
+
+        Une seule synthèse (événement ou virement) peut être générée à la fois par compte : un appel lancé pendant
+        qu'un autre est en cours reçoit une erreur 429, les téléchargements doivent donc être faits l'un après
+        l'autre.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: ID de l'événement
+        required:
+          - id
+    - id: GET /date_changes
+      title: Lister les changements de séance
+      read-only: true
+      description: Lister les changements de séance
+      input-schema:
+        type: object
+        properties:
+          start:
+            type: integer
+            description: UNIX timestamp
+          end:
+            type: integer
+        required:
+          - start
+    - id: GET /lists
+      title: Lister les listes existantes
+      read-only: true
+      description: Lister les listes existantes
+    - id: GET /list/{id}/data
+      title: Obtenir le contenu d'une liste
+      read-only: true
+      description: Obtenir le contenu d'une liste
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+        required:
+          - id
+    - id: POST /list/{id}/push
+      title: Ajouter des entrées dans une liste
+      read-only: false
+      description: Ajouter des entrées dans une liste
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: POST /list/{id}/replace
+      title: Remplacer tout le contenu d'une liste
+      read-only: false
+      description: Remplacer tout le contenu d'une liste
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: POST /list/{id}/remove
+      title: Retirer des entrées d'une liste (par clé)
+      read-only: false
+      description: Retirer des entrées d'une liste (par clé)
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: GET /campaigns
+      title: Lister les campagnes
+      read-only: true
+      description: Lister les campagnes
+    - id: GET /campaign/{id}/data
+      title: Obtenir le contenu d'une campagne
+      read-only: true
+      description: Obtenir le contenu d'une campagne
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+          filter:
+            type: string
+            description: Filtrer sur une clé particulière
+        required:
+          - id
+    - id: GET /crm/contacts
+      title: Retourner les contacts
+      read-only: true
+      description: Retourner les contacts
+      input-schema:
+        type: object
+        properties:
+          last_update:
+            type: integer
+          since:
+            type: integer
+          to:
+            type: integer
+          email:
+            type: string
+          segment:
+            type: integer
+            description: Filtrer sur un segment (voir /crm/segments)
+    - id: GET /crm/segments
+      title: Lister les segments CRM
+      read-only: true
+      description: Lister les segments CRM
+  x-operations-source: https://www.billetweb.fr/api/openapi.json
