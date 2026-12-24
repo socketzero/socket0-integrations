@@ -4,6 +4,7 @@ from pathlib import Path
 
 import yaml
 
+from manifest_tools.aws_sigv4_rules import aws_sigv4_problems
 from manifest_tools.canonical_yaml import canonical
 from manifest_tools.client_assertion_rules import client_assertion_problems
 from manifest_tools.host_rules import host_problems
@@ -36,6 +37,7 @@ def manifest_problems(path: Path) -> list[str]:
     problems += host_problems(manifest) + reference_problems(manifest) + scope_problems(manifest)
     problems += operation_kind_problems(manifest) + all_text_problems(manifest)
     problems += repo_only_problems(manifest) + client_assertion_problems(manifest)
+    problems += aws_sigv4_problems(manifest)
     if canonical(manifest) != text:
         problems.append("not in the canonical format; run: python -m manifest_tools.format")
     return problems

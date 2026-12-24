@@ -1,0 +1,98 @@
+vendor:
+  name: aws
+  description: Amazon Web Services.
+
+provider:
+  name: aws-sts
+  auth-type: aws-sigv4
+  description: |
+    AWS Security Token Service at its global endpoint, signed at the edge with AWS Signature Version 4 and the static
+    access keys of an IAM user. The canary of aws-sigv4. Written from the AWS documentation, not yet checked against
+    the live API. Repo-only: not connectable yet.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - access-key-id
+      - secret-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The global STS endpoint, which signs for us-east-1. Fixed by the catalog, not by the tenant.
+        const: https://sts.amazonaws.com
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      access-key-id:
+        type: string
+        title: Access key ID
+        description: The access key ID of the IAM user. Sealed, because it names the account and the user.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+      secret-key:
+        type: string
+        title: Secret access key
+        description: The secret access key of the IAM user. Sealed. The edge signs with it and never sends it.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 2
+  filters:
+    - type: aws-sigv4
+      service: sts
+      region: us-east-1
+      access-key-id: ${ref.access-key-id}
+      secret-key: ${ref.secret-key}
+  docs: https://docs.aws.amazon.com/STS/latest/APIReference/welcome.html
+  x-connectable: false
+  x-connectable-reason: |
+    Every STS action is `POST /`, and the relay matches only the method and the path. It cannot yet bind a scope to
+    the `Action` of the call, so a connection could call GetSessionToken or AssumeRole and get temporary credentials.
+    Tracked in socketzero/solution#101.
+  x-categories:
+    - iam
+  scopes:
+    - id: actions.write
+      title: Call STS, which can return temporary credentials
+      description: |
+        Calls `POST /`, which is every STS action. The canary uses it for GetCallerIdentity: the account, the user ID
+        and the ARN of the IAM user whose keys sign the call.
+
+        The relay matches the method and the path only, so this scope cannot stop another STS action.
+        GetSessionToken returns temporary credentials for the IAM user and needs no IAM policy; AssumeRole and
+        GetFederationToken also return temporary credentials. For this reason the manifest is repo-only.
+      operations:
+        - POST /
+  operations:
+    - id: POST /
+      title: Call an STS action
+      read-only: false
+      description: |
+        Calls the STS action in the form body. For GetCallerIdentity, send the form body
+        `Action=GetCallerIdentity&Version=2011-06-15` with `Content-Type: application/x-www-form-urlencoded`. It
+        returns the AWS account ID, the user ID and the ARN of the IAM user whose keys sign the call. The answer is
+        XML.
+      documentation: |
+        GetCallerIdentity needs no IAM permission, and an explicit deny cannot stop it. It changes nothing.
+
+        The input schema documents only GetCallerIdentity, but the relay does not read the body. It can send any STS
+        action, and GetSessionToken, AssumeRole and GetFederationToken return temporary credentials. The manifest
+        stays repo-only until a scope can bind the `Action` of the call.
+      input-schema:
+        type: object
+        required:
+          - Action
+          - Version
+        properties:
+          Action:
+            type: string
+            const: GetCallerIdentity
+          Version:
+            type: string
+            const: '2011-06-15'
