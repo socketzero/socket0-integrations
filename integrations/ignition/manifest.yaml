@@ -1,0 +1,1163 @@
+vendor:
+  name: ignition
+  description: 'Ignition. Category: invoicing.'
+
+provider:
+  name: ignition
+  auth-type: api-key
+  description: |
+    The Ignition practice-management API for clients, proposals, invoices and payments, authenticated with an API
+    key sent as a bearer token. Alpha: written from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.ignitionapp.com/rest/v1
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API Key
+        description: API key created by a practice admin in the Ignition Developer Hub. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: Authorization
+      value: Bearer ${ref.api-key}
+  docs: https://developers.ignitionapp.com/docs/core
+  x-categories:
+    - invoicing
+    - accounting
+  x-maturity: alpha
+  scopes:
+    - id: agreed-services.read
+      title: Read agreed services
+      description: Read-only operations on agreed services.
+      operations:
+        - GET /agreed_services
+        - GET /agreed_services/{agreed_service_slug}
+    - id: billing-items.write
+      title: Change billing items
+      description: Create, change and delete operations on billing items.
+      operations:
+        - POST /billing_items/{billing_item_slug}/invoice
+    - id: billing-items.read
+      title: Read billing items
+      description: Read-only operations on billing items.
+      operations:
+        - GET /billing_items
+        - GET /billing_items/{billing_item_slug}
+    - id: clients.write
+      title: Change clients
+      description: Create, change and delete operations on clients.
+      operations:
+        - POST /clients
+        - POST /clients/bulk
+        - PATCH /clients/{client_slug}
+        - POST /clients/{client_slug}/archive
+        - POST /clients/{client_slug}/restore
+    - id: clients.read
+      title: Read clients
+      description: Read-only operations on clients.
+      operations:
+        - GET /clients
+        - GET /clients/{client_slug}
+    - id: contacts.write
+      title: Change contacts
+      description: Create, change and delete operations on contacts.
+      operations:
+        - POST /clients/{client_slug}/contacts
+        - POST /clients/{client_slug}/contacts/bulk
+        - PATCH /contacts/{contact_slug}
+        - DELETE /contacts/{contact_slug}
+    - id: contacts.read
+      title: Read contacts
+      description: Read-only operations on contacts.
+      operations:
+        - GET /clients/{client_slug}/contacts
+        - GET /contacts/{contact_slug}
+    - id: invoices.write
+      title: Change invoices
+      description: Create, change and delete operations on invoices.
+      operations:
+        - POST /invoices
+        - PATCH /invoices/{invoice_slug}
+        - POST /invoices/{invoice_slug}/send
+        - POST /invoices/{invoice_slug}/void
+        - POST /invoices/{invoice_slug}/archive
+        - POST /invoices/{invoice_slug}/mark_paid
+    - id: invoices.read
+      title: Read invoices
+      description: Read-only operations on invoices.
+      operations:
+        - GET /invoices
+        - GET /invoices/{invoice_slug}
+    - id: payments.read
+      title: Read payments
+      description: Read-only operations on payments.
+      operations:
+        - GET /payments
+        - GET /payments/{payment_slug}
+    - id: practice.read
+      title: Read practice
+      description: Read-only operations on practice.
+      operations:
+        - GET /practice
+    - id: proposal-templates.read
+      title: Read proposal templates
+      description: Read-only operations on proposal templates.
+      operations:
+        - GET /proposal_templates
+        - GET /proposal_templates/{template_slug}
+    - id: proposals.write
+      title: Change proposals
+      description: Create, change and delete operations on proposals.
+      operations:
+        - POST /proposals
+        - PATCH /proposals/{proposal_slug}
+        - POST /proposals/validate
+        - PUT /proposals/{proposal_slug}/document
+        - POST /proposals/{proposal_slug}/send
+        - POST /proposals/{proposal_slug}/renew
+        - POST /proposals/{proposal_slug}/archive
+        - POST /proposals/{proposal_slug}/mark_lost
+    - id: proposals.read
+      title: Read proposals
+      description: Read-only operations on proposals.
+      operations:
+        - GET /proposals
+        - GET /proposals/{proposal_slug}
+        - GET /proposals/{proposal_slug}/document
+    - id: services.write
+      title: Change services
+      description: Create, change and delete operations on services.
+      operations:
+        - POST /services
+        - PATCH /services/{service_slug}
+    - id: services.read
+      title: Read services
+      description: Read-only operations on services.
+      operations:
+        - GET /services
+        - GET /services/{service_slug}
+    - id: tax-rates.read
+      title: Read tax rates
+      description: Read-only operations on tax rates.
+      operations:
+        - GET /tax_rates
+        - GET /tax_rates/{tax_rate_slug}
+    - id: client-links-credentials.write
+      title: Issue client links
+      description: Issue bearer links that open a proposal or an invoice payment page in the client portal.
+      operations:
+        - POST /invoices/{invoice_slug}/payment_link
+        - POST /proposals/{proposal_slug}/acceptance_link
+  operations:
+    - id: GET /practice
+      title: Retrieve the authenticated practice
+      read-only: true
+      description: Retrieve the authenticated practice
+    - id: GET /clients
+      title: List clients
+      read-only: true
+      description: |
+        Archived clients are excluded by default. The state filter accepts any combination of the predicates eq,
+        not_eq, in, not_in. Supplying any explicit state condition opts the caller in to including archived clients in
+        the result, so state=archived lists archived clients only and statein=archived&statein=lead lists both.
+
+        name accepts eq (default for bare ?name=…) and cont / not_cont. On Postgres cont / not_cont are case-
+        insensitive (ILIKE).
+
+        The external_id filter narrows the list to the client(s) whose external reference matches exactly, which
+        integrations use to correlate their own records with Ignition clients.
+      input-schema:
+        type: object
+        properties:
+          limit:
+            type: integer
+            description: |
+              Maximum number of resources to return. Defaults to 100 when omitted; values from 1 through 100 are accepted.
+              Use starting_after or ending_before to continue a cursor-based incremental sync.
+          starting_after:
+            type: string
+          ending_before:
+            type: string
+          sort:
+            type: string
+            description: |
+              Sort the list by a single field, optionally prefixed with - for descending (e.g. ?sort=created_at,
+              ?sort=-name). Only fields explicitly enumerated on the endpoint are accepted; the request is rejected with 400
+              InvalidRequestError for any other value. Multi-field sorting is not supported. When…
+          name:
+            type: string
+            description: Filter by client name. Bare ?name=Foo matches exactly; use ?namecont=Foo for case-insensitive contains.
+          state:
+            type: string
+            description: |
+              Filter by client state. Pass a single value (?state=archived) for an exact match or use predicate-hash form
+              for richer queries (?statein=lead&statein=active). Allowed values: lead, active, inactive, archived.
+          tag:
+            type: string
+            description: Filter by tag name. Accepts eq (default) and in.
+          partner_slug:
+            type: string
+            description: Filter by the slug of the client's partner (account manager).
+          external_id:
+            type: string
+            description: Filter by the caller-assigned external reference stored on the client.
+          reference:
+            type: string
+            description: |
+              Filter by the Ignition-assigned client reference (for example, ?reference=CLI-0042). References are unique
+              within a practice, so an exact match returns at most one client.
+          created_at[gt]:
+            type: string
+          created_at[gteq]:
+            type: string
+          created_at[lt]:
+            type: string
+          created_at[lteq]:
+            type: string
+          updated_at[gt]:
+            type: string
+          updated_at[gteq]:
+            type: string
+          updated_at[lt]:
+            type: string
+          updated_at[lteq]:
+            type: string
+    - id: POST /clients
+      title: Create or upsert a client
+      read-only: false
+      description: |
+        A request body carrying a non-blank external_id opts into upsert semantics: the practice's non-archived
+        clients are matched by external_id, and
+
+        no match creates a new client and returns 201; - exactly one match updates that client with the request
+        payload and returns 200 with the same slug (no duplicate is created; contacts in the payload are ignored on
+        this path, matching the update endpoint's behavior); - more than one match returns 409 with error code
+        ambiguous_external_id and the conflicting client slugs listed in the error message.
+
+        Re-sending the same request is therefore safe: the second call updates the client created by the first instead
+        of duplicating it. Archived clients never match, so an upsert after archiving creates a fresh client. Requests
+        without external_id always create a new client.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /clients/bulk
+      title: Bulk create or upsert clients
+      read-only: false
+      description: |
+        Synchronously processes up to 100 client payloads in one request. Each entry in items carries the same body as
+        POST /clients and runs the same single-record semantics: a non-blank external_id opts that item into upsert
+        (create when unmatched, update-in-place when exactly one non-archived client matches), and items without
+        external_id always create a new client.
+
+        The response is always 200 with one result per input index. Each result reports status (created, updated, or
+        error) plus either the client resource (data) or an error object (error). A failing item never fails the
+        batch, and each item's work is committed or rolled back independently, so successful items stand even when
+        others fail. Results are returned in input order.
+
+        Permissions: the request is accepted when the API key owner holds either the client create or client edit app
+        permission, and each item then enforces the permission its outcome needs — items that create require the
+        create permission, items that update an existing client require the edit permission. An item the key cannot
+        perform fails individually with a permission_not_allowed error.
+
+        Request-level validation failures return 422: invalid_items when items is missing, empty, or not an array;
+        batch_too_large when it carries more than 100 entries; and nested_contacts_too_large when one client item
+        carries more than 100 nested contacts.
+
+        Idempotency: the Idempotency-Key fingerprint hashes the normalized request body, so send items in a stable
+        order — reordering the same items produces a different fingerprint and the retry is rejected with 409
+        idempotency_key_in_use instead of replaying the stored response. A completed batch — including one that
+        contains error results — replays its stored response on retry; failed items are not re-executed, so retry them
+        in a new request with a new key.
+
+        Failure handling: if the request itself fails mid-batch (5xx, network failure, timeout), items already
+        processed remain committed and a retry with the same key…
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /clients/{client_slug}
+      title: Retrieve a client
+      read-only: true
+      description: |
+        Returns the client regardless of state. Archived clients are returned the same way as active ones so
+        integrations can reconcile against a previously archived record before deciding whether to restore it.
+      input-schema:
+        type: object
+        properties:
+          client_slug:
+            type: string
+        required:
+          - client_slug
+    - id: PATCH /clients/{client_slug}
+      title: Update a client
+      read-only: false
+      description: Update a client
+      input-schema:
+        type: object
+        properties:
+          client_slug:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - client_slug
+    - id: POST /clients/{client_slug}/archive
+      title: Archive a client
+      read-only: false
+      description: Archive a client
+      input-schema:
+        type: object
+        properties:
+          client_slug:
+            type: string
+        required:
+          - client_slug
+    - id: POST /clients/{client_slug}/restore
+      title: Restore an archived client
+      read-only: false
+      description: |
+        Reactivates a previously archived client. The resulting state is recomputed from the client's current
+        engagements and services, so the restored client may end up as lead, active, or inactive rather than strictly
+        the pre-archive state.
+      input-schema:
+        type: object
+        properties:
+          client_slug:
+            type: string
+        required:
+          - client_slug
+    - id: GET /clients/{client_slug}/contacts
+      title: List contacts for a client
+      read-only: true
+      description: List contacts for a client
+      input-schema:
+        type: object
+        properties:
+          client_slug:
+            type: string
+          limit:
+            type: integer
+            description: |
+              Maximum number of resources to return. Defaults to 100 when omitted; values from 1 through 100 are accepted.
+              Use starting_after or ending_before to continue a cursor-based incremental sync.
+          starting_after:
+            type: string
+          ending_before:
+            type: string
+          sort:
+            type: string
+            description: |
+              Sort the list by a single field, optionally prefixed with - for descending (e.g. ?sort=created_at,
+              ?sort=-name). Only fields explicitly enumerated on the endpoint are accepted; the request is rejected with 400
+              InvalidRequestError for any other value. Multi-field sorting is not supported. When…
+          external_id:
+            type: string
+            description: Filter by the caller-assigned external reference stored on the contact. Bare ?external_id=… matches exactly.
+        required:
+          - client_slug
+    - id: POST /clients/{client_slug}/contacts
+      title: Create or upsert a client contact
+      read-only: false
+      description: |
+        A request body carrying a non-blank external_id opts into upsert semantics scoped to this client: the client's
+        contacts are matched by external_id, and
+
+        no match creates a new contact and returns 201; - exactly one match updates that contact with the request
+        payload and returns 200 with the same slug (no duplicate is created); - more than one match returns 409 with
+        error code ambiguous_external_id and the conflicting contact slugs listed in the error message.
+
+        Re-sending the same request is therefore safe: the second call updates the contact created by the first
+        instead of duplicating it. Deleted contacts never match, and contacts belonging to other clients are never
+        considered. Requests without external_id always create a new contact.
+
+        When granular user permissions are enabled, is_primary: true for a contact that is not the client's primary,
+        or a receives_invoice_emails value that changes the contact's invoice-recipient status, also requires the
+        client edit permission. A key without it gets 403 (permission_not_allowed) and nothing is written.
+      input-schema:
+        type: object
+        properties:
+          client_slug:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - client_slug
+    - id: POST /clients/{client_slug}/contacts/bulk
+      title: Bulk create or upsert client contacts
+      read-only: false
+      description: |
+        Synchronously processes up to 100 contact payloads for one client in a single request. Each entry in items
+        carries the same body as POST /clients/client_slug/contacts and runs the same single-record semantics scoped
+        to this client: a non-blank external_id opts that item into upsert (create when unmatched, update-in-place
+        when exactly one of the client's contacts matches), and items without external_id always create a new contact.
+        An unknown client_slug fails the whole request with 404 before any item runs.
+
+        The response is always 200 with one result per input index. Each result reports status (created, updated, or
+        error) plus either the contact resource (data) or an error object (error). A failing item never fails the
+        batch, and each item's work is committed or rolled back independently, so successful items stand even when
+        others fail. Results are returned in input order.
+
+        Permissions: the request is accepted when the API key owner holds either the contact create or contact edit
+        app permission, and each item then enforces the permission its outcome needs — items that create require the
+        create permission, items that update an existing contact require the edit permission, and an item whose role
+        flags change the client (a new primary contact or a changed invoice-recipient status) also requires the client
+        edit permission. An item the key cannot perform fails individually with a permission_not_allowed error.
+
+        Request-level validation failures return 422: invalid_items when items is missing, empty, or not an array;
+        batch_too_large when it carries more than 100 entries.
+
+        Idempotency: the Idempotency-Key fingerprint hashes the normalized request body, so send items in a stable
+        order — reordering the same items produces a different fingerprint and the retry is rejected with 409
+        idempotency_key_in_use instead of replaying the stored response. A completed batch — including one that
+        contains error results — replays its stored response on retry; failed items are not…
+      input-schema:
+        type: object
+        properties:
+          client_slug:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - client_slug
+    - id: GET /contacts/{contact_slug}
+      title: Retrieve a contact
+      read-only: true
+      description: Retrieve a contact
+      input-schema:
+        type: object
+        properties:
+          contact_slug:
+            type: string
+        required:
+          - contact_slug
+    - id: PATCH /contacts/{contact_slug}
+      title: Update a contact
+      read-only: false
+      description: |
+        When granular user permissions are enabled, is_primary: true for a contact that is not the client's primary,
+        or a receives_invoice_emails value that changes the contact's invoice-recipient status, also requires the
+        client edit permission. A key without it gets 403 (permission_not_allowed) and the contact is left unchanged.
+      input-schema:
+        type: object
+        properties:
+          contact_slug:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - contact_slug
+    - id: DELETE /contacts/{contact_slug}
+      title: Delete a contact
+      read-only: false
+      description: |
+        Removes a non-primary contact from its client. The primary contact cannot be deleted through this endpoint;
+        promote another contact with is_primary=true first and retry. Deletion also removes the contact from the
+        client's invoice email recipients if it was on that list.
+
+        After deletion the contact is not returned by any endpoint: GET, PATCH and DELETE on its slug return 404.
+      input-schema:
+        type: object
+        properties:
+          contact_slug:
+            type: string
+        required:
+          - contact_slug
+    - id: GET /services
+      title: List services
+      read-only: true
+      description: List services
+      input-schema:
+        type: object
+        properties:
+          limit:
+            type: integer
+            description: |
+              Maximum number of resources to return. Defaults to 100 when omitted; values from 1 through 100 are accepted.
+              Use starting_after or ending_before to continue a cursor-based incremental sync.
+          starting_after:
+            type: string
+          ending_before:
+            type: string
+          sort:
+            type: string
+            description: |
+              Sort the list by a single field, optionally prefixed with - for descending (e.g. ?sort=created_at,
+              ?sort=-name). Only fields explicitly enumerated on the endpoint are accepted; the request is rejected with 400
+              InvalidRequestError for any other value. Multi-field sorting is not supported. When…
+    - id: POST /services
+      title: Create a service
+      read-only: false
+      description: Create a service
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /services/{service_slug}
+      title: Retrieve a service
+      read-only: true
+      description: Retrieve a service
+      input-schema:
+        type: object
+        properties:
+          service_slug:
+            type: string
+        required:
+          - service_slug
+    - id: PATCH /services/{service_slug}
+      title: Update a service
+      read-only: false
+      description: Update a service
+      input-schema:
+        type: object
+        properties:
+          service_slug:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - service_slug
+    - id: GET /tax_rates
+      title: List tax rates
+      read-only: true
+      description: List tax rates
+      input-schema:
+        type: object
+        properties:
+          limit:
+            type: integer
+            description: |
+              Maximum number of resources to return. Defaults to 100 when omitted; values from 1 through 100 are accepted.
+              Use starting_after or ending_before to continue a cursor-based incremental sync.
+          starting_after:
+            type: string
+          ending_before:
+            type: string
+          sort:
+            type: string
+            description: |
+              Sort the list by a single field, optionally prefixed with - for descending (e.g. ?sort=created_at,
+              ?sort=-name). Only fields explicitly enumerated on the endpoint are accepted; the request is rejected with 400
+              InvalidRequestError for any other value. Multi-field sorting is not supported. When…
+    - id: GET /tax_rates/{tax_rate_slug}
+      title: Retrieve a tax rate
+      read-only: true
+      description: Retrieve a tax rate
+      input-schema:
+        type: object
+        properties:
+          tax_rate_slug:
+            type: string
+        required:
+          - tax_rate_slug
+    - id: GET /proposal_templates
+      title: List proposal templates
+      read-only: true
+      description: List proposal templates
+      input-schema:
+        type: object
+        properties:
+          limit:
+            type: integer
+            description: |
+              Maximum number of resources to return. Defaults to 100 when omitted; values from 1 through 100 are accepted.
+              Use starting_after or ending_before to continue a cursor-based incremental sync.
+          starting_after:
+            type: string
+          ending_before:
+            type: string
+          sort:
+            type: string
+            description: |
+              Sort the list by a single field, optionally prefixed with - for descending (e.g. ?sort=created_at,
+              ?sort=-name). Only fields explicitly enumerated on the endpoint are accepted; the request is rejected with 400
+              InvalidRequestError for any other value. Multi-field sorting is not supported. When…
+    - id: GET /proposal_templates/{template_slug}
+      title: Retrieve a proposal template
+      read-only: true
+      description: Retrieve a proposal template
+      input-schema:
+        type: object
+        properties:
+          template_slug:
+            type: string
+        required:
+          - template_slug
+    - id: GET /proposals
+      title: List proposals
+      read-only: true
+      description: List proposals
+      input-schema:
+        type: object
+        properties:
+          limit:
+            type: integer
+            description: |
+              Maximum number of resources to return. Defaults to 100 when omitted; values from 1 through 100 are accepted.
+              Use starting_after or ending_before to continue a cursor-based incremental sync.
+          starting_after:
+            type: string
+          ending_before:
+            type: string
+          sort:
+            type: string
+            description: |
+              Sort the list by a single field, optionally prefixed with - for descending (e.g. ?sort=created_at,
+              ?sort=-name). Only fields explicitly enumerated on the endpoint are accepted; the request is rejected with 400
+              InvalidRequestError for any other value. Multi-field sorting is not supported. When…
+          state:
+            type: string
+          client_slug:
+            type: string
+          created_at[gt]:
+            type: string
+          created_at[gteq]:
+            type: string
+          created_at[lt]:
+            type: string
+          created_at[lteq]:
+            type: string
+          updated_at[gt]:
+            type: string
+          updated_at[gteq]:
+            type: string
+          updated_at[lt]:
+            type: string
+          updated_at[lteq]:
+            type: string
+    - id: POST /proposals
+      title: Create a proposal from a template or full editable document
+      read-only: false
+      description: Create a proposal from a template or full editable document
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /proposals/{proposal_slug}
+      title: Retrieve a proposal
+      read-only: true
+      description: Retrieve a proposal
+      input-schema:
+        type: object
+        properties:
+          proposal_slug:
+            type: string
+        required:
+          - proposal_slug
+    - id: PATCH /proposals/{proposal_slug}
+      title: Update a draft proposal
+      read-only: false
+      description: Update a draft proposal
+      input-schema:
+        type: object
+        properties:
+          proposal_slug:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - proposal_slug
+    - id: POST /proposals/validate
+      title: Validate a full proposal document without creating a draft
+      read-only: false
+      description: Validate a full proposal document without creating a draft
+      input-schema:
+        type: object
+        properties:
+          include_workflow_options:
+            type: boolean
+            description: |
+              When true, the response also returns workflow_options: the Ignition workflow template and category slugs
+              currently selectable for each workflow app the document references. A valid document returns them at the top
+              level; a document that fails validation returns them inside the 422 error. A 422…
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /proposals/{proposal_slug}/document
+      title: Retrieve a proposal's canonical editable document
+      read-only: true
+      description: Retrieve a proposal's canonical editable document
+      input-schema:
+        type: object
+        properties:
+          proposal_slug:
+            type: string
+        required:
+          - proposal_slug
+    - id: PUT /proposals/{proposal_slug}/document
+      title: Atomically replace a draft proposal's editable document
+      read-only: false
+      description: Atomically replace a draft proposal's editable document
+      input-schema:
+        type: object
+        properties:
+          proposal_slug:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - proposal_slug
+    - id: POST /proposals/{proposal_slug}/send
+      title: Send a proposal to the client
+      read-only: false
+      description: Send a proposal to the client
+      input-schema:
+        type: object
+        properties:
+          proposal_slug:
+            type: string
+        required:
+          - proposal_slug
+    - id: POST /proposals/{proposal_slug}/renew
+      title: Renew a proposal
+      read-only: false
+      description: Renew a proposal
+      input-schema:
+        type: object
+        properties:
+          proposal_slug:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - proposal_slug
+    - id: POST /proposals/{proposal_slug}/archive
+      title: Archive a proposal
+      read-only: false
+      description: |
+        Proposals awaiting acceptance or already accepted return 409 with proposal_cannot_be_archived. Completed
+        proposals return 422 with unprocessable_entity.
+      input-schema:
+        type: object
+        properties:
+          proposal_slug:
+            type: string
+        required:
+          - proposal_slug
+    - id: POST /proposals/{proposal_slug}/mark_lost
+      title: Mark a proposal as lost
+      read-only: false
+      description: |
+        Marks a draft proposal as lost. A proposal awaiting acceptance is first revoked to draft and then marked as
+        lost.
+      input-schema:
+        type: object
+        properties:
+          proposal_slug:
+            type: string
+        required:
+          - proposal_slug
+    - id: POST /proposals/{proposal_slug}/acceptance_link
+      title: Issue a client link for a proposal
+      read-only: false
+      description: |
+        Returns a bearer URL that opens the proposal in the client portal as its primary signatory: the same link the
+        Ignition app's Share proposal link dialog shows, and that the proposal email carries. A call within a minute
+        of the previous link returns that link again; later calls issue a new one. Each link is valid for seven days,
+        until expires_at, and earlier links stay valid until their own expiry, so request a link when the client
+        clicks through, not on every page load. An Idempotency-Key replay returns the same link and consumes no write
+        unit.
+
+        The URL authenticates as the signatory, who can view and accept the proposal with it, so deliver it only to
+        that signatory. A link is available while the proposal is awaiting acceptance, accepted, or completed; any
+        other state, or a proposal without a primary signatory, returns 409 proposal_acceptance_link_unavailable.
+
+        verification_url opens the client's identity verification step directly. It is set only once the proposal is
+        accepted, while that signatory still has verification to complete, only when the credential has the
+        compliance:read scope (a core OAuth token has it; an API key must be issued with it), and only when the API
+        key or OAuth token owner has a role that can view Compliance (practice admin, support, compliance manager,
+        read-only or sales) and the Compliance view permission. Other owners, such as accountants, get null here but
+        still receive the acceptance link, and the client still sees the verification step in the portal after opening
+        it.
+      input-schema:
+        type: object
+        properties:
+          proposal_slug:
+            type: string
+        required:
+          - proposal_slug
+    - id: GET /invoices
+      title: List invoices
+      read-only: true
+      description: |
+        Returns an operational invoice view for synchronization. amount_cents is the tax-inclusive invoice total;
+        tax_amount_cents is supplied separately. Payment collection, settlement, ledger deployment, and reporting
+        details are not part of this Ignition API surface. Terminal invoices are excluded by default; request them
+        with the state filter. When an updated_at range is supplied without sort, results are ordered by updated_at
+        ascending for stable incremental pagination.
+      input-schema:
+        type: object
+        properties:
+          limit:
+            type: integer
+            description: |
+              Maximum number of resources to return. Defaults to 100 when omitted; values from 1 through 100 are accepted.
+              Use starting_after or ending_before to continue a cursor-based incremental sync.
+          starting_after:
+            type: string
+          ending_before:
+            type: string
+          sort:
+            type: string
+            description: |
+              Sort the list by a single field, optionally prefixed with - for descending (e.g. ?sort=created_at,
+              ?sort=-name). Only fields explicitly enumerated on the endpoint are accepted; the request is rejected with 400
+              InvalidRequestError for any other value. Multi-field sorting is not supported. When…
+          payment_state:
+            type: string
+          state:
+            type: string
+            description: Defaults to issued invoices. Supply archived or voided explicitly for reconciliation.
+          client_slug:
+            type: string
+          created_at[gt]:
+            type: string
+          created_at[gteq]:
+            type: string
+          created_at[lt]:
+            type: string
+          created_at[lteq]:
+            type: string
+          updated_at[gt]:
+            type: string
+          updated_at[gteq]:
+            type: string
+          updated_at[lt]:
+            type: string
+          updated_at[lteq]:
+            type: string
+    - id: POST /invoices
+      title: Create and issue a direct invoice
+      read-only: false
+      description: |
+        Creates a real Ignition-managed direct invoice. Totals are calculated from line items; invoices are not sent
+        or payment-linked by this operation.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /invoices/{invoice_slug}
+      title: Retrieve an invoice
+      read-only: true
+      description: Retrieve an invoice
+      input-schema:
+        type: object
+        properties:
+          invoice_slug:
+            type: string
+        required:
+          - invoice_slug
+    - id: PATCH /invoices/{invoice_slug}
+      title: Edit an eligible direct invoice
+      read-only: false
+      description: |
+        Updates date, due date, billing reference, and/or replaces all line items. Only unpaid, undeployed direct
+        invoices without payment activity, payment plans, or payment links are editable.
+      input-schema:
+        type: object
+        properties:
+          invoice_slug:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - invoice_slug
+    - id: POST /invoices/{invoice_slug}/send
+      title: Send an invoice to the client
+      read-only: false
+      description: |
+        Queues an invoice email. When to is omitted, the invoice is sent to the client's client_invoices_and_receipts
+        recipient group.
+
+        When granular user permissions are enabled, it requires invoice.send, plus payment.collect when
+        allow_online_payment is true. A key without them gets 403 (permission_not_allowed) and nothing is sent.
+      input-schema:
+        type: object
+        properties:
+          invoice_slug:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - invoice_slug
+    - id: POST /invoices/{invoice_slug}/payment_link
+      title: Issue an expiring payment link for an outstanding invoice
+      read-only: false
+      description: |
+        Returns a bearer payment URL for the invoice's client-facing portal. The URL is intentionally issued only by
+        this explicit write operation; invoice read responses never contain payment links. The link expires at the
+        returned expires_at timestamp. A fresh successful request consumes one write unit; an Idempotency-Key replay
+        returns the same link and consumes none.
+
+        The URL authenticates as the client who pays the invoice, returned as client_slug. It opens that client's
+        portal, including their other outstanding invoices and saved payment methods, so deliver it only to that
+        client's contacts. An invoice paid by a different client from the one it is addressed to (a group proposal
+        where one entity pays for another) returns 409 invoice_payment_link_unavailable: this endpoint cannot see
+        where the link will be delivered, so it does not issue one. Request payment for such an invoice from the
+        Ignition app, which addresses the paying client directly.
+
+        When granular user permissions are enabled, it requires invoice.send and payment.collect. A key without them
+        gets 403 (permission_not_allowed) and no link is issued.
+      input-schema:
+        type: object
+        properties:
+          invoice_slug:
+            type: string
+        required:
+          - invoice_slug
+    - id: POST /invoices/{invoice_slug}/void
+      title: Void an invoice
+      read-only: false
+      description: Void an invoice
+      input-schema:
+        type: object
+        properties:
+          invoice_slug:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - invoice_slug
+    - id: POST /invoices/{invoice_slug}/archive
+      title: Archive a voided invoice
+      read-only: false
+      description: Issued invoices must be voided before they can be archived.
+      input-schema:
+        type: object
+        properties:
+          invoice_slug:
+            type: string
+        required:
+          - invoice_slug
+    - id: POST /invoices/{invoice_slug}/mark_paid
+      title: Mark an invoice as paid
+      read-only: false
+      description: |
+        Records a payment received outside Ignition for the invoice's outstanding balance (the total less any
+        credits), then returns the paid invoice. Emits invoice.paid. Only issued invoices can be marked paid: a voided
+        or archived invoice is refused with 422 invoice_not_issued. The invoice is refused with 409
+        invoice_cannot_be_marked_paid when it is already paid, is on a payment plan that is active or awaiting
+        acceptance, has a payment scheduled for collection, being collected, or being refunded, was paid in the
+        connected ledger, or has money paid through Ignition.
+      input-schema:
+        type: object
+        properties:
+          invoice_slug:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - invoice_slug
+    - id: GET /payments
+      title: List payments
+      read-only: true
+      description: |
+        Filters apply additively. The state filter accepts the Payment lifecycle states; passing failed_only=true is a
+        legacy shortcut equivalent to state=failed and is honoured only when state is not supplied.
+      input-schema:
+        type: object
+        properties:
+          limit:
+            type: integer
+            description: |
+              Maximum number of resources to return. Defaults to 100 when omitted; values from 1 through 100 are accepted.
+              Use starting_after or ending_before to continue a cursor-based incremental sync.
+          starting_after:
+            type: string
+          ending_before:
+            type: string
+          sort:
+            type: string
+            description: |
+              Sort the list by a single field, optionally prefixed with - for descending (e.g. ?sort=created_at,
+              ?sort=-name). Only fields explicitly enumerated on the endpoint are accepted; the request is rejected with 400
+              InvalidRequestError for any other value. Multi-field sorting is not supported. When…
+          state:
+            type: string
+            description: Filter by payment lifecycle state.
+          failed_only:
+            type: boolean
+            description: Legacy shortcut for state=failed. Ignored when an explicit state filter is supplied.
+          created_at[gt]:
+            type: string
+          created_at[gteq]:
+            type: string
+          created_at[lt]:
+            type: string
+          created_at[lteq]:
+            type: string
+          updated_at[gt]:
+            type: string
+          updated_at[gteq]:
+            type: string
+          updated_at[lt]:
+            type: string
+          updated_at[lteq]:
+            type: string
+    - id: GET /payments/{payment_slug}
+      title: Retrieve a payment
+      read-only: true
+      description: Retrieve a payment
+      input-schema:
+        type: object
+        properties:
+          payment_slug:
+            type: string
+        required:
+          - payment_slug
+    - id: GET /agreed_services
+      title: List agreed services
+      read-only: true
+      description: |
+        Returns the agreed service's configured engagement and billing data. quantity is the agreed-service quantity
+        rule and portions lists every configured billing portion. Portion prices are pre-discount and pre-tax
+        configuration, not invoice totals, projections, or guaranteed next charges. Reporting data is not part of this
+        Ignition API surface.
+
+        After a proposal.accepted webhook, use proposal_slug to retrieve the services created from that proposal.
+        Accepted services are created asynchronously, so an empty result immediately after the webhook is expected
+        eventual consistency rather than a missing service.
+      input-schema:
+        type: object
+        properties:
+          limit:
+            type: integer
+            description: |
+              Maximum number of resources to return. Defaults to 100 when omitted; values from 1 through 100 are accepted.
+              Use starting_after or ending_before to continue a cursor-based incremental sync.
+          starting_after:
+            type: string
+          ending_before:
+            type: string
+          sort:
+            type: string
+            description: |
+              Sort the list by a single field, optionally prefixed with - for descending (e.g. ?sort=created_at,
+              ?sort=-name). Only fields explicitly enumerated on the endpoint are accepted; the request is rejected with 400
+              InvalidRequestError for any other value. Multi-field sorting is not supported. When…
+          client_slug:
+            type: string
+            description: Return only services for this client (?client_slug=cli_...).
+          state:
+            type: string
+            description: Return only services in this lifecycle state (?state=enabled).
+          proposal_slug:
+            type: string
+            description: |
+              Return only services created from this accepted proposal. Use the proposal slug from a proposal.accepted
+              webhook. The filter is an exact match (?proposal_slug=prop_...).
+    - id: GET /agreed_services/{agreed_service_slug}
+      title: Retrieve an agreed service
+      read-only: true
+      description: Retrieve an agreed service
+      input-schema:
+        type: object
+        properties:
+          agreed_service_slug:
+            type: string
+        required:
+          - agreed_service_slug
+    - id: GET /billing_items
+      title: List billing items
+      read-only: true
+      description: List billing items
+      input-schema:
+        type: object
+        properties:
+          limit:
+            type: integer
+            description: |
+              Maximum number of resources to return. Defaults to 100 when omitted; values from 1 through 100 are accepted.
+              Use starting_after or ending_before to continue a cursor-based incremental sync.
+          starting_after:
+            type: string
+          ending_before:
+            type: string
+          sort:
+            type: string
+            description: |
+              Sort the list by a single field, optionally prefixed with - for descending (e.g. ?sort=created_at,
+              ?sort=-name). Only fields explicitly enumerated on the endpoint are accepted; the request is rejected with 400
+              InvalidRequestError for any other value. Multi-field sorting is not supported. When…
+          date[gt]:
+            type: string
+          date[gteq]:
+            type: string
+          date[lt]:
+            type: string
+          date[lteq]:
+            type: string
+    - id: GET /billing_items/{billing_item_slug}
+      title: Retrieve a billing item
+      read-only: true
+      description: Retrieve a billing item
+      input-schema:
+        type: object
+        properties:
+          billing_item_slug:
+            type: string
+        required:
+          - billing_item_slug
+    - id: POST /billing_items/{billing_item_slug}/invoice
+      title: Invoice and collect a billing item
+      read-only: false
+      description: |
+        Issues the known unbilled billing item as an operational invoice and creates a payment from its saved payment
+        method. Collection starts or is scheduled using the practice's configured payment terms; settlement remains
+        asynchronous, so inspect the returned payment and its collection state or the payments endpoint for later
+        progress.
+
+        The request is idempotent. Reuse the same Idempotency-Key after a timeout or transport failure to receive the
+        original invoice and payment without issuing or collecting twice.
+
+        Returns 404 when the item is missing or already billed, 422 when it has no saved payment method or its
+        billing/payment configuration is invalid or unavailable, and 409 when a concurrent lifecycle action is in
+        progress.
+      input-schema:
+        type: object
+        properties:
+          billing_item_slug:
+            type: string
+        required:
+          - billing_item_slug
+  x-operations-source: https://developers.ignitionapp.com/docs/core/openapi.yaml
