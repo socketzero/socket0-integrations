@@ -1,0 +1,164 @@
+vendor:
+  name: prodia
+  description: 'Prodia. Category: design.'
+
+provider:
+  name: prodia
+  auth-type: api-key
+  description: |
+    The Prodia inference API for image and video generation, authenticated with an API token sent as a
+    bearer token. Alpha: written from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://inference.prodia.com
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API Token
+        description: API token from your Prodia dashboard. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: Authorization
+      value: Bearer ${ref.api-key}
+  docs: https://docs.prodia.com/
+  x-categories:
+    - design
+  x-maturity: alpha
+  scopes:
+    - id: jobs.read
+      title: Read jobs
+      description: Read-only operations on jobs.
+      operations:
+        - GET /v2/job/async/{id}/job.state.current
+        - GET /v2/job/async/{id}/job.json
+        - GET /v2/job/async/{id}/output
+        - GET /v2/job/async/{id}/output/{filename}
+    - id: jobs.write
+      title: Change jobs
+      description: Create and delete operations on jobs.
+      operations:
+        - POST /v2/job
+        - POST /v2/job/async
+        - DELETE /v2/job/async/{id}
+  operations:
+    - id: POST /v2/job
+      title: Run a job
+      read-only: false
+      description: Run an image or video job synchronously and get the result in the response.
+      input-schema:
+        type: object
+        properties:
+          type:
+            type: string
+            description: Job type, for example `inference.flux-fast.schnell.txt2img.v2`.
+          config:
+            type: object
+            description: Job settings; the fields depend on the job type.
+            additionalProperties: true
+          price:
+            type: boolean
+            description: Set to true to include the job cost in the result.
+        required:
+          - type
+    - id: POST /v2/job/async
+      title: Create an async job
+      read-only: false
+      description: Start a long-running job and receive a job id to poll later.
+      input-schema:
+        type: object
+        properties:
+          type:
+            type: string
+            description: Job type, for example `inference.flux-fast.schnell.txt2img.v2`.
+          config:
+            type: object
+            description: Job settings; the fields depend on the job type.
+            additionalProperties: true
+          price:
+            type: boolean
+            description: Set to true to include the job cost in the result.
+        required:
+          - type
+    - id: GET /v2/job/async/{id}/job.state.current
+      title: Get async job state
+      read-only: true
+      description: Return the current state of an async job as plain text.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Job id returned when the job was created.
+        required:
+          - id
+    - id: GET /v2/job/async/{id}/job.json
+      title: Get async job metadata
+      read-only: true
+      description: Return the full job record, with settings, timestamps and any error.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Job id returned when the job was created.
+        required:
+          - id
+    - id: GET /v2/job/async/{id}/output
+      title: List async job outputs
+      read-only: true
+      description: List the output files of a finished async job.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Job id returned when the job was created.
+        required:
+          - id
+    - id: GET /v2/job/async/{id}/output/{filename}
+      title: Download async job output
+      read-only: true
+      description: Download one output file of an async job.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Job id returned when the job was created.
+          filename:
+            type: string
+            description: Output file name, for example `video.mp4`.
+        required:
+          - id
+          - filename
+    - id: DELETE /v2/job/async/{id}
+      title: Delete async job resources
+      read-only: false
+      description: Remove the stored inputs, outputs and metadata of a processed or failed async job.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: Job id returned when the job was created.
+        required:
+          - id
+  x-operations-source: https://docs.prodia.com/llms/reference/async.md

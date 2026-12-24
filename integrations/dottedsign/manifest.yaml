@@ -1,0 +1,653 @@
+vendor:
+  name: dottedsign
+  description: 'DottedSign. Category: legal.'
+
+provider:
+  name: dottedsign
+  auth-type: oauth2-client-credentials
+  description: |
+    The DottedSign eSignature API, authenticated with an OAuth 2.0 access token from the client-credentials grant. Alpha:
+    written from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.dottedsign.com/v1
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      access-token:
+        type: string
+        title: Access token
+        description: Written by the authorization flow, never typed. The relay presents it on every call.
+        x-sealed: true
+        x-scope: edge
+        x-source: oauth
+      expires-at:
+        type: integer
+        title: Access token expiry
+        description: 'UNIX seconds. Not secret: the relay reads it to decide when to renew.'
+        x-sealed: false
+        x-scope: edge
+        x-source: oauth
+  filters:
+    - type: set
+      in: header
+      name: authorization
+      value: Bearer ${ref.access-token}
+  token-url: https://api.dottedsign.com/v1/oauth/token
+  token-auth-method: client_secret_post
+  docs: https://developer.dottedsign.com/
+  x-categories:
+    - legal
+  x-maturity: alpha
+  scopes:
+    - id: sign-tasks.read
+      title: Read signing tasks
+      description: Read-only operations on signing tasks.
+      operations:
+        - GET /sign_tasks
+        - GET /sign_tasks/list
+        - GET /sign_tasks/archived_list
+        - GET /sign_tasks/discarded_list
+        - GET /sign_tasks/audit_trails
+    - id: sign-tasks.write
+      title: Change signing tasks
+      description: Create and change operations on signing tasks.
+      operations:
+        - POST /sign_tasks
+        - POST /sign_tasks/quick_create
+        - PUT /sign_tasks
+        - PUT /sign_tasks/settings
+        - POST /sign_tasks/start
+        - POST /sign_tasks/resend
+        - POST /sign_tasks/email_request
+        - PATCH /sign_tasks/signer
+        - POST /sign_tasks/void
+        - POST /sign_tasks/discard
+        - POST /sign_tasks/restore
+        - POST /sign_tasks/archive
+        - POST /sign_tasks/unarchive
+        - POST /sign_tasks/save_template
+    - id: sign-tasks-credentials.read
+      title: Get task download and share links
+      description: Operations that return links able to download task files.
+      operations:
+        - GET /sign_tasks/download_link
+    - id: templates.read
+      title: Read templates
+      description: Read-only operations on templates.
+      operations:
+        - GET /templates
+        - GET /templates/list
+    - id: templates.write
+      title: Change templates
+      description: Create, change and delete operations on templates.
+      operations:
+        - POST /templates
+        - PUT /templates
+        - POST /templates/duplicate
+        - DELETE /templates
+    - id: public-forms.read
+      title: Read public forms
+      description: Read-only operations on public forms.
+      operations:
+        - GET /public_forms
+        - GET /public_forms/list
+        - GET /public_forms/download_csv
+    - id: public-forms.write
+      title: Change public forms
+      description: Create, change and delete operations on public forms.
+      operations:
+        - POST /public_forms
+        - PUT /public_forms
+        - PUT /public_forms/status
+        - DELETE /public_forms
+    - id: members.read
+      title: Read member data
+      description: Read-only operations on the member and the group.
+      operations:
+        - GET /groups
+        - GET /groups/seals/list
+        - GET /groups/sign_tasks/list
+    - id: members.write
+      title: Change member data
+      description: Change operations on the member and the group.
+      operations:
+        - PUT /groups
+    - id: files.read
+      title: Read file missions
+      description: Read-only operations on file missions.
+      operations:
+        - GET /file_missions
+    - id: files.write
+      title: Change file missions
+      description: Create and renew operations on file missions.
+      operations:
+        - POST /file_missions
+        - POST /file_missions/renew
+    - id: files-credentials.read
+      title: Get file mission download links
+      description: Operations that return a link able to download a file.
+      operations:
+        - GET /file_missions/download_link
+    - id: access-control.read
+      title: Access control read
+      description: Read users, members, roles and permissions.
+      operations:
+        - GET /members
+        - GET /members/signatures/list
+    - id: access-control.write
+      title: Access control write
+      description: Change users, members, roles, permissions or invitations. Changes who can act in the account. Grant with care.
+      operations:
+        - PUT /members
+        - DELETE /members/signatures
+  operations:
+    - id: GET /sign_tasks
+      title: Get a task
+      read-only: true
+      description: Returns one signing task by its id.
+      input-schema:
+        type: object
+        properties:
+          task_id:
+            type: integer
+            description: Id of the task.
+    - id: GET /sign_tasks/list
+      title: List tasks
+      read-only: true
+      description: Lists signing tasks of the account, optionally filtered by status or template.
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+            description: Page number, starting at 1.
+          per_page:
+            type: integer
+            description: Items per page, 1 to 20.
+          status:
+            type: string
+            description: Task status to filter by.
+          template_id:
+            type: integer
+            description: Only tasks made from this template.
+          start_from:
+            type: integer
+            description: Start of the time range, as a UNIX time.
+          end_at:
+            type: integer
+            description: End of the time range, as a UNIX time.
+    - id: GET /sign_tasks/archived_list
+      title: List archived tasks
+      read-only: true
+      description: Lists tasks that were archived.
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+            description: Page number, starting at 1.
+          per_page:
+            type: integer
+            description: Items per page, 1 to 20.
+          sent_by:
+            type: string
+            description: Filter by sender.
+    - id: GET /sign_tasks/discarded_list
+      title: List discarded tasks
+      read-only: true
+      description: Lists tasks that were discarded.
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+            description: Page number, starting at 1.
+          per_page:
+            type: integer
+            description: Items per page, 1 to 20.
+          sent_by:
+            type: string
+            description: Filter by sender.
+    - id: GET /sign_tasks/audit_trails
+      title: Get task audit trails
+      read-only: true
+      description: Returns the audit trail records of a signing task.
+      input-schema:
+        type: object
+        properties:
+          task_id:
+            type: integer
+            description: Id of the task.
+    - id: POST /sign_tasks
+      title: Create a task
+      read-only: false
+      description: Creates a signing task from uploaded files and signer details.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /sign_tasks/quick_create
+      title: Quick create a task
+      read-only: false
+      description: Creates a task in a single step, with simplified settings.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: PUT /sign_tasks
+      title: Update a task
+      read-only: false
+      description: Changes a task that has not started.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: PUT /sign_tasks/settings
+      title: Update task settings
+      read-only: false
+      description: Changes the settings of a task.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /sign_tasks/start
+      title: Start a task
+      read-only: false
+      description: Sends a prepared task to its signers.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /sign_tasks/resend
+      title: Resend a task
+      read-only: false
+      description: Sends a task to its signers again.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /sign_tasks/email_request
+      title: Resend the notification email
+      read-only: false
+      description: Sends the notification email of a task again.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: PATCH /sign_tasks/signer
+      title: Change a signer
+      read-only: false
+      description: Replaces a signer of a task.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /sign_tasks/void
+      title: Void a task
+      read-only: false
+      description: Voids a task that is in progress.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /sign_tasks/discard
+      title: Discard a task
+      read-only: false
+      description: Moves a task to the discarded list.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /sign_tasks/restore
+      title: Restore a task
+      read-only: false
+      description: Restores a discarded task.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /sign_tasks/archive
+      title: Archive a task
+      read-only: false
+      description: Moves a task to the archive.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /sign_tasks/unarchive
+      title: Unarchive a task
+      read-only: false
+      description: Brings an archived task back.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /sign_tasks/save_template
+      title: Save a task as a template
+      read-only: false
+      description: Stores the layout of a task as a template.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /sign_tasks/download_link
+      title: Get a task download link
+      read-only: true
+      description: Returns a link to download the files of a task.
+      input-schema:
+        type: object
+        properties:
+          task_id:
+            type: integer
+            description: Id of the task.
+    - id: GET /templates
+      title: Get a template
+      read-only: true
+      description: Returns one template by its id.
+      input-schema:
+        type: object
+        properties:
+          template_id:
+            type: integer
+            description: Id of the template.
+    - id: GET /templates/list
+      title: List templates
+      read-only: true
+      description: Lists the templates of the account.
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+            description: Page number, starting at 1.
+          per_page:
+            type: integer
+            description: Items per page, 1 to 20.
+    - id: POST /templates
+      title: Create a template
+      read-only: false
+      description: Creates a template.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: PUT /templates
+      title: Update a template
+      read-only: false
+      description: Changes a template.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /templates/duplicate
+      title: Duplicate a template
+      read-only: false
+      description: Makes a copy of a template.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: DELETE /templates
+      title: Delete a template
+      read-only: false
+      description: Deletes a template.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /public_forms
+      title: Get a public form
+      read-only: true
+      description: Returns one public form.
+      input-schema:
+        type: object
+        properties:
+          form_id:
+            type: integer
+            description: Id of the form.
+    - id: GET /public_forms/list
+      title: List public forms
+      read-only: true
+      description: Lists the public forms of the account.
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+            description: Page number, starting at 1.
+          per_page:
+            type: integer
+            description: Items per page, 1 to 20.
+    - id: GET /public_forms/download_csv
+      title: Download public form results
+      read-only: true
+      description: Downloads the collected entries of a public form as CSV.
+      input-schema:
+        type: object
+        properties:
+          form_id:
+            type: integer
+            description: Id of the form.
+          zone:
+            type: integer
+            description: Time zone offset used for dates.
+    - id: POST /public_forms
+      title: Create a public form
+      read-only: false
+      description: Creates a public form.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: PUT /public_forms
+      title: Update a public form
+      read-only: false
+      description: Changes a public form.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: PUT /public_forms/status
+      title: Update a public form status
+      read-only: false
+      description: Opens or closes a public form.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: DELETE /public_forms
+      title: Delete a public form
+      read-only: false
+      description: Deletes a public form.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /members
+      title: Get member info
+      read-only: true
+      description: Returns the profile of the signed-in member.
+    - id: GET /members/signatures/list
+      title: List signatures
+      read-only: true
+      description: Lists signatures saved by the member.
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+            description: Page number, starting at 1.
+          per_page:
+            type: integer
+            description: Items per page, 1 to 20.
+          category:
+            type: string
+            description: Signature category to filter by.
+    - id: GET /groups
+      title: Get group info
+      read-only: true
+      description: Returns details of the group the member belongs to.
+    - id: GET /groups/seals/list
+      title: List group seals
+      read-only: true
+      description: Lists seals granted to the member in the group.
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+            description: Page number, starting at 1.
+          per_page:
+            type: integer
+            description: Items per page, 1 to 20.
+    - id: GET /groups/sign_tasks/list
+      title: List group tasks
+      read-only: true
+      description: Lists tasks created by members of the group.
+      input-schema:
+        type: object
+        properties:
+          page:
+            type: integer
+            description: Page number, starting at 1.
+          per_page:
+            type: integer
+            description: Items per page, 1 to 20.
+          status:
+            type: string
+            description: Task status to filter by.
+          template_id:
+            type: integer
+            description: Only tasks made from this template.
+          start_from:
+            type: integer
+            description: Start of the time range, as a UNIX time.
+          end_at:
+            type: integer
+            description: End of the time range, as a UNIX time.
+    - id: PUT /members
+      title: Update member info
+      read-only: false
+      description: Changes the profile of the signed-in member.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: PUT /groups
+      title: Update group info
+      read-only: false
+      description: Changes group details such as the name.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: DELETE /members/signatures
+      title: Delete a signature
+      read-only: false
+      description: Deletes a saved signature.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /file_missions
+      title: Get a file mission
+      read-only: true
+      description: Returns the state of a file mission.
+      input-schema:
+        type: object
+        properties:
+          file_mission_id:
+            type: integer
+            description: Id of the file mission.
+    - id: POST /file_missions
+      title: Create a file mission
+      read-only: false
+      description: Starts a job that merges several files into one.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /file_missions/renew
+      title: Renew a file mission
+      read-only: false
+      description: Extends a file mission.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /file_missions/download_link
+      title: Get a file mission download link
+      read-only: true
+      description: Returns a link to download the result of a file mission.
+      input-schema:
+        type: object
+        properties:
+          file_mission_id:
+            type: integer
+            description: Id of the file mission.
+  x-operations-source: https://developer.dottedsign.com/

@@ -1,0 +1,921 @@
+vendor:
+  name: pagecrawl-io
+  description: 'PageCrawl.io. Category: analytics.'
+
+provider:
+  name: pagecrawl-io
+  auth-type: api-key
+  description: |
+    The PageCrawl.io web monitoring API, authenticated with an API token sent as a Bearer token. Alpha: written
+    from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://pagecrawl.io/api
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API Token
+        description: API token from the API settings of your PageCrawl.io account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: Authorization
+      value: Bearer ${ref.api-key}
+  docs: https://pagecrawl.io/developers
+  x-categories:
+    - analytics
+  x-maturity: alpha
+  scopes:
+    - id: history.read
+      title: Read history
+      description: Read-only operations on history.
+      operations:
+        - GET /pages/{id}/history
+        - GET /pages/{id}/checks/{checkId}/diff.png
+        - GET /pages/{id}/checks/{checkId}/diff.html
+        - GET /pages/{id}/checks/{checkId}/diff.markdown
+        - GET /pages/{id}/checks/{checkId}/diff.patch
+    - id: pages.write
+      title: Change pages
+      description: Create, change and delete operations on pages.
+      operations:
+        - POST /track-simple
+        - POST /pages
+        - PUT /pages/{id}
+        - DELETE /pages/{id}
+        - PUT /pages/{id}/status
+        - PUT /pages/{id}/check
+    - id: pages.read
+      title: Read pages
+      description: Read-only operations on pages.
+      operations:
+        - GET /pages
+        - GET /pages/{id}
+    - id: recordings.read
+      title: Read recordings
+      description: Read-only operations on recordings.
+      operations:
+        - GET /pages/{id}/recordings
+        - GET /pages/{id}/recordings/{recordingId}/screenshot
+    - id: review-boards.write
+      title: Change review boards
+      description: Create, change and delete operations on review boards.
+      operations:
+        - POST /pages/move-to-board
+    - id: screenshots.read
+      title: Read screenshots
+      description: Read-only operations on screenshots.
+      operations:
+        - GET /pages/{id}/checks/latest/screenshot
+        - GET /pages/{id}/checks/latest/diff
+        - GET /pages/{id}/checks/{checkId}/screenshot
+        - GET /pages/{id}/checks/{checkId}/diff
+        - GET /pages/{id}/checks/{checkId}/before-after.jpg
+    - id: webhooks.write
+      title: Change webhooks
+      description: Create, change and delete operations on webhooks.
+      operations:
+        - PUT /hooks/{id}
+        - DELETE /hooks/{id}
+        - PUT /hooks/{id}/test
+    - id: webhooks.read
+      title: Read webhooks
+      description: Read-only operations on webhooks.
+      operations:
+        - GET /hooks/{id}/logs
+    - id: recordings.write
+      title: Change recordings
+      description: Create, change and delete operations on recordings.
+      operations:
+        - GET /pages/{id}/recordings/{recordingId}/archive
+        - GET /pages/{id}/recordings/{recordingId}/archive/warc
+    - id: webhooks-credentials.read
+      title: Read webhook details
+      description: Read webhooks, whose details can include signing secrets.
+      operations:
+        - GET /hooks
+        - GET /hooks/{id}
+  operations:
+    - id: POST /track-simple
+      title: Quick track a page
+      read-only: false
+      description: |
+        Simplified page creation for most common use cases. You only need to provide a URL and optionally a CSS/XPath
+        selector. Send the fields as JSON or as query parameters.
+
+        Defaults for what you leave out: a check once a day (frequency 1440), the whole page tracked, cookie banners
+        and popups hidden before each check (actions), screenshots on, a location chosen automatically, alerts by
+        email only (notifications), retries of failed checks (smart_retries), and an error alert after 5 failed checks
+        in a row (fail_silently). Each field below says how to change its default.
+
+        When the account is at its active page limit, the page is still created, paused.
+
+        Example:** bash curl -X POST " -H "Authorization: Bearer YOUR_API_KEY"
+      input-schema:
+        type: object
+        properties:
+          workspace_id:
+            type: integer
+            description: |
+              The workspace to work in for this request, from the Your Workspaces table on the API access page. Without it,
+              the workspace last selected in the app is used. A workspace you cannot open answers 422.
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /pages
+      title: List all pages
+      read-only: true
+      description: |
+        Retrieves the monitored pages of the selected workspace with their latest check data, in one response (a plain
+        JSON array, not paginated).
+
+        Which pages are listed: - Without folder, a workspace that uses folders returns only the pages outside folders
+        (paused ones included). - folder=* returns every active page, in folders or not. Paused pages are left out. -
+        disabled=1 returns only the paused pages, in every folder.
+
+        To read every page with its newest check, call GET /pages?simple=1&folder=*&take=1, and add disabled=1 in a
+        second call if you need the paused ones too.
+
+        Without simple, each page carries its full configuration and no checks, newest change first. With simple, each
+        page carries only id, name, slug, url, status, last_checked_at, latest, elements, engine and location, plus
+        its newest checks in checks and the primary element's readings in history, with the full text of every
+        reading.
+      input-schema:
+        type: object
+        properties:
+          simple:
+            type: boolean
+            description: Return the short form of each page with its newest checks (see above). Any value turns it on.
+          take:
+            type: integer
+            description: |
+              With simple: how many of each page's newest checks to include (default 10). Set take=1 when you only need the
+              newest values.
+
+              Without simple: the most pages to return. The cap is applied before the pages are sorted, so it does not pick
+              the newest ones; leave take out to get every page.
+          folder:
+            type: string
+            description: |
+              Which folder to list: - *: every active page, in folders or not (paused pages are left out). -
+              /app/pages/folders/myfolder: the pages in one folder (the folder's address in the app).
+
+              Left out, a workspace that uses folders returns only the pages outside folders.
+          disabled:
+            type: integer
+            description: Set to 1 to list only the paused pages, in every folder. Takes precedence over folder.
+          workspace_id:
+            type: integer
+            description: |
+              Workspace to list. Without it, the workspace last selected in the app is used. A workspace you cannot open
+              answers 422.
+          filters[tags][]:
+            type: array
+            items:
+              type: string
+            description: |
+              Only return pages carrying these labels. By default a page must carry ALL listed labels; set
+              filterstags_mode=or to match ANY.
+          filters[tags_mode]:
+            type: string
+            description: How multiple filterstags values combine, and (default) or or.
+          filters[exclude_tags][]:
+            type: array
+            items:
+              type: string
+            description: |
+              Hide pages carrying any of these labels. Combines with the other label filters, e.g.
+              filterstags=promo&filtersexclude_tags=archived returns pages labelled promo that are not also labelled
+              archived.
+          filters[tag_rules]:
+            type: string
+            description: |
+              Advanced label rules as a JSON array of op, labels rows that combine with AND. op is one of any (has at least
+              one), all (has every one) or none (has none of them). Example, "(promo OR sale) AND NOT archived":
+              "op":"any","labels":"promo","sale","op":"none","labels":"archived". Max 10 rules, 100…
+    - id: POST /pages
+      title: Create a new page
+      read-only: false
+      description: |
+        Create a new monitored page with full configuration options. Send at least url and frequency (or a
+        template_id).
+
+        Returns the created page with HTTP 201, and queues its first check. If ignore_duplicates is true and a
+        matching page exists, returns HTTP 200 with the existing page.
+
+        When the account is at its active page limit, the page is still created, paused (disabled: true), and the 201
+        response adds paused_over_limit: true.
+
+        Several pages at once.** With track_type multiple or from_file, send the addresses in urls. The pages are
+        created in the background, so the response is HTTP 200 with "success": true, "queued": N, "message": "..." and
+        no page IDs: list your pages afterwards to find them. queued counts the distinct valid addresses sent, before
+        duplicates and plan limits are applied. An address is skipped as a duplicate when the workspace already has a
+        page with the same URL and either the same template_id or, without one, a main tracked element with the same
+        selector as the first element you send (without elements, an existing whole-page monitor of that address
+        counts). A list with no address that starts with or answers 422.
+
+        OAuth tokens need the integration or api:full scope.
+      input-schema:
+        type: object
+        properties:
+          workspace_id:
+            type: integer
+            description: |
+              The workspace to work in for this request, from the Your Workspaces table on the API access page. Without it,
+              the workspace last selected in the app is used. A workspace you cannot open answers 422.
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /pages/{id}
+      title: Get page details
+      read-only: true
+      description: |
+        Retrieve the full configuration and latest check data for a specific page, including its workspace_id,
+        folder_id, template_id and auth_id. The page can belong to any workspace you can access. This does not change
+        your selected workspace. An explicit workspace_id query parameter restricts the lookup to that workspace.
+
+        With simple, the response has the short form of the page (see List all pages) plus its checks in checks: every
+        check in your plan's history window unless take limits them.
+
+        Read-only workspace members do not receive stored website credentials or push-data credentials. Returning
+        website credentials requires edit permission and, for OAuth tokens, api:full. Returning ingest_url and
+        ingest_email requires edit permission and, for OAuth tokens, integration or api:full.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: |
+              Page ID or slug. - **ID**: numeric, e.g. 123. Returned as id by GET /pages and by the create calls. -
+              **Slug**: URL-safe string, e.g. pagecrawl-pricing-page-a1b2. Returned as slug by GET /pages; matches the in-
+              app URL
+          workspace_id:
+            type: integer
+            description: Restrict the page lookup to this accessible workspace.
+          take:
+            type: integer
+            description: With simple, how many of the newest checks to include.
+          simple:
+            type: boolean
+            description: Return the short form of the page with its checks. Any value turns it on.
+        required:
+          - id
+    - id: PUT /pages/{id}
+      title: Update a page
+      read-only: false
+      description: |
+        Change the settings of a page. Every field is optional: send only what you want to change, and a field you
+        leave out keeps its value.
+
+        actions: left out keeps the page actions; or null removes them; a list replaces them. - disabled: left out
+        keeps the page paused or active. true pauses it. false, 0 or null resumes it after the same checks as resuming
+        it in the app: when the team that owns the page is at its plan's active page limit, the answer is HTTP 406 and
+        nothing is saved. Any other value pauses, including the string "false". - elements: a list replaces every
+        tracked element. Send each element's id to update it in place; an element left out of the list is deleted. or
+        null resets the page to one whole-page element. Ignored while the page follows a template. - tags: a list
+        replaces the page's labels. - rules: send them with rules_enabled: true. A list replaces the rules; an empty
+        list removes them and turns rules off. - template_id: a page that follows a template cannot be detached by
+        sending null (422); choose **Customize this page** in the app instead. Moving the page onto another template
+        replaces its elements with the template's, and the first change found after that sends no alert.
+
+        Side effects of every update: the failure count (failed) goes back to 0. An active page gets a check queued,
+        and its last_checked_at is cleared until that check runs (pages checked every 2 or 3 minutes wait for their
+        next check instead). A paused page gets no check and keeps its last_checked_at. A data source (check_type
+        push) is never checked.
+
+        The page is looked up in the selected workspace only: for a page in another workspace, pass its workspace_id
+        (from Get page details), otherwise the answer is 404. OAuth tokens need the api:full scope.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: |
+              Page ID or slug. - **ID**: numeric, e.g. 123. Returned as id by GET /pages and by the create calls. -
+              **Slug**: URL-safe string, e.g. pagecrawl-pricing-page-a1b2. Returned as slug by GET /pages; matches the in-
+              app URL
+          workspace_id:
+            type: integer
+            description: |
+              The workspace to work in for this request, from the Your Workspaces table on the API access page. Without it,
+              the workspace last selected in the app is used. A workspace you cannot open answers 422.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: DELETE /pages/{id}
+      title: Delete a page
+      read-only: false
+      description: |
+        Delete a monitored page and all its history. The answer is an empty HTTP 200.
+
+        The page is looked up in the selected workspace only: for a page in another workspace, pass its workspace_id,
+        otherwise the answer is 404. OAuth tokens with only the integration scope cannot delete pages.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: |
+              Page ID or slug. - **ID**: numeric, e.g. 123. Returned as id by GET /pages and by the create calls. -
+              **Slug**: URL-safe string, e.g. pagecrawl-pricing-page-a1b2. Returned as slug by GET /pages; matches the in-
+              app URL
+          workspace_id:
+            type: integer
+            description: |
+              The workspace to work in for this request, from the Your Workspaces table on the API access page. Without it,
+              the workspace last selected in the app is used. A workspace you cannot open answers 422.
+        required:
+          - id
+    - id: PUT /pages/{id}/status
+      title: Pause or resume a page
+      read-only: false
+      description: |
+        Switch a page between paused and active: each call pauses an active page, or resumes a paused one. There is no
+        body. Read disabled in the response to see the new state, and read the page first with Get page details when a
+        script must not switch it the wrong way. To set the state directly, send disabled with Update a page.
+
+        Resuming queues a check and has the same limits as resuming in the app: when the team that owns the page is at
+        its plan's active page limit, the answer is HTTP 406 and the page stays paused. A data source (check_type
+        push) is resumed without a check, and keeps its last_checked_at.
+
+        The page can be in any workspace you can open; pass workspace_id to restrict the lookup to one. Needs the
+        Owner, Administrator or Standard User role. OAuth tokens need the api:full scope.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: |
+              Page ID or slug. - **ID**: numeric, e.g. 123. Returned as id by GET /pages and by the create calls. -
+              **Slug**: URL-safe string, e.g. pagecrawl-pricing-page-a1b2. Returned as slug by GET /pages; matches the in-
+              app URL
+          workspace_id:
+            type: integer
+            description: |
+              The workspace to work in for this request, from the Your Workspaces table on the API access page. Without it,
+              the workspace last selected in the app is used. A workspace you cannot open answers 422.
+        required:
+          - id
+    - id: PUT /pages/{id}/check
+      title: Check a page now
+      read-only: false
+      description: |
+        Queue one check of a page outside its schedule. The check runs in the background: read its result afterwards
+        with Get check history. There is no body. A paused page is not checked, and the page comes back unchanged.
+        Data sources (check_type push) are never checked and answer 422.
+
+        This is for occasional checks. Manual checks are limited per page and per account, and each one counts toward
+        the account's monthly checks. To check a page more often, change its frequency with Update a page instead of
+        calling this on a timer.
+
+        The page can be in any workspace you can open; pass workspace_id to restrict the lookup to one. Needs the
+        Owner, Administrator or Standard User role. OAuth tokens need the integration or api:full scope.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: |
+              Page ID or slug. - **ID**: numeric, e.g. 123. Returned as id by GET /pages and by the create calls. -
+              **Slug**: URL-safe string, e.g. pagecrawl-pricing-page-a1b2. Returned as slug by GET /pages; matches the in-
+              app URL
+          workspace_id:
+            type: integer
+            description: |
+              The workspace to work in for this request, from the Your Workspaces table on the API access page. Without it,
+              the workspace last selected in the app is used. A workspace you cannot open answers 422.
+        required:
+          - id
+    - id: GET /pages/{id}/history
+      title: Get check history
+      read-only: true
+      description: |
+        Retrieve a page's checks, newest first. Each check is a change PageCrawl saved (the first check is the
+        starting capture). The response is the page (see Get page details) with its checks in checks and the primary
+        element's readings in history; each check's elements is an object keyed by element ID. Every reading carries
+        its full text, so use take to keep responses small.
+
+        Checks older than your plan's history window are left out, but the newest few are always returned.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: |
+              Page ID or slug. - **ID**: numeric, e.g. 123. Returned as id by GET /pages and by the create calls. -
+              **Slug**: URL-safe string, e.g. pagecrawl-pricing-page-a1b2. Returned as slug by GET /pages; matches the in-
+              app URL
+          take:
+            type: integer
+            description: |
+              How many of the newest checks to return. Left out, every check of a number or price page is returned, and the
+              newest 2,000 of any other page.
+          simple:
+            type: boolean
+            description: Return the short form of the page (see List all pages) with its checks. Any value turns it on.
+        required:
+          - id
+    - id: GET /pages/{id}/checks/{checkId}/diff.png
+      title: Get text diff as image
+      read-only: true
+      description: |
+        Retrieve a rendered diff card as a PNG, comparing a check with its previous check. The card includes the page
+        name, monitored domain, check time (in the workspace timezone), AI summary, matched keywords, and the
+        highlighted diff, rendered according to the workspace's notification format settings.
+
+        The image is always 1440 px wide. Height depends on the diff and the height/compact parameters below; when
+        content exceeds the height budget the card ends with an "N more lines not shown" footer instead of clipping
+        silently.
+
+        Responses for a specific checkId are cached server-side; latest is rendered on demand.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: |
+              Page ID or slug. - **ID**: numeric, e.g. 123. Returned as id by GET /pages and by the create calls. -
+              **Slug**: URL-safe string, e.g. pagecrawl-pricing-page-a1b2. Returned as slug by GET /pages; matches the in-
+              app URL
+          checkId:
+            type: string
+            description: |
+              Check ID (integer) or latest for the most recent check. Check IDs are the id of each entry in checks from Get
+              check history (or GET /pages?simple=1), check_id in a data source push response, and id in a webhook delivery.
+          height:
+            type: integer
+            description: |
+              Height budget for the card, in **logical pixels**. The returned PNG is 2x retina, so height=600 produces an
+              image at most 1200 px tall. Out-of-range values are clamped to the documented range rather than rejected.
+              Overrides compact when both are sent.
+          compact:
+            type: boolean
+            description: |
+              Shorthand for a short card in a landscape (about 4:3) shape, sized for chat previews that fit images into a
+              landscape box. Ignored when height is present.
+        required:
+          - id
+          - checkId
+    - id: GET /pages/{id}/checks/{checkId}/diff.html
+      title: Get text diff as HTML
+      read-only: true
+      description: Retrieve an HTML-formatted text diff comparing a check with its previous check.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: |
+              Page ID or slug. - **ID**: numeric, e.g. 123. Returned as id by GET /pages and by the create calls. -
+              **Slug**: URL-safe string, e.g. pagecrawl-pricing-page-a1b2. Returned as slug by GET /pages; matches the in-
+              app URL
+          checkId:
+            type: string
+            description: |
+              Check ID (integer) or latest for the most recent check. Check IDs are the id of each entry in checks from Get
+              check history (or GET /pages?simple=1), check_id in a data source push response, and id in a webhook delivery.
+        required:
+          - id
+          - checkId
+    - id: GET /pages/{id}/checks/{checkId}/diff.markdown
+      title: Get text diff as Markdown
+      read-only: true
+      description: Retrieve a Markdown-formatted text diff comparing a check with its previous check.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: |
+              Page ID or slug. - **ID**: numeric, e.g. 123. Returned as id by GET /pages and by the create calls. -
+              **Slug**: URL-safe string, e.g. pagecrawl-pricing-page-a1b2. Returned as slug by GET /pages; matches the in-
+              app URL
+          checkId:
+            type: string
+            description: |
+              Check ID (integer) or latest for the most recent check. Check IDs are the id of each entry in checks from Get
+              check history (or GET /pages?simple=1), check_id in a data source push response, and id in a webhook delivery.
+        required:
+          - id
+          - checkId
+    - id: GET /pages/{id}/checks/{checkId}/diff.patch
+      title: Get text diff as a patch
+      read-only: true
+      description: |
+        Retrieve a check's text changes against its previous check as a character-level, plain-text patch. Each hunk
+        starts with an @@ line giving its position, followed by a little unchanged text (lines starting with a space)
+        and the removed (-) and added (+) text. When the page tracks several elements, the patch of each element that
+        changed starts with a +++ line naming it.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: |
+              Page ID or slug. - **ID**: numeric, e.g. 123. Returned as id by GET /pages and by the create calls. -
+              **Slug**: URL-safe string, e.g. pagecrawl-pricing-page-a1b2. Returned as slug by GET /pages; matches the in-
+              app URL
+          checkId:
+            type: string
+            description: |
+              Check ID (integer) or latest for the most recent check. Check IDs are the id of each entry in checks from Get
+              check history (or GET /pages?simple=1), check_id in a data source push response, and id in a webhook delivery.
+        required:
+          - id
+          - checkId
+    - id: GET /pages/{id}/checks/latest/screenshot
+      title: Get latest screenshot
+      read-only: true
+      description: |
+        Retrieve the full-page screenshot from the most recent check, as a JPEG. When there is no screenshot to show
+        (screenshots are off, the page has no check yet, or it is a file), the response is a placeholder PNG.
+
+        You may also pass the token via query parameter for convenience when embedding images:
+
+        /api/pages/:id/checks/latest/screenshot?api_token=your_token
+
+        Do not expose your token publicly.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: |
+              Page ID or slug. - **ID**: numeric, e.g. 123. Returned as id by GET /pages and by the create calls. -
+              **Slug**: URL-safe string, e.g. pagecrawl-pricing-page-a1b2. Returned as slug by GET /pages; matches the in-
+              app URL
+        required:
+          - id
+    - id: GET /pages/{id}/checks/latest/diff
+      title: Get latest visual diff
+      read-only: true
+      description: Retrieve a visual screenshot diff comparing the latest check with the previous check.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: |
+              Page ID or slug. - **ID**: numeric, e.g. 123. Returned as id by GET /pages and by the create calls. -
+              **Slug**: URL-safe string, e.g. pagecrawl-pricing-page-a1b2. Returned as slug by GET /pages; matches the in-
+              app URL
+        required:
+          - id
+    - id: GET /pages/{id}/checks/{checkId}/screenshot
+      title: Get check screenshot
+      read-only: true
+      description: |
+        Retrieve the full-page screenshot for a specific check, as a JPEG. Use "latest" as checkId for the most recent
+        check. When there is no screenshot to show, the response is a placeholder PNG.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: |
+              Page ID or slug. - **ID**: numeric, e.g. 123. Returned as id by GET /pages and by the create calls. -
+              **Slug**: URL-safe string, e.g. pagecrawl-pricing-page-a1b2. Returned as slug by GET /pages; matches the in-
+              app URL
+          checkId:
+            type: string
+            description: |
+              Check ID (integer) or latest for the most recent check. Check IDs are the id of each entry in checks from Get
+              check history (or GET /pages?simple=1), check_id in a data source push response, and id in a webhook delivery.
+        required:
+          - id
+          - checkId
+    - id: GET /pages/{id}/checks/{checkId}/diff
+      title: Get visual diff for check
+      read-only: true
+      description: Retrieve a visual screenshot diff comparing a check with its previous check.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: |
+              Page ID or slug. - **ID**: numeric, e.g. 123. Returned as id by GET /pages and by the create calls. -
+              **Slug**: URL-safe string, e.g. pagecrawl-pricing-page-a1b2. Returned as slug by GET /pages; matches the in-
+              app URL
+          checkId:
+            type: string
+            description: |
+              Check ID (integer) or latest for the most recent check. Check IDs are the id of each entry in checks from Get
+              check history (or GET /pages?simple=1), check_id in a data source push response, and id in a webhook delivery.
+        required:
+          - id
+          - checkId
+    - id: GET /pages/{id}/checks/{checkId}/before-after.jpg
+      title: Get before and after screenshots
+      read-only: true
+      description: |
+        Retrieve one image with the page before the change (the previous check's screenshot) and after it (this
+        check's screenshot), side by side. It is the same image alerts attach when the "Before and after" attachment
+        is chosen. Each side is labelled with its check time in the workspace timezone. When the change can be found
+        on the page, the image focuses on it and outlines it on both sides; otherwise it shows the top of both pages.
+
+        The image is a 1440 x 1080 JPEG. Use "latest" as checkId for the most recent check.
+
+        When there is nothing to compare (no previous check, screenshots switched off, or a screenshot that is not
+        available), the response is a placeholder PNG saying the image is unavailable.
+
+        You may also pass the token via query parameter for convenience when embedding images:
+
+        /api/pages/:id/checks/latest/before-after.jpg?api_token=your_token
+
+        Do not expose your token publicly.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: |
+              Page ID or slug. - **ID**: numeric, e.g. 123. Returned as id by GET /pages and by the create calls. -
+              **Slug**: URL-safe string, e.g. pagecrawl-pricing-page-a1b2. Returned as slug by GET /pages; matches the in-
+              app URL
+          checkId:
+            type: string
+            description: |
+              Check ID (integer) or latest for the most recent check. Check IDs are the id of each entry in checks from Get
+              check history (or GET /pages?simple=1), check_id in a data source push response, and id in a webhook delivery.
+        required:
+          - id
+          - checkId
+    - id: GET /pages/{id}/recordings
+      title: List recordings
+      read-only: true
+      description: |
+        List the recordings of checks that found no change, newest first. Available on the Ultimate plan.
+
+        Results are paged with a cursor: pass a response's next_cursor as cursor to get the next page. next_cursor is
+        null on the last page.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: |
+              Page ID or slug. - **ID**: numeric, e.g. 123. Returned as id by GET /pages and by the create calls. -
+              **Slug**: URL-safe string, e.g. pagecrawl-pricing-page-a1b2. Returned as slug by GET /pages; matches the in-
+              app URL
+          since:
+            type: string
+            description: Only recordings made at or after this time (ISO 8601).
+          until:
+            type: string
+            description: Only recordings made before this time (ISO 8601). Must be later than since.
+          cursor:
+            type: string
+            description: The next_cursor of the previous page.
+          limit:
+            type: integer
+            description: Recordings per page.
+        required:
+          - id
+    - id: GET /pages/{id}/recordings/{recordingId}/screenshot
+      title: Get recording screenshot
+      read-only: true
+      description: |
+        The full-page screenshot of a recording. Available on the Ultimate plan.
+
+        Returns a placeholder image when the recording has no screenshot or no longer exists, or when screenshots are
+        turned off for your team.
+
+        You may pass the token as a query parameter when embedding the image:
+
+        /api/pages/:id/recordings/:recordingId/screenshot?api_token=your_token
+
+        Do not expose your token publicly.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: |
+              Page ID or slug. - **ID**: numeric, e.g. 123. Returned as id by GET /pages and by the create calls. -
+              **Slug**: URL-safe string, e.g. pagecrawl-pricing-page-a1b2. Returned as slug by GET /pages; matches the in-
+              app URL
+          recordingId:
+            type: string
+            description: Recording ID, the id returned by List recordings.
+        required:
+          - id
+          - recordingId
+    - id: GET /pages/{id}/recordings/{recordingId}/archive
+      title: Download recording web archive
+      read-only: false
+      description: |
+        Download a recording's web archive. Available on the Ultimate plan.
+
+        A wacz archive opens in any WACZ viewer, such as ReplayWeb.page, where you can browse the page as it was at
+        the time of the check. An html archive is a single HTML file. The recording's archive_type says which one you
+        get.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: |
+              Page ID or slug. - **ID**: numeric, e.g. 123. Returned as id by GET /pages and by the create calls. -
+              **Slug**: URL-safe string, e.g. pagecrawl-pricing-page-a1b2. Returned as slug by GET /pages; matches the in-
+              app URL
+          recordingId:
+            type: string
+            description: Recording ID, the id returned by List recordings.
+        required:
+          - id
+          - recordingId
+    - id: GET /pages/{id}/recordings/{recordingId}/archive/warc
+      title: Download recording WARC
+      read-only: false
+      description: |
+        Download a recording's capture as a WARC file, the standard format of web archives. Available on the Ultimate
+        plan, for recordings whose archive_type is wacz.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: |
+              Page ID or slug. - **ID**: numeric, e.g. 123. Returned as id by GET /pages and by the create calls. -
+              **Slug**: URL-safe string, e.g. pagecrawl-pricing-page-a1b2. Returned as slug by GET /pages; matches the in-
+              app URL
+          recordingId:
+            type: string
+            description: Recording ID, the id returned by List recordings.
+        required:
+          - id
+          - recordingId
+    - id: POST /pages/move-to-board
+      title: Move multiple pages to a review board
+      read-only: false
+      description: |
+        For each page in page_ids, moves its latest review card to target_board and marks every unseen update detected
+        on that page as reviewed (zeroes the unseen counter and stamps seen on all outstanding checks). Idempotent:
+        pages whose latest review is already on the target board are silently re-stamped (no error). Unresolved
+        entries in page_ids (unknown IDs, unknown slugs, or items from another workspace) are silently skipped;
+        moved_count reflects the actual number moved.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /hooks
+      title: List webhooks
+      read-only: true
+      description: |
+        List the webhooks of the selected workspace (see Workspace Selection). Look here before creating one: Create a
+        webhook adds a new webhook on every call, even for a target_url that already has one.
+
+        Each webhook carries fields, an example of what it delivers: the latest check of the monitor a test delivery
+        would use (see Send a test delivery), trimmed to its payload_fields. It is null until a monitor the webhook
+        covers has a check.
+      input-schema:
+        type: object
+        properties:
+          workspace_id:
+            type: integer
+            description: |
+              The workspace to work in for this request, from the Your Workspaces table on the API access page. Without it,
+              the workspace last selected in the app is used. A workspace you cannot open answers 422.
+    - id: GET /hooks/{id}
+      title: Get a webhook
+      read-only: true
+      description: |
+        Read one webhook of the selected workspace, with an example delivery in fields. For a webhook in another
+        workspace, pass its workspace_id.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: Webhook ID, the id returned by List webhooks or Create a webhook.
+          workspace_id:
+            type: integer
+            description: |
+              The workspace to work in for this request, from the Your Workspaces table on the API access page. Without it,
+              the workspace last selected in the app is used. A workspace you cannot open answers 422.
+        required:
+          - id
+    - id: PUT /hooks/{id}
+      title: Update a webhook
+      read-only: false
+      description: |
+        Change a webhook of the selected workspace. Fields left out keep their values, but target_url is required on
+        every update: send the current one to keep it. For example, to turn a switched-off webhook back on:
+
+        json "target_url": " "is_active": true
+
+        change_ids, tag_ids and folder_ids are read only together with a match_type. A match_type of monitors, tags or
+        folders needs its list with at least one entry (422 otherwise), except that the webhook's current match_type
+        sent without its list keeps the monitors, labels or folders it covers. A webhook that matches by website
+        (domains) keeps its host names unless you send a new, non-empty list. Needs edit rights in the workspace;
+        OAuth tokens need the integration or api:full scope.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: Webhook ID, the id returned by List webhooks or Create a webhook.
+          workspace_id:
+            type: integer
+            description: |
+              The workspace to work in for this request, from the Your Workspaces table on the API access page. Without it,
+              the workspace last selected in the app is used. A workspace you cannot open answers 422.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+    - id: DELETE /hooks/{id}
+      title: Delete a webhook
+      read-only: false
+      description: |
+        Delete a webhook you created, in any workspace (also one you were later taken out of), or any webhook in a
+        workspace you were added to, including one a teammate created. The answer is HTTP 200 with the text OK.
+
+        Deleting needs edit rights in the webhook's team (the owner, an Administrator or a Standard User); otherwise
+        the answer is 403. Any other webhook ID answers 404. OAuth tokens need the integration or api:full scope.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: Webhook ID, the id returned by List webhooks or Create a webhook.
+        required:
+          - id
+    - id: GET /hooks/{id}/logs
+      title: Get the delivery log
+      read-only: true
+      description: Recent delivery attempts of a webhook of the selected workspace, newest first, 25 per page.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: Webhook ID, the id returned by List webhooks or Create a webhook.
+          workspace_id:
+            type: integer
+            description: |
+              The workspace to work in for this request, from the Your Workspaces table on the API access page. Without it,
+              the workspace last selected in the app is used. A workspace you cannot open answers 422.
+          page:
+            type: integer
+            description: Page number, from 1.
+        required:
+          - id
+    - id: PUT /hooks/{id}/test
+      title: Send a test delivery
+      read-only: false
+      description: |
+        Send one real delivery to the webhook, built from the latest check of a monitor it covers: monitor_id when you
+        send one, otherwise the covered monitor checked most recently that has a check. For a Zapier webhook, monitors
+        whose status is ok come first, because Zapier only receives their checks.
+
+        A switched-off webhook (is_active false) sends nothing: the answer says so, and the webhook's log records the
+        test as skipped. The delivery's outcome is in the delivery log.
+
+        Refused with HTTP 422, with nothing sent: a monitor_id that is not a monitor of the webhook's workspace, one
+        the webhook does not cover, or one with no checks yet; no covered monitor with a check; and for an active
+        Zapier webhook, a monitor whose status is not ok. Test deliveries are limited per user per hour (HTTP 429 past
+        the limit). Needs edit rights in the workspace.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: Webhook ID, the id returned by List webhooks or Create a webhook.
+          workspace_id:
+            type: integer
+            description: |
+              The workspace to work in for this request, from the Your Workspaces table on the API access page. Without it,
+              the workspace last selected in the app is used. A workspace you cannot open answers 422.
+          monitor_id:
+            type: string
+            description: The monitor to test with, by ID or slug. Can also be sent in the JSON body.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - id
+  x-operations-source: https://pagecrawl.io/api/openapi.yaml

@@ -1,0 +1,268 @@
+vendor:
+  name: determ
+  description: 'Determ. Category: marketing.'
+
+provider:
+  name: determ
+  auth-type: api-key
+  description: |
+    The Determ media monitoring API, authenticated with an API token sent as a Bearer header. Alpha: written from
+    the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.determ.com
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API token
+        description: API token for your Determ account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: Authorization
+      value: Bearer ${ref.api-key}
+  docs: https://developers.determ.com
+  x-categories:
+    - marketing
+    - analytics
+  x-maturity: alpha
+  scopes:
+    - id: keywords.write
+      title: Change keywords
+      description: Create, change and delete operations on keywords.
+      operations:
+        - POST /v2/organizations/{organizationId}/keywords
+        - DELETE /v2/organizations/{organizationId}/keywords/{keywordId}
+    - id: mentions.write
+      title: Change mentions
+      description: Create, change and delete operations on mentions.
+      operations:
+        - POST /v2/organizations/{organizationId}/keywords/{keywordId}/mentions/count
+        - POST /v2/organizations/{organizationId}/groups/{groupId}/mentions/count
+        - POST /v2/organizations/{organizationId}/keywords/{keywordId}/mentions/scroll
+        - POST /v2/organizations/{organizationId}/groups/{groupId}/mentions/scroll
+    - id: organizations.read
+      title: Read organizations
+      description: Read-only operations on organizations.
+      operations:
+        - GET /v2/organizations/{id}
+    - id: reference-data.read
+      title: Read reference data
+      description: Read-only operations on reference data.
+      operations:
+        - GET /v2/languages
+        - GET /v2/locations
+    - id: tags.read
+      title: Read tags
+      description: Read-only operations on tags.
+      operations:
+        - GET /v2/organizations/{organizationId}/tags
+    - id: user.read
+      title: Read user
+      description: Read-only operations on user.
+      operations:
+        - GET /v2/me
+  operations:
+    - id: GET /v2/me
+      title: Current User
+      read-only: true
+      description: |
+        Returns the authenticated user's profile, including organization memberships and roles.
+
+        Rate limit:** 200 req/s (per user)
+    - id: GET /v2/organizations/{id}
+      title: Get Organization
+      read-only: true
+      description: |
+        Returns a single organization by ID, including its groups, keywords, tags, members, and subscription state.
+
+        Rate limit:** 100 req/s (per user)
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: integer
+            description: The unique identifier of the organization (int64).
+        required:
+          - id
+    - id: GET /v2/languages
+      title: Languages
+      read-only: true
+      description: |
+        Returns a list of all supported languages. Use the returned language codes when configuring keyword filters.
+
+        Rate limit:** 100 req/60s (per ip)
+    - id: GET /v2/locations
+      title: Locations
+      read-only: true
+      description: |
+        Returns a list of all supported locations. Use the returned location codes when configuring keyword filters.
+
+        Rate limit:** 100 req/60s (per ip)
+    - id: GET /v2/organizations/{organizationId}/tags
+      title: List Tags
+      read-only: true
+      description: |
+        Returns all tags of an organization, or only the tags whose IDs you pass.
+
+        Rate limit:** 100 req/s (per user)
+      input-schema:
+        type: object
+        properties:
+          organizationId:
+            type: integer
+            description: The unique identifier of the organization (int64).
+          ids:
+            type: array
+            items:
+              type: string
+            description: Comma-separated list of tag IDs to return (int64 values). Omit it to return every tag in the organization.
+        required:
+          - organizationId
+    - id: POST /v2/organizations/{organizationId}/keywords
+      title: Create Keyword
+      read-only: false
+      description: |
+        Creates a new keyword (monitoring query) within the specified organization.
+
+        Rate limit:** 2 req/10s (per user)
+      input-schema:
+        type: object
+        properties:
+          organizationId:
+            type: integer
+            description: The unique identifier of the organization (int64).
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - organizationId
+    - id: DELETE /v2/organizations/{organizationId}/keywords/{keywordId}
+      title: Delete Keyword
+      read-only: false
+      description: |
+        Permanently deletes a keyword and every mention collected under it.
+
+        Rate limit:** 100 req/60s (per user)
+      input-schema:
+        type: object
+        properties:
+          organizationId:
+            type: integer
+            description: The unique identifier of the organization (int64).
+          keywordId:
+            type: integer
+            description: The unique identifier of the keyword to delete (int64).
+        required:
+          - organizationId
+          - keywordId
+    - id: POST /v2/organizations/{organizationId}/keywords/{keywordId}/mentions/count
+      title: Count by Keyword
+      read-only: false
+      description: |
+        Returns the total number of mentions for a specific keyword, broken down by source type. Use this endpoint
+        when you need mention counts scoped to a single keyword rather than the entire organization.
+
+        Rate limit:** 100 req/60s (per user, shared bucket)
+      input-schema:
+        type: object
+        properties:
+          organizationId:
+            type: integer
+            description: The unique identifier of the organization.
+          keywordId:
+            type: integer
+            description: The unique identifier of the keyword to count mentions for.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - organizationId
+          - keywordId
+    - id: POST /v2/organizations/{organizationId}/groups/{groupId}/mentions/count
+      title: Count by Group
+      read-only: false
+      description: |
+        Returns the total number of mentions for a specific group, broken down by source type. Use this endpoint when
+        you need mention counts scoped to a single group rather than the entire organization.
+
+        Rate limit:** 100 req/60s (per user, shared bucket)
+      input-schema:
+        type: object
+        properties:
+          organizationId:
+            type: integer
+            description: The unique identifier of the organization.
+          groupId:
+            type: integer
+            description: The unique identifier of the group to count mentions for.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - organizationId
+          - groupId
+    - id: POST /v2/organizations/{organizationId}/keywords/{keywordId}/mentions/scroll
+      title: Scroll by Keyword
+      read-only: false
+      description: |
+        Returns a paginated list of mentions for a specific keyword. Use this endpoint to retrieve and page through
+        mentions scoped to a single keyword rather than the entire organization.
+
+        Rate limit:** 100 req/60s (per user, shared bucket)
+      input-schema:
+        type: object
+        properties:
+          organizationId:
+            type: integer
+            description: The unique identifier of the organization.
+          keywordId:
+            type: integer
+            description: The unique identifier of the keyword to scroll mentions for.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - organizationId
+          - keywordId
+    - id: POST /v2/organizations/{organizationId}/groups/{groupId}/mentions/scroll
+      title: Scroll by Group
+      read-only: false
+      description: |
+        Returns a paginated list of mentions for a specific group. Use this endpoint to retrieve and page through
+        mentions scoped to a single group rather than the entire organization.
+
+        Rate limit:** 100 req/60s (per user, shared bucket)
+      input-schema:
+        type: object
+        properties:
+          organizationId:
+            type: integer
+            description: The unique identifier of the organization.
+          groupId:
+            type: integer
+            description: The unique identifier of the group to scroll mentions for.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - organizationId
+          - groupId
+  x-operations-source: https://developers.determ.com/openapi.json
