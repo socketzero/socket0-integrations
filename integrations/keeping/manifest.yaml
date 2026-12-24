@@ -1,0 +1,1240 @@
+vendor:
+  name: keeping
+  description: 'Keeping. Category: productivity.'
+
+provider:
+  name: keeping
+  auth-type: api-key
+  description: |
+    The Keeping time tracking REST API, authenticated with a personal access token sent as a Bearer token.
+    Alpha: written from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.keeping.nl/v1
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: Personal access token
+        description: Personal access token from the developer options in your Keeping preferences.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: Authorization
+      value: Bearer ${ref.api-key}
+  docs: https://developer.keeping.nl/
+  x-categories:
+    - productivity
+  x-maturity: alpha
+  scopes:
+    - id: clients.write
+      title: Change clients
+      description: Create, change and delete operations on clients.
+      operations:
+        - POST /{organisation_id}/clients
+        - PATCH /{organisation_id}/clients/{client_id}
+        - DELETE /{organisation_id}/clients/{client_id}
+    - id: clients.read
+      title: Read clients
+      description: Read-only operations on clients.
+      operations:
+        - GET /{organisation_id}/clients
+        - GET /{organisation_id}/clients/{client_id}
+    - id: entries.write
+      title: Change entries
+      description: Create, change and delete operations on entries.
+      operations:
+        - POST /{organisation_id}/time-entries
+        - PATCH /{organisation_id}/time-entries/{entry_id}
+        - DELETE /{organisation_id}/time-entries/{entry_id}
+        - POST /{organisation_id}/time-entries/{entry_id}/resume
+        - PATCH /{organisation_id}/time-entries/{entry_id}/stop
+    - id: entries.read
+      title: Read entries
+      description: Read-only operations on entries.
+      operations:
+        - GET /{organisation_id}/time-entries
+        - GET /{organisation_id}/time-entries/last
+        - GET /{organisation_id}/time-entries/{entry_id}
+    - id: organisations.read
+      title: Read organisations
+      description: Read-only operations on organisations.
+      operations:
+        - GET /organisations
+    - id: planning.write
+      title: Change planning
+      description: Create, change and delete operations on planning.
+      operations:
+        - POST /{organisation_id}/planned-hours
+    - id: planning.read
+      title: Read planning
+      description: Read-only operations on planning.
+      operations:
+        - GET /{organisation_id}/planned-hours
+    - id: projects.write
+      title: Change projects
+      description: Create, change and delete operations on projects.
+      operations:
+        - POST /{organisation_id}/projects
+        - PATCH /{organisation_id}/projects/{project_id}
+        - DELETE /{organisation_id}/projects/{project_id}
+        - PATCH /{organisation_id}/projects/{project_id}/archive
+        - PATCH /{organisation_id}/projects/{project_id}/restore
+    - id: projects.read
+      title: Read projects
+      description: Read-only operations on projects.
+      operations:
+        - GET /{organisation_id}/projects
+        - GET /{organisation_id}/projects/{project_id}
+    - id: reports.read
+      title: Read reports
+      description: Read-only operations on reports.
+      operations:
+        - GET /{organisation_id}/report
+        - GET /{organisation_id}/report/time-entries
+    - id: tags.read
+      title: Read tags
+      description: Read-only operations on tags.
+      operations:
+        - GET /{organisation_id}/tags
+    - id: tasks.write
+      title: Change tasks
+      description: Create, change and delete operations on tasks.
+      operations:
+        - POST /{organisation_id}/tasks
+        - PATCH /{organisation_id}/tasks/{task_id}
+        - DELETE /{organisation_id}/tasks/{task_id}
+        - PATCH /{organisation_id}/tasks/{task_id}/archive
+        - PATCH /{organisation_id}/tasks/{task_id}/restore
+    - id: tasks.read
+      title: Read tasks
+      description: Read-only operations on tasks.
+      operations:
+        - GET /{organisation_id}/tasks
+        - GET /{organisation_id}/tasks/{task_id}
+    - id: access-control.read
+      title: Access control read
+      description: Read users, members, roles and permissions.
+      operations:
+        - GET /{organisation_id}/users/{user_id}/capacity
+        - GET /{organisation_id}/users
+        - GET /{organisation_id}/users/me
+        - GET /{organisation_id}/users/{user_id}
+  operations:
+    - id: GET /organisations
+      title: Your active organisations
+      read-only: true
+      description: |
+        Lists all your currently active organisations. Select one to proceed using the API.
+
+        The organisation objects you receive in the response contains important information on the specific features
+        that are available to them. Make sure you check them to ensure the correct usage of the API. You can read more
+        details about the organisation's features in the authorisation section.
+
+        The response is **not** paginated.
+    - id: GET /{organisation_id}/users
+      title: List users
+      read-only: true
+      description: |
+        List all users for an organisation. In order to do this your OAuth session should have access to the team
+        scope, and your own user should be an administrator.
+
+        This result is **paginated**, so you will need to send the server multiple requests if you want to retrieve
+        all users when there are more than 100.
+      input-schema:
+        type: object
+        properties:
+          organisation_id:
+            type: integer
+            description: |
+              The id of the organisation you want to use in this action. See the section on organisations for more
+              information.
+          page:
+            type: integer
+            description: |
+              Since this request is paginated you can provide the page number you want to request, if you want to see beyond
+              page 1. Please consult meta.last_page to see the maximum page number.
+          per_page:
+            type: integer
+            description: If you want to see more results on a single page you can increase the amount of items shown per page.
+          state:
+            type: array
+            items:
+              type: string
+          project_id:
+            type: integer
+            description: |
+              Can only be used if projects are enabled. Filter the users down to the ones that are participating in this
+              specific project. When not provided Keeping will return the users for all projects, including the ones that
+              are not participating at all.
+        required:
+          - organisation_id
+    - id: GET /{organisation_id}/users/me
+      title: Retrieve my user
+      read-only: true
+      description: |
+        Fetch the organisation's user for the current OAuth session or the currently used personal access token.
+
+        You have a different "me" user entity for each organisation you have access to. Therefore, your OAuth session
+        or personal access token can have access to **multiple** "me" users entities. For each organisation you should
+        use a different user_id to describe your user in that organisation's context.
+
+        Fetching your own user's data can be done even if the OAuth session does not have access to the team scope.
+      input-schema:
+        type: object
+        properties:
+          organisation_id:
+            type: integer
+            description: |
+              The id of the organisation you want to use in this action. See the section on organisations for more
+              information.
+        required:
+          - organisation_id
+    - id: GET /{organisation_id}/users/{user_id}
+      title: Retrieve a user
+      read-only: true
+      description: |
+        Fetch a single user's data from the organisation. Use this method to fetch a user other than your own user. In
+        order to do so your OAuth session should have access to the team scope, and your own user should be an
+        administrator.
+      input-schema:
+        type: object
+        properties:
+          organisation_id:
+            type: integer
+            description: |
+              The id of the organisation you want to use in this action. See the section on organisations for more
+              information.
+        required:
+          - organisation_id
+    - id: GET /{organisation_id}/time-entries
+      title: Timesheet for a user
+      read-only: true
+      description: |
+        Fetch all time entries for a single user on a specific day. The response is **not** paginated.
+
+        Do **not** use this to search through many entries. You can use 'time entries report' for retrieving many time
+        entries for different users and in an extensive date range.
+      input-schema:
+        type: object
+        properties:
+          organisation_id:
+            type: integer
+            description: |
+              The id of the organisation you want to use in this action. See the section on organisations for more
+              information.
+          user_id:
+            type: integer
+            description: |
+              The id of the user you want to receive time entries for. Defaults to your own user when the parameter is not
+              provided on the request.
+
+              If you do not have access to the team scope you can only receive time entries for your own user. If you want
+              to fetch time entries of other users, make sure you…
+          date:
+            type: string
+            description: |
+              The day you want to receive the user's time entries for. The format is: Y-m-d. Defaults to today when the
+              parameter is not provided on the request.
+
+              Read the section on dates for more information.
+        required:
+          - organisation_id
+    - id: POST /{organisation_id}/time-entries
+      title: Create a time entry
+      read-only: false
+      description: |
+        Creating a new time entry functions in a specific way depending on your organisation's timesheet feature
+        setting. When you have set this feature to times, you create time entries with a start and end time in a
+        timeline. When you try to create such a time entry, the response will always result in either an error or a
+        201 (describing the newly created entry).
+
+        When your organisation's timesheet feature setting is set to hours, it can be that a new entry is created
+        (201) or an existing entry is modified (200) when you try to create one. Keeping will make sure you will not
+        have multiple entries with the exact same details when your timesheet is set to hours. So when you create a
+        new entry for two hours with the exact same details as an already existing entry with three hours, Keeping
+        will adjust the existing entry and increment its hours to five.
+
+        When you have either projects or tasks enabled in your organisation you are **required** to provide a valid
+        project_id or task_id respectively.
+
+        If your organisation uses breaks and times you should take extra care interpreting the data of the created
+        entry because they could differ from the data you provided in the request body. Read the documentation of the
+        purpose parameter for more information.
+      input-schema:
+        type: object
+        properties:
+          organisation_id:
+            type: integer
+            description: |
+              The id of the organisation you want to use in this action. See the section on organisations for more
+              information.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - organisation_id
+    - id: GET /{organisation_id}/time-entries/last
+      title: Retrieve the last time entry
+      read-only: true
+      description: |
+        Fetch the last time entry that satisfies some specific predicate. For example you can fetch the last finished
+        entry that can be resumed of a specific project using the parameters
+        ?project_ids=project_id&ongoing=false&locked=false. Or you could fetch the last ongoing entry using the
+        parameter ?ongoing=true.
+
+        Please only use this to lookup data for suggestions and ongoing indicators, but **not** to search for many
+        entries at once. You can use 'time entries report' for retrieving many time entries for different users and in
+        a large date range.
+      input-schema:
+        type: object
+        properties:
+          organisation_id:
+            type: integer
+            description: |
+              The id of the organisation you want to use in this action. See the section on organisations for more
+              information.
+          user_id:
+            type: integer
+            description: |
+              The id of the user you want to receive time entries for. Defaults to your own user when the parameter is not
+              provided on the request.
+
+              If you do not have access to the team scope you can only receive time entries for your own user. If you want
+              to fetch time entries of other users, make sure your…
+          date:
+            type: string
+            description: |
+              If you only want the last entry on a specific date. Otherwise Keeping will consider all the user's time
+              entries.
+          purpose:
+            type: string
+            description: If you only want the last entry of a specific purpose.
+          project_ids:
+            type: array
+            items:
+              type: string
+            description: |
+              If you only want the last entry that is linked to **one of several** projects. You can specify the project
+              ids, even if its just one. This parameter is only considered when projects are enabled. If the project does
+              not exist, Keeping will respond with a 404.
+          client_ids:
+            type: array
+            items:
+              type: string
+            description: |
+              If you only want the last entry that is linked to **one of several** clients. You can specify the client ids,
+              even if its just one. This parameter is only considered when projects are enabled. If the client does not
+              exist Keeping will respond with a 404.
+          task_ids:
+            type: array
+            items:
+              type: string
+            description: |
+              If you only want the last entry that is linked to **one of several** tasks. You can specify the task ids, even
+              if its just one. This parameter is only considered when tasks are enabled. If the task does not exist Keeping
+              will respond with a 404.
+          external_reference_ids:
+            type: array
+            items:
+              type: string
+            description: |
+              If you only want the last entry that is linked to **one of several** external references. You can specify the
+              external reference ids, even if its just one. If the external reference id does not exist within Keeping it
+              will be ignored.
+          external_reference_types:
+            type: array
+            items:
+              type: string
+            description: |
+              If you only want the last entry that is linked to **one of several** external references types. You can
+              specify the external reference types, even if its just one.
+          ongoing:
+            type: boolean
+            description: |
+              If you are only interested in the currently ongoing entry you should set this value to true, and if you want
+              to ignore ongoing entries set this value to false.
+          locked:
+            type: boolean
+            description: If you want to ignore locked entries, set this value to false.
+        required:
+          - organisation_id
+    - id: GET /{organisation_id}/time-entries/{entry_id}
+      title: Retrieve a time entry
+      read-only: true
+      description: Retrieve a time entry
+      input-schema:
+        type: object
+        properties:
+          organisation_id:
+            type: integer
+            description: |
+              The id of the organisation you want to use in this action. See the section on organisations for more
+              information.
+          entry_id:
+            type: integer
+            description: |
+              The id of the entry you want to fetch.
+
+              If you do not have access to the team scope you can only receive time entries for your own user. If you want
+              to fetch or modify time entries of other users, make sure your access token grants you access to the team
+              scope and your user has the administrator…
+        required:
+          - organisation_id
+          - entry_id
+    - id: PATCH /{organisation_id}/time-entries/{entry_id}
+      title: Update a time entry
+      read-only: false
+      description: |
+        Modify an existing time entry. You should PATCH the entry, i.e. send along only the properties you wish to
+        change in the request body. You can leave out the properties you do not wish to modify.
+
+        Please note that you cannot modify locked time entries, and trying to do so will result in a 403.
+
+        When your organisation's timesheet feature setting is set to hours, it can be that an entry is collapsed into
+        the entry you are modifying, and is deleted. This is because Keeping will make sure you do not have multiple
+        entries with the exact same details when your timesheet is set to hours. So when you modify an entry of two
+        hours to have the exact same details as an already existing entry with three hours, Keeping will collapse the
+        three hour long entry into the two hour long entry and increment its hours to five. Afterwards the three hour
+        long entry is deleted, so will be added to meta.deleted_existing_time_entry_ids.
+
+        Overlap prevention for breaks If your organisation uses breaks and times you should take extra care
+        interpreting the details of the modified entry since they could be different from the details provided in the
+        request body.
+
+        When your organisation's timesheet type is set to times breaks can exhibit **special behaviour** which
+        prevents them from overlapping with time entries with another purpose.
+
+        You can modify breaks such that it would overlap with work time entries. However, Keeping will automatically
+        adjust the existing time entries so that the break is modified according to your specification without any
+        overlap. When other entries get modified or deleted because of a changed break, Keeping will notify you using
+        meta.modified_existing_time_entry_ids or meta.deleted_existing_time_entry_ids respectively.
+
+        Breaks can overlap with other breaks but will be marked with an alert in Keeping's interface.
+
+        When you modify a time entry that is not a break and there already exists a break which will overlap with that
+        entry, then Keeping will adjust the start or end…
+      input-schema:
+        type: object
+        properties:
+          organisation_id:
+            type: integer
+            description: |
+              The id of the organisation you want to use in this action. See the section on organisations for more
+              information.
+          entry_id:
+            type: integer
+            description: |
+              The id of the entry you want to update.
+
+              If you do not have access to the team scope you can only receive time entries for your own user. If you want
+              to fetch or modify time entries of other users, make sure your access token grants you access to the team
+              scope and your user has the administrator…
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - organisation_id
+          - entry_id
+    - id: DELETE /{organisation_id}/time-entries/{entry_id}
+      title: Delete a time entry
+      read-only: false
+      description: |
+        Permanently delete a time entry. Please note that you cannot delete locked time entries, and trying to do so
+        will result in a 403.
+      input-schema:
+        type: object
+        properties:
+          organisation_id:
+            type: integer
+            description: |
+              The id of the organisation you want to use in this action. See the section on organisations for more
+              information.
+          entry_id:
+            type: integer
+            description: |
+              The id of the entry you want to destroy.
+
+              If you do not have access to the team scope you can only receive time entries for your own user. If you want
+              to fetch or modify time entries of other users, make sure your access token grants you access to the team
+              scope and your user has the administrator…
+        required:
+          - organisation_id
+          - entry_id
+    - id: POST /{organisation_id}/time-entries/{entry_id}/resume
+      title: Resume a time entry
+      read-only: false
+      description: |
+        Is a special variation of time entry creation. Uses all the details from the entry referenced by the path
+        parameter entry_id to result in a (new or modified) ongoing entry on the current day, i.e. today. Keeping will
+        indicate a new entry with a 201 status code, and a modified entry with a 200 status code.
+
+        Could result in a newly created ongoing entry on the current day, with the exact same details as the entry
+        referenced by the path parameter entry_id. Or, could result in a modified entry in specific situations when
+        you using the hours timesheet.
+
+        Please note that you cannot resume locked time entries, and trying to do so will result in a 403.
+
+        If your organisation uses breaks and times you should take extra care interpreting the details of the
+        resulting entry. Read the documentation of the purpose parameter on the create request and the documentation
+        of the response schema under meta for more information.
+      input-schema:
+        type: object
+        properties:
+          organisation_id:
+            type: integer
+            description: |
+              The id of the organisation you want to use in this action. See the section on organisations for more
+              information.
+          entry_id:
+            type: integer
+            description: |
+              The id of the entry you want to use as a blueprint for the resumed entry.
+
+              If you do not have access to the team scope you can only receive time entries for your own user. If you want
+              to fetch or modify time entries of other users, make sure your access token grants you access to the team
+              scope…
+        required:
+          - organisation_id
+          - entry_id
+    - id: PATCH /{organisation_id}/time-entries/{entry_id}/stop
+      title: Stop an ongoing time entry
+      read-only: false
+      description: |
+        Is a special variation of 'update time entry'. Just modifies the referenced time entry in such a way that it
+        is stopped at the moment the request is received by the server.
+
+        When your organisation's timesheet type is set to times, this corresponds to updating with the current time
+        set in the end parameter.
+
+        When your organisation's timesheet type is set to hours, this corresponds to updating the hours parameter and
+        incrementing it with the time passed since the start of the ongoing entry. Therefor, you do not have to
+        calculate the difference.
+
+        Please note that you can only stop an ongoing time entry.
+
+        If your organisation uses breaks and times you should take extra care interpreting the data of the resulting
+        entry. Read the documentation of the update request and the documentation of the response schema under meta
+        for more information.
+      input-schema:
+        type: object
+        properties:
+          organisation_id:
+            type: integer
+            description: |
+              The id of the organisation you want to use in this action. See the section on organisations for more
+              information.
+          entry_id:
+            type: integer
+            description: |
+              The id of the entry you want to stop.
+
+              If you do not have access to the team scope you can only receive time entries for your own user. If you want
+              to fetch or modify time entries of other users, make sure your access token grants you access to the team
+              scope and your user has the administrator…
+        required:
+          - organisation_id
+          - entry_id
+    - id: GET /{organisation_id}/report
+      title: Retrieve a report
+      read-only: true
+      description: |
+        Retrieve an overview of all the hours worked that meet some specific criteria. For example, you can: - Get all
+        hours for the entire year grouped by users - Get the hours in a particular project within a particular week
+        grouped by tasks - Get the hours a user worked on a specific task in the entire year, grouped by weeks
+      input-schema:
+        type: object
+        properties:
+          organisation_id:
+            type: integer
+            description: |
+              The id of the organisation you want to use in this action. See the section on organisations for more
+              information.
+          from:
+            type: string
+            description: |
+              The from date of the period the report should describe. This date is included in the period. Make sure its the
+              same or earlier than the to date, and the difference in days is not greater than 366 days. Perform multiple
+              requests if you want to fetch data for longer periods. The format is: Y-m-d.…
+          to:
+            type: string
+            description: |
+              The to date of the period the report should describe. This date is included in the period. Make sure its the
+              same or later than the from date, and the difference in days is not greater than 366 days. Perform multiple
+              requests if you want to fetch data for longer periods. The format is: Y-m-d. Read…
+          row_type:
+            type: string
+            description: |
+              Select by which type of item the hours should be grouped. If you want an item in the response to represent the
+              hours worked on a specific project you should choose project, etc.
+
+              You can only choose project and client if projects are enabled. You can only choose task if tasks are enabled.
+              You can…
+          user_ids:
+            type: array
+            items:
+              type: string
+            description: |
+              Filter the result to only include hours of time entries from **these** users. If you want to retrieve the
+              hours for all users, leave out this parameter. Not finding one of the users will result in a 404.
+
+              When your own user is a team_member, this parameter is considered **required** and **should**…
+          project_ids:
+            type: array
+            items:
+              type: string
+            description: |
+              Filter the result to only include hours of time entries with **these** projects. Not finding one of the
+              projects will result in a 404. If you want to retrieve the hours for all projects, including for time entries
+              that do not have a associated project, leave out this parameter. You can only use…
+          client_ids:
+            type: array
+            items:
+              type: string
+            description: |
+              Filter the result to only include hours of time entries for **these** clients. Not finding one of the clients
+              will result in a 404. If you want to retrieve the hours for all clients, including for time entries that do
+              not have a associated client, leave out this parameter. You can only use this…
+          task_ids:
+            type: array
+            items:
+              type: string
+            description: |
+              Filter the result to only include hours of time entries with **these** tasks. Not finding one of the tasks
+              will result in a 404. If you want to retrieve the hours for all tasks, including for time entries that do not
+              have a associated task, leave out this parameter. You can only use this parameter…
+          tag_ids:
+            type: array
+            items:
+              type: string
+            description: |
+              Filter the result to only include hours of time entries with **these** tags. Not finding one of the tags will
+              result in a 404. If you want to retrieve the hours for all tags, including for time entries that do not have a
+              associated tag, leave out this parameter. You can only use this parameter if…
+          external_reference_ids:
+            type: array
+            items:
+              type: string
+            description: |
+              Filter the result to only include hours of time entries with **these** external references. If one of the
+              external references is not found it will be ignored. If you want to retrieve the hours for all external
+              references, including for time entries that do not have a external references, leave out…
+          external_reference_types:
+            type: array
+            items:
+              type: string
+            description: |
+              Filter the result to only include hours of time entries with **these** external references types. If one of
+              the types is invalid we will return a 422. For example, if you only want to see hours associated with
+              github_issues or jira_issues you can do so using this parameter.
+
+              If you want to…
+        required:
+          - organisation_id
+          - from
+          - to
+          - row_type
+    - id: GET /{organisation_id}/report/time-entries
+      title: List a report's time entries
+      read-only: true
+      description: |
+        Retrieve time entries that satisfy a specific predicate determined by its parameters. For example, use this if
+        you want to get the specific time entries of multiple users all at once.
+
+        This result is **paginated**, so you will need to send the server multiple requests if you want to retrieve a
+        large dataset of specific time entries. Please take our usage limitations and the usage etiquette into account
+        when doing so.
+      input-schema:
+        type: object
+        properties:
+          organisation_id:
+            type: integer
+            description: |
+              The id of the organisation you want to use in this action. See the section on organisations for more
+              information.
+          from:
+            type: string
+            description: |
+              The from date of the period the report should describe. This date is included in the period. Make sure its the
+              same or earlier than the to date. The format is: Y-m-d. Read the section on dates for more information.
+          to:
+            type: string
+            description: |
+              The to date of the period the report should describe. This date is included in the period. Make sure its the
+              same or later than the from date. The format is: Y-m-d. Read the section on dates for more information.
+          user_ids:
+            type: array
+            items:
+              type: string
+            description: |
+              Filter the result to only include time entries from **these** users. If you want to retrieve the time entries
+              of all users, leave out this parameter. Not finding one of the users will result in a 404.
+
+              When your own user is a team_member this parameter is **required** and **should** contain the…
+          project_ids:
+            type: array
+            items:
+              type: string
+            description: |
+              Filter the result to only include time entries with **these** projects. Not finding one of the projects will
+              result in a 404. If you want to retrieve the time entries of all projects, including the ones that do not have
+              an associated project, leave out this parameter. You can only use this…
+          client_ids:
+            type: array
+            items:
+              type: string
+            description: |
+              Filter the result to only include time entries for **these** clients. Not finding one of the clients will
+              result in a 404. If you want to retrieve the time entries of all clients, including the ones that do not have
+              an associated client, leave out this parameter. You can only use this parameter if…
+          task_ids:
+            type: array
+            items:
+              type: string
+            description: |
+              Filter the result to only include time entries with **these** tasks. Not finding one of the tasks will result
+              in a 404. If you want to retrieve the time entries of all tasks, including the ones that do not have an
+              associated task, leave out this parameter. You can only use this parameter if tasks…
+          tag_ids:
+            type: array
+            items:
+              type: string
+            description: |
+              Filter the result to only include time entries with **these** tags. Not finding one of the tags will result in
+              a 404. If you want to retrieve the time entries of all tags, including the ones that do not have an associated
+              tag, leave out this parameter. You can only use this parameter if tags are…
+          external_reference_ids:
+            type: array
+            items:
+              type: string
+            description: |
+              Filter the result to only include time entries with **these** external references. If you want to retrieve the
+              time entries of all external references, including the ones that do not have external references, leave out
+              this parameter. If one of the external references is not found it will be…
+          external_reference_types:
+            type: array
+            items:
+              type: string
+            description: |
+              Filter the result to only include hours of time entries with **these** external references types. A single
+              invalid type will result in a 422. If you want to retrieve the time entries of all types, including the ones
+              that do not have external references, leave out this parameter. For example, if…
+          page:
+            type: integer
+            description: |
+              Since this request is paginated you can provide the page number you want to request, if you want to see beyond
+              page 1. Please consult meta.last_page to see the maximum page number.
+          per_page:
+            type: integer
+            description: If you want to see more results on a single page you can increase the amount of items shown per page.
+        required:
+          - organisation_id
+    - id: GET /{organisation_id}/projects
+      title: List projects
+      read-only: true
+      description: |
+        In order to manage all your organisation's projects your user should be an administrator. Otherwise this will
+        only return projects where your own user is participating in, or has ever created a time entry with.
+
+        Use to fetch all the valid project options when you are considering creating a new time entry. In this case
+        you should provide a user_id, e.g. use the URL parameters
+        ?user_id=the_user_id_you_want_to_create_an_entry_for&state=active to find all the available valid projects.
+        This is the primary reason projects are also accessible **without** the project_management scope.
+
+        The response is **paginated**, so you will need to send the server multiple requests if you want to retrieve
+        all projects when there are more than 100.
+      input-schema:
+        type: object
+        properties:
+          organisation_id:
+            type: integer
+            description: |
+              The id of the organisation you want to use in this action. See the section on organisations for more
+              information.
+          state:
+            type: array
+            items:
+              type: string
+            description: |
+              Use this parameter to access archived projects. By default Keeping will only return active projects. You can
+              access both archived and active projects at once by providing them as an array, e.g.
+              ?state=active&state=archived.
+          task_id:
+            type: integer
+            description: |
+              Can only be used when tasks are enabled. Filter the projects down to the ones that have assignments to this
+              specific task. When not provided Keeping will return the projects of for all tasks, including the ones without
+              task assignments.
+          user_id:
+            type: integer
+            description: |
+              Filter the projects down to the ones that are participated in by this specific user.
+
+              When not provided Keeping will return the projects for all users, including the ones without participations.
+
+              If your own user is a team_member or does not have access to the team scope this parameter can only…
+          client_id:
+            type: integer
+            description: |
+              Filter the projects to only include the ones for this specific client. When not provided Keeping will return
+              the projects for all clients, including the ones without a client.
+          page:
+            type: integer
+            description: |
+              Since this request is paginated you can provide the page number you want to request, if you want to see beyond
+              page 1. Please consult meta.last_page to see the maximum page number.
+          per_page:
+            type: integer
+            description: If you want to see more results on a single page you can increase the amount of items shown per page.
+        required:
+          - organisation_id
+    - id: POST /{organisation_id}/projects
+      title: Create a project
+      read-only: false
+      description: Create a project
+      input-schema:
+        type: object
+        properties:
+          organisation_id:
+            type: integer
+            description: |
+              The id of the organisation you want to use in this action. See the section on organisations for more
+              information.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - organisation_id
+    - id: GET /{organisation_id}/projects/{project_id}
+      title: Retrieve a project
+      read-only: true
+      description: |
+        In order to manage all your organisation's projects your user should be an administrator. Otherwise this will
+        only return the project when your own user is participating in it, or has ever created a time entry with it.
+
+        Usable **without** the project_management scope.
+      input-schema:
+        type: object
+        properties:
+          organisation_id:
+            type: integer
+            description: |
+              The id of the organisation you want to use in this action. See the section on organisations for more
+              information.
+        required:
+          - organisation_id
+    - id: PATCH /{organisation_id}/projects/{project_id}
+      title: Update a project
+      read-only: false
+      description: Update a project
+      input-schema:
+        type: object
+        properties:
+          organisation_id:
+            type: integer
+            description: |
+              The id of the organisation you want to use in this action. See the section on organisations for more
+              information.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - organisation_id
+    - id: DELETE /{organisation_id}/projects/{project_id}
+      title: Delete a project
+      read-only: false
+      description: |
+        Permanently delete a project. Please note that you **cannot** delete a project that has time entries
+        associated with it. Trying to do so will result in a 403. You can only archive these projects.
+      input-schema:
+        type: object
+        properties:
+          organisation_id:
+            type: integer
+            description: |
+              The id of the organisation you want to use in this action. See the section on organisations for more
+              information.
+        required:
+          - organisation_id
+    - id: PATCH /{organisation_id}/projects/{project_id}/archive
+      title: Archive a project
+      read-only: false
+      description: |
+        Sets the project's state to archived. You can only archive a project when it isn't used in any ongoing entries
+        at the moment.
+      input-schema:
+        type: object
+        properties:
+          organisation_id:
+            type: integer
+            description: |
+              The id of the organisation you want to use in this action. See the section on organisations for more
+              information.
+        required:
+          - organisation_id
+    - id: PATCH /{organisation_id}/projects/{project_id}/restore
+      title: Restore a project
+      read-only: false
+      description: Sets the project's state to active.
+      input-schema:
+        type: object
+        properties:
+          organisation_id:
+            type: integer
+            description: |
+              The id of the organisation you want to use in this action. See the section on organisations for more
+              information.
+        required:
+          - organisation_id
+    - id: GET /{organisation_id}/planned-hours
+      title: List planned hours
+      read-only: true
+      description: |
+        Returns the planned hours per day between from and till: planning made in the planning, and repeats users made
+        in the timesheet (from today on). Users that are not an administrator or team manager only get their own
+        planning.
+      input-schema:
+        type: object
+        properties:
+          organisation_id:
+            type: integer
+            description: |
+              The id of the organisation you want to use in this action. See the section on organisations for more
+              information.
+          from:
+            type: string
+          till:
+            type: string
+            description: At most 53 weeks after from.
+          user_id:
+            type: integer
+          project_id:
+            type: integer
+        required:
+          - organisation_id
+          - from
+          - till
+    - id: POST /{organisation_id}/planned-hours
+      title: Set planned hours
+      read-only: false
+      description: |
+        Sets the planned hours of one or more projects and users, per day or per week. A week is divided over its days
+        using the employment contract. Existing planning for the same project, user and days is replaced. Only for
+        administrators and team managers.
+      input-schema:
+        type: object
+        properties:
+          organisation_id:
+            type: integer
+            description: |
+              The id of the organisation you want to use in this action. See the section on organisations for more
+              information.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - organisation_id
+    - id: GET /{organisation_id}/users/{user_id}/capacity
+      title: Retrieve the capacity of a user
+      read-only: true
+      description: |
+        Returns the available hours per week of a user: contract hours minus public holidays and leave. Users that are
+        not an administrator or team manager can only retrieve their own capacity.
+      input-schema:
+        type: object
+        properties:
+          organisation_id:
+            type: integer
+            description: |
+              The id of the organisation you want to use in this action. See the section on organisations for more
+              information.
+          from:
+            type: string
+            description: Defaults to today
+          weeks:
+            type: integer
+        required:
+          - organisation_id
+    - id: GET /{organisation_id}/tasks
+      title: List tasks
+      read-only: true
+      description: |
+        This result is **paginated**, so you will need to send the server multiple requests if you want to retrieve
+        all tasks when there are more than 100.
+      input-schema:
+        type: object
+        properties:
+          organisation_id:
+            type: integer
+            description: |
+              The id of the organisation you want to use in this action. See the section on organisations for more
+              information.
+          page:
+            type: integer
+            description: |
+              Since this request is paginated you can provide the page number you want to request, if you want to see beyond
+              page 1. Please consult meta.last_page to see the maximum page number.
+          per_page:
+            type: integer
+            description: If you want to see more results on a single page you can increase the amount of items shown per page.
+          state:
+            type: array
+            items:
+              type: string
+            description: |
+              Use this parameter to access archived tasks. By default Keeping will only return active tasks. You can access
+              both archived and active tasks at once by providing them as an array, e.g. ?state=active&state=archived.
+          project_id:
+            type: integer
+            description: |
+              Can only be used if projects are enabled. Filter the tasks down to the ones that have assignments to this
+              specific project. When not provided Keeping will return the tasks for all projects, including the ones without
+              assignments to projects.
+        required:
+          - organisation_id
+    - id: POST /{organisation_id}/tasks
+      title: Create a task
+      read-only: false
+      description: Create a task
+      input-schema:
+        type: object
+        properties:
+          organisation_id:
+            type: integer
+            description: |
+              The id of the organisation you want to use in this action. See the section on organisations for more
+              information.
+          assign_to_active_projects:
+            type: boolean
+            description: |
+              When true Keeping will immediately assign the new task to all active projects after creation. In the future
+              the created task will also be assigned to new projects by default.
+
+              By default Keeping assumes this parameter is set to true, even if not provided. You need to explicitly pass it
+              false to…
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - organisation_id
+    - id: GET /{organisation_id}/tasks/{task_id}
+      title: Retrieve a task
+      read-only: true
+      description: Retrieve a task
+      input-schema:
+        type: object
+        properties:
+          organisation_id:
+            type: integer
+            description: |
+              The id of the organisation you want to use in this action. See the section on organisations for more
+              information.
+        required:
+          - organisation_id
+    - id: PATCH /{organisation_id}/tasks/{task_id}
+      title: Update a task
+      read-only: false
+      description: Update a task
+      input-schema:
+        type: object
+        properties:
+          organisation_id:
+            type: integer
+            description: |
+              The id of the organisation you want to use in this action. See the section on organisations for more
+              information.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - organisation_id
+    - id: DELETE /{organisation_id}/tasks/{task_id}
+      title: Delete a task
+      read-only: false
+      description: |
+        Permanently delete a task. Please note that you **cannot** delete a task that has time entries associated with
+        it. Trying to do so will result in a 403. You can only archive these tasks.
+      input-schema:
+        type: object
+        properties:
+          organisation_id:
+            type: integer
+            description: |
+              The id of the organisation you want to use in this action. See the section on organisations for more
+              information.
+        required:
+          - organisation_id
+    - id: PATCH /{organisation_id}/tasks/{task_id}/archive
+      title: Archive a task
+      read-only: false
+      description: |
+        Sets the task's state to archived. You can only archive a task when it isn't used in any ongoing entries at
+        the moment.
+      input-schema:
+        type: object
+        properties:
+          organisation_id:
+            type: integer
+            description: |
+              The id of the organisation you want to use in this action. See the section on organisations for more
+              information.
+        required:
+          - organisation_id
+    - id: PATCH /{organisation_id}/tasks/{task_id}/restore
+      title: Restore a task
+      read-only: false
+      description: Sets the task's state to active.
+      input-schema:
+        type: object
+        properties:
+          organisation_id:
+            type: integer
+            description: |
+              The id of the organisation you want to use in this action. See the section on organisations for more
+              information.
+        required:
+          - organisation_id
+    - id: GET /{organisation_id}/clients
+      title: List clients
+      read-only: true
+      description: |
+        List the clients in the organisation. Requires the project_management scope and for you to be an
+        administrator. However, you can still receive client data through 'list projects' when you do not meet these
+        requirements.
+
+        This result is **paginated**, so you will need to send the server multiple requests if you want to retrieve
+        all clients when there are more than 100.
+      input-schema:
+        type: object
+        properties:
+          organisation_id:
+            type: integer
+            description: |
+              The id of the organisation you want to use in this action. See the section on organisations for more
+              information.
+          page:
+            type: integer
+            description: |
+              Since this request is paginated you can provide the page number you want to request, if you want to see beyond
+              page 1. Please consult meta.last_page to see the maximum page number.
+          per_page:
+            type: integer
+            description: If you want to see more results on a single page you can increase the amount of items shown per page.
+          state:
+            type: array
+            items:
+              type: string
+            description: |
+              Use this parameter to access inactive clients. By default Keeping will only return active clients. A client is
+              considered active when it has active projects linked to it, or when it has no projects linked to it at all.
+              One is considered inactive when it only has archived projects linked to it. You…
+          search_query:
+            type: string
+            description: If you want to search for a name or code, you can add the search query parameter.
+        required:
+          - organisation_id
+    - id: POST /{organisation_id}/clients
+      title: Create a client
+      read-only: false
+      description: Create a client
+      input-schema:
+        type: object
+        properties:
+          organisation_id:
+            type: integer
+            description: |
+              The id of the organisation you want to use in this action. See the section on organisations for more
+              information.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - organisation_id
+    - id: GET /{organisation_id}/clients/{client_id}
+      title: Retrieve a client
+      read-only: true
+      description: Retrieve a client
+      input-schema:
+        type: object
+        properties:
+          organisation_id:
+            type: integer
+            description: |
+              The id of the organisation you want to use in this action. See the section on organisations for more
+              information.
+        required:
+          - organisation_id
+    - id: PATCH /{organisation_id}/clients/{client_id}
+      title: Update a client
+      read-only: false
+      description: Update a client
+      input-schema:
+        type: object
+        properties:
+          organisation_id:
+            type: integer
+            description: |
+              The id of the organisation you want to use in this action. See the section on organisations for more
+              information.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - organisation_id
+    - id: DELETE /{organisation_id}/clients/{client_id}
+      title: Delete a client
+      read-only: false
+      description: |
+        Permanently delete a client. Please note that you **cannot** delete a client that has projects associated with
+        it. Trying to do so will result in a 403.
+      input-schema:
+        type: object
+        properties:
+          organisation_id:
+            type: integer
+            description: |
+              The id of the organisation you want to use in this action. See the section on organisations for more
+              information.
+        required:
+          - organisation_id
+    - id: GET /{organisation_id}/tags
+      title: List tags
+      read-only: true
+      description: |
+        This result is **paginated**, so you will need to send the server multiple requests if you want to retrieve
+        all tags when there are more than 100.
+      input-schema:
+        type: object
+        properties:
+          organisation_id:
+            type: integer
+            description: |
+              The id of the organisation you want to use in this action. See the section on organisations for more
+              information.
+          page:
+            type: integer
+            description: |
+              Since this request is paginated you can provide the page number you want to request, if you want to see beyond
+              page 1. Please consult meta.last_page to see the maximum page number.
+          per_page:
+            type: integer
+            description: If you want to see more results on a single page you can increase the amount of items shown per page.
+        required:
+          - organisation_id
+  x-operations-source: https://developer.keeping.nl/openapi.json

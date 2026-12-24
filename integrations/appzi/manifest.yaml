@@ -1,0 +1,191 @@
+vendor:
+  name: appzi
+  description: 'Appzi. Category: surveys.'
+
+provider:
+  name: appzi
+  auth-type: api-key
+  description: |
+    The Appzi public API, authenticated with an API key sent as a bearer token. Alpha: written from the vendor's
+    public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://portal.api.appzi.io/api/v1
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API Key
+        description: API key created in the Appzi portal under Settings, API Keys. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: Authorization
+      value: Bearer ${ref.api-key}
+  docs: https://docs.appzi.io/api/getting-started/
+  x-categories:
+    - surveys
+    - support
+  x-maturity: alpha
+  scopes:
+    - id: feedback.write
+      title: Change feedback
+      description: Create, change and delete operations on feedback.
+      operations:
+        - PATCH /feedback/{feedbackId}
+        - POST /feedback/{feedbackId}/tags
+        - DELETE /feedback/{feedbackId}/tags/{tagId}
+        - POST /feedback/batch-tag
+    - id: feedback.read
+      title: Read feedback
+      description: Read-only operations on feedback.
+      operations:
+        - GET /feedback
+        - GET /feedback/{feedbackId}
+    - id: surveys.read
+      title: Read surveys
+      description: Read-only operations on surveys.
+      operations:
+        - GET /surveys
+        - GET /surveys/{surveyId}
+    - id: tags.read
+      title: Read tags
+      description: Read-only operations on tags.
+      operations:
+        - GET /tags
+  operations:
+    - id: GET /feedback
+      title: List feedback for the authenticated portal.
+      read-only: true
+      description: |
+        Supports filtering by date range, survey and completion flag. Results are ordered by submission time, newest
+        first. For stable iteration use createdBefore as a cursor (the oldest item's createdAt from the previous
+        page).
+      input-schema:
+        type: object
+        properties:
+          PageSize:
+            type: integer
+            description: Page size. Defaults to 50. Maximum 1000.
+          SurveyId:
+            type: string
+            description: Only return feedback from this survey id.
+          CreatedAfter:
+            type: string
+            description: Only return feedback submitted at or after this UTC timestamp (inclusive).
+          CreatedBefore:
+            type: string
+            description: |
+              Only return feedback submitted at or before this UTC timestamp (inclusive). Use this as a cursor to walk older
+              pages.
+          Completed:
+            type: boolean
+            description: When true, return only feedback marked as completed. Omit to return both.
+          Untagged:
+            type: boolean
+            description: |
+              When true, return only feedback that has zero tags applied. Useful for triage workflows (e.g. "what hasn't
+              been categorized yet"). false and omitted behave the same — no filter.
+    - id: GET /feedback/{feedbackId}
+      title: Retrieve one feedback by id. Returns 404 if not found or not part of the…
+      read-only: true
+      description: Retrieve one feedback by id. Returns 404 if not found or not part of the authenticated portal.
+      input-schema:
+        type: object
+        properties:
+          feedbackId:
+            type: string
+        required:
+          - feedbackId
+    - id: PATCH /feedback/{feedbackId}
+      title: Update a feedback. Partial — only the fields you send are changed.
+      read-only: false
+      description: Update a feedback. Partial — only the fields you send are changed.
+      input-schema:
+        type: object
+        properties:
+          feedbackId:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - feedbackId
+    - id: POST /feedback/{feedbackId}/tags
+      title: Attach one or more tags to a feedback. Idempotent — tags already present are a…
+      read-only: false
+      description: Attach one or more tags to a feedback. Idempotent — tags already present are a no-op.
+      input-schema:
+        type: object
+        properties:
+          feedbackId:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - feedbackId
+    - id: DELETE /feedback/{feedbackId}/tags/{tagId}
+      title: Remove a tag from a feedback. Idempotent.
+      read-only: false
+      description: Remove a tag from a feedback. Idempotent.
+      input-schema:
+        type: object
+        properties:
+          feedbackId:
+            type: string
+          tagId:
+            type: string
+        required:
+          - feedbackId
+          - tagId
+    - id: POST /feedback/batch-tag
+      title: Apply tags to many feedback items in a single call.
+      read-only: false
+      description: |
+        Maximum 500 feedback ids and 20 tag ids per call. Errors are returned per feedback rather than failing the
+        whole batch.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /surveys
+      title: List all surveys (draft, active, paused) in the authenticated portal.
+      read-only: true
+      description: Questions are not included on the list response; request a single survey by id for its question structure.
+    - id: GET /surveys/{surveyId}
+      title: Retrieve one survey by id, including its typed questions. Returns 404 if the…
+      read-only: true
+      description: |
+        Questions reflect the last-published survey. Unpublished edits are not shown until they are published.
+        Historical feedback may reference a question set that has since been replaced.
+      input-schema:
+        type: object
+        properties:
+          surveyId:
+            type: string
+        required:
+          - surveyId
+    - id: GET /tags
+      title: List all tags defined in the authenticated portal.
+      read-only: true
+      description: List all tags defined in the authenticated portal.
+  x-operations-source: https://portal.api.appzi.io/api/v1/openapi/v1.json

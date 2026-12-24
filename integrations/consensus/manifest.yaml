@@ -1,0 +1,215 @@
+vendor:
+  name: consensus
+  description: 'Consensus. Category: marketing.'
+
+provider:
+  name: consensus
+  auth-type: oauth2
+  description: |
+    The Consensus Platform API (interactive product demos), authenticated with an OAuth 2.0 access token from the
+    authorization-code flow with PKCE. Alpha: written from the vendor's public docs, not yet checked against the
+    live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.consensus.app/api/v2
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      access-token:
+        type: string
+        title: Access token
+        description: Written by the authorization flow, never typed. The relay presents it on every call.
+        x-sealed: true
+        x-scope: edge
+        x-source: oauth
+      refresh-token:
+        type: string
+        title: Refresh token
+        description: 'Broker scope: never compiled into a bundle. Used only to renew the access token.'
+        x-sealed: true
+        x-scope: broker
+        x-source: oauth
+      expires-at:
+        type: integer
+        title: Access token expiry
+        description: 'UNIX seconds. Not secret: the relay reads it to decide when to renew.'
+        x-sealed: false
+        x-scope: edge
+        x-source: oauth
+  filters:
+    - type: set
+      in: header
+      name: authorization
+      value: Bearer ${ref.access-token}
+  authorization-url: https://api.consensus.app/api/auth/v1.0/oauth2/authorize
+  token-url: https://api.consensus.app/api/auth/v1.0/oauth2/token
+  token-auth-method: client_secret_post
+  default-scopes:
+    - public:api:read
+  docs: https://app.goconsensus.com/api/v2/docs/portal/
+  x-categories:
+    - marketing
+  x-maturity: alpha
+  scopes:
+    - id: compliance.write
+      title: Change compliance
+      description: Create, change and delete operations on compliance.
+      operations:
+        - POST /compliance/erasure
+    - id: compliance.read
+      title: Read compliance
+      description: Read-only operations on compliance.
+      operations:
+        - GET /compliance/erasure/{requestUuid}
+    - id: search.read
+      title: Read search
+      description: Read-only operations on search.
+      operations:
+        - GET /demos/search
+    - id: views.read
+      title: Read views
+      description: Read-only operations on views.
+      operations:
+        - GET /views
+  operations:
+    - id: GET /views
+      title: Get views
+      read-only: true
+      description: Returns paginated view records, optionally filtered by date range.
+      input-schema:
+        type: object
+        properties:
+          viewed_from:
+            type: string
+            description: ISO-8601 timestamp. Defaults to now()-7d if omitted.
+          viewed_to:
+            type: string
+            description: ISO-8601 timestamp. Defaults to now() if omitted.
+          limit:
+            type: number
+            description: Number of items per page. Default 100, maximum 400.
+          last_uuid:
+            type: string
+            description: 'Cursor pagination: last UUID received.'
+    - id: GET /demos/search
+      title: Search demos
+      read-only: true
+      description: Search the demo library through the upstream search service.
+      input-schema:
+        type: object
+        properties:
+          searchTerm:
+            type: string
+            description: Full-text search term.
+          pageSize:
+            type: number
+            description: Number of items per page.
+          cursor:
+            type: string
+            description: Pagination cursor from a previous response.
+          sortBy:
+            type: string
+            description: Field to sort by.
+          order:
+            type: string
+            description: Sort order.
+          tags:
+            type: array
+            items:
+              type: string
+            description: Filter by tags.
+          isPublished:
+            type: boolean
+            description: Filter by published status.
+          isFavorite:
+            type: boolean
+            description: Filter by favorite status.
+          isArchived:
+            type: boolean
+            description: Filter by archived status.
+          isPromoted:
+            type: boolean
+            description: Filter by promoted status.
+          isValid:
+            type: boolean
+            description: Filter by valid status.
+          platform:
+            type: array
+            items:
+              type: string
+            description: Filter by platform.
+          type:
+            type: array
+            items:
+              type: string
+            description: Filter by demo type.
+          language:
+            type: array
+            items:
+              type: string
+            description: Filter by language code.
+          creator:
+            type: array
+            items:
+              type: string
+            description: Filter by creator UUIDs.
+          owner:
+            type: array
+            items:
+              type: string
+            description: Filter by owner UUIDs.
+          createdTimeFrom:
+            type: string
+            description: Filter demos created on or after this date (YYYY-MM-DD).
+          createdTimeTo:
+            type: string
+            description: Filter demos created on or before this date (YYYY-MM-DD).
+          updatedTimeFrom:
+            type: string
+            description: Filter demos updated on or after this date (YYYY-MM-DD).
+          updatedTimeTo:
+            type: string
+            description: Filter demos updated on or before this date (YYYY-MM-DD).
+          minUsage:
+            type: number
+            description: Minimum usage count filter (inclusive).
+          maxUsage:
+            type: number
+            description: Maximum usage count filter (inclusive).
+          accessType:
+            type: string
+            description: Filter by access type.
+    - id: POST /compliance/erasure
+      title: Submit erasure request (AC1)
+      read-only: false
+      description: |
+        Submits a GDPR Article 17 erasure request for a single email address. Anonymization is asynchronous — poll GET
+        /compliance/erasure/requestUuid for completion.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /compliance/erasure/{requestUuid}
+      title: Check erasure status
+      read-only: true
+      description: Returns the current processing status of a previously submitted erasure request.
+      input-schema:
+        type: object
+        properties:
+          requestUuid:
+            type: string
+        required:
+          - requestUuid
+  x-operations-source: https://app.goconsensus.com/api/v2/swagger-json
