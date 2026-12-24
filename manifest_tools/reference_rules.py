@@ -78,10 +78,10 @@ def reference_problems(manifest: dict) -> list[str]:
                 continue
             if spec.get("x-source") in NOT_TENANT:
                 continue
-            if oauth and spec.get("x-sealed"):
+            if oauth and spec.get("x-sealed") is True:
                 problems.append(f"version.{where}: a sealed field such as '{field}' never goes into an OAuth address")
                 continue
-            if spec.get("x-sealed"):
+            if spec.get("x-sealed") is True:
                 continue
             pattern = str(spec.get("pattern") or "")
             if where == "token-url" and field == directory_slot(version) and pattern == DIRECTORY_UUID:
