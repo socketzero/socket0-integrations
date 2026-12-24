@@ -1,0 +1,224 @@
+vendor:
+  name: signupgenius
+  description: SignUpGenius. Online sign-up sheets and volunteer scheduling.
+
+provider:
+  name: signupgenius
+  auth-type: api-key
+  description: |
+    The SignUpGenius API, authenticated with the account user key sent as a query parameter. Alpha: written from the
+    vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.signupgenius.com/v2/k
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: User key
+        description: API user key from API Management in your SignUpGenius account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: query
+      name: user_key
+      value: ${ref.api-key}
+  docs: https://developer.signupgenius.com/developer/keybaseddocs
+  x-categories:
+    - productivity
+  x-maturity: alpha
+  scopes:
+    - id: groups.read
+      title: Read groups
+      description: Read-only operations on groups.
+      operations:
+        - GET /groups/
+    - id: reports.read
+      title: Read reports
+      description: Read-only operations on reports.
+      operations:
+        - GET /signups/report/all/{signupid}/
+        - GET /signups/report/available/{signupid}/
+        - GET /signups/report/filled/{signupid}/
+    - id: sign-ups.read
+      title: Read sign ups
+      description: Read-only operations on sign ups.
+      operations:
+        - GET /signups/created/active/
+        - GET /signups/created/all/
+        - GET /signups/created/expired/
+        - GET /signups/invited/active/
+        - GET /signups/signedupfor/active/
+    - id: access-control.write
+      title: Access control write
+      description: Change users, members, roles, permissions or invitations. Changes who can act in the account. Grant with care.
+      operations:
+        - POST /groups/{groupid}/members/create/
+    - id: access-control.read
+      title: Access control read
+      description: Read users, members, roles and permissions.
+      operations:
+        - GET /groups/{groupID}/members/
+        - GET /groups/{groupID}/members/{memberID}/details/
+  operations:
+    - id: GET /groups/
+      title: Return user groups information
+      read-only: true
+      description: |
+        The groups endpoint will return all groups created by the user. Data results are returned as an array of
+        structures which include a groupid, title and the count of the number of members in the group. The 'links'
+        structure provides references to addtional resources. The 'self' resource contains the current endpoint. The
+        'next' resource contains a potential next endpoint template. The 'previous' resource is not provided in this
+        request.
+      input-schema:
+        type: object
+        properties:
+          sort:
+            type: string
+            description: Allows results to be sorted ascending or descending(values can be asc or desc)
+    - id: GET /groups/{groupID}/members/
+      title: Return members within group
+      read-only: true
+      description: |
+        The groups/members endpoint will return general member information associated with a group. The 'links'
+        structure provides references to addtional resources. The 'self' resource contains the current endpoint. The
+        'next' resource contains a potential next endpoint template. The 'previous' resource contains a reference to
+        the 'groups' endpoint.
+      input-schema:
+        type: object
+        properties:
+          groupID:
+            type: integer
+            description: GroupID provided in the groups result
+          sort:
+            type: string
+            description: Allows results to be sorted ascending or descending by communitymemberid key(values can be desc or asc)
+        required:
+          - groupID
+    - id: GET /groups/{groupID}/members/{memberID}/details/
+      title: Return details for a member within group
+      read-only: true
+      description: |
+        The groups/members/details endpoint will return the details of the member. If the member has provided address
+        and phone information on a user sign up, this information is populated within the result set. The 'links'
+        structure provides references to addtional resources. The 'self' resource contains the current endpoint.The
+        'previous' resource contains a reference to the 'groups//members/' endpoint. The 'next' resource is not
+        populated on this request.
+      input-schema:
+        type: object
+        properties:
+          groupID:
+            type: integer
+            description: GroupID provided in the groups result
+          memberID:
+            type: integer
+            description: MemberID provided in the group members result
+        required:
+          - groupID
+          - memberID
+    - id: POST /groups/{groupid}/members/create/
+      title: Add a user to a group
+      read-only: false
+      description: Add a user to a group
+      input-schema:
+        type: object
+        properties:
+          groupid:
+            type: integer
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - groupid
+    - id: GET /signups/created/active/
+      title: Return active Sign Up information
+      read-only: true
+      description: The signups/created endpoint will return the active sign ups created by the user.
+    - id: GET /signups/created/all/
+      title: Return ALL Sign Up information
+      read-only: true
+      description: |
+        The signups/created/all endpoint will return all sign ups created by the user(active and expired sign ups will
+        be returned).
+    - id: GET /signups/created/expired/
+      title: Return expired Sign Up information
+      read-only: true
+      description: The signups/created/expired endpoint will return the expired sign ups created by the user.
+    - id: GET /signups/invited/active/
+      title: Return active sign ups the user is invited to
+      read-only: true
+      description: |
+        The signups/invited endpoint will return active sign ups which the user has been invited to. Note: This
+        endpoint is not applicable to requests made with 'subamin' user credentials.
+    - id: GET /signups/report/all/{signupid}/
+      title: Return sign up report data on a sign up
+      read-only: true
+      description: |
+        The signups/report/all/ endpoint will return report details for a sign up. Details include participants who
+        have signed up on the sign up and associated details. Sign ups which do not contain custom questions will
+        result in a minimized schema. The sign up details will not include address, phone or customfile data and the
+        customquestions data will not be present in the minimized result set.
+      input-schema:
+        type: object
+        properties:
+          signupid:
+            type: integer
+            description: Sign Up id for report data
+        required:
+          - signupid
+    - id: GET /signups/report/available/{signupid}/
+      title: Return sign up report data on a sign up for slots that are empty/available
+      read-only: true
+      description: |
+        The signups/report/available/ endpoint will return report details for a sign up on slots where slots are
+        empty(not filled). Details include participants who have signed up on the sign up and associated details. Sign
+        ups which do not contain custom questions will result in a minimized schema. The sign up details will not
+        include address, phone or customfile data and the customquestions data will not be present in the minimized
+        result set.
+      input-schema:
+        type: object
+        properties:
+          signupid:
+            type: integer
+            description: Sign Up id for report data
+        required:
+          - signupid
+    - id: GET /signups/report/filled/{signupid}/
+      title: Return sign up report data on a sign up for slots that have already been filled
+      read-only: true
+      description: |
+        The signups/report/filled/ endpoint will return report details for a sign up on slots that have already been
+        filled up. Details include participants who have signed up on the sign up and associated details. Sign ups
+        which do not contain custom questions will result in a minimized schema. The sign up details will not include
+        address, phone or customfile data and the customquestions data will not be present in the minimized result
+        set.
+      input-schema:
+        type: object
+        properties:
+          signupid:
+            type: integer
+            description: Sign Up id for report data
+        required:
+          - signupid
+    - id: GET /signups/signedupfor/active/
+      title: Return active sign ups on which the user has signed up
+      read-only: true
+      description: |
+        The signups/signedUpFor endpoint will return active sign up on which the user has signed up. Note: This
+        endpoint is not applicable to requests made with 'subamin' user credentials.
+  x-operations-source: https://developer.signupgenius.com/swagger/spec/sug_api_apikey.json
