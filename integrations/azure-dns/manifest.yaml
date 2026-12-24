@@ -1,0 +1,493 @@
+vendor:
+  name: azure
+  description: Microsoft Azure.
+
+provider:
+  name: azure-dns
+  auth-type: oauth2-client-credentials
+  description: 'Azure DNS, through Azure Resource Manager. Alpha: not yet checked against the live API.'
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - directory-id
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://management.azure.com
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      directory-id:
+        type: string
+        title: Directory (tenant) ID
+        description: The Microsoft Entra directory ID of your tenant, a lowercase UUID.
+        pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
+        x-sealed: false
+        x-scope: edge
+        x-source: user
+        x-order: 1
+      access-token:
+        type: string
+        title: Access token
+        description: Written by the authorization flow, never typed. The relay presents it on every call.
+        x-sealed: true
+        x-scope: edge
+        x-source: oauth
+      expires-at:
+        type: integer
+        title: Access token expiry
+        description: 'UNIX seconds. Not secret: the relay reads it to decide when to renew.'
+        x-sealed: false
+        x-scope: edge
+        x-source: oauth
+  filters:
+    - type: set
+      in: header
+      name: authorization
+      value: Bearer ${ref.access-token}
+  token-url: https://login.microsoftonline.com/${ref.directory-id}/oauth2/v2.0/token
+  token-auth-method: client_secret_post
+  default-scopes:
+    - https://management.azure.com/.default
+  docs: https://learn.microsoft.com/en-us/rest/api/dns/
+  x-categories:
+    - dev-tools
+  x-maturity: alpha
+  scopes:
+    - id: dns-zones.read
+      title: Read DNS zones
+      description: Read-only operations on DNS zones.
+      operations:
+        - GET /subscriptions/{sub}/providers/Microsoft.Network/dnszones
+        - POST /subscriptions/{sub}/providers/Microsoft.Network/getDnsResourceReference
+        - GET /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Network/dnsZones
+        - GET /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Network/dnsZones/{z}
+    - id: dns-zones.write
+      title: Change DNS zones
+      description: Create, change and delete operations on DNS zones.
+      operations:
+        - PUT /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Network/dnsZones/{z}
+        - DELETE /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Network/dnsZones/{z}
+        - PATCH /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Network/dnsZones/{z}
+    - id: dns-record-sets.read
+      title: Read DNS record sets
+      description: Read-only operations on DNS record sets.
+      operations:
+        - GET /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Network/dnsZones/{z}/all
+        - GET /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Network/dnsZones/{z}/recordsets
+        - GET /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Network/dnsZones/{z}/{t}
+        - GET /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Network/dnsZones/{z}/{t}/{rs}
+    - id: dns-record-sets.write
+      title: Change DNS record sets
+      description: Create, change and delete operations on DNS record sets.
+      operations:
+        - PUT /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Network/dnsZones/{z}/{t}/{rs}
+        - DELETE /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Network/dnsZones/{z}/{t}/{rs}
+        - PATCH /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Network/dnsZones/{z}/{t}/{rs}
+  operations:
+    - id: GET /subscriptions/{sub}/providers/Microsoft.Network/dnszones
+      title: Zones List
+      read-only: true
+      description: Zones List through Azure Resource Manager.
+      input-schema:
+        type: object
+        properties:
+          $top:
+            type: integer
+            description: The maximum number of DNS zones to return. If not specified, returns up to 100 zones.
+          api-version:
+            type: string
+            const: '2018-05-01'
+          sub:
+            type: string
+            description: Specifies the Azure subscription ID, which uniquely identifies the Microsoft Azure subscription.
+        required:
+          - api-version
+          - sub
+    - id: POST /subscriptions/{sub}/providers/Microsoft.Network/getDnsResourceReference
+      title: DnsResourceReference GetByTargetResources
+      read-only: true
+      description: DnsResourceReference GetByTargetResources through Azure Resource Manager.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: '2018-05-01'
+          sub:
+            type: string
+            description: Specifies the Azure subscription ID, which uniquely identifies the Microsoft Azure subscription.
+          properties:
+            type: object
+            description: The properties of the Resource Reference Request.
+        required:
+          - api-version
+          - sub
+    - id: GET /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Network/dnsZones
+      title: Zones ListByResourceGroup
+      read-only: true
+      description: Zones ListByResourceGroup through Azure Resource Manager.
+      input-schema:
+        type: object
+        properties:
+          rg:
+            type: string
+            description: The name of the resource group.
+          $top:
+            type: integer
+            description: The maximum number of record sets to return. If not specified, returns up to 100 record sets.
+          api-version:
+            type: string
+            const: '2018-05-01'
+          sub:
+            type: string
+            description: Specifies the Azure subscription ID, which uniquely identifies the Microsoft Azure subscription.
+        required:
+          - rg
+          - api-version
+          - sub
+    - id: GET /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Network/dnsZones/{z}
+      title: Zones Get
+      read-only: true
+      description: Zones Get through Azure Resource Manager.
+      input-schema:
+        type: object
+        properties:
+          rg:
+            type: string
+            description: The name of the resource group.
+          z:
+            type: string
+            description: The name of the DNS zone (without a terminating dot).
+          api-version:
+            type: string
+            const: '2018-05-01'
+          sub:
+            type: string
+            description: Specifies the Azure subscription ID, which uniquely identifies the Microsoft Azure subscription.
+        required:
+          - rg
+          - z
+          - api-version
+          - sub
+    - id: PUT /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Network/dnsZones/{z}
+      title: Zones CreateOrUpdate
+      read-only: false
+      description: Zones CreateOrUpdate through Azure Resource Manager.
+      input-schema:
+        type: object
+        properties:
+          rg:
+            type: string
+            description: The name of the resource group.
+          z:
+            type: string
+            description: The name of the DNS zone (without a terminating dot).
+          api-version:
+            type: string
+            const: '2018-05-01'
+          sub:
+            type: string
+            description: Specifies the Azure subscription ID, which uniquely identifies the Microsoft Azure subscription.
+          etag:
+            type: string
+            description: The etag of the zone.
+          properties:
+            type: object
+            description: The properties of the zone.
+        required:
+          - rg
+          - z
+          - api-version
+          - sub
+    - id: DELETE /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Network/dnsZones/{z}
+      title: Zones Delete
+      read-only: false
+      description: Zones Delete through Azure Resource Manager.
+      input-schema:
+        type: object
+        properties:
+          rg:
+            type: string
+            description: The name of the resource group.
+          z:
+            type: string
+            description: The name of the DNS zone (without a terminating dot).
+          api-version:
+            type: string
+            const: '2018-05-01'
+          sub:
+            type: string
+            description: Specifies the Azure subscription ID, which uniquely identifies the Microsoft Azure subscription.
+        required:
+          - rg
+          - z
+          - api-version
+          - sub
+    - id: PATCH /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Network/dnsZones/{z}
+      title: Zones Update
+      read-only: false
+      description: Zones Update through Azure Resource Manager.
+      input-schema:
+        type: object
+        properties:
+          rg:
+            type: string
+            description: The name of the resource group.
+          z:
+            type: string
+            description: The name of the DNS zone (without a terminating dot).
+          api-version:
+            type: string
+            const: '2018-05-01'
+          sub:
+            type: string
+            description: Specifies the Azure subscription ID, which uniquely identifies the Microsoft Azure subscription.
+          tags:
+            type: object
+            description: Resource tags.
+        required:
+          - rg
+          - z
+          - api-version
+          - sub
+    - id: GET /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Network/dnsZones/{z}/all
+      title: RecordSets ListAllByDnsZone
+      read-only: true
+      description: RecordSets ListAllByDnsZone through Azure Resource Manager.
+      input-schema:
+        type: object
+        properties:
+          rg:
+            type: string
+            description: The name of the resource group.
+          z:
+            type: string
+            description: The name of the DNS zone (without a terminating dot).
+          $top:
+            type: integer
+            description: The maximum number of record sets to return. If not specified, returns up to 100 record sets.
+          $recordsetnamesuffix:
+            type: string
+            description: The suffix label of the record set name that has to be used to filter the record set enumerations. I
+          api-version:
+            type: string
+            const: '2018-05-01'
+          sub:
+            type: string
+            description: Specifies the Azure subscription ID, which uniquely identifies the Microsoft Azure subscription.
+        required:
+          - rg
+          - z
+          - api-version
+          - sub
+    - id: GET /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Network/dnsZones/{z}/recordsets
+      title: RecordSets ListByDnsZone
+      read-only: true
+      description: RecordSets ListByDnsZone through Azure Resource Manager.
+      input-schema:
+        type: object
+        properties:
+          rg:
+            type: string
+            description: The name of the resource group.
+          z:
+            type: string
+            description: The name of the DNS zone (without a terminating dot).
+          $top:
+            type: integer
+            description: The maximum number of record sets to return. If not specified, returns up to 100 record sets.
+          $recordsetnamesuffix:
+            type: string
+            description: The suffix label of the record set name that has to be used to filter the record set enumerations. I
+          api-version:
+            type: string
+            const: '2018-05-01'
+          sub:
+            type: string
+            description: Specifies the Azure subscription ID, which uniquely identifies the Microsoft Azure subscription.
+        required:
+          - rg
+          - z
+          - api-version
+          - sub
+    - id: GET /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Network/dnsZones/{z}/{t}
+      title: RecordSets ListByType
+      read-only: true
+      description: RecordSets ListByType through Azure Resource Manager.
+      input-schema:
+        type: object
+        properties:
+          rg:
+            type: string
+            description: The name of the resource group.
+          z:
+            type: string
+            description: The name of the DNS zone (without a terminating dot).
+          t:
+            type: string
+            description: The type of record sets to enumerate.
+          $top:
+            type: integer
+            description: The maximum number of record sets to return. If not specified, returns up to 100 record sets.
+          $recordsetnamesuffix:
+            type: string
+            description: The suffix label of the record set name that has to be used to filter the record set enumerations. I
+          api-version:
+            type: string
+            const: '2018-05-01'
+          sub:
+            type: string
+            description: Specifies the Azure subscription ID, which uniquely identifies the Microsoft Azure subscription.
+        required:
+          - rg
+          - z
+          - t
+          - api-version
+          - sub
+    - id: GET /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Network/dnsZones/{z}/{t}/{rs}
+      title: RecordSets Get
+      read-only: true
+      description: RecordSets Get through Azure Resource Manager.
+      input-schema:
+        type: object
+        properties:
+          rg:
+            type: string
+            description: The name of the resource group.
+          z:
+            type: string
+            description: The name of the DNS zone (without a terminating dot).
+          rs:
+            type: string
+            description: The name of the record set, relative to the name of the zone.
+          t:
+            type: string
+            description: The type of DNS record in this record set.
+          api-version:
+            type: string
+            const: '2018-05-01'
+          sub:
+            type: string
+            description: Specifies the Azure subscription ID, which uniquely identifies the Microsoft Azure subscription.
+        required:
+          - rg
+          - z
+          - rs
+          - t
+          - api-version
+          - sub
+    - id: PUT /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Network/dnsZones/{z}/{t}/{rs}
+      title: RecordSets CreateOrUpdate
+      read-only: false
+      description: RecordSets CreateOrUpdate through Azure Resource Manager.
+      input-schema:
+        type: object
+        properties:
+          rg:
+            type: string
+            description: The name of the resource group.
+          z:
+            type: string
+            description: The name of the DNS zone (without a terminating dot).
+          rs:
+            type: string
+            description: The name of the record set, relative to the name of the zone.
+          t:
+            type: string
+            description: The type of DNS record in this record set. Record sets of type SOA can be updated but not created (t
+          api-version:
+            type: string
+            const: '2018-05-01'
+          sub:
+            type: string
+            description: Specifies the Azure subscription ID, which uniquely identifies the Microsoft Azure subscription.
+          etag:
+            type: string
+            description: The etag of the record set.
+          properties:
+            type: object
+            description: The properties of the record set.
+        required:
+          - rg
+          - z
+          - rs
+          - t
+          - api-version
+          - sub
+    - id: DELETE /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Network/dnsZones/{z}/{t}/{rs}
+      title: RecordSets Delete
+      read-only: false
+      description: RecordSets Delete through Azure Resource Manager.
+      input-schema:
+        type: object
+        properties:
+          rg:
+            type: string
+            description: The name of the resource group.
+          z:
+            type: string
+            description: The name of the DNS zone (without a terminating dot).
+          rs:
+            type: string
+            description: The name of the record set, relative to the name of the zone.
+          t:
+            type: string
+            description: The type of DNS record in this record set. Record sets of type SOA cannot be deleted (they are delet
+          api-version:
+            type: string
+            const: '2018-05-01'
+          sub:
+            type: string
+            description: Specifies the Azure subscription ID, which uniquely identifies the Microsoft Azure subscription.
+        required:
+          - rg
+          - z
+          - rs
+          - t
+          - api-version
+          - sub
+    - id: PATCH /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Network/dnsZones/{z}/{t}/{rs}
+      title: RecordSets Update
+      read-only: false
+      description: RecordSets Update through Azure Resource Manager.
+      input-schema:
+        type: object
+        properties:
+          rg:
+            type: string
+            description: The name of the resource group.
+          z:
+            type: string
+            description: The name of the DNS zone (without a terminating dot).
+          rs:
+            type: string
+            description: The name of the record set, relative to the name of the zone.
+          t:
+            type: string
+            description: The type of DNS record in this record set.
+          api-version:
+            type: string
+            const: '2018-05-01'
+          sub:
+            type: string
+            description: Specifies the Azure subscription ID, which uniquely identifies the Microsoft Azure subscription.
+          etag:
+            type: string
+            description: The etag of the record set.
+          properties:
+            type: object
+            description: The properties of the record set.
+        required:
+          - rg
+          - z
+          - rs
+          - t
+          - api-version
+          - sub

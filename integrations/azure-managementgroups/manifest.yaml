@@ -1,0 +1,343 @@
+vendor:
+  name: azure
+  description: Microsoft Azure.
+
+provider:
+  name: azure-managementgroups
+  auth-type: oauth2-client-credentials
+  description: 'Azure Management Groups, through Azure Resource Manager. Alpha: not yet checked against the live API.'
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - directory-id
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://management.azure.com
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      directory-id:
+        type: string
+        title: Directory (tenant) ID
+        description: The Microsoft Entra directory ID of your tenant, a lowercase UUID.
+        pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
+        x-sealed: false
+        x-scope: edge
+        x-source: user
+        x-order: 1
+      access-token:
+        type: string
+        title: Access token
+        description: Written by the authorization flow, never typed. The relay presents it on every call.
+        x-sealed: true
+        x-scope: edge
+        x-source: oauth
+      expires-at:
+        type: integer
+        title: Access token expiry
+        description: 'UNIX seconds. Not secret: the relay reads it to decide when to renew.'
+        x-sealed: false
+        x-scope: edge
+        x-source: oauth
+  filters:
+    - type: set
+      in: header
+      name: authorization
+      value: Bearer ${ref.access-token}
+  token-url: https://login.microsoftonline.com/${ref.directory-id}/oauth2/v2.0/token
+  token-auth-method: client_secret_post
+  default-scopes:
+    - https://management.azure.com/.default
+  docs: https://learn.microsoft.com/en-us/rest/api/managementgroups/
+  x-categories:
+    - dev-tools
+  x-maturity: alpha
+  scopes:
+    - id: management-groups.read
+      title: Read management groups
+      description: Read-only operations on management groups.
+      operations:
+        - POST /providers/Microsoft.Management/checkNameAvailability
+        - POST /providers/Microsoft.Management/getEntities
+        - GET /providers/Microsoft.Management/managementGroups
+        - GET /providers/Microsoft.Management/managementGroups/{groupId}
+        - GET /providers/Microsoft.Management/managementGroups/{groupId}/descendants
+    - id: management-groups.write
+      title: Change management groups
+      description: Create, change and delete operations on management groups.
+      operations:
+        - PUT /providers/Microsoft.Management/managementGroups/{groupId}
+        - DELETE /providers/Microsoft.Management/managementGroups/{groupId}
+        - PATCH /providers/Microsoft.Management/managementGroups/{groupId}
+    - id: management-group-subscriptions.write
+      title: Change management group subscriptions
+      description: Create, change and delete operations on management group subscriptions.
+      operations:
+        - PUT /providers/Microsoft.Management/managementGroups/{groupId}/subscriptions/{subscriptionId}
+        - DELETE /providers/Microsoft.Management/managementGroups/{groupId}/subscriptions/{subscriptionId}
+    - id: operations.read
+      title: Read operations
+      description: Read-only operations on operations.
+      operations:
+        - GET /providers/Microsoft.Management/operations
+    - id: tenant-backfill.write
+      title: Change tenant backfill
+      description: Create, change and delete operations on tenant backfill.
+      operations:
+        - POST /providers/Microsoft.Management/startTenantBackfill
+    - id: tenant-backfill.read
+      title: Read tenant backfill
+      description: Read-only operations on tenant backfill.
+      operations:
+        - POST /providers/Microsoft.Management/tenantBackfillStatus
+  operations:
+    - id: POST /providers/Microsoft.Management/checkNameAvailability
+      title: CheckNameAvailability
+      read-only: true
+      description: CheckNameAvailability through Azure Resource Manager.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: 2018-03-01-preview
+        required:
+          - api-version
+    - id: POST /providers/Microsoft.Management/getEntities
+      title: Entities List
+      read-only: true
+      description: Entities List through Azure Resource Manager.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: 2018-03-01-preview
+          $skiptoken:
+            type: string
+            description: Page continuation token is only used if a previous operation returned a partial result. If a previous respo...
+          $skip:
+            type: integer
+            description: Number of entities to skip over when retrieving results. Passing this in will override $skipToken.
+          $top:
+            type: integer
+            description: Number of elements to return when retrieving results. Passing this in will override $skipToken.
+          $select:
+            type: string
+            description: This parameter specifies the fields to include in the response. Can include any combination of Name,Display...
+          $search:
+            type: string
+            description: The $search parameter is used in conjunction with the $filter parameter to return three different outputs d...
+          $filter:
+            type: string
+            description: The filter parameter allows you to filter on the name or display name fields. You can check for equality on...
+          $view:
+            type: string
+            description: The view parameter allows clients to filter the type of data that is returned by the getEntities call.
+          groupName:
+            type: string
+            description: A filter which allows the get entities call to focus on a particular group (i.e. "$filter=name eq 'groupNam...
+        required:
+          - api-version
+    - id: GET /providers/Microsoft.Management/managementGroups
+      title: ManagementGroups List
+      read-only: true
+      description: ManagementGroups List through Azure Resource Manager.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: 2018-03-01-preview
+          $skiptoken:
+            type: string
+            description: Page continuation token is only used if a previous operation returned a partial result. If a previous respo...
+        required:
+          - api-version
+    - id: GET /providers/Microsoft.Management/managementGroups/{groupId}
+      title: ManagementGroups Get
+      read-only: true
+      description: ManagementGroups Get through Azure Resource Manager.
+      input-schema:
+        type: object
+        properties:
+          groupId:
+            type: string
+            description: Management Group ID.
+          api-version:
+            type: string
+            const: 2018-03-01-preview
+          $expand:
+            type: string
+            description: The $expand=children query string parameter allows clients to request inclusion of children in the response...
+          $recurse:
+            type: boolean
+            description: The $recurse=true query string parameter allows clients to request inclusion of entire hierarchy in the res...
+          $filter:
+            type: string
+            description: A filter which allows the exclusion of subscriptions from results (i.e. '$filter=children.childType ne Subs...
+        required:
+          - groupId
+          - api-version
+    - id: PUT /providers/Microsoft.Management/managementGroups/{groupId}
+      title: ManagementGroups CreateOrUpdate
+      read-only: false
+      description: ManagementGroups CreateOrUpdate through Azure Resource Manager.
+      input-schema:
+        type: object
+        properties:
+          groupId:
+            type: string
+            description: Management Group ID.
+          api-version:
+            type: string
+            const: 2018-03-01-preview
+          properties:
+            type: object
+            description: The generic properties of a management group used during creation.
+        required:
+          - groupId
+          - api-version
+    - id: DELETE /providers/Microsoft.Management/managementGroups/{groupId}
+      title: ManagementGroups Delete
+      read-only: false
+      description: ManagementGroups Delete through Azure Resource Manager.
+      input-schema:
+        type: object
+        properties:
+          groupId:
+            type: string
+            description: Management Group ID.
+          api-version:
+            type: string
+            const: 2018-03-01-preview
+        required:
+          - groupId
+          - api-version
+    - id: PATCH /providers/Microsoft.Management/managementGroups/{groupId}
+      title: ManagementGroups Update
+      read-only: false
+      description: ManagementGroups Update through Azure Resource Manager.
+      input-schema:
+        type: object
+        properties:
+          groupId:
+            type: string
+            description: Management Group ID.
+          api-version:
+            type: string
+            const: 2018-03-01-preview
+          displayName:
+            type: string
+            description: The friendly name of the management group.
+          parentId:
+            type: string
+            description: (Optional) The fully qualified ID for the parent management group.  For example, /providers/Microsoft.Manageme
+        required:
+          - groupId
+          - api-version
+    - id: GET /providers/Microsoft.Management/managementGroups/{groupId}/descendants
+      title: ManagementGroups GetDescendants
+      read-only: true
+      description: ManagementGroups GetDescendants through Azure Resource Manager.
+      input-schema:
+        type: object
+        properties:
+          groupId:
+            type: string
+            description: Management Group ID.
+          api-version:
+            type: string
+            const: 2018-03-01-preview
+          $skiptoken:
+            type: string
+            description: Page continuation token is only used if a previous operation returned a partial result. If a previous respo...
+          $top:
+            type: integer
+            description: Number of elements to return when retrieving results. Passing this in will override $skipToken.
+        required:
+          - groupId
+          - api-version
+    - id: PUT /providers/Microsoft.Management/managementGroups/{groupId}/subscriptions/{subscriptionId}
+      title: ManagementGroupSubscriptions Create
+      read-only: false
+      description: ManagementGroupSubscriptions Create through Azure Resource Manager.
+      input-schema:
+        type: object
+        properties:
+          groupId:
+            type: string
+            description: Management Group ID.
+          subscriptionId:
+            type: string
+            description: Subscription ID.
+          api-version:
+            type: string
+            const: 2018-03-01-preview
+        required:
+          - groupId
+          - subscriptionId
+          - api-version
+    - id: DELETE /providers/Microsoft.Management/managementGroups/{groupId}/subscriptions/{subscriptionId}
+      title: ManagementGroupSubscriptions Delete
+      read-only: false
+      description: ManagementGroupSubscriptions Delete through Azure Resource Manager.
+      input-schema:
+        type: object
+        properties:
+          groupId:
+            type: string
+            description: Management Group ID.
+          subscriptionId:
+            type: string
+            description: Subscription ID.
+          api-version:
+            type: string
+            const: 2018-03-01-preview
+        required:
+          - groupId
+          - subscriptionId
+          - api-version
+    - id: GET /providers/Microsoft.Management/operations
+      title: Operations List
+      read-only: true
+      description: Operations List through Azure Resource Manager.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: 2018-03-01-preview
+        required:
+          - api-version
+    - id: POST /providers/Microsoft.Management/startTenantBackfill
+      title: StartTenantBackfill
+      read-only: false
+      description: StartTenantBackfill through Azure Resource Manager.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: 2018-03-01-preview
+        required:
+          - api-version
+    - id: POST /providers/Microsoft.Management/tenantBackfillStatus
+      title: TenantBackfillStatus
+      read-only: true
+      description: TenantBackfillStatus through Azure Resource Manager.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: 2018-03-01-preview
+        required:
+          - api-version

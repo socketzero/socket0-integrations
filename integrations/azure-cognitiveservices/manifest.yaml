@@ -1,0 +1,374 @@
+vendor:
+  name: azure
+  description: Microsoft Azure.
+
+provider:
+  name: azure-cognitiveservices
+  auth-type: oauth2-client-credentials
+  description: |
+    The Azure Cognitive Services management resource provider of Azure Resource Manager (api-version 2017-04-18),
+    authenticated with an OAuth 2.0 client-credentials token for a Microsoft Entra app. Alpha: written from the official
+    spec, not yet checked against the live API. Left out on purpose: listKeys and regenerateKey, which return or rotate
+    account keys. The data-plane specs of the same family (other hosts) are not part of it.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - directory-id
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://management.azure.com
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      directory-id:
+        type: string
+        title: Directory (tenant) ID
+        description: The Microsoft Entra directory ID of your tenant, a lowercase UUID.
+        pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
+        x-sealed: false
+        x-scope: edge
+        x-source: user
+        x-order: 1
+      access-token:
+        type: string
+        title: Access token
+        description: Written by the authorization flow, never typed. The relay presents it on every call.
+        x-sealed: true
+        x-scope: edge
+        x-source: oauth
+      expires-at:
+        type: integer
+        title: Access token expiry
+        description: 'UNIX seconds. Not secret: the relay reads it to decide when to renew.'
+        x-sealed: false
+        x-scope: edge
+        x-source: oauth
+  filters:
+    - type: set
+      in: header
+      name: authorization
+      value: Bearer ${ref.access-token}
+  token-url: https://login.microsoftonline.com/${ref.directory-id}/oauth2/v2.0/token
+  token-auth-method: client_secret_post
+  default-scopes:
+    - https://management.azure.com/.default
+  docs: https://learn.microsoft.com/en-us/rest/api/cognitiveservices/
+  x-maturity: alpha
+  scopes:
+    - id: accounts.read
+      title: Read accounts
+      description: Read-only operations on Cognitive Services accounts.
+      operations:
+        - GET /subscriptions/{sub}/providers/Microsoft.CognitiveServices/accounts
+        - GET /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.CognitiveServices/accounts
+        - GET /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.CognitiveServices/accounts/{account}
+        - GET /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.CognitiveServices/accounts/{account}/skus
+        - GET /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.CognitiveServices/accounts/{account}/usages
+    - id: accounts.write
+      title: Change accounts
+      description: Create, change and delete operations on Cognitive Services accounts.
+      operations:
+        - PUT /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.CognitiveServices/accounts/{account}
+        - PATCH /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.CognitiveServices/accounts/{account}
+        - DELETE /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.CognitiveServices/accounts/{account}
+    - id: catalog.read
+      title: Read the catalog
+      description: Read-only operations on SKUs, name checks and the operation list.
+      operations:
+        - GET /subscriptions/{sub}/providers/Microsoft.CognitiveServices/skus
+        - POST /subscriptions/{sub}/providers/Microsoft.CognitiveServices/locations/{location}/checkSkuAvailability
+        - POST /subscriptions/{sub}/providers/Microsoft.CognitiveServices/checkDomainAvailability
+        - GET /providers/Microsoft.CognitiveServices/operations
+  operations:
+    - id: GET /subscriptions/{sub}/providers/Microsoft.CognitiveServices/accounts
+      title: List accounts in a subscription
+      read-only: true
+      description: List the Cognitive Services accounts of one subscription.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: '2017-04-18'
+          sub:
+            type: string
+            description: Azure subscription ID.
+        required:
+          - api-version
+          - sub
+    - id: GET /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.CognitiveServices/accounts
+      title: List accounts in a resource group
+      read-only: true
+      description: List the Cognitive Services accounts of one resource group.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: '2017-04-18'
+          rg:
+            type: string
+            description: Name of the resource group.
+          sub:
+            type: string
+            description: Azure subscription ID.
+        required:
+          - api-version
+          - rg
+          - sub
+    - id: GET /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.CognitiveServices/accounts/{account}
+      title: Get an account
+      read-only: true
+      description: Get one Cognitive Services account by name.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: '2017-04-18'
+          rg:
+            type: string
+            description: Name of the resource group.
+          account:
+            type: string
+            description: Name of the account.
+          sub:
+            type: string
+            description: Azure subscription ID.
+        required:
+          - api-version
+          - rg
+          - account
+          - sub
+    - id: PUT /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.CognitiveServices/accounts/{account}
+      title: Create an account
+      read-only: false
+      description: Create a Cognitive Services account in a resource group.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: '2017-04-18'
+          rg:
+            type: string
+            description: Name of the resource group.
+          account:
+            type: string
+            description: Name of the account.
+          kind:
+            type: string
+          location:
+            type: string
+          properties:
+            type: object
+          sku:
+            type: object
+          tags:
+            type: object
+          sub:
+            type: string
+            description: Azure subscription ID.
+        required:
+          - api-version
+          - rg
+          - account
+          - sub
+    - id: PATCH /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.CognitiveServices/accounts/{account}
+      title: Update an account
+      read-only: false
+      description: Change the settings of a Cognitive Services account.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: '2017-04-18'
+          rg:
+            type: string
+            description: Name of the resource group.
+          account:
+            type: string
+            description: Name of the account.
+          kind:
+            type: string
+          location:
+            type: string
+          properties:
+            type: object
+          sku:
+            type: object
+          tags:
+            type: object
+          sub:
+            type: string
+            description: Azure subscription ID.
+        required:
+          - api-version
+          - rg
+          - account
+          - sub
+    - id: DELETE /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.CognitiveServices/accounts/{account}
+      title: Delete an account
+      read-only: false
+      description: Delete a Cognitive Services account from its resource group.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: '2017-04-18'
+          rg:
+            type: string
+            description: Name of the resource group.
+          account:
+            type: string
+            description: Name of the account.
+          sub:
+            type: string
+            description: Azure subscription ID.
+        required:
+          - api-version
+          - rg
+          - account
+          - sub
+    - id: GET /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.CognitiveServices/accounts/{account}/skus
+      title: List SKUs of an account
+      read-only: true
+      description: List the SKUs that one Cognitive Services account can change to.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: '2017-04-18'
+          rg:
+            type: string
+            description: Name of the resource group.
+          account:
+            type: string
+            description: Name of the account.
+          sub:
+            type: string
+            description: Azure subscription ID.
+        required:
+          - api-version
+          - rg
+          - account
+          - sub
+    - id: GET /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.CognitiveServices/accounts/{account}/usages
+      title: Get usage of an account
+      read-only: true
+      description: Get the usage figures of one Cognitive Services account.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: '2017-04-18'
+          rg:
+            type: string
+            description: Name of the resource group.
+          account:
+            type: string
+            description: Name of the account.
+          sub:
+            type: string
+            description: Azure subscription ID.
+          $filter:
+            type: string
+        required:
+          - api-version
+          - rg
+          - account
+          - sub
+    - id: GET /subscriptions/{sub}/providers/Microsoft.CognitiveServices/skus
+      title: List SKUs of a subscription
+      read-only: true
+      description: List the Cognitive Services SKUs open to one subscription.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: '2017-04-18'
+          sub:
+            type: string
+            description: Azure subscription ID.
+        required:
+          - api-version
+          - sub
+    - id: POST /subscriptions/{sub}/providers/Microsoft.CognitiveServices/locations/{location}/checkSkuAvailability
+      title: Check SKU availability
+      read-only: true
+      description: Check which SKUs are open in a location. Changes nothing.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: '2017-04-18'
+          sub:
+            type: string
+            description: Azure subscription ID.
+          location:
+            type: string
+          kind:
+            type: string
+          skus:
+            type: array
+            items:
+              type: string
+          type:
+            type: string
+        required:
+          - api-version
+          - sub
+          - location
+          - skus
+          - kind
+          - type
+    - id: POST /subscriptions/{sub}/providers/Microsoft.CognitiveServices/checkDomainAvailability
+      title: Check a domain name
+      read-only: true
+      description: Check whether a custom domain name is free. Changes nothing.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: '2017-04-18'
+          sub:
+            type: string
+            description: Azure subscription ID.
+          subdomainName:
+            type: string
+          type:
+            type: string
+        required:
+          - api-version
+          - sub
+          - subdomainName
+          - type
+    - id: GET /providers/Microsoft.CognitiveServices/operations
+      title: List Cognitive Services operations
+      read-only: true
+      description: List the operations of the Cognitive Services resource provider.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: '2017-04-18'
+        required:
+          - api-version
+  x-operations-source: https://github.com/Azure/azure-rest-api-specs/tree/main/specification/cognitiveservices/resource-manager
+  x-categories:
+    - dev-tools

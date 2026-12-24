@@ -1,0 +1,368 @@
+vendor:
+  name: azure
+  description: Microsoft Azure.
+
+provider:
+  name: azure-support
+  auth-type: oauth2-client-credentials
+  description: |
+    The Azure Resource Manager API of the Microsoft.Support resource provider, authenticated with an OAuth 2.0
+    access token from the client-credentials grant. Alpha: generated from the official swagger specs and not yet
+    checked against the live API.
+    Covers all 14 operations of the Microsoft.Support 2019-05-01-preview spec: services, problem classifications,
+    support tickets and ticket communications.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - directory-id
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://management.azure.com
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      directory-id:
+        type: string
+        title: Directory (tenant) ID
+        description: The Microsoft Entra directory ID of your tenant, a lowercase UUID.
+        pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
+        x-sealed: false
+        x-scope: edge
+        x-source: user
+        x-order: 1
+      access-token:
+        type: string
+        title: Access token
+        description: Written by the authorization flow, never typed. The relay presents it on every call.
+        x-sealed: true
+        x-scope: edge
+        x-source: oauth
+      expires-at:
+        type: integer
+        title: Access token expiry
+        description: 'UNIX seconds. Not secret: the relay reads it to decide when to renew.'
+        x-sealed: false
+        x-scope: edge
+        x-source: oauth
+  filters:
+    - type: set
+      in: header
+      name: authorization
+      value: Bearer ${ref.access-token}
+  token-url: https://login.microsoftonline.com/${ref.directory-id}/oauth2/v2.0/token
+  token-auth-method: client_secret_post
+  default-scopes:
+    - https://management.azure.com/.default
+  docs: https://learn.microsoft.com/en-us/rest/api/support/
+  x-categories:
+    - dev-tools
+  x-maturity: alpha
+  scopes:
+    - id: operations.read
+      title: Read operations
+      description: Read-only operations on operations.
+      operations:
+        - GET /providers/Microsoft.Support/operations
+    - id: services.read
+      title: Read services
+      description: Read-only operations on services.
+      operations:
+        - GET /providers/Microsoft.Support/services
+        - GET /providers/Microsoft.Support/services/{svc}
+        - GET /providers/Microsoft.Support/services/{svc}/problemClassifications
+        - GET /providers/Microsoft.Support/services/{svc}/problemClassifications/{pc}
+    - id: support-ticket-communications.read
+      title: Read support ticket communications
+      description: Read-only operations on support ticket communications.
+      operations:
+        - POST /subscriptions/{sub}/providers/Microsoft.Support/supportTickets/{ticket}/checkNameAvailability
+        - GET /subscriptions/{sub}/providers/Microsoft.Support/supportTickets/{ticket}/communications
+        - GET /subscriptions/{sub}/providers/Microsoft.Support/supportTickets/{ticket}/communications/{comm}
+    - id: support-ticket-communications.write
+      title: Change support ticket communications
+      description: Create, change, delete and action operations on support ticket communications.
+      operations:
+        - PUT /subscriptions/{sub}/providers/Microsoft.Support/supportTickets/{ticket}/communications/{comm}
+    - id: support-tickets.read
+      title: Read support tickets
+      description: Read-only operations on support tickets.
+      operations:
+        - POST /subscriptions/{sub}/providers/Microsoft.Support/checkNameAvailability
+        - GET /subscriptions/{sub}/providers/Microsoft.Support/supportTickets
+        - GET /subscriptions/{sub}/providers/Microsoft.Support/supportTickets/{ticket}
+    - id: support-tickets.write
+      title: Change support tickets
+      description: Create, change, delete and action operations on support tickets.
+      operations:
+        - PATCH /subscriptions/{sub}/providers/Microsoft.Support/supportTickets/{ticket}
+        - PUT /subscriptions/{sub}/providers/Microsoft.Support/supportTickets/{ticket}
+  operations:
+    - id: GET /providers/Microsoft.Support/operations
+      title: 'Operations: List'
+      read-only: true
+      description: This lists all the available Microsoft Support REST API operations.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: 2019-05-01-preview
+        required:
+          - api-version
+    - id: GET /providers/Microsoft.Support/services
+      title: 'Services: List'
+      read-only: true
+      description: Lists all the Azure services available for support ticket creation. Here are the Service Ids for **Billing**, **Sub
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: 2019-05-01-preview
+        required:
+          - api-version
+    - id: GET /providers/Microsoft.Support/services/{svc}
+      title: 'Services: Get'
+      read-only: true
+      description: Gets a specific Azure service for support ticket creation.
+      input-schema:
+        type: object
+        properties:
+          svc:
+            type: string
+          api-version:
+            type: string
+            const: 2019-05-01-preview
+        required:
+          - svc
+          - api-version
+    - id: GET /providers/Microsoft.Support/services/{svc}/problemClassifications
+      title: 'ProblemClassifications: List'
+      read-only: true
+      description: Lists all the problem classifications (categories) available for a specific Azure service.`br/``br/` Always use the
+      input-schema:
+        type: object
+        properties:
+          svc:
+            type: string
+          api-version:
+            type: string
+            const: 2019-05-01-preview
+        required:
+          - svc
+          - api-version
+    - id: GET /providers/Microsoft.Support/services/{svc}/problemClassifications/{pc}
+      title: 'ProblemClassifications: Get'
+      read-only: true
+      description: Gets the details of a specific problem classification for a specific Azure service.
+      input-schema:
+        type: object
+        properties:
+          svc:
+            type: string
+          pc:
+            type: string
+          api-version:
+            type: string
+            const: 2019-05-01-preview
+        required:
+          - svc
+          - pc
+          - api-version
+    - id: POST /subscriptions/{sub}/providers/Microsoft.Support/checkNameAvailability
+      title: 'SupportTickets: CheckNameAvailability'
+      read-only: true
+      description: Check the availability of a resource name. This API should to be used to check the uniqueness of the name for suppo
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+          sub:
+            type: string
+          api-version:
+            type: string
+            const: 2019-05-01-preview
+        required:
+          - body
+          - sub
+          - api-version
+    - id: GET /subscriptions/{sub}/providers/Microsoft.Support/supportTickets
+      title: 'SupportTickets: List'
+      read-only: true
+      description: Lists all the support tickets for an Azure subscription. `br/``br/`You can also filter the support tickets by `i`St
+      input-schema:
+        type: object
+        properties:
+          $top:
+            type: integer
+          $filter:
+            type: string
+          sub:
+            type: string
+          api-version:
+            type: string
+            const: 2019-05-01-preview
+        required:
+          - sub
+          - api-version
+    - id: GET /subscriptions/{sub}/providers/Microsoft.Support/supportTickets/{ticket}
+      title: 'SupportTickets: Get'
+      read-only: true
+      description: Gets details for a specific support ticket in an Azure subscription. `br/``br/`Support ticket data is available for
+      input-schema:
+        type: object
+        properties:
+          ticket:
+            type: string
+          sub:
+            type: string
+          api-version:
+            type: string
+            const: 2019-05-01-preview
+        required:
+          - ticket
+          - sub
+          - api-version
+    - id: PATCH /subscriptions/{sub}/providers/Microsoft.Support/supportTickets/{ticket}
+      title: 'SupportTickets: Update'
+      read-only: false
+      description: This API allows you to update the severity level or your contact information in the support ticket. `br/``br/` Note
+      input-schema:
+        type: object
+        properties:
+          ticket:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+          sub:
+            type: string
+          api-version:
+            type: string
+            const: 2019-05-01-preview
+        required:
+          - ticket
+          - body
+          - sub
+          - api-version
+    - id: PUT /subscriptions/{sub}/providers/Microsoft.Support/supportTickets/{ticket}
+      title: 'SupportTickets: Create'
+      read-only: false
+      description: Creates a new support ticket for Quota increase, Technical, Billing, and Subscription Management issues for the spe
+      input-schema:
+        type: object
+        properties:
+          ticket:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+          sub:
+            type: string
+          api-version:
+            type: string
+            const: 2019-05-01-preview
+        required:
+          - ticket
+          - body
+          - sub
+          - api-version
+    - id: POST /subscriptions/{sub}/providers/Microsoft.Support/supportTickets/{ticket}/checkNameAvailability
+      title: 'Communications: CheckNameAvailability'
+      read-only: true
+      description: Check the availability of a resource name. This API should to be used to check the uniqueness of the name for addin
+      input-schema:
+        type: object
+        properties:
+          ticket:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+          sub:
+            type: string
+          api-version:
+            type: string
+            const: 2019-05-01-preview
+        required:
+          - ticket
+          - body
+          - sub
+          - api-version
+    - id: GET /subscriptions/{sub}/providers/Microsoft.Support/supportTickets/{ticket}/communications
+      title: 'Communications: List'
+      read-only: true
+      description: Lists all communications (attachments not included) for a support ticket. `br/``/br` You can also filter support ti
+      input-schema:
+        type: object
+        properties:
+          ticket:
+            type: string
+          $top:
+            type: integer
+          $filter:
+            type: string
+          sub:
+            type: string
+          api-version:
+            type: string
+            const: 2019-05-01-preview
+        required:
+          - ticket
+          - sub
+          - api-version
+    - id: GET /subscriptions/{sub}/providers/Microsoft.Support/supportTickets/{ticket}/communications/{comm}
+      title: 'Communications: Get'
+      read-only: true
+      description: Returns details of a specific communication in a support ticket.
+      input-schema:
+        type: object
+        properties:
+          ticket:
+            type: string
+          comm:
+            type: string
+          sub:
+            type: string
+          api-version:
+            type: string
+            const: 2019-05-01-preview
+        required:
+          - ticket
+          - comm
+          - sub
+          - api-version
+    - id: PUT /subscriptions/{sub}/providers/Microsoft.Support/supportTickets/{ticket}/communications/{comm}
+      title: 'Communications: Create'
+      read-only: false
+      description: Adds a new customer communication to an Azure support ticket. Adding attachments are not currently supported via th
+      input-schema:
+        type: object
+        properties:
+          ticket:
+            type: string
+          comm:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+          sub:
+            type: string
+          api-version:
+            type: string
+            const: 2019-05-01-preview
+        required:
+          - ticket
+          - comm
+          - body
+          - sub
+          - api-version

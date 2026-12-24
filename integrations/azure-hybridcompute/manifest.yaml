@@ -1,0 +1,189 @@
+vendor:
+  name: azure
+  description: Microsoft Azure.
+
+provider:
+  name: azure-hybridcompute
+  auth-type: oauth2-client-credentials
+  description: |
+    Azure Arc-enabled servers through Azure Resource Manager (Microsoft.HybridCompute), authenticated with an
+    OAuth 2.0 access token from the client-credentials grant. Alpha: written from the public API spec (api-version
+    2019-12-12), covering the 5 operations whose id fits the 120-character limit, and not yet checked against the
+    live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - directory-id
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://management.azure.com
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      directory-id:
+        type: string
+        title: Directory (tenant) ID
+        description: The Microsoft Entra directory ID of your tenant, a lowercase UUID.
+        pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
+        x-sealed: false
+        x-scope: edge
+        x-source: user
+        x-order: 1
+      access-token:
+        type: string
+        title: Access token
+        description: Written by the authorization flow, never typed. The relay presents it on every call.
+        x-sealed: true
+        x-scope: edge
+        x-source: oauth
+      expires-at:
+        type: integer
+        title: Access token expiry
+        description: 'UNIX seconds. Not secret: the relay reads it to decide when to renew.'
+        x-sealed: false
+        x-scope: edge
+        x-source: oauth
+  filters:
+    - type: set
+      in: header
+      name: authorization
+      value: Bearer ${ref.access-token}
+  token-url: https://login.microsoftonline.com/${ref.directory-id}/oauth2/v2.0/token
+  token-auth-method: client_secret_post
+  default-scopes:
+    - https://management.azure.com/.default
+  docs: https://learn.microsoft.com/en-us/rest/api/hybridcompute/
+  x-categories:
+    - dev-tools
+  x-maturity: alpha
+  scopes:
+    - id: machines.read
+      title: Read Arc machines
+      description: Read-only operations on Azure Arc-enabled servers.
+      operations:
+        - GET /providers/Microsoft.HybridCompute/operations
+        - GET /subscriptions/{subscriptionId}/providers/Microsoft.HybridCompute/machines
+        - GET /subscriptions/{subscriptionId}/resourceGroups/{resourceGroupName}/providers/Microsoft.HybridCompute/machines
+        - GET /subscriptions/{subscriptionId}/resourceGroups/{resourceGroupName}/providers/Microsoft.HybridCompute/machines/{name}
+    - id: machines.write
+      title: Change Arc machines
+      description: Create, change and delete operations on Azure Arc-enabled servers.
+      operations:
+        - PUT /subscriptions/{subscriptionId}/resourceGroups/{resourceGroupName}/providers/Microsoft.HybridCompute/machines/{name}
+  operations:
+    - id: GET /providers/Microsoft.HybridCompute/operations
+      title: Operations List
+      read-only: true
+      description: Gets a list of hybrid compute operations.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: '2019-12-12'
+        required:
+          - api-version
+    - id: GET /subscriptions/{subscriptionId}/providers/Microsoft.HybridCompute/machines
+      title: Machines ListBySubscription
+      read-only: true
+      description: Machines ListBySubscription through Azure Resource Manager.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: '2019-12-12'
+          subscriptionId:
+            type: string
+            description: ID of the Azure subscription.
+        required:
+          - api-version
+          - subscriptionId
+    - id: GET /subscriptions/{subscriptionId}/resourceGroups/{resourceGroupName}/providers/Microsoft.HybridCompute/machines
+      title: Machines ListByResourceGroup
+      read-only: true
+      description: Machines ListByResourceGroup through Azure Resource Manager.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: '2019-12-12'
+          subscriptionId:
+            type: string
+            description: ID of the Azure subscription.
+          resourceGroupName:
+            type: string
+            description: Name of the resource group.
+        required:
+          - api-version
+          - subscriptionId
+          - resourceGroupName
+    - id: GET /subscriptions/{subscriptionId}/resourceGroups/{resourceGroupName}/providers/Microsoft.HybridCompute/machines/{name}
+      title: Machines Get
+      read-only: true
+      description: Retrieves information about the model view or the instance view of a hybrid machine.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: '2019-12-12'
+          subscriptionId:
+            type: string
+            description: ID of the Azure subscription.
+          resourceGroupName:
+            type: string
+            description: Name of the resource group.
+          name:
+            type: string
+            description: The name value of the resource.
+        required:
+          - api-version
+          - subscriptionId
+          - resourceGroupName
+          - name
+    - id: PUT /subscriptions/{subscriptionId}/resourceGroups/{resourceGroupName}/providers/Microsoft.HybridCompute/machines/{name}
+      title: Machines CreateOrUpdate
+      read-only: false
+      description: The operation to create or update a hybrid machine resource identity in Azure.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: '2019-12-12'
+          subscriptionId:
+            type: string
+            description: ID of the Azure subscription.
+          resourceGroupName:
+            type: string
+            description: Name of the resource group.
+          name:
+            type: string
+            description: The name value of the resource.
+          location:
+            type: string
+            description: The geo-location where the resource lives
+          tags:
+            type: object
+            description: Resource tags.
+          identity:
+            type: object
+            description: The identity value, as the request body defines it.
+          properties:
+            type: object
+            description: Hybrid Compute Machine properties
+        required:
+          - api-version
+          - subscriptionId
+          - resourceGroupName
+          - name
+          - location

@@ -244,9 +244,22 @@ def test_unpinned_tenant_field_in_token_host_is_refused(tmp_path):
     refused(tmp_path, TENANT_TOKEN_URL.replace("PATTERN", ""), "sits in a host")
 
 
-def test_tenant_field_pinned_to_one_label_passes(tmp_path):
+REPO_ONLY = "  x-connectable: false\n  x-connectable-reason: The provider sync refuses a token URL host per tenant.\n"
+
+
+def repo_only(text):
+    """The manifest marked repo-only: the reference rules still apply, the sync's token-url rules do not."""
+    return text.replace("  docs: https://example.com/docs\n", "  docs: https://example.com/docs\n" + REPO_ONLY)
+
+
+def test_tenant_field_pinned_to_one_label_passes_on_a_repo_only_manifest(tmp_path):
     line = "        pattern: ^[a-z0-9-]{1,63}$\n"
-    assert problems_of(tmp_path, TENANT_TOKEN_URL.replace("PATTERN", line)) == []
+    assert problems_of(tmp_path, repo_only(TENANT_TOKEN_URL.replace("PATTERN", line))) == []
+
+
+def test_tenant_field_in_token_host_is_refused_as_the_sync_does(tmp_path):
+    line = "        pattern: ^[a-z0-9-]{1,63}$\n"
+    refused(tmp_path, TENANT_TOKEN_URL.replace("PATTERN", line), "host-invalid")
 
 
 def test_reference_to_missing_field_is_refused(tmp_path):
@@ -290,9 +303,9 @@ def test_reference_glued_to_domain_in_token_host_is_refused(tmp_path):
     refused(tmp_path, text, "must be base-url's domain")
 
 
-def test_reference_inside_a_label_left_of_the_domain_passes(tmp_path):
+def test_reference_inside_a_label_left_of_the_domain_passes_on_a_repo_only_manifest(tmp_path):
     text = TENANT_TOKEN_URL.replace("PATTERN", "        pattern: ^[a-z0-9-]{1,63}$\n").replace("${ref.subdomain}.example.com", "ca-${ref.subdomain}.example.com")
-    assert problems_of(tmp_path, text) == []
+    assert problems_of(tmp_path, repo_only(text)) == []
 
 
 def test_token_host_on_another_domain_is_refused(tmp_path):
@@ -376,3 +389,12 @@ def test_one_time_codes_need_a_credentials_scope(tmp_path):
 
 def test_provider_name_outside_its_vendor_is_refused(tmp_path):
     refused(tmp_path, VALID.replace("vendor:\n  name: example\n", "vendor:\n  name: examplehq\n"), "does not start with vendor.name")
+
+
+def test_sealed_one_is_not_sealed_in_a_filter(tmp_path):
+    text = VALID.replace("        const: https://api.example.com\n",
+                         "        const: https://api.example.com\n      team:\n        type: string\n        x-source: user\n        x-sealed: 1\n")
+    text = text.replace("  docs: https://example.com/docs\n",
+                        "  filters:\n    - type: set\n      in: header\n      name: x-team\n      value: ${ref.team}\n  docs: https://example.com/docs\n")
+    problems = problems_of(tmp_path, text)
+    assert problems, "x-sealed: 1 must not skip the pattern rule of a tenant-typed field"

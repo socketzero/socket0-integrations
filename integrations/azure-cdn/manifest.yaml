@@ -1,0 +1,1060 @@
+vendor:
+  name: azure
+  description: Microsoft Azure.
+
+provider:
+  name: azure-cdn
+  auth-type: oauth2-client-credentials
+  description: |
+    The Azure CDN resource provider of Azure Resource Manager (api-version 2019-06-15-preview, the newest in the spec
+    set), with the CDN web application firewall policies. Authenticated with an OAuth 2.0 client-credentials token for a
+    Microsoft Entra app. Alpha: written from the official specs, not yet checked against the live API. Left out on
+    purpose: generateSsoUri, which returns a sign-in link. Also left out, because their paths are over 120 characters:
+    delete, enable HTTPS and disable HTTPS of custom domains, and validateCustomDomain.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - directory-id
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://management.azure.com
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      directory-id:
+        type: string
+        title: Directory (tenant) ID
+        description: The Microsoft Entra directory ID of your tenant, a lowercase UUID.
+        pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
+        x-sealed: false
+        x-scope: edge
+        x-source: user
+        x-order: 1
+      access-token:
+        type: string
+        title: Access token
+        description: Written by the authorization flow, never typed. The relay presents it on every call.
+        x-sealed: true
+        x-scope: edge
+        x-source: oauth
+      expires-at:
+        type: integer
+        title: Access token expiry
+        description: 'UNIX seconds. Not secret: the relay reads it to decide when to renew.'
+        x-sealed: false
+        x-scope: edge
+        x-source: oauth
+  filters:
+    - type: set
+      in: header
+      name: authorization
+      value: Bearer ${ref.access-token}
+  token-url: https://login.microsoftonline.com/${ref.directory-id}/oauth2/v2.0/token
+  token-auth-method: client_secret_post
+  default-scopes:
+    - https://management.azure.com/.default
+  docs: https://learn.microsoft.com/en-us/rest/api/cdn/
+  x-maturity: alpha
+  scopes:
+    - id: profiles.read
+      title: Read CDN profiles
+      description: Read-only operations on CDN profiles, quota, edge nodes and name checks.
+      operations:
+        - GET /subscriptions/{sub}/providers/Microsoft.Cdn/profiles
+        - GET /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Cdn/profiles
+        - GET /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Cdn/profiles/{prof}
+        - POST /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Cdn/profiles/{prof}/checkResourceUsage
+        - POST /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Cdn/profiles/{prof}/getSupportedOptimizationTypes
+        - POST /subscriptions/{sub}/providers/Microsoft.Cdn/checkResourceUsage
+        - POST /providers/Microsoft.Cdn/checkNameAvailability
+        - POST /subscriptions/{sub}/providers/Microsoft.Cdn/checkNameAvailability
+        - GET /providers/Microsoft.Cdn/edgenodes
+        - GET /providers/Microsoft.Cdn/operations
+        - POST /subscriptions/{sub}/providers/Microsoft.Cdn/validateProbe
+    - id: profiles.write
+      title: Change CDN profiles
+      description: Create, change and delete operations on CDN profiles.
+      operations:
+        - PUT /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Cdn/profiles/{prof}
+        - PATCH /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Cdn/profiles/{prof}
+        - DELETE /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Cdn/profiles/{prof}
+    - id: endpoints.read
+      title: Read CDN endpoints
+      description: Read-only operations on CDN endpoints and their origins.
+      operations:
+        - GET /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Cdn/profiles/{prof}/endpoints
+        - GET /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Cdn/profiles/{prof}/endpoints/{ep}
+        - POST /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Cdn/profiles/{prof}/endpoints/{ep}/checkResourceUsage
+        - GET /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Cdn/profiles/{prof}/endpoints/{ep}/origins
+        - GET /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Cdn/profiles/{prof}/endpoints/{ep}/origins/{origin}
+    - id: endpoints.write
+      title: Change CDN endpoints
+      description: Create, change, delete, start, stop, purge and pre-load operations on CDN endpoints and origins.
+      operations:
+        - PUT /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Cdn/profiles/{prof}/endpoints/{ep}
+        - PATCH /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Cdn/profiles/{prof}/endpoints/{ep}
+        - DELETE /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Cdn/profiles/{prof}/endpoints/{ep}
+        - POST /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Cdn/profiles/{prof}/endpoints/{ep}/start
+        - POST /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Cdn/profiles/{prof}/endpoints/{ep}/stop
+        - POST /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Cdn/profiles/{prof}/endpoints/{ep}/purge
+        - POST /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Cdn/profiles/{prof}/endpoints/{ep}/load
+        - PATCH /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Cdn/profiles/{prof}/endpoints/{ep}/origins/{origin}
+    - id: domains.read
+      title: Read custom domains
+      description: Read-only operations on custom domains of CDN endpoints.
+      operations:
+        - GET /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Cdn/profiles/{prof}/endpoints/{ep}/customDomains
+        - GET /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Cdn/profiles/{prof}/endpoints/{ep}/customDomains/{dom}
+    - id: domains.write
+      title: Change custom domains
+      description: Create and delete custom domains and switch their HTTPS delivery.
+      operations:
+        - PUT /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Cdn/profiles/{prof}/endpoints/{ep}/customDomains/{dom}
+    - id: firewall.read
+      title: Read CDN firewall policies
+      description: Read-only operations on CDN web application firewall policies.
+      operations:
+        - GET /subscriptions/{sub}/providers/Microsoft.Cdn/CdnWebApplicationFirewallManagedRuleSets
+        - GET /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Cdn/CdnWebApplicationFirewallPolicies
+        - GET /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Cdn/CdnWebApplicationFirewallPolicies/{policy}
+    - id: firewall.write
+      title: Change CDN firewall policies
+      description: Create, change and delete operations on CDN web application firewall policies.
+      operations:
+        - PUT /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Cdn/CdnWebApplicationFirewallPolicies/{policy}
+        - PATCH /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Cdn/CdnWebApplicationFirewallPolicies/{policy}
+        - DELETE /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Cdn/CdnWebApplicationFirewallPolicies/{policy}
+  operations:
+    - id: GET /subscriptions/{sub}/providers/Microsoft.Cdn/profiles
+      title: List CDN profiles in a subscription
+      read-only: true
+      description: List the CDN profiles of one subscription.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: 2019-06-15-preview
+          sub:
+            type: string
+            description: Azure subscription ID.
+        required:
+          - api-version
+          - sub
+    - id: GET /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Cdn/profiles
+      title: List CDN profiles in a resource group
+      read-only: true
+      description: List the CDN profiles of one resource group.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: 2019-06-15-preview
+          rg:
+            type: string
+            description: Name of the resource group.
+          sub:
+            type: string
+            description: Azure subscription ID.
+        required:
+          - api-version
+          - rg
+          - sub
+    - id: GET /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Cdn/profiles/{prof}
+      title: Get a CDN profile
+      read-only: true
+      description: Get one CDN profile by name.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: 2019-06-15-preview
+          rg:
+            type: string
+            description: Name of the resource group.
+          prof:
+            type: string
+            description: Name of the CDN profile.
+          sub:
+            type: string
+            description: Azure subscription ID.
+        required:
+          - api-version
+          - rg
+          - prof
+          - sub
+    - id: PUT /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Cdn/profiles/{prof}
+      title: Create a CDN profile
+      read-only: false
+      description: Create a CDN profile in a resource group.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: 2019-06-15-preview
+          rg:
+            type: string
+            description: Name of the resource group.
+          prof:
+            type: string
+            description: Name of the CDN profile.
+          location:
+            type: string
+          tags:
+            type: object
+          properties:
+            type: object
+          sku:
+            type: object
+          sub:
+            type: string
+            description: Azure subscription ID.
+        required:
+          - api-version
+          - rg
+          - prof
+          - sku
+          - sub
+    - id: PATCH /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Cdn/profiles/{prof}
+      title: Update a CDN profile
+      read-only: false
+      description: Change the tags of a CDN profile.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: 2019-06-15-preview
+          rg:
+            type: string
+            description: Name of the resource group.
+          prof:
+            type: string
+            description: Name of the CDN profile.
+          tags:
+            type: object
+          sub:
+            type: string
+            description: Azure subscription ID.
+        required:
+          - api-version
+          - rg
+          - prof
+          - sub
+    - id: DELETE /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Cdn/profiles/{prof}
+      title: Delete a CDN profile
+      read-only: false
+      description: Delete a CDN profile. Its endpoints must be deleted first.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: 2019-06-15-preview
+          rg:
+            type: string
+            description: Name of the resource group.
+          prof:
+            type: string
+            description: Name of the CDN profile.
+          sub:
+            type: string
+            description: Azure subscription ID.
+        required:
+          - api-version
+          - rg
+          - prof
+          - sub
+    - id: POST /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Cdn/profiles/{prof}/checkResourceUsage
+      title: Check endpoint quota of a profile
+      read-only: true
+      description: Check the quota and the use of endpoints in one CDN profile.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: 2019-06-15-preview
+          rg:
+            type: string
+            description: Name of the resource group.
+          prof:
+            type: string
+            description: Name of the CDN profile.
+          sub:
+            type: string
+            description: Azure subscription ID.
+        required:
+          - api-version
+          - rg
+          - prof
+          - sub
+    - id: POST /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Cdn/profiles/{prof}/getSupportedOptimizationTypes
+      title: List optimization types of a profile
+      read-only: true
+      description: List the optimization types that a CDN profile supports.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: 2019-06-15-preview
+          rg:
+            type: string
+            description: Name of the resource group.
+          prof:
+            type: string
+            description: Name of the CDN profile.
+          sub:
+            type: string
+            description: Azure subscription ID.
+        required:
+          - api-version
+          - rg
+          - prof
+          - sub
+    - id: POST /subscriptions/{sub}/providers/Microsoft.Cdn/checkResourceUsage
+      title: Check CDN quota of a subscription
+      read-only: true
+      description: Check the quota and the use of CDN profiles in a subscription.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: 2019-06-15-preview
+          sub:
+            type: string
+            description: Azure subscription ID.
+        required:
+          - api-version
+          - sub
+    - id: POST /providers/Microsoft.Cdn/checkNameAvailability
+      title: Check a CDN name
+      read-only: true
+      description: Check whether a CDN resource name is free. Changes nothing.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: 2019-06-15-preview
+          name:
+            type: string
+          type:
+            type: string
+            enum:
+              - Microsoft.Cdn/Profiles/Endpoints
+        required:
+          - api-version
+          - name
+          - type
+    - id: POST /subscriptions/{sub}/providers/Microsoft.Cdn/checkNameAvailability
+      title: Check a CDN name in a subscription
+      read-only: true
+      description: Check a CDN resource name against one subscription. Changes nothing.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: 2019-06-15-preview
+          name:
+            type: string
+          type:
+            type: string
+            enum:
+              - Microsoft.Cdn/Profiles/Endpoints
+          sub:
+            type: string
+            description: Azure subscription ID.
+        required:
+          - api-version
+          - name
+          - type
+          - sub
+    - id: GET /providers/Microsoft.Cdn/edgenodes
+      title: List CDN edge nodes
+      read-only: true
+      description: List the points of presence that deliver CDN content.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: 2019-06-15-preview
+        required:
+          - api-version
+    - id: GET /providers/Microsoft.Cdn/operations
+      title: List CDN operations
+      read-only: true
+      description: List the operations of the CDN resource provider.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: 2019-06-15-preview
+        required:
+          - api-version
+    - id: POST /subscriptions/{sub}/providers/Microsoft.Cdn/validateProbe
+      title: Validate a probe path
+      read-only: true
+      description: Check that a probe path is valid and its file can be reached. Changes nothing.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: 2019-06-15-preview
+          probeURL:
+            type: string
+          sub:
+            type: string
+            description: Azure subscription ID.
+        required:
+          - api-version
+          - probeURL
+          - sub
+    - id: GET /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Cdn/profiles/{prof}/endpoints
+      title: List CDN endpoints
+      read-only: true
+      description: List the endpoints of one CDN profile.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: 2019-06-15-preview
+          rg:
+            type: string
+            description: Name of the resource group.
+          prof:
+            type: string
+            description: Name of the CDN profile.
+          sub:
+            type: string
+            description: Azure subscription ID.
+        required:
+          - api-version
+          - rg
+          - prof
+          - sub
+    - id: GET /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Cdn/profiles/{prof}/endpoints/{ep}
+      title: Get a CDN endpoint
+      read-only: true
+      description: Get one CDN endpoint by name.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: 2019-06-15-preview
+          rg:
+            type: string
+            description: Name of the resource group.
+          prof:
+            type: string
+            description: Name of the CDN profile.
+          ep:
+            type: string
+            description: Name of the CDN endpoint.
+          sub:
+            type: string
+            description: Azure subscription ID.
+        required:
+          - api-version
+          - rg
+          - prof
+          - ep
+          - sub
+    - id: PUT /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Cdn/profiles/{prof}/endpoints/{ep}
+      title: Create a CDN endpoint
+      read-only: false
+      description: Create an endpoint in a CDN profile.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: 2019-06-15-preview
+          rg:
+            type: string
+            description: Name of the resource group.
+          prof:
+            type: string
+            description: Name of the CDN profile.
+          ep:
+            type: string
+            description: Name of the CDN endpoint.
+          location:
+            type: string
+          tags:
+            type: object
+          properties:
+            type: object
+          sub:
+            type: string
+            description: Azure subscription ID.
+        required:
+          - api-version
+          - rg
+          - prof
+          - ep
+          - sub
+    - id: PATCH /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Cdn/profiles/{prof}/endpoints/{ep}
+      title: Update a CDN endpoint
+      read-only: false
+      description: Change the tags of a CDN endpoint.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: 2019-06-15-preview
+          rg:
+            type: string
+            description: Name of the resource group.
+          prof:
+            type: string
+            description: Name of the CDN profile.
+          ep:
+            type: string
+            description: Name of the CDN endpoint.
+          properties:
+            type: object
+          tags:
+            type: object
+          sub:
+            type: string
+            description: Azure subscription ID.
+        required:
+          - api-version
+          - rg
+          - prof
+          - ep
+          - sub
+    - id: DELETE /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Cdn/profiles/{prof}/endpoints/{ep}
+      title: Delete a CDN endpoint
+      read-only: false
+      description: Delete a CDN endpoint from its profile.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: 2019-06-15-preview
+          rg:
+            type: string
+            description: Name of the resource group.
+          prof:
+            type: string
+            description: Name of the CDN profile.
+          ep:
+            type: string
+            description: Name of the CDN endpoint.
+          sub:
+            type: string
+            description: Azure subscription ID.
+        required:
+          - api-version
+          - rg
+          - prof
+          - ep
+          - sub
+    - id: POST /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Cdn/profiles/{prof}/endpoints/{ep}/start
+      title: Start a CDN endpoint
+      read-only: false
+      description: Start a CDN endpoint that is stopped.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: 2019-06-15-preview
+          rg:
+            type: string
+            description: Name of the resource group.
+          prof:
+            type: string
+            description: Name of the CDN profile.
+          ep:
+            type: string
+            description: Name of the CDN endpoint.
+          sub:
+            type: string
+            description: Azure subscription ID.
+        required:
+          - api-version
+          - rg
+          - prof
+          - ep
+          - sub
+    - id: POST /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Cdn/profiles/{prof}/endpoints/{ep}/stop
+      title: Stop a CDN endpoint
+      read-only: false
+      description: Stop a CDN endpoint that is running.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: 2019-06-15-preview
+          rg:
+            type: string
+            description: Name of the resource group.
+          prof:
+            type: string
+            description: Name of the CDN profile.
+          ep:
+            type: string
+            description: Name of the CDN endpoint.
+          sub:
+            type: string
+            description: Azure subscription ID.
+        required:
+          - api-version
+          - rg
+          - prof
+          - ep
+          - sub
+    - id: POST /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Cdn/profiles/{prof}/endpoints/{ep}/purge
+      title: Purge endpoint content
+      read-only: false
+      description: Remove cached content from a CDN endpoint.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: 2019-06-15-preview
+          rg:
+            type: string
+            description: Name of the resource group.
+          prof:
+            type: string
+            description: Name of the CDN profile.
+          ep:
+            type: string
+            description: Name of the CDN endpoint.
+          contentPaths:
+            type: array
+            items:
+              type: string
+          sub:
+            type: string
+            description: Azure subscription ID.
+        required:
+          - api-version
+          - rg
+          - prof
+          - ep
+          - contentPaths
+          - sub
+    - id: POST /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Cdn/profiles/{prof}/endpoints/{ep}/load
+      title: Pre-load endpoint content
+      read-only: false
+      description: Pre-load content into a CDN endpoint. Works for Verizon profiles.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: 2019-06-15-preview
+          rg:
+            type: string
+            description: Name of the resource group.
+          prof:
+            type: string
+            description: Name of the CDN profile.
+          ep:
+            type: string
+            description: Name of the CDN endpoint.
+          contentPaths:
+            type: array
+            items:
+              type: string
+          sub:
+            type: string
+            description: Azure subscription ID.
+        required:
+          - api-version
+          - rg
+          - prof
+          - ep
+          - contentPaths
+          - sub
+    - id: POST /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Cdn/profiles/{prof}/endpoints/{ep}/checkResourceUsage
+      title: Check usage of an endpoint
+      read-only: true
+      description: Check the quota and the use of geo filters and custom domains of an endpoint.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: 2019-06-15-preview
+          rg:
+            type: string
+            description: Name of the resource group.
+          prof:
+            type: string
+            description: Name of the CDN profile.
+          ep:
+            type: string
+            description: Name of the CDN endpoint.
+          sub:
+            type: string
+            description: Azure subscription ID.
+        required:
+          - api-version
+          - rg
+          - prof
+          - ep
+          - sub
+    - id: GET /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Cdn/profiles/{prof}/endpoints/{ep}/origins
+      title: List origins of an endpoint
+      read-only: true
+      description: List the origins of one CDN endpoint.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: 2019-06-15-preview
+          rg:
+            type: string
+            description: Name of the resource group.
+          prof:
+            type: string
+            description: Name of the CDN profile.
+          ep:
+            type: string
+            description: Name of the CDN endpoint.
+          sub:
+            type: string
+            description: Azure subscription ID.
+        required:
+          - api-version
+          - rg
+          - prof
+          - ep
+          - sub
+    - id: GET /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Cdn/profiles/{prof}/endpoints/{ep}/origins/{origin}
+      title: Get an origin
+      read-only: true
+      description: Get one origin of a CDN endpoint.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: 2019-06-15-preview
+          rg:
+            type: string
+            description: Name of the resource group.
+          prof:
+            type: string
+            description: Name of the CDN profile.
+          ep:
+            type: string
+            description: Name of the CDN endpoint.
+          origin:
+            type: string
+            description: Name of the origin.
+          sub:
+            type: string
+            description: Azure subscription ID.
+        required:
+          - api-version
+          - rg
+          - prof
+          - ep
+          - origin
+          - sub
+    - id: PATCH /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Cdn/profiles/{prof}/endpoints/{ep}/origins/{origin}
+      title: Update an origin
+      read-only: false
+      description: Change the settings of one origin of a CDN endpoint.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: 2019-06-15-preview
+          rg:
+            type: string
+            description: Name of the resource group.
+          prof:
+            type: string
+            description: Name of the CDN profile.
+          ep:
+            type: string
+            description: Name of the CDN endpoint.
+          origin:
+            type: string
+            description: Name of the origin.
+          properties:
+            type: object
+          sub:
+            type: string
+            description: Azure subscription ID.
+        required:
+          - api-version
+          - rg
+          - prof
+          - ep
+          - origin
+          - sub
+    - id: GET /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Cdn/profiles/{prof}/endpoints/{ep}/customDomains
+      title: List custom domains
+      read-only: true
+      description: List the custom domains of one CDN endpoint.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: 2019-06-15-preview
+          rg:
+            type: string
+            description: Name of the resource group.
+          prof:
+            type: string
+            description: Name of the CDN profile.
+          ep:
+            type: string
+            description: Name of the CDN endpoint.
+          sub:
+            type: string
+            description: Azure subscription ID.
+        required:
+          - api-version
+          - rg
+          - prof
+          - ep
+          - sub
+    - id: GET /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Cdn/profiles/{prof}/endpoints/{ep}/customDomains/{dom}
+      title: Get a custom domain
+      read-only: true
+      description: Get one custom domain of a CDN endpoint.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: 2019-06-15-preview
+          rg:
+            type: string
+            description: Name of the resource group.
+          prof:
+            type: string
+            description: Name of the CDN profile.
+          ep:
+            type: string
+            description: Name of the CDN endpoint.
+          dom:
+            type: string
+            description: Name of the custom domain resource.
+          sub:
+            type: string
+            description: Azure subscription ID.
+        required:
+          - api-version
+          - rg
+          - prof
+          - ep
+          - dom
+          - sub
+    - id: PUT /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Cdn/profiles/{prof}/endpoints/{ep}/customDomains/{dom}
+      title: Create a custom domain
+      read-only: false
+      description: Add a custom domain to a CDN endpoint.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: 2019-06-15-preview
+          rg:
+            type: string
+            description: Name of the resource group.
+          prof:
+            type: string
+            description: Name of the CDN profile.
+          ep:
+            type: string
+            description: Name of the CDN endpoint.
+          dom:
+            type: string
+            description: Name of the custom domain resource.
+          properties:
+            type: object
+          sub:
+            type: string
+            description: Azure subscription ID.
+        required:
+          - api-version
+          - rg
+          - prof
+          - ep
+          - dom
+          - sub
+    - id: GET /subscriptions/{sub}/providers/Microsoft.Cdn/CdnWebApplicationFirewallManagedRuleSets
+      title: List managed rule sets
+      read-only: true
+      description: List the managed rule sets that CDN web application firewall policies can use.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: 2019-06-15-preview
+          sub:
+            type: string
+            description: Azure subscription ID.
+        required:
+          - api-version
+          - sub
+    - id: GET /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Cdn/CdnWebApplicationFirewallPolicies
+      title: List firewall policies
+      read-only: true
+      description: List the CDN web application firewall policies of one resource group.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: 2019-06-15-preview
+          rg:
+            type: string
+            description: Name of the resource group.
+          sub:
+            type: string
+            description: Azure subscription ID.
+        required:
+          - api-version
+          - rg
+          - sub
+    - id: GET /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Cdn/CdnWebApplicationFirewallPolicies/{policy}
+      title: Get a firewall policy
+      read-only: true
+      description: Get one CDN web application firewall policy by name.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: 2019-06-15-preview
+          rg:
+            type: string
+            description: Name of the resource group.
+          policy:
+            type: string
+            description: Name of the policy.
+          sub:
+            type: string
+            description: Azure subscription ID.
+        required:
+          - api-version
+          - rg
+          - policy
+          - sub
+    - id: PUT /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Cdn/CdnWebApplicationFirewallPolicies/{policy}
+      title: Create or update a firewall policy
+      read-only: false
+      description: Create a CDN web application firewall policy, or replace one with the same name.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: 2019-06-15-preview
+          rg:
+            type: string
+            description: Name of the resource group.
+          policy:
+            type: string
+            description: Name of the policy.
+          sub:
+            type: string
+            description: Azure subscription ID.
+          location:
+            type: string
+          tags:
+            type: object
+          etag:
+            type: string
+          properties:
+            type: object
+          sku:
+            type: object
+        required:
+          - api-version
+          - rg
+          - policy
+          - sub
+          - sku
+    - id: PATCH /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Cdn/CdnWebApplicationFirewallPolicies/{policy}
+      title: Update a firewall policy
+      read-only: false
+      description: Change the tags of a CDN web application firewall policy.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: 2019-06-15-preview
+          rg:
+            type: string
+            description: Name of the resource group.
+          policy:
+            type: string
+            description: Name of the policy.
+          sub:
+            type: string
+            description: Azure subscription ID.
+          tags:
+            type: object
+        required:
+          - api-version
+          - rg
+          - policy
+          - sub
+    - id: DELETE /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.Cdn/CdnWebApplicationFirewallPolicies/{policy}
+      title: Delete a firewall policy
+      read-only: false
+      description: Delete a CDN web application firewall policy.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: 2019-06-15-preview
+          rg:
+            type: string
+            description: Name of the resource group.
+          policy:
+            type: string
+            description: Name of the policy.
+          sub:
+            type: string
+            description: Azure subscription ID.
+        required:
+          - api-version
+          - rg
+          - policy
+          - sub
+  x-operations-source: https://github.com/Azure/azure-rest-api-specs/tree/main/specification/cdn/resource-manager
+  x-categories:
+    - dev-tools

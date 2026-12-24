@@ -1,0 +1,647 @@
+vendor:
+  name: azure
+  description: Microsoft Azure.
+
+provider:
+  name: azure-botservice
+  auth-type: oauth2-client-credentials
+  description: |
+    The Azure Bot Service resource provider of Azure Resource Manager (api-version 2018-07-12), authenticated with an
+    OAuth 2.0 client-credentials token for a Microsoft Entra app. Alpha: written from the official spec, not yet checked
+    against the live API. Left out on purpose: listWithSecrets, listChannelWithKeys, and creating or changing connection
+    settings and channels, because those send or return secrets.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - directory-id
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://management.azure.com
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      directory-id:
+        type: string
+        title: Directory (tenant) ID
+        description: The Microsoft Entra directory ID of your tenant, a lowercase UUID.
+        pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
+        x-sealed: false
+        x-scope: edge
+        x-source: user
+        x-order: 1
+      access-token:
+        type: string
+        title: Access token
+        description: Written by the authorization flow, never typed. The relay presents it on every call.
+        x-sealed: true
+        x-scope: edge
+        x-source: oauth
+      expires-at:
+        type: integer
+        title: Access token expiry
+        description: 'UNIX seconds. Not secret: the relay reads it to decide when to renew.'
+        x-sealed: false
+        x-scope: edge
+        x-source: oauth
+  filters:
+    - type: set
+      in: header
+      name: authorization
+      value: Bearer ${ref.access-token}
+  token-url: https://login.microsoftonline.com/${ref.directory-id}/oauth2/v2.0/token
+  token-auth-method: client_secret_post
+  default-scopes:
+    - https://management.azure.com/.default
+  docs: https://learn.microsoft.com/en-us/rest/api/botservice/
+  x-maturity: alpha
+  scopes:
+    - id: bots.read
+      title: Read bots
+      description: Read-only operations on bot resources.
+      operations:
+        - GET /subscriptions/{sub}/providers/Microsoft.BotService/botServices
+        - GET /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.BotService/botServices
+        - GET /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.BotService/botServices/{name}
+        - POST /providers/Microsoft.BotService/checkNameAvailability
+        - GET /providers/Microsoft.BotService/operations
+    - id: bots.write
+      title: Change bots
+      description: Create, change and delete operations on bot resources.
+      operations:
+        - PUT /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.BotService/botServices/{name}
+        - PATCH /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.BotService/botServices/{name}
+        - DELETE /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.BotService/botServices/{name}
+    - id: connections.read
+      title: Read bot connections
+      description: Read-only operations on bot connection settings.
+      operations:
+        - POST /subscriptions/{sub}/providers/Microsoft.BotService/listAuthServiceProviders
+        - GET /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.BotService/botServices/{name}/connections
+        - GET /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.BotService/botServices/{name}/Connections/{conn}
+    - id: connections.write
+      title: Change bot connections
+      description: Delete operations on bot connection settings.
+      operations:
+        - DELETE /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.BotService/botServices/{name}/Connections/{conn}
+    - id: channels.read
+      title: Read bot channels
+      description: Read-only operations on bot channels and enterprise channels.
+      operations:
+        - GET /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.BotService/botServices/{name}/channels
+        - GET /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.BotService/botServices/{name}/channels/{channel}
+        - GET /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.BotService/enterpriseChannels
+        - GET /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.BotService/enterpriseChannels/{name}
+        - POST /providers/Microsoft.BotService/checkEnterpriseChannelNameAvailability
+    - id: channels.write
+      title: Change bot channels
+      description: Create, change and delete operations on enterprise channels, and delete operations on bot channels.
+      operations:
+        - DELETE /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.BotService/botServices/{name}/channels/{channel}
+        - PUT /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.BotService/enterpriseChannels/{name}
+        - PATCH /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.BotService/enterpriseChannels/{name}
+        - DELETE /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.BotService/enterpriseChannels/{name}
+  operations:
+    - id: GET /subscriptions/{sub}/providers/Microsoft.BotService/botServices
+      title: List bots in a subscription
+      read-only: true
+      description: List the Azure Bot Service resources of one subscription.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: '2018-07-12'
+          sub:
+            type: string
+            description: Azure subscription ID.
+        required:
+          - api-version
+          - sub
+    - id: GET /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.BotService/botServices
+      title: List bots in a resource group
+      read-only: true
+      description: List the Azure Bot Service resources of one resource group.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: '2018-07-12'
+          rg:
+            type: string
+            description: Name of the resource group.
+          sub:
+            type: string
+            description: Azure subscription ID.
+        required:
+          - api-version
+          - rg
+          - sub
+    - id: GET /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.BotService/botServices/{name}
+      title: Get a bot
+      read-only: true
+      description: Get one Azure Bot Service resource by name.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: '2018-07-12'
+          rg:
+            type: string
+            description: Name of the resource group.
+          name:
+            type: string
+            description: Name of the resource.
+          sub:
+            type: string
+            description: Azure subscription ID.
+        required:
+          - api-version
+          - rg
+          - name
+          - sub
+    - id: PUT /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.BotService/botServices/{name}
+      title: Create a bot
+      read-only: false
+      description: Create an Azure Bot Service resource in a resource group.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: '2018-07-12'
+          rg:
+            type: string
+            description: Name of the resource group.
+          name:
+            type: string
+            description: Name of the resource.
+          etag:
+            type: string
+          kind:
+            type: string
+            enum:
+              - sdk
+              - designer
+              - bot
+              - function
+          location:
+            type: string
+          sku:
+            type: object
+          tags:
+            type: object
+          properties:
+            type: object
+          sub:
+            type: string
+            description: Azure subscription ID.
+        required:
+          - api-version
+          - rg
+          - name
+          - sub
+    - id: PATCH /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.BotService/botServices/{name}
+      title: Update a bot
+      read-only: false
+      description: Change the settings of an Azure Bot Service resource.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: '2018-07-12'
+          rg:
+            type: string
+            description: Name of the resource group.
+          name:
+            type: string
+            description: Name of the resource.
+          etag:
+            type: string
+          kind:
+            type: string
+            enum:
+              - sdk
+              - designer
+              - bot
+              - function
+          location:
+            type: string
+          sku:
+            type: object
+          tags:
+            type: object
+          properties:
+            type: object
+          sub:
+            type: string
+            description: Azure subscription ID.
+        required:
+          - api-version
+          - rg
+          - name
+          - sub
+    - id: DELETE /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.BotService/botServices/{name}
+      title: Delete a bot
+      read-only: false
+      description: Delete an Azure Bot Service resource from its resource group.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: '2018-07-12'
+          rg:
+            type: string
+            description: Name of the resource group.
+          name:
+            type: string
+            description: Name of the resource.
+          sub:
+            type: string
+            description: Azure subscription ID.
+        required:
+          - api-version
+          - rg
+          - name
+          - sub
+    - id: POST /providers/Microsoft.BotService/checkNameAvailability
+      title: Check a bot name
+      read-only: true
+      description: Check whether a bot name is free. Changes nothing.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: '2018-07-12'
+          name:
+            type: string
+          type:
+            type: string
+        required:
+          - api-version
+    - id: GET /providers/Microsoft.BotService/operations
+      title: List Bot Service operations
+      read-only: true
+      description: List the operations of the Bot Service resource provider.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: '2018-07-12'
+        required:
+          - api-version
+    - id: POST /subscriptions/{sub}/providers/Microsoft.BotService/listAuthServiceProviders
+      title: List connection service providers
+      read-only: true
+      description: List the service providers that a bot connection setting can use.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: '2018-07-12'
+          sub:
+            type: string
+            description: Azure subscription ID.
+        required:
+          - api-version
+          - sub
+    - id: GET /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.BotService/botServices/{name}/connections
+      title: List bot connections
+      read-only: true
+      description: List the connection settings registered to one bot.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: '2018-07-12'
+          rg:
+            type: string
+            description: Name of the resource group.
+          name:
+            type: string
+            description: Name of the resource.
+          sub:
+            type: string
+            description: Azure subscription ID.
+        required:
+          - api-version
+          - rg
+          - name
+          - sub
+    - id: GET /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.BotService/botServices/{name}/Connections/{conn}
+      title: Get a bot connection
+      read-only: true
+      description: Get one connection setting of a bot. Secrets are not returned.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: '2018-07-12'
+          rg:
+            type: string
+            description: Name of the resource group.
+          name:
+            type: string
+            description: Name of the resource.
+          conn:
+            type: string
+            description: Name of the connection setting.
+          sub:
+            type: string
+            description: Azure subscription ID.
+        required:
+          - api-version
+          - rg
+          - name
+          - conn
+          - sub
+    - id: DELETE /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.BotService/botServices/{name}/Connections/{conn}
+      title: Delete a bot connection
+      read-only: false
+      description: Delete one connection setting of a bot.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: '2018-07-12'
+          rg:
+            type: string
+            description: Name of the resource group.
+          name:
+            type: string
+            description: Name of the resource.
+          conn:
+            type: string
+            description: Name of the connection setting.
+          sub:
+            type: string
+            description: Azure subscription ID.
+        required:
+          - api-version
+          - rg
+          - name
+          - conn
+          - sub
+    - id: GET /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.BotService/botServices/{name}/channels
+      title: List bot channels
+      read-only: true
+      description: List the channel registrations of one bot.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: '2018-07-12'
+          rg:
+            type: string
+            description: Name of the resource group.
+          name:
+            type: string
+            description: Name of the resource.
+          sub:
+            type: string
+            description: Azure subscription ID.
+        required:
+          - api-version
+          - rg
+          - name
+          - sub
+    - id: GET /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.BotService/botServices/{name}/channels/{channel}
+      title: Get a bot channel
+      read-only: true
+      description: Get one channel registration of a bot. Keys are not returned.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: '2018-07-12'
+          rg:
+            type: string
+            description: Name of the resource group.
+          name:
+            type: string
+            description: Name of the resource.
+          channel:
+            type: string
+            description: Name of the channel.
+          sub:
+            type: string
+            description: Azure subscription ID.
+        required:
+          - api-version
+          - rg
+          - name
+          - channel
+          - sub
+    - id: DELETE /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.BotService/botServices/{name}/channels/{channel}
+      title: Delete a bot channel
+      read-only: false
+      description: Delete one channel registration of a bot.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: '2018-07-12'
+          rg:
+            type: string
+            description: Name of the resource group.
+          name:
+            type: string
+            description: Name of the resource.
+          channel:
+            type: string
+            description: Name of the channel.
+          sub:
+            type: string
+            description: Azure subscription ID.
+        required:
+          - api-version
+          - rg
+          - name
+          - channel
+          - sub
+    - id: GET /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.BotService/enterpriseChannels
+      title: List enterprise channels
+      read-only: true
+      description: List the Enterprise Channels of one resource group.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: '2018-07-12'
+          rg:
+            type: string
+            description: Name of the resource group.
+          sub:
+            type: string
+            description: Azure subscription ID.
+        required:
+          - api-version
+          - rg
+          - sub
+    - id: GET /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.BotService/enterpriseChannels/{name}
+      title: Get an enterprise channel
+      read-only: true
+      description: Get one Enterprise Channel by name.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: '2018-07-12'
+          rg:
+            type: string
+            description: Name of the resource group.
+          name:
+            type: string
+            description: Name of the resource.
+          sub:
+            type: string
+            description: Azure subscription ID.
+        required:
+          - api-version
+          - rg
+          - name
+          - sub
+    - id: PUT /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.BotService/enterpriseChannels/{name}
+      title: Create an enterprise channel
+      read-only: false
+      description: Create an Enterprise Channel in a resource group.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: '2018-07-12'
+          rg:
+            type: string
+            description: Name of the resource group.
+          name:
+            type: string
+            description: Name of the resource.
+          etag:
+            type: string
+          kind:
+            type: string
+            enum:
+              - sdk
+              - designer
+              - bot
+              - function
+          location:
+            type: string
+          sku:
+            type: object
+          tags:
+            type: object
+          properties:
+            type: object
+          sub:
+            type: string
+            description: Azure subscription ID.
+        required:
+          - api-version
+          - rg
+          - name
+          - sub
+    - id: PATCH /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.BotService/enterpriseChannels/{name}
+      title: Update an enterprise channel
+      read-only: false
+      description: Change the settings of an Enterprise Channel.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: '2018-07-12'
+          rg:
+            type: string
+            description: Name of the resource group.
+          name:
+            type: string
+            description: Name of the resource.
+          etag:
+            type: string
+          kind:
+            type: string
+            enum:
+              - sdk
+              - designer
+              - bot
+              - function
+          location:
+            type: string
+          sku:
+            type: object
+          tags:
+            type: object
+          properties:
+            type: object
+          sub:
+            type: string
+            description: Azure subscription ID.
+        required:
+          - api-version
+          - rg
+          - name
+          - sub
+    - id: DELETE /subscriptions/{sub}/resourceGroups/{rg}/providers/Microsoft.BotService/enterpriseChannels/{name}
+      title: Delete an enterprise channel
+      read-only: false
+      description: Delete an Enterprise Channel from its resource group.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: '2018-07-12'
+          rg:
+            type: string
+            description: Name of the resource group.
+          name:
+            type: string
+            description: Name of the resource.
+          sub:
+            type: string
+            description: Azure subscription ID.
+        required:
+          - api-version
+          - rg
+          - name
+          - sub
+    - id: POST /providers/Microsoft.BotService/checkEnterpriseChannelNameAvailability
+      title: Check an enterprise channel name
+      read-only: true
+      description: Check whether an Enterprise Channel name is free. Changes nothing.
+      input-schema:
+        type: object
+        properties:
+          api-version:
+            type: string
+            const: '2018-07-12'
+          name:
+            type: string
+        required:
+          - api-version
+  x-operations-source: https://github.com/Azure/azure-rest-api-specs/tree/main/specification/botservice/resource-manager
+  x-categories:
+    - dev-tools

@@ -10,6 +10,8 @@ from urllib.parse import urlsplit
 
 from publicsuffixlist import PublicSuffixList
 
+from manifest_tools.directory_rules import DIRECTORY_UUID, directory_slot
+
 PLACEHOLDER = re.compile(r"\$\{([^}]*)\}")
 FIELD_NAME = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
 HOST_LABEL = "^[a-z0-9-]{1,63}$"
@@ -76,12 +78,14 @@ def reference_problems(manifest: dict) -> list[str]:
                 continue
             if spec.get("x-source") in NOT_TENANT:
                 continue
-            if oauth and spec.get("x-sealed"):
+            if oauth and spec.get("x-sealed") is True:
                 problems.append(f"version.{where}: a sealed field such as '{field}' never goes into an OAuth address")
                 continue
-            if spec.get("x-sealed"):
+            if spec.get("x-sealed") is True:
                 continue
             pattern = str(spec.get("pattern") or "")
+            if where == "token-url" and field == directory_slot(version) and pattern == DIRECTORY_UUID:
+                continue
             if "${ref." + field + "}" in host and pattern != HOST_LABEL:
                 problems.append(f"version.{where}: '{field}' sits in a host, so it needs pattern: {HOST_LABEL}")
             elif oauth and pattern != HOST_LABEL:
