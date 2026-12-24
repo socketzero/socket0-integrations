@@ -1,0 +1,214 @@
+vendor:
+  name: aws
+  description: Amazon Web Services.
+
+provider:
+  name: aws-s3outposts
+  auth-type: aws-sigv4
+  description: |
+    Amazon S3 on Outposts control API (endpoint management), signed at the edge with AWS Signature Version 4 and the
+    static access keys of an IAM user. Written from the AWS API specification, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - region
+      - access-key-id
+      - secret-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The S3 on Outposts endpoint of the region.
+        enum:
+          - https://s3-outposts.us-east-1.amazonaws.com
+          - https://s3-outposts.us-east-2.amazonaws.com
+          - https://s3-outposts.us-west-1.amazonaws.com
+          - https://s3-outposts.us-west-2.amazonaws.com
+          - https://s3-outposts.ca-central-1.amazonaws.com
+          - https://s3-outposts.eu-north-1.amazonaws.com
+          - https://s3-outposts.eu-west-1.amazonaws.com
+          - https://s3-outposts.eu-west-2.amazonaws.com
+          - https://s3-outposts.eu-west-3.amazonaws.com
+          - https://s3-outposts.eu-central-1.amazonaws.com
+          - https://s3-outposts.eu-south-1.amazonaws.com
+          - https://s3-outposts.af-south-1.amazonaws.com
+          - https://s3-outposts.ap-northeast-1.amazonaws.com
+          - https://s3-outposts.ap-northeast-2.amazonaws.com
+          - https://s3-outposts.ap-northeast-3.amazonaws.com
+          - https://s3-outposts.ap-southeast-1.amazonaws.com
+          - https://s3-outposts.ap-southeast-2.amazonaws.com
+          - https://s3-outposts.ap-east-1.amazonaws.com
+          - https://s3-outposts.ap-south-1.amazonaws.com
+          - https://s3-outposts.sa-east-1.amazonaws.com
+          - https://s3-outposts.me-south-1.amazonaws.com
+        x-scope: edge
+        x-sealed: false
+        x-source: user
+        x-order: 0
+      region:
+        type: string
+        title: AWS region
+        description: The region of the endpoint. It must match the region in the base URL.
+        enum:
+          - us-east-1
+          - us-east-2
+          - us-west-1
+          - us-west-2
+          - ca-central-1
+          - eu-north-1
+          - eu-west-1
+          - eu-west-2
+          - eu-west-3
+          - eu-central-1
+          - eu-south-1
+          - af-south-1
+          - ap-northeast-1
+          - ap-northeast-2
+          - ap-northeast-3
+          - ap-southeast-1
+          - ap-southeast-2
+          - ap-east-1
+          - ap-south-1
+          - sa-east-1
+          - me-south-1
+        pattern: ^[a-z0-9-]{1,63}$
+        x-sealed: false
+        x-scope: edge
+        x-source: user
+        x-order: 3
+      access-key-id:
+        type: string
+        title: Access key ID
+        description: The access key ID of the IAM user. Sealed, because it names the account and the user.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+      secret-key:
+        type: string
+        title: Secret access key
+        description: The secret access key of the IAM user. Sealed. The edge signs with it and never sends it.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 2
+  filters:
+    - type: aws-sigv4
+      service: s3-outposts
+      region: ${ref.region}
+      access-key-id: ${ref.access-key-id}
+      secret-key: ${ref.secret-key}
+  docs: https://docs.aws.amazon.com/AmazonS3/latest/API/API_Operations_Amazon_S3_on_Outposts.html
+  x-categories:
+    - storage
+  scopes:
+    - id: endpoints.read
+      title: Read S3 on Outposts endpoints
+      description: List S3 on Outposts endpoints and the Outposts that have S3 provisioned. Changes nothing.
+      operations:
+        - GET /S3Outposts/ListEndpoints
+        - GET /S3Outposts/ListOutpostsWithS3
+        - GET /S3Outposts/ListSharedEndpoints
+    - id: endpoints.write
+      title: Create and delete S3 on Outposts endpoints
+      description: Create endpoints on an Outpost and delete them. Deleting an endpoint cuts network access through it.
+      operations:
+        - POST /S3Outposts/CreateEndpoint
+        - DELETE /S3Outposts/DeleteEndpoint
+  operations:
+    - id: GET /S3Outposts/ListEndpoints
+      title: List endpoints
+      read-only: true
+      description: Lists the S3 on Outposts endpoints of the account in the region.
+      input-schema:
+        type: object
+        properties:
+          nextToken:
+            type: string
+            description: Token from a previous call, to get the next page.
+          maxResults:
+            type: integer
+            description: The maximum number of results to return.
+    - id: GET /S3Outposts/ListOutpostsWithS3
+      title: List Outposts with S3
+      read-only: true
+      description: Lists the Outposts of the account that have Amazon S3 on Outposts provisioned.
+      input-schema:
+        type: object
+        properties:
+          nextToken:
+            type: string
+            description: Token from a previous call, to get the next page.
+          maxResults:
+            type: integer
+            description: The maximum number of results to return.
+    - id: GET /S3Outposts/ListSharedEndpoints
+      title: List shared endpoints
+      read-only: true
+      description: Lists the endpoints on an Outpost that are shared with the account through AWS RAM.
+      input-schema:
+        type: object
+        required:
+          - outpostId
+        properties:
+          outpostId:
+            type: string
+            description: The ID of the Outpost.
+          nextToken:
+            type: string
+            description: Token from a previous call, to get the next page.
+          maxResults:
+            type: integer
+            description: The maximum number of results to return.
+    - id: POST /S3Outposts/CreateEndpoint
+      title: Create an endpoint
+      read-only: false
+      description: |
+        Creates an S3 on Outposts endpoint on an Outpost, in the given subnet and security group.
+      documentation: |
+        The access type is Private unless set. CustomerOwnedIp also needs the ID of the customer-owned IPv4 pool.
+      input-schema:
+        type: object
+        required:
+          - OutpostId
+          - SubnetId
+          - SecurityGroupId
+        properties:
+          OutpostId:
+            type: string
+            description: The ID of the Outpost.
+          SubnetId:
+            type: string
+            description: The ID of the subnet. It must belong to the Outpost that has S3 on Outposts provisioned.
+          SecurityGroupId:
+            type: string
+            description: The ID of the security group for the endpoint.
+          AccessType:
+            type: string
+            enum:
+              - Private
+              - CustomerOwnedIp
+            description: The type of network access. Private is the default.
+          CustomerOwnedIpv4Pool:
+            type: string
+            description: The ID of the customer-owned IPv4 address pool, for CustomerOwnedIp access.
+    - id: DELETE /S3Outposts/DeleteEndpoint
+      title: Delete an endpoint
+      read-only: false
+      description: Deletes an S3 on Outposts endpoint. Network access through it stops.
+      input-schema:
+        type: object
+        required:
+          - endpointId
+          - outpostId
+        properties:
+          endpointId:
+            type: string
+            description: The ID of the endpoint to delete.
+          outpostId:
+            type: string
+            description: The ID of the Outpost that holds the endpoint.

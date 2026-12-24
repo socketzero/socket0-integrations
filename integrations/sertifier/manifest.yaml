@@ -1,0 +1,787 @@
+vendor:
+  name: sertifier
+  description: 'Sertifier. Category: marketing.'
+
+provider:
+  name: sertifier
+  auth-type: api-key
+  description: |
+    The Sertifier digital credential API, authenticated with a secret key. Alpha: written from the vendor's public
+    docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - secret-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://b2b.sertifier.com
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      secret-key:
+        type: string
+        title: Secret key
+        description: Your organization's private API key, found under Settings, API and Integrations. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: secretKey
+      value: ${ref.secret-key}
+  docs: https://docs.sertifier.com/
+  x-categories:
+    - marketing
+  x-maturity: alpha
+  scopes:
+    - id: attribute.write
+      title: Change attribute
+      description: Create, change and delete operations on attribute.
+      operations:
+        - POST /attribute
+        - PUT /attribute/{attribute_id}
+        - DELETE /attribute/{attribute_id}
+        - POST /attribute/search
+    - id: authentication.read
+      title: Read authentication
+      description: Read-only operations on authentication.
+      operations:
+        - GET /Test
+    - id: campaign.write
+      title: Change campaign
+      description: Create, change and delete operations on campaign.
+      operations:
+        - POST /campaign
+        - PUT /campaign/{campaign_id}
+        - DELETE /campaign/{campaign_id}
+        - POST /campaign/search
+        - POST /campaign/addCredentials
+        - POST /campaign/send
+        - POST /campaign/schedule
+    - id: campaign.read
+      title: Read campaign
+      description: Read-only operations on campaign.
+      operations:
+        - GET /campaign/{campaign_id}
+    - id: credential.write
+      title: Change credential
+      description: Create, change and delete operations on credential.
+      operations:
+        - PUT /credential/{credential_id}
+        - DELETE /credential/{credential_id}
+        - POST /credential/search
+        - POST /credential/publish
+        - GET /credential/generatePDFLink/{credential_id_OR_certificate_no}
+    - id: design.write
+      title: Change design
+      description: Create, change and delete operations on design.
+      operations:
+        - DELETE /design/{design_id}
+        - POST /design/search
+        - POST /design/copy
+    - id: design.read
+      title: Read design
+      description: Read-only operations on design.
+      operations:
+        - GET /design/{design_id}
+    - id: detail.write
+      title: Change detail
+      description: Create, change and delete operations on detail.
+      operations:
+        - POST /detail
+        - PUT /detail/{detail_id}
+        - POST /detail/search
+        - POST /detail/searchSkills
+    - id: detail.read
+      title: Read detail
+      description: Read-only operations on detail.
+      operations:
+        - GET /detail/{detail_id}
+    - id: email-template.write
+      title: Change email template
+      description: Create, change and delete operations on email template.
+      operations:
+        - DELETE /emailTemplate/{emailtemplate_id}
+        - POST /emailTemplate/search
+        - POST /emailTemplate/copy
+    - id: email-template.read
+      title: Read email template
+      description: Read-only operations on email template.
+      operations:
+        - GET /emailTemplate/{emailtemplate_id}
+    - id: recipient.write
+      title: Change recipient
+      description: Create, change and delete operations on recipient.
+      operations:
+        - POST /recipient
+        - PUT /recipient
+        - DELETE /recipient/{recipient_id}
+        - POST /recipient/search
+    - id: webhooks.write
+      title: Change webhooks
+      description: Create, change and delete operations on webhooks.
+      operations:
+        - POST /webhook
+        - PUT /webhook/{webhook_id}
+        - DELETE /webhook/{webhook_id}
+    - id: credential-credentials.read
+      title: Read credential credentials
+      description: Read keys, tokens or secrets of credential. Grant with care.
+      operations:
+        - GET /credential/{credential_id}
+    - id: webhooks-credentials.read
+      title: Read webhooks credentials
+      description: Read keys, tokens or secrets of webhooks. Grant with care.
+      operations:
+        - GET /webhook
+  operations:
+    - id: GET /Test
+      title: Test Authentication
+      read-only: true
+      description: Endpoint for testing your authentication.
+    - id: GET /design/{design_id}
+      title: Get Design
+      read-only: true
+      description: |
+        Returns detailed information about the Design. The id of the Design is placed in the parameters.
+
+        The preview field in the response will contain the HTML of the design.
+      input-schema:
+        type: object
+        properties:
+          design_id:
+            type: string
+            description: ID of the Design
+        required:
+          - design_id
+    - id: DELETE /design/{design_id}
+      title: Delete Design
+      read-only: false
+      description: |
+        Delete a design. The id of the Design which is going to be deleted is placed in the parameters. Designs that
+        belong to a _Campaign_ that has been sent cannot be deleted.
+      input-schema:
+        type: object
+        properties:
+          design_id:
+            type: string
+            description: ID of the Design
+        required:
+          - design_id
+    - id: POST /design/search
+      title: Search Designs
+      read-only: false
+      description: |
+        Returns the organizations Designs in paginated format. The pagination is handled with the startIndex and
+        length keys in the request body. There are two filtering options within the body:
+
+        type field is used for filtering between certificate and badge designs - 1 - certificate - 2 - badge -
+        searchTerm field is searched within the titles of the designs
+
+        The preview field in the response will contain the HTML of the design.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /design/copy
+      title: Copy Design
+      read-only: false
+      description: |
+        This endpoint creates a copy of the original Design. This can be used when organizations want to make a small
+        change on the Design for new credentials, but don't want to change the old ones.
+
+        The request body contains the id of the original Design.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /detail
+      title: Add Detail
+      read-only: false
+      description: |
+        Creates a detail.
+
+        Details for the body of the request:
+
+        type enum value, the type of event which the credential is being issued for - title the credential title -
+        description the credential description - _Duration_ the duration of the event - The duration is a combination
+        of two fields durationNumber and durationType - durationNumber indicates the integer value for the
+        durationType enum value which is the unit time - cost enum value, the cost of the event or course - _Expire
+        Date_ expire date of the credential, **not required** - There are **two different options for the expire date
+        of the credential** 1. Set an exact expire date for every credential sent with this _Detail_ (ex: 01/01/2023).
+        This option uses expireDate (DateTime) field 2. Set a time span which will be added to the credential's issue
+        date (ex: 2 years). This option uses expireDateNumber (int) and expireDateType (DurationType enum) fields - If
+        none of these options are used, the expire date will be set to _null_ - **If the expire date is set**, you
+        have the option of customizing your expiry date reminder email schedule. With the expiryReminderDays field,
+        you can send *how many days before the expire date* you want reminders to be sent by email to the recipient. -
+        You can set a *maximum of 3* reminder emails - The field is a list of int, where each integer corresponds to
+        the count of days before the expire date. So for example 1, 2, 4 means that an email will be sent 1 day, 2
+        days and 4 days before the credential expires. - level enum value, level of the event or course -
+        earningCriteria the information given as earning criteria for the course or event, **not required** - The
+        input can be given as HTML code, the HTML will be rendered in the credential verification page below the
+        "Earning Criteria" title - skills the skills related to the Detail, minimum one skill is required for the
+        status to be _Ready_ - The skills can be obtained from the /SearchSkills address - The skillId field can be
+        retrieved…
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /detail/{detail_id}
+      title: Get Detail
+      read-only: true
+      description: Gives the single Detail with the given id which is placed in the parameters.
+      input-schema:
+        type: object
+        properties:
+          detail_id:
+            type: string
+            description: ID of the Detail
+        required:
+          - detail_id
+    - id: PUT /detail/{detail_id}
+      title: Update Detail
+      read-only: false
+      description: |
+        Update a Detail with the id, placed in the parameters. Only the provided fields in the request body will be
+        updated, the rest will remain unchanged. If skills are provided, old skills will be deleted and new skills
+        will be created in place.
+
+        If Detail status is _Sent_, it can **not** be updated. You can copy the Detail with the /Copy address if you
+        wish to use an edited version of the original Detail.
+
+        Details for the body of the request:
+
+        type enum value, the type of event which the credential is being issued for - title the credential title -
+        description the credential description - _Duration_ the duration of the event - The duration is a combination
+        of two fields durationNumber and durationType - durationNumber indicates the integer value for the
+        durationType enum value which is the unit time - cost enum value, the cost of the event or course - _Expire
+        Date_ expire date of the credential, **not required** - There are **two different options for the expire date
+        of the credential** 1. Set an exact expire date for every credential sent with this _Detail_ (ex: 01/01/2023).
+        This option uses expireDate (DateTime) field 2. Set a time span which will be added to the credential's issue
+        date (ex: 2 years). This option uses expireDateNumber (int) and expireDateType (DurationType enum) fields - If
+        none of these options are used, the expire date will be set to _null_ - level enum value, level of the event
+        or course - earningCriteria the information given as earning criteria for the course or event, **not
+        required** - The input can be given as HTML code, the HTML will be rendered in the credential verification
+        page below the "Earning Criteria" title - skills the skills related to the Detail, minimum one skill is
+        required for the status to be _Ready_ - The skills can be obtained from the /SearchSkills address - The
+        skillId field can be retrieved from the /SearchSkills address, this field can be left blank to add custom
+        skills to the Detail - languageCode has to be _en_ or…
+      input-schema:
+        type: object
+        properties:
+          detail_id:
+            type: string
+            description: ID of the Detail
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - detail_id
+    - id: POST /detail/search
+      title: Search Details
+      read-only: false
+      description: |
+        Returns the organizations Details in paginated format. The pagination is handled with the startIndex and
+        length keys in the request body. There is one filtering option within the body:
+
+        searchTerm field is searched within the titles of the Details
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /detail/searchSkills
+      title: Search Skills
+      read-only: false
+      description: |
+        This endpoint returns lists of the skills in the Sertifier library which matches your search. The skillId in
+        the response should be used while adding skills to the Detail.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /emailTemplate/{emailtemplate_id}
+      title: Get EmailTemplate
+      read-only: true
+      description: Returns all of the details of the _EmailTemplate_. Takes the id of the _EmailTemplate_ in the parameters.
+      input-schema:
+        type: object
+        properties:
+          emailtemplate_id:
+            type: string
+            description: ID of the EmailTemplate
+        required:
+          - emailtemplate_id
+    - id: DELETE /emailTemplate/{emailtemplate_id}
+      title: Delete EmailTemplate
+      read-only: false
+      description: |
+        Deletes the _EmailTemplate_ with the given id which is placed in the parameters. EmailTemplate cannot be
+        deleted if it belongs to a _Sent_ Campaign. You have to delete the Campaign first.
+      input-schema:
+        type: object
+        properties:
+          emailtemplate_id:
+            type: string
+            description: ID of the EmailTemplate
+        required:
+          - emailtemplate_id
+    - id: POST /emailTemplate/search
+      title: Search EmailTemplates
+      read-only: false
+      description: |
+        Returns the organizations EmailTemplates in paginated format. The pagination is handled with the startIndex
+        and length keys in the request body. There is one filtering option within the body:
+
+        searchTerm field is searched within the titles of the EmailTemplates
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /emailTemplate/copy
+      title: Copy EmailTemplate
+      read-only: false
+      description: |
+        This endpoint creates a copy of the original EmailTemplate.
+
+        The request body contains the id of the original EmailTemplate.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /campaign
+      title: Add Campaign
+      read-only: false
+      description: |
+        Creates a Campaign.
+
+        Details for the body of the request:
+
+        title Campaign title - mailBody Campaign mail body - fromName Campaign mail sender name - fromAddress Campaign
+        mail sender email address - emailTemplateId the Id of the EmailTemplate which is going to be linked to the
+        Campaign - designId the Id of the certificate Design which is going to be linked to the Campaign - badgeId the
+        Id of the badge Design which is going to be linked to the Campaign - detailId the Id of the Detail which is
+        going to be linked to the Campaign - privateCampaign boolean field used for controlling whether the
+        credentials in the Campaign are shown in search results
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /campaign/{campaign_id}
+      title: Get Campaign
+      read-only: true
+      description: Returns the _Campaign_ with the given id. The id value is given in the parameters.
+      input-schema:
+        type: object
+        properties:
+          campaign_id:
+            type: string
+            description: ID of the Campaign
+        required:
+          - campaign_id
+    - id: PUT /campaign/{campaign_id}
+      title: Update Campaign
+      read-only: false
+      description: |
+        Updates the Campaign with the given id. The provided fields will be updated, the rest will remain unchanged
+        except for designId and badgeId. Those fields can be set to null.
+
+        Details for the body of the request:
+
+        title Campaign title - mailBody Campaign mail body - fromName Campaign mail sender name - fromAddress Campaign
+        mail sender email address - emailTemplateId the Id of the EmailTemplate which is going to be linked to the
+        Campaign - designId the Id of the certificate Design which is going to be linked to the Campaign - badgeId the
+        Id of the badge Design which is going to be linked to the Campaign - detailId the Id of the Detail which is
+        going to be linked to the Campaign
+      input-schema:
+        type: object
+        properties:
+          campaign_id:
+            type: string
+            description: ID of the Campaign
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - campaign_id
+    - id: DELETE /campaign/{campaign_id}
+      title: Delete Campaign
+      read-only: false
+      description: |
+        Deletes the Campaign with the given id. If the Campaign has _status_ **sent**, the credentials created from
+        the Campaign will also be deleted. The id is passed in the parameters.
+      input-schema:
+        type: object
+        properties:
+          campaign_id:
+            type: string
+            description: ID of the Campaign
+        required:
+          - campaign_id
+    - id: POST /campaign/search
+      title: Search Campaigns
+      read-only: false
+      description: |
+        Returns the organizations Campaigns in paginated format. The pagination is handled with the startIndex and
+        length keys in the request body. There are two filtering options within the body:
+
+        searchTerm field is searched within the titles of the Campaigns - status field takes in the status enum values
+        in an array to filter the results
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /campaign/addCredentials
+      title: Add Credentials to Campaign
+      read-only: false
+      description: |
+        Add the Credentials to the Campaigns. The request body allows you to add multiple Credentials to multiple
+        Campaigns.
+
+        A Credential can be added without an email, but in this case when the credential is published, the recipient
+        will not be notified via email.
+
+        If quickPublish is _true_ for a Credential, it will be directly published and sent to the Recipient. This
+        field is widely used for not having to send a second request to publish the created Credentials. The
+        Credential will be placed in a queue when published and the certificateImageLink, badgeImageLink and
+        verificationLink fields in the response will start working once the Credential is out of the queue. They are
+        returned in the response directly so that you can save them if needed.
+
+        externalId is used for linking the credential with a specific entity that is in your database. It is used when
+        you want to receive all of the credentials which are linked to a specific entity. Any kind of identifier can
+        be used, an example would be the id of an user in your database.
+
+        attributes are used when the Design or EmailTemplate has **custom** Attributes attached to them. The id of the
+        Attributes can be received from the Attribute controller. Leave the list empty if no **custom** Attributes are
+        used.
+
+        Details for the body of the request:
+
+        credentials credentials list - campaignId id of the Campaign the Credential will be created in - name
+        Recipient name - email Recipient email - issueDate issue date of credential, will be set to the time of
+        request if omitted - quickPublish used for publishing the credential as soon as its created - externalId
+        external id of the Credential - attributes list of attributes and the corresponding values for the Credential
+        - id Attribute id - value Attribute value - dontSendEmail controls if an email notification should be sent to
+        the recipient. No email will be sent if set to true, default is false
+
+        The response will be a dictionary which will have the different campaignId values sent in the…
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /campaign/send
+      title: Send Campaign
+      read-only: false
+      description: |
+        Send the Campaign and publish the Credentials. Only Campaigns which have a Detail, Design, EmailTemplate and
+        Credentials can be sent. Also, an already sent Campaign cannot be sent again.
+
+        Details for the body of the request:
+
+        id id of the Campaign
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /campaign/schedule
+      title: Schedule Campaign
+      read-only: false
+      description: |
+        Schedule Campaign to be sent at a specific date and time. Only Campaigns which have a Detail, Design,
+        EmailTemplate and Credentials can be scheduled. Also, an already sent Campaign cannot be scheduled.
+
+        The schedule time should be given in regards to UTC Time Zone!**
+
+        Details for the body of the request:
+
+        id id of the Campaign - publishDate the date to schedule the Campaign
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /recipient
+      title: Add Recipients
+      read-only: false
+      description: |
+        Adds a member to your Recipients. This Recipient will be tied to the Credentials that are created with the
+        same email address. However, if a Credential is created and there is no Recipient with a matching email
+        address, the Recipient will be created automatically.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: PUT /recipient
+      title: Update Recipients
+      read-only: false
+      description: |
+        This endpoint can be used to update the name, email or attributes of your Recipients. The body allows to
+        update multiple Recipients at once. All credentials which are connected to this Recipient (which have the same
+        email) will be updated as well if updateExistingCredentials is set to true.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: DELETE /recipient/{recipient_id}
+      title: Delete Recipient
+      read-only: false
+      description: |
+        Deletes the Recipient with the given id along with the Recipient's credentials. The id is passed in the
+        parameters.
+      input-schema:
+        type: object
+        properties:
+          recipient_id:
+            type: string
+            description: ID of the Recipient
+        required:
+          - recipient_id
+    - id: POST /recipient/search
+      title: Search Recipients
+      read-only: false
+      description: |
+        Returns the organizations Recipients in paginated format. The pagination is handled with the startIndex and
+        length keys in the request body. There is one filtering option within the body:
+
+        searchTerm field is searched within the names and emails of the Recipients
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /credential/{credential_id}
+      title: Get Credential
+      read-only: true
+      description: Returns the Credential of the given id. The id is passed to the parameters.
+      input-schema:
+        type: object
+        properties:
+          credential_id:
+            type: string
+            description: ID of the Credential
+        required:
+          - credential_id
+    - id: PUT /credential/{credential_id}
+      title: Update Credential
+      read-only: false
+      description: |
+        Updates the Credential corresponding to the given id. The endpoint can be used to update the name, issueDate,
+        expireDate and custom attributes of the Credential.
+      input-schema:
+        type: object
+        properties:
+          credential_id:
+            type: string
+            description: ID of the Credential
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - credential_id
+    - id: DELETE /credential/{credential_id}
+      title: Delete Credential
+      read-only: false
+      description: Deletes the credential corresponding to the given id. The id is passed in the parameters.
+      input-schema:
+        type: object
+        properties:
+          credential_id:
+            type: string
+            description: ID of the Credential
+        required:
+          - credential_id
+    - id: POST /credential/search
+      title: Search Credentials
+      read-only: false
+      description: |
+        Returns the organizations Credentials in paginated format. The pagination is handled with the startIndex and
+        length keys in the request body. There are three filtering options within the body:
+
+        searchTerm field is searched within the name and emails of the Credentials - campaignIds field is a string
+        array used for filtering the Credentials which belong to the given Campaigns - recipientIds field is a string
+        array used for filtering the Credentials which belong to the given Recipients
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /credential/publish
+      title: Publish Credentials
+      read-only: false
+      description: |
+        Takes the id values of the credentials and publishes them. An email will be sent if the Credential has an
+        email address.
+
+        One or more credentials can be published at once.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /credential/generatePDFLink/{credential_id_OR_certificate_no}
+      title: Generate PDF Link
+      read-only: false
+      description: |
+        Generates the PDF Download Link and returns the link. The parameter can take in the id or the certificateNO of
+        the Credential.
+      input-schema:
+        type: object
+        properties:
+          credential_id_OR_certificate_no:
+            type: string
+            description: ID or certificateNO of the Credential
+        required:
+          - credential_id_OR_certificate_no
+    - id: POST /attribute
+      title: Add Attribute
+      read-only: false
+      description: |
+        The attribute has to be created before it can be added to any design. One attribute can be added to multiple
+        designs.
+
+        Details for the body of the request:
+
+        title is the title of the attribute which only the account owner will see - type is the data type for the
+        value of the attribute and can have three different values: - 1 - text - 2 - date - 3 - number
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: PUT /attribute/{attribute_id}
+      title: Update Attribute
+      read-only: false
+      description: Updates the Attribute corresponding to the given id. The endpoint can be used to update the title and type.
+      input-schema:
+        type: object
+        properties:
+          attribute_id:
+            type: string
+            description: ID of the Attribute
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - attribute_id
+    - id: DELETE /attribute/{attribute_id}
+      title: Delete Attribute
+      read-only: false
+      description: Deletes the Attribute corresponding to the given id. The id is passed in the parameters.
+      input-schema:
+        type: object
+        properties:
+          attribute_id:
+            type: string
+            description: ID of the Attribute
+        required:
+          - attribute_id
+    - id: POST /attribute/search
+      title: Search Attributes
+      read-only: false
+      description: |
+        Returns the organizations Attributes in paginated format. The pagination is handled with the startIndex and
+        length keys in the request body. There are two filtering options within the body:
+
+        searchTerm field is searched within the titles of the Attributes - types field is a string array used for
+        filtering the Attributes by type - type is the data type for the value of the attribute and can have three
+        different values: - 1 - text - 2 - date - 3 - number
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /webhook
+      title: List Webhooks
+      read-only: true
+      description: Returns all webhooks of your organization, including the secret and the delivery health of each one.
+    - id: POST /webhook
+      title: Register Webhook
+      read-only: false
+      description: |
+        Registers a new webhook for your organization and returns it together with its secret.
+
+        Details for the body of the request:
+
+        url is the HTTPS URL that will receive the events. It must be reachable from the public internet. - events
+        selects the event types to receive. At least one must be true.
+
+        An organization can have at most 10 webhooks.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: PUT /webhook/{webhook_id}
+      title: Update Webhook
+      read-only: false
+      description: |
+        Updates the webhook corresponding to the given id. The endpoint can be used to change the url, the events and
+        enabled.
+
+        Setting enabled to true on a disabled webhook re-enables it and clears disabledReason. Delivery resumes with
+        new events only; events that happened while the webhook was disabled are not sent.
+      input-schema:
+        type: object
+        properties:
+          webhook_id:
+            type: integer
+            description: ID of the Webhook
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - webhook_id
+    - id: DELETE /webhook/{webhook_id}
+      title: Delete Webhook
+      read-only: false
+      description: Deletes the webhook corresponding to the given id. No further events are sent to its URL.
+      input-schema:
+        type: object
+        properties:
+          webhook_id:
+            type: integer
+            description: ID of the Webhook
+        required:
+          - webhook_id
+  x-operations-source: https://docs.sertifier.com/specs/sertifier-v3.2.yaml

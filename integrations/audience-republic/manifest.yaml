@@ -1,0 +1,456 @@
+vendor:
+  name: audience-republic
+  description: 'Audience Republic. Category: marketing.'
+
+provider:
+  name: audience-republic
+  auth-type: api-key
+  description: |
+    The Audience Republic Ingestion API, authenticated with an API token sent as a Bearer token. Alpha: written from
+    the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://arep.co/api/v1/ingest
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API token
+        description: API token generated in your Audience Republic account. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: Authorization
+      value: Bearer ${ref.api-key}
+  docs: https://developer.arep.co
+  x-categories:
+    - marketing
+    - crm
+  x-maturity: alpha
+  scopes:
+    - id: contacts.write
+      title: Change contacts
+      description: Create, change and delete operations on contacts.
+      operations:
+        - POST /contacts
+    - id: custom-field-values.write
+      title: Change custom field values
+      description: Create, change and delete operations on custom field values.
+      operations:
+        - POST /custom-field-values
+    - id: donations.write
+      title: Change donations
+      description: Create, change and delete operations on donations.
+      operations:
+        - POST /donations
+    - id: events.write
+      title: Change events
+      description: Create, change and delete operations on events.
+      operations:
+        - POST /events
+        - POST /event-orders
+    - id: mailing-lists.write
+      title: Change mailing lists
+      description: Create, change and delete operations on mailing lists.
+      operations:
+        - POST /mailing-list
+    - id: status.read
+      title: Read status
+      description: Read-only operations on status.
+      operations:
+        - GET /status
+    - id: tickets.write
+      title: Change tickets
+      description: Create, change and delete operations on tickets.
+      operations:
+        - POST /ticket-orders
+        - POST /tickets
+        - POST /ticket-classes
+  operations:
+    - id: POST /ticket-orders
+      title: Create ticket orders
+      read-only: false
+      description: |
+        Creates or updates multiple ticket orders in batch.
+
+        The payload is an array of ticket order objects.
+
+        Use this endpoint **only when individual tickets cannot be represented** in your data. This is intended for
+        bulk orders where ticket-level details (e.g., ticket IDs, seat numbers) **do not exist**.
+
+        Recommended Alternative:** If your data includes individual ticket details, use the POST /event-orders
+        endpoint instead. The POST /ticket-orders endpoint is less compatible with Audience Republic's data model, and
+        may result in limitations with reporting, fulfillment, and downstream processing.
+
+        When to Use /ticket-orders: - Your data **represents a bulk purchase** without individual ticket information.
+        - Tickets **do not have IDs** and **cannot be uniquely identified**.
+
+        When to Use /event-orders Instead: - Your data **includes ticket-level details** (e.g., individual ticket IDs,
+        seating, ticket types).
+
+        This distinction is crucial to ensure compatibility with Audience Republic's data model and downstream
+        processes.
+
+        Important: Ticket Class ID Requirement
+
+        The ticket-class-id field is required for correct price calculation.**
+
+        Price Calculation Behavior: - **With ticket-class-id**: The total field is treated as the full order total
+        (correct behavior) - **Without ticket-class-id**: The total field will be incorrectly multiplied by tickets-
+        ordered, resulting in doubled or inflated order totals
+
+        Prerequisites and Upload Sequence: Before using this endpoint, the following entities **must already exist**:
+
+        Events** -- Create via POST /events. Each order's event-id must reference a previously ingested event. 2.
+        **Ticket classes** -- Create via POST /events (as inline ticket-classes) or POST /ticket-classes.
+
+        Recommended upload sequence:** 1. POST /events (with inline ticket-classes if available) 2. POST /ticket-
+        classes (if not included inline with events) 3. POST /ticket-orders (this endpoint)
+
+        Calling this endpoint without first creating the referenced events and ticket…
+      input-schema:
+        type: object
+        properties:
+          provider:
+            type: string
+            description: A label identifying the source system (e.g., your ticketing platform name). Can be any non-empty string.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - provider
+    - id: POST /contacts
+      title: Create contacts.
+      read-only: false
+      description: |
+        Create or update multiple contacts in batch. The payload is an array of contact objects. All the email
+        addresses get trimmed and transformed to lower case, e.g. ' (address removed) ' becomes '(address removed)'.
+
+        Required Query Parameter
+
+        provider – A string identifier for your integration (e.g., "wordpress", "shopify", "custom-crm"). This helps
+        track the source of the data and should be consistent across all your API calls. Example: POST
+        /api/v1/ingest/contacts?provider=wordpress
+
+        Contact Identity Modes
+
+        Two identity modes control how contacts are matched and how email addresses are used.
+
+        Standard mode (default)
+
+        Use the contact's email address as both the id and email-address. This is the recommended approach for most
+        integrations.
+
+        json "id": "(address removed)", "email-address": "(address removed)", "first-name": "Jane"
+
+        Changing the email-address value for an existing id creates a new fan identity, breaking continuity with
+        historical data, subscriptions, and tags.
+
+        ID-as-PK mode (requires configuration by Audience Republic)
+
+        Use a stable external identifier (e.g. a CRM record id) as id and supply the delivery email in active-email
+        instead of email-address. The id never changes even when the contact's email address is updated.
+
+        json "id": "crm-id-abc123", "active-email": "(address removed)", "first-name": "Jane"
+
+        Sending the same id with a new active-email updates the existing fan record rather than creating a new one,
+        preserving full communication history. - Two contacts with different id values may share the same active-email
+        — each remains a distinct fan record with independent send history. - email-address and active-email are
+        mutually exclusive — never supply both. - email-address must not be supplied in ID-as-PK mode; the API returns
+        422 if it is. - **Compatibility notice**: because multiple contacts may share the same active-email, email
+        address is not a unique identifier in this mode. Features that depend on email-to-fan resolution —…
+      input-schema:
+        type: object
+        properties:
+          provider:
+            type: string
+            description: A label identifying the source system (e.g., your ticketing platform name). Can be any non-empty string.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - provider
+    - id: POST /tickets
+      title: Create tickets
+      read-only: false
+      description: Create or update multiple tickets in batch. The payload is an array of ticket objects.
+      input-schema:
+        type: object
+        properties:
+          provider:
+            type: string
+            description: A label identifying the source system (e.g., your ticketing platform name). Can be any non-empty string.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - provider
+    - id: POST /mailing-list
+      title: Create or Update a Mailing List
+      read-only: false
+      description: |
+        Creates a mailing list using a **unique name** and associates it with a set of **existing contact IDs**.
+
+        If the mailing list **does not exist**, it will be **created automatically**. If the mailing list **already
+        exists**, the provided contacts will be **merged** into the existing list.
+
+        Contact Requirement: - This endpoint **does not create contacts**. - Contacts must be **created first** using
+        the POST /contacts endpoint. - The contact-ids array must contain **the exact same ID values** you used in the
+        id field when creating contacts. - **CRITICAL**: If you used id: "(address removed)" when creating a contact,
+        you must use "(address removed)" in this contact-ids array. - Mismatched IDs will cause contacts to not appear
+        in the mailing list.
+
+        Required Fields: - name – A **unique mailing list name** (if a list with this name exists, contacts will be
+        merged). - contact-ids – An array of **existing contact IDs** that must match the id values from the Contacts
+        API (e.g., if you used email addresses as IDs, use those same email addresses here).
+
+        Required Query Parameter: - provider – A string identifier for your integration (e.g., "wordpress", "shopify",
+        "custom-crm"). This helps track the source of the data and should be consistent across all your API calls.
+        Example: POST /api/v1/ingest/mailing-list?provider=wordpress
+
+        Important Notes: - You **do not need to provide a mailing list ID**. - Contact synchronization **is
+        asynchronous**, so updates may take a few minutes to reflect in the UI. - If a mailing list with the given
+        name does not exist, it will be **created automatically**.
+
+        This ensures efficient management of mailing lists without requiring manual list creation in advance.
+      input-schema:
+        type: object
+        properties:
+          provider:
+            type: string
+            description: A label identifying the source system (e.g., your ticketing platform name). Can be any non-empty string.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - provider
+    - id: POST /ticket-classes
+      title: Create ticket classes
+      read-only: false
+      description: Create or update multiple ticket classes in batch. The payload is an array of ticket class objects.
+      input-schema:
+        type: object
+        properties:
+          provider:
+            type: string
+            description: A label identifying the source system (e.g., your ticketing platform name). Can be any non-empty string.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - provider
+    - id: POST /donations
+      title: Create donations
+      read-only: false
+      description: |
+        Creates or updates multiple donations in batch.
+
+        The payload is an array of donation objects.
+
+        This endpoint allows you to track donations from fans/contacts, including one-time and recurring donations,
+        with optional associations to events and campaigns.
+
+        Batch Size Limits: - **Maximum:** 10,000 donations per request - **Recommended:** 1,000 donations per request
+        for optimal performance - For larger datasets, split into multiple batches - Requests exceeding the maximum
+        will be rejected with a 422 error
+
+        Contact Requirement: Each donation **must reference an existing contact** using contact-external-id.
+
+        IMPORTANT:** Inline contact creation is NOT supported for donations. All contacts must be created first via
+        the POST /contacts endpoint before creating donations that reference them.
+
+        contact-external-id – A reference to an existing contact (previously created via the POST /contacts endpoint)
+        - The contact **must exist** in Audience Republic before creating the donation - If the contact does not
+        exist, the donation will not be inserted and will be reported in the errors array
+
+        Optional Event Reference: - Use event-external-id to associate the donation with a specific event. - If
+        provided, the event **must exist** in Audience Republic (previously ingested via /events or other endpoints).
+        - If the event does not exist, that specific donation will not be inserted, but will be reported in the errors
+        array of the response. - If omitted, the donation is tracked without event association.
+
+        Partial Batch Processing: This endpoint supports partial batch processing. If some donations in the batch are
+        invalid (e.g., referencing non-existent events or contacts), the valid donations will be inserted
+        successfully, and the invalid ones will be reported in the response.
+
+        Note:** All errors are included in the response. For batches with many errors, the response may be large
+        (several MB). Consider validating contact and event references before sending large batches.
+
+        Field…
+      input-schema:
+        type: object
+        properties:
+          provider:
+            type: string
+            description: A label identifying the source system (e.g., your ticketing platform name). Can be any non-empty string.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - provider
+    - id: POST /events
+      title: Create events
+      read-only: false
+      description: |
+        Create or update multiple events in batch. The payload is an array of event objects.
+
+        Inline Nested Entities: Events can include nested entities in a single request, avoiding the need for multiple
+        API calls:
+
+        ticket-classes** -- Include ticket class definitions directly inside each event. - **orders** -- Include event
+        orders (with ticket-level details) directly inside each event.
+
+        This is the **recommended approach** for initial data upload, as it ensures all related entities are created
+        together with correct references.
+
+        Alternative: Separate Endpoints If you prefer to upload entities separately, use the following sequence: 1.
+        POST /events (this endpoint, without inline data) 2. POST /ticket-classes 3. POST /event-orders or POST
+        /ticket-orders
+
+        Important:** When using separate endpoints, events and ticket classes **must be created before** orders that
+        reference them.
+      input-schema:
+        type: object
+        properties:
+          provider:
+            type: string
+            description: A label identifying the source system (e.g., your ticketing platform name). Can be any non-empty string.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - provider
+    - id: POST /event-orders
+      title: Create event orders
+      read-only: false
+      description: |
+        Creates or updates multiple event orders in batch.
+
+        The payload is an array of event order objects.
+
+        This endpoint is intended for **orders with ticket-level details**. Each order can represent multiple tickets,
+        with individual ticket information (e.g., ticket IDs, seating, ticket types).
+
+        Prerequisites (Important): Before using this endpoint, the following entities **must already exist**:
+
+        Events** -- Create via POST /events. Each order's event-id must reference a previously ingested event. 2.
+        **Ticket classes** -- Create via POST /events (as inline ticket-classes) or POST /ticket-classes. Each
+        ticket's ticket-class-id must reference a previously ingested ticket class.
+
+        Recommended upload sequence:** 1. POST /events (with inline ticket-classes if available) 2. POST /ticket-
+        classes (if not included inline with events) 3. POST /event-orders (this endpoint)
+
+        Calling this endpoint without first creating the referenced events and ticket classes will result in a 422
+        validation error.
+
+        Purchaser Requirement: Each event order **must include exactly one** of the following: - purchaser-id – A
+        reference to an existing contact (previously created via the POST /contacts endpoint), **or** - purchaser – An
+        inline object containing the purchaser's details.
+
+        You cannot:** - Provide **both** purchaser-id and purchaser. - Omit both purchaser-id and purchaser.
+
+        When to Use /event-orders: - Your data **includes ticket-level details** (e.g., ticket IDs, seating, ticket
+        types).
+
+        When to Use /ticket-orders Instead: - Your data **represents a bulk purchase** without individual ticket
+        information. - Tickets **do not have IDs** and **cannot be uniquely identified**.
+
+        This is the **recommended endpoint** in most cases, as it is fully compatible with Audience Republic’s data
+        model.
+      input-schema:
+        type: object
+        properties:
+          provider:
+            type: string
+            description: A label identifying the source system (e.g., your ticketing platform name). Can be any non-empty string.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - provider
+    - id: GET /status
+      title: API health check
+      read-only: true
+      description: |
+        Does nothing except checking if the API is running normally and the authorization has been passed
+        successfully. Use this endpoint to test your client.
+      input-schema:
+        type: object
+        properties:
+          provider:
+            type: string
+            description: A label identifying the source system (e.g., your ticketing platform name). Can be any non-empty string.
+        required:
+          - provider
+    - id: POST /custom-field-values
+      title: Create custom field values
+      read-only: false
+      description: |
+        Create or update custom field values for contacts in batch. The payload is an array of contact objects, each
+        carrying its email-address and a list of custom-fields. Email addresses are trimmed and lowercased before
+        lookup, so (address removed) and (address removed) resolve to the same fan.
+
+        Required Query Parameters
+
+        provider – A string identifier for your integration (e.g. "dynamics-crm", "hubspot"). Used to scope and de-
+        duplicate staging rows so the same external system can re-send safely.
+
+        flexibility – Controls whether the digest is allowed to evolve the field definitions on the fly when the
+        incoming payload references a field or dropdown option that does not yet exist:
+
+        value Auto-create missing field defs Auto-append missing dropdown options ---------
+        ------------------------------ ------------------------------------ none No (skip the row) No (skip the row)
+        fields Yes No (skip the row) columns No (skip the row) Yes all Yes Yes
+
+        When a row is skipped it is still marked as processed but no value is written.
+
+        Per-Field Behaviour
+
+        external-field-key is the stable identifier for the field. It must not contain any whitespace (leading,
+        trailing, or internal) — the request is rejected with 422 if it does. If two fields in the same batch share
+        the same label but different external-field-key values, the first one processed adopts the existing platform
+        field definition; subsequent keys with the same label are skipped for that batch and their rows are not
+        written.
+
+        label is the display name used when AR auto-creates the field definition (flexibility=fieldsall). Leading and
+        trailing whitespace is trimmed automatically. Ignored if the field already exists.
+
+        value is required unless deactivated: true. The accepted shape depends on field-type:
+
+        field-type Accepted value ----------------- --------------------------------------------- text string or null
+        number integer, numeric string, or null date ISO-8601 string or null dropdown-single string matching an
+        option, or null…
+      input-schema:
+        type: object
+        properties:
+          provider:
+            type: string
+            description: A label identifying the source system (e.g., your ticketing platform name). Can be any non-empty string.
+          flexibility:
+            type: string
+            description: |
+              Controls whether the digest may evolve field definitions on the fly when the payload references a field or
+              dropdown option that does not exist yet. none rejects unknown fields and unknown dropdown options (rows are
+              skipped). fields auto-creates missing field definitions. columns auto-appends…
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - provider
+          - flexibility
+  x-operations-source: https://developer.arep.co/production/openapi.json

@@ -1,0 +1,82 @@
+vendor:
+  name: aws
+  description: Amazon Web Services.
+
+provider:
+  name: aws-mturk-requester
+  auth-type: aws-sigv4
+  description: |
+    Amazon Mechanical Turk Requester API, signed at the edge with AWS Signature Version 4 and the static access keys
+    of an IAM user. Uses the production endpoint in us-east-1. Written from the AWS documentation, not yet checked
+    against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - access-key-id
+      - secret-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The fixed endpoint of the service, which signs for us-east-1. Set by the catalog.
+        const: https://mturk-requester.us-east-1.amazonaws.com
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      access-key-id:
+        type: string
+        title: Access key ID
+        description: The access key ID of the IAM user. Sealed, because it names the account and the user.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+      secret-key:
+        type: string
+        title: Secret access key
+        description: The secret access key of the IAM user. Sealed. The edge signs with it and never sends it.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 2
+  filters:
+    - type: aws-sigv4
+      service: mturk-requester
+      region: us-east-1
+      access-key-id: ${ref.access-key-id}
+      secret-key: ${ref.secret-key}
+  docs: https://docs.aws.amazon.com/AWSMechTurk/latest/AWSMturkAPI/Welcome.html
+  x-maturity: alpha
+  scopes:
+    - id: actions.write
+      title: Call any Mechanical Turk action
+      description: |
+        Calls `POST /`, which is every Mechanical Turk Requester action. The relay cannot tell actions apart, so this
+        scope allows every action that the IAM policy of the user allows. Some actions spend money from the account
+        prepaid balance, for example CreateHIT, ApproveAssignment and SendBonus.
+      operations:
+        - POST /
+  operations:
+    - id: POST /
+      title: Call a Mechanical Turk action
+      read-only: false
+      description: |
+        Calls the action named in the `X-Amz-Target` header, with a JSON body. Main actions are CreateHIT, GetHIT,
+        ListHITs, ListAssignmentsForHIT, ApproveAssignment, RejectAssignment, SendBonus, GetAccountBalance,
+        CreateQualificationType and NotifyWorkers.
+      documentation: |
+        The target header has the form `MTurkRequesterServiceV20170117.<Action>`, and the content type is
+        `application/x-amz-json-1.1`. The relay matches the method and the path only, so one scope covers all of
+        the 39 actions. The IAM policy of the user is the only limit. The manifest lists one operation and does not
+        model each action. No action creates or changes IAM users or keys. The sandbox endpoint is a different host
+        and is not covered.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body of the action.

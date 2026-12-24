@@ -1,0 +1,828 @@
+vendor:
+  name: mailchannels
+  description: 'MailChannels. Category: communication.'
+
+provider:
+  name: mailchannels
+  auth-type: api-key
+  description: |
+    The MailChannels Email API, authenticated with an API key. Alpha: written from the vendor's public docs, not yet
+    checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - api-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The single address the relay may call for this provider. Fixed by the catalog, not by the tenant.
+        const: https://api.mailchannels.net/tx/v1
+        x-scope: edge
+        x-sealed: false
+        x-source: derived
+      api-key:
+        type: string
+        title: API Key
+        description: API key created in the MailChannels Console. Sealed and sent only by the edge.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+  filters:
+    - type: set
+      in: header
+      name: X-Api-Key
+      value: ${ref.api-key}
+  docs: https://docs.mailchannels.com/email-api
+  x-categories:
+    - communication
+    - marketing
+  x-maturity: alpha
+  scopes:
+    - id: custom-tracking.write
+      title: Change custom tracking
+      description: Create, change and delete operations on custom tracking.
+      operations:
+        - POST /custom-tracking-domains
+        - PATCH /custom-tracking-domains/{hostname}/{scope}
+        - DELETE /custom-tracking-domains/{hostname}/{scope}
+    - id: custom-tracking.read
+      title: Read custom tracking
+      description: Read-only operations on custom tracking.
+      operations:
+        - GET /custom-tracking-domains
+    - id: dkim.write
+      title: Change dkim
+      description: Create, change and delete operations on dkim.
+      operations:
+        - POST /check-domain
+        - POST /domains/{domain}/dkim-keys
+        - PATCH /domains/{domain}/dkim-keys/{selector}
+        - POST /domains/{domain}/dkim-keys/{selector}/rotate
+    - id: metrics.read
+      title: Read metrics
+      description: Read-only operations on metrics.
+      operations:
+        - GET /metrics/engagement
+        - GET /metrics/performance
+        - GET /metrics/recipient-behaviour
+        - GET /metrics/senders/{sender_type}
+        - GET /metrics/volume
+    - id: send.write
+      title: Change send
+      description: Create, change and delete operations on send.
+      operations:
+        - POST /send
+        - POST /send-async
+    - id: sub-accounts.write
+      title: Change sub accounts
+      description: Create, change and delete operations on sub accounts.
+      operations:
+        - POST /sub-account
+        - DELETE /sub-account/{handle}
+        - POST /sub-account/{handle}/activate
+        - PUT /sub-account/{handle}/limit
+        - DELETE /sub-account/{handle}/limit
+        - POST /sub-account/{handle}/suspend
+    - id: sub-accounts.read
+      title: Read sub accounts
+      description: Read-only operations on sub accounts.
+      operations:
+        - GET /sub-account
+        - GET /sub-account/{handle}/limit
+        - GET /sub-account/{handle}/usage
+    - id: suppression.write
+      title: Change suppression
+      description: Create, change and delete operations on suppression.
+      operations:
+        - POST /suppression-list
+        - DELETE /suppression-list/recipients/{recipient}
+    - id: suppression.read
+      title: Read suppression
+      description: Read-only operations on suppression.
+      operations:
+        - GET /suppression-list
+    - id: usage.read
+      title: Read usage
+      description: Read-only operations on usage.
+      operations:
+        - GET /usage
+    - id: webhooks.write
+      title: Change webhooks
+      description: Create, change and delete operations on webhooks.
+      operations:
+        - POST /webhook
+        - PATCH /webhook
+        - DELETE /webhook
+        - POST /webhook-batch/{batch_id}/resend
+        - DELETE /webhook/failure-threshold
+        - POST /webhook/validate
+    - id: webhooks.read
+      title: Read webhooks
+      description: Read-only operations on webhooks.
+      operations:
+        - GET /webhook-batch
+    - id: dkim-credentials.read
+      title: Read dkim credentials
+      description: Read keys, tokens or secrets of dkim. Grant with care.
+      operations:
+        - GET /domains/{domain}/dkim-keys
+    - id: webhooks-credentials.read
+      title: Read webhooks credentials
+      description: Read keys, tokens or secrets of webhooks. Grant with care.
+      operations:
+        - GET /webhook
+        - GET /webhook/public-key
+  operations:
+    - id: POST /check-domain
+      title: DKIM, SPF & Domain Lockdown Check
+      read-only: false
+      description: |
+        Validates a domain's email authentication setup by retrieving its DKIM, SPF, and Domain Lockdown status. This
+        endpoint checks whether the domain is properly configured for secure email delivery.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /custom-tracking-domains
+      title: Retrieve Custom Tracking Domains
+      read-only: true
+      description: |
+        Retrieve all custom tracking domains registered under your account. Optional filters include domain name,
+        status, scope, limit and offset.
+      input-schema:
+        type: object
+        properties:
+          name:
+            type: string
+            description: Filter by custom tracking domain label
+          status:
+            type: string
+            description: Filter by status
+          scope:
+            type: string
+            description: Filter by scope
+          limit:
+            type: integer
+            description: The maximum number of domains to return. The default is 100.
+          offset:
+            type: integer
+            description: The number of domains to skip before returning results. The default is 0.
+    - id: POST /custom-tracking-domains
+      title: Register Custom Tracking Domain
+      read-only: false
+      description: |
+        Register a custom branded domain for click tracking, open tracking, or unsubscribe handling. By default,
+        MailChannels uses shared domains for these links. Using a custom domain improves brand consistency by
+        replacing shared domains with your own (e.g., click.example.com). Once registered, select the domain at send
+        time using its name.
+
+        Before registration completes, two DNS records must be in place: 1. A TXT record at _mailchannels-verify.
+        containing the verification token (returned in the 202 response). 2. A CNAME record at pointing to
+        links.mailchannels.net.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: PATCH /custom-tracking-domains/{hostname}/{scope}
+      title: Update Custom Tracking Domain
+      read-only: false
+      description: |
+        Update an existing custom tracking domain by its hostname and scope. Supports updating the custom tracking
+        domain's name or toggling its active status.
+      input-schema:
+        type: object
+        properties:
+          hostname:
+            type: string
+          scope:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - hostname
+          - scope
+    - id: DELETE /custom-tracking-domains/{hostname}/{scope}
+      title: Delete Custom Tracking Domain
+      read-only: false
+      description: |
+        Permanently delete an existing custom tracking domain for the given hostname and scope. The domain can be re-
+        registered if needed. WARNING: Any tracking links or unsubscribe URLs in previously sent emails using this
+        domain will stop working immediately.
+      input-schema:
+        type: object
+        properties:
+          hostname:
+            type: string
+          scope:
+            type: string
+        required:
+          - hostname
+          - scope
+    - id: GET /domains/{domain}/dkim-keys
+      title: Retrieve DKIM Keys
+      read-only: true
+      description: |
+        Search for DKIM keys by domain, with optional filters. If selector is provided, at most one key will be
+        returned.
+      input-schema:
+        type: object
+        properties:
+          domain:
+            type: string
+          selector:
+            type: string
+          status:
+            type: string
+          offset:
+            type: integer
+            description: Number of keys to skip before returning results. The default is 0.
+          limit:
+            type: integer
+            description: Maximum number of keys to return. The default is 10.
+          include_dns_record:
+            type: boolean
+            description: If true, includes the suggested DKIM DNS record for each returned key. Defaults to false.
+        required:
+          - domain
+    - id: POST /domains/{domain}/dkim-keys
+      title: Create DKIM Key Pair
+      read-only: false
+      description: |
+        Create a DKIM key pair for a specified domain and selector using the specified algorithm and key length, for
+        the current customer.
+      input-schema:
+        type: object
+        properties:
+          domain:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - domain
+    - id: PATCH /domains/{domain}/dkim-keys/{selector}
+      title: Update DKIM Key Status
+      read-only: false
+      description: |
+        Update fields of an existing DKIM key pair for the specified domain and selector, for the current customer.
+        Currently, only the status field can be updated. revoked: Indicates that the key is compromised and should not
+        be used. retired: Indicates that the key has been rotated and is no longer in use. rotated: Indicates that the
+        key is going through the rotation process. Only active key pairs can be updated to this status, and no new key
+        pair is created. The rotated key can be used to sign emails for 3 days after the status update, and will
+        automatically change to 'retired' 2 weeks after update. For a smooth key transition, it is recommended to
+        create and publish a new key pair before signing is disabled for the rotated key.
+      input-schema:
+        type: object
+        properties:
+          domain:
+            type: string
+          selector:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - domain
+          - selector
+    - id: POST /domains/{domain}/dkim-keys/{selector}/rotate
+      title: Rotate DKIM Key Pair
+      read-only: false
+      description: |
+        Rotate an active DKIM key pair. Mark the original key as 'rotated', and create a new key pair with the
+        required new key selector, reusing the same algorithm and key length. The rotated key remains valid for
+        signing for a 3-day grace period, and is automatically changed to 'retired' 2 weeks after rotation. Publish
+        the new key to its DNS TXT record before rotated key expires for signing as emails sent with an unpublished
+        key will fail DKIM validation by receiving providers. After the grace period, only the new key is valid for
+        signing if published.
+      input-schema:
+        type: object
+        properties:
+          domain:
+            type: string
+          selector:
+            type: string
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - domain
+          - selector
+    - id: GET /metrics/engagement
+      title: Retrieve Engagement Metrics
+      read-only: true
+      description: |
+        Retrieve engagement metrics for messages sent from your account, including counts of open and click events.
+        Supports optional filters for time range, and campaign ID.
+      input-schema:
+        type: object
+        properties:
+          start_time:
+            type: string
+            description: |
+              The beginning of the time range for retrieving message engagement metrics (inclusive). Formats: YYYY-MM-DD or
+              YYYY-MM-DDTHH:MM:SSZ. Defaults to one month ago if not provided.
+          end_time:
+            type: string
+            description: |
+              The end of the time range for retrieving message engagement metrics (exclusive). Formats: YYYY-MM-DD or YYYY-
+              MM-DDTHH:MM:SSZ. Defaults to the current time if not provided.
+          campaign_id:
+            type: string
+            description: The ID of the campaign to filter metrics by. If not provided, metrics for all campaigns will be returned.
+          interval:
+            type: string
+            description: |
+              The interval for aggregating metrics data. Allowed values: - hour: Hourly breakdown - day: Daily breakdown
+              (default) - week: Weekly breakdown - month: Monthly breakdown
+    - id: GET /metrics/performance
+      title: Retrieve Performance Metrics
+      read-only: true
+      description: |
+        Retrieve performance metrics for messages sent from your account, including counts of processed, delivered,
+        hard-bounced, and complained events. Supports optional filters for time range, and campaign ID.
+      input-schema:
+        type: object
+        properties:
+          start_time:
+            type: string
+            description: |
+              The beginning of the time range for retrieving message performance metrics (inclusive). Formats: YYYY-MM-DD or
+              YYYY-MM-DDTHH:MM:SSZ. Defaults to one month ago if not provided.
+          end_time:
+            type: string
+            description: |
+              The end of the time range for retrieving message performance metrics (exclusive). Formats: YYYY-MM-DD or YYYY-
+              MM-DDTHH:MM:SSZ. Defaults to the current time if not provided.
+          campaign_id:
+            type: string
+            description: The ID of the campaign to filter metrics by. If not provided, metrics for all campaigns will be returned.
+          interval:
+            type: string
+            description: |
+              The interval for aggregating metrics data. Allowed values: - hour: Hourly breakdown - day: Daily breakdown
+              (default) - week: Weekly breakdown - month: Monthly breakdown
+    - id: GET /metrics/recipient-behaviour
+      title: Retrieve Recipient Behaviour Metrics
+      read-only: true
+      description: |
+        Retrieve recipient behaviour metrics for messages sent from your account, including counts of unsubscribed
+        events. Supports optional filters for time range, and campaign ID.
+      input-schema:
+        type: object
+        properties:
+          start_time:
+            type: string
+            description: |
+              The beginning of the time range for retrieving recipient behaviour metrics (inclusive). Formats: YYYY-MM-DD or
+              YYYY-MM-DDTHH:MM:SSZ. Defaults to one month ago if not provided.
+          end_time:
+            type: string
+            description: |
+              The end of the time range for retrieving recipient behaviour metrics (exclusive). Formats: YYYY-MM-DD or YYYY-
+              MM-DDTHH:MM:SSZ. Defaults to the current time if not provided.
+          campaign_id:
+            type: string
+            description: The ID of the campaign to filter metrics by. If not provided, metrics for all campaigns will be returned.
+          interval:
+            type: string
+            description: |
+              The interval for aggregating metrics data. Allowed values: - hour: Hourly breakdown - day: Daily breakdown
+              (default) - week: Weekly breakdown - month: Monthly breakdown
+    - id: GET /metrics/senders/{sender_type}
+      title: Retrieve Sender Metrics
+      read-only: true
+      description: |
+        Retrieves a list of senders, either sub-accounts or campaigns, with their associated message metrics. Sorted
+        by total of sent messages (processed + dropped) Supports optional filter for time range, and optional settings
+        for limit, offset, and sort order. Note: senders without any messages in the given time range will not be
+        included in the results. The default time range is from one month ago to now, and the default sort order is
+        descending.
+      input-schema:
+        type: object
+        properties:
+          sender_type:
+            type: string
+          start_time:
+            type: string
+            description: |
+              The beginning of the time range for retrieving top senders metrics (inclusive). Formats: YYYY-MM-DD or YYYY-
+              MM-DDTHH:MM:SSZ Defaults to one month ago if not provided.
+          end_time:
+            type: string
+            description: |
+              The end of the time range for retrieving top senders metrics (exclusive). Formats: YYYY-MM-DD or YYYY-MM-
+              DDTHH:MM:SSZ Defaults to the current time if not provided.
+          limit:
+            type: integer
+            description: The maximum number of senders to return The default is 10.
+          offset:
+            type: integer
+            description: The number of senders to skip before returning results.
+          sort_order:
+            type: string
+            description: The order in which to sort the results, based on total messages (processed + dropped).
+        required:
+          - sender_type
+    - id: GET /metrics/volume
+      title: Retrieve Volume Metrics
+      read-only: true
+      description: |
+        Retrieve volume metrics for messages sent from your account, including counts of processed, delivered and
+        dropped events. Supports optional filters for time range and campaign ID.
+      input-schema:
+        type: object
+        properties:
+          start_time:
+            type: string
+            description: |
+              The beginning of the time range for retrieving message volume metrics (inclusive). Formats: YYYY-MM-DD or
+              YYYY-MM-DDTHH:MM:SSZ. Defaults to one month ago if not provided.
+          end_time:
+            type: string
+            description: |
+              The end of the time range for retrieving message volume metrics (exclusive). Formats: YYYY-MM-DD or YYYY-MM-
+              DDTHH:MM:SSZ. Defaults to the current time if not provided.
+          campaign_id:
+            type: string
+            description: The ID of the campaign to filter metrics by. If not provided, metrics for all campaigns will be returned.
+          interval:
+            type: string
+            description: |
+              The interval for aggregating metrics data. Allowed values: - hour: Hourly breakdown - day: Daily breakdown
+              (default) - week: Weekly breakdown - month: Monthly breakdown
+    - id: POST /send
+      title: Send an Email
+      read-only: false
+      description: |
+        Sends an email message to one or more recipients.
+
+        Click Tracking Notes:** Only links ( tags) meeting all of the following conditions are processed for click
+        tracking: - The URL is non-empty. - The URL starts with "http" or "https". - The link does not have a
+        clicktracking attribute set to 'off'.
+      input-schema:
+        type: object
+        properties:
+          dry-run:
+            type: boolean
+            description: |
+              When present and set to true, the message will not be sent. Instead, the fully rendered message is returned.
+              This can be useful for testing.
+          body:
+            type: object
+            description: The JSON request body.
+    - id: POST /send-async
+      title: Send an Email Asynchronously
+      read-only: false
+      description: |
+        Queues an email message for asynchronous processing and returns immediately with a request ID.
+
+        The email will be processed in the background, and you'll receive webhook events for all delivery status
+        updates (e.g. dropped, processed, delivered, hard-bounced). These webhook events are identical to those sent
+        for the synchronous /send endpoint.
+
+        Use this endpoint when you need to send emails without waiting for processing to complete. This can improve
+        your application's response time, especially when sending to multiple recipients.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: GET /sub-account
+      title: Retrieve Sub-accounts
+      read-only: true
+      description: |
+        Retrieves all sub-accounts associated with the parent account. The response is paginated with a default limit
+        of 1000 sub-accounts per page and an offset of 0.
+      input-schema:
+        type: object
+        properties:
+          limit:
+            type: integer
+          offset:
+            type: integer
+    - id: POST /sub-account
+      title: Create Sub-account
+      read-only: false
+      description: |
+        Creates a new sub-account under the parent account. Each sub-account must have a unique handle composed solely
+        of lowercase alphanumeric characters. If no handle is provided, a random handle will be generated.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: DELETE /sub-account/{handle}
+      title: Delete Sub-account
+      read-only: false
+      description: Deletes the sub-account identified by its handle.
+      input-schema:
+        type: object
+        properties:
+          handle:
+            type: string
+            description: Handle of sub-account to be deleted.
+        required:
+          - handle
+    - id: POST /sub-account/{handle}/activate
+      title: Activate Sub-account
+      read-only: false
+      description: Activates a suspended sub-account identified by its handle, restoring its ability to send emails.
+      input-schema:
+        type: object
+        properties:
+          handle:
+            type: string
+            description: Handle of sub-account to be activated.
+        required:
+          - handle
+    - id: GET /sub-account/{handle}/limit
+      title: Retrieve Sub-account Limit
+      read-only: true
+      description: |
+        Retrieves the limit of a specified sub-account. A value of -1 indicates that the sub-account inherits the
+        parent account's limit, allowing the sub-account to utilize any remaining capacity within the parent account's
+        allocation.
+      input-schema:
+        type: object
+        properties:
+          handle:
+            type: string
+            description: Handle of the sub-account to retrieve the limit for.
+        required:
+          - handle
+    - id: PUT /sub-account/{handle}/limit
+      title: Set Sub-account Limit
+      read-only: false
+      description: Sets the limit for the specified sub-account. The minimum allowed sends is 0.
+      input-schema:
+        type: object
+        properties:
+          handle:
+            type: string
+            description: Handle of the sub-account to set limit for.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - handle
+    - id: DELETE /sub-account/{handle}/limit
+      title: Delete Sub-account Limit
+      read-only: false
+      description: |
+        Deletes the limit for the specified sub-account. After a successful deletion, the specified sub-account will
+        be limited to the parent account's limit.
+      input-schema:
+        type: object
+        properties:
+          handle:
+            type: string
+            description: Handle of the sub-account to delete limit for.
+        required:
+          - handle
+    - id: POST /sub-account/{handle}/suspend
+      title: Suspend Sub-account
+      read-only: false
+      description: |
+        Suspends the sub-account identified by its handle. This action disables the account, preventing it from
+        sending any emails until it is reactivated.
+      input-schema:
+        type: object
+        properties:
+          handle:
+            type: string
+            description: Handle of sub-account to be suspended.
+        required:
+          - handle
+    - id: GET /sub-account/{handle}/usage
+      title: Retrieve Sub-account Usage Stats
+      read-only: true
+      description: Retrieves usage statistics for the specified sub-account during the current billing period.
+      input-schema:
+        type: object
+        properties:
+          handle:
+            type: string
+            description: Handle of the sub-account to query usage stats for.
+        required:
+          - handle
+    - id: GET /suppression-list
+      title: Retrieve Suppression List
+      read-only: true
+      description: |
+        Retrieve suppression entries associated with the specified account. Supports filtering by recipient, source
+        and creation date range. The response is paginated, with a default limit of 1000 entries per page and an
+        offset of 0.
+      input-schema:
+        type: object
+        properties:
+          recipient:
+            type: string
+          source:
+            type: string
+          created_before:
+            type: string
+            description: |
+              The date and/or time before which the suppression entries were created. Format: YYYY-MM-DD or YYYY-MM-
+              DDTHH:MM:SSZ
+          created_after:
+            type: string
+            description: |
+              The date and/or time after which the suppression entries were created. Format: YYYY-MM-DD or YYYY-MM-
+              DDTHH:MM:SSZ
+          limit:
+            type: integer
+            description: The maximum number of suppression entries to return. The default is 1000.
+          offset:
+            type: integer
+            description: The number of suppression entries to skip before returning results. The default is 0.
+    - id: POST /suppression-list
+      title: Create Suppression Entries
+      read-only: false
+      description: |
+        Creates suppression entries for the specified account. Parent accounts can create suppression entries for all
+        associated sub-accounts. If suppression_type is not provided, it defaults to 'non-transactional'. The
+        operation is atomic, meaning all entries are successfully added or none are added if an error occurs.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+    - id: DELETE /suppression-list/recipients/{recipient}
+      title: Delete Suppression Entry
+      read-only: false
+      description: |
+        Deletes suppression entry associated with the account based on the specified recipient and source. If source
+        is not provided, it defaults to 'api'. If source is set to 'all', all suppression entries related to the
+        specified recipient will be deleted.
+      input-schema:
+        type: object
+        properties:
+          recipient:
+            type: string
+          source:
+            type: string
+        required:
+          - recipient
+    - id: GET /usage
+      title: Retrieve Usage Stats
+      read-only: true
+      description: Retrieves usage statistics during the current billing period.
+    - id: GET /webhook
+      title: Retrieve Customer Webhooks
+      read-only: true
+      description: Retrieves all registered webhook endpoints associated with the customer.
+    - id: POST /webhook
+      title: Enroll for Webhook Notifications
+      read-only: false
+      description: |
+        Enrolls the customer to receive event notifications via webhooks.
+
+        An optional failure_threshold may be supplied in the request body to enable failure alerts for the new
+        webhook. If it is not supplied, no failure threshold is set for the webhook.
+
+        If a webhook is already enrolled for this customer, the request returns 409, even when the endpoint is the
+        same, and the existing webhook is not changed. To set or change the threshold on an enrolled webhook, use
+        PATCH /webhook.
+      input-schema:
+        type: object
+        properties:
+          endpoint:
+            type: string
+            description: the URL to which the webhook should be sent
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - endpoint
+    - id: PATCH /webhook
+      title: Update Webhook Settings
+      read-only: false
+      description: |
+        Updates settings on an enrolled webhook.
+
+        Currently, failure_threshold is the only setting, and it must be included in the request body. To remove the
+        threshold and disable failure alerts, use DELETE /webhook/failure-threshold.
+      input-schema:
+        type: object
+        properties:
+          endpoint:
+            type: string
+            description: |
+              the URL of the enrolled webhook whose settings should be updated. It must match the webhook URL exactly as
+              returned by GET /webhook.
+          body:
+            type: object
+            description: The JSON request body.
+        required:
+          - endpoint
+    - id: DELETE /webhook
+      title: Delete Customer Webhooks
+      read-only: false
+      description: Deletes all registered webhook endpoints for the customer.
+    - id: GET /webhook-batch
+      title: Retrieve Webhook Batches
+      read-only: true
+      description: |
+        Retrieves paged webhook batches associated with the customer. The time range specified by created_after and
+        created_before filters must not exceed 31 days. If neither is specified, the default time range is the last 3
+        days. Optional filters include status categories, webhook, limit and offset.
+      input-schema:
+        type: object
+        properties:
+          created_after:
+            type: string
+            description: |
+              Inclusive lower bound(UTC) for filtering webhook batches by creation time. Formats: YYYY-MM-DD or YYYY-MM-
+              DDTHH:MM:SSZ
+          created_before:
+            type: string
+            description: |
+              Exclusive upper bound(UTC) for filtering webhook batches by creation time. Formats: YYYY-MM-DD or YYYY-MM-
+              DDTHH:MM:SSZ
+          statuses:
+            type: array
+            items:
+              type: string
+            description: |
+              Filters webhook batches by webhook response status category. Values must be unique and encoded as a comma-
+              separated list in the query string. If not provided, batches with all categories are returned.
+          webhook:
+            type: string
+            description: Filters webhook batches by the webhook endpoint to which events in the batch were posted.
+          limit:
+            type: integer
+            description: The maximum number of webhook batches to return
+          offset:
+            type: integer
+            description: The number of webhook batches to skip before starting to collect the result set
+    - id: POST /webhook-batch/{batch_id}/resend
+      title: Resend Events
+      read-only: false
+      description: |
+        Synchronously resend the webhook batch with the provided batch_id for the customer. The result is returned in
+        the response.
+      input-schema:
+        type: object
+        properties:
+          batch_id:
+            type: integer
+            description: the ID of the batch
+        required:
+          - batch_id
+    - id: DELETE /webhook/failure-threshold
+      title: Remove Webhook Failure Threshold
+      read-only: false
+      description: |
+        Removes the failure_threshold from an enrolled webhook, disabling failure alerts for that webhook. The webhook
+        itself remains enrolled and continues to receive events.
+      input-schema:
+        type: object
+        properties:
+          endpoint:
+            type: string
+            description: |
+              the URL of the enrolled webhook whose failure threshold should be removed. It must match the webhook URL
+              exactly as returned by GET /webhook.
+        required:
+          - endpoint
+    - id: GET /webhook/public-key
+      title: Retrieve Webhook Signing Key
+      read-only: true
+      description: Retrieves the public key used to verify signatures on incoming webhook payloads.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+            description: the ID of the key
+        required:
+          - id
+    - id: POST /webhook/validate
+      title: Validate Enrolled Webhook
+      read-only: false
+      description: |
+        Validates whether your enrolled webhook(s) respond with an HTTP 2xx status code. Sends a test request to each
+        webhook containing your customer handle, a hardcoded event type(test), a hardcoded sender email((address
+        removed)),a timestamp, a request ID (provided or generated), and an SMTP ID. The response includes the HTTP
+        status code and body returned by each webhook.
+      input-schema:
+        type: object
+        properties:
+          body:
+            type: object
+            description: The JSON request body.
+  x-operations-source: https://docs.mailchannels.com/email-api.yaml

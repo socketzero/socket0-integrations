@@ -1,0 +1,243 @@
+vendor:
+  name: aws
+  description: Amazon Web Services.
+
+provider:
+  name: aws-ebs
+  auth-type: aws-sigv4
+  description: |
+    Amazon EBS direct APIs (snapshot blocks) at its regional endpoint, signed at the edge with AWS Signature
+    Version 4 and the static access keys of an IAM user. Alpha: written from the official spec and AWS docs, not
+    yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+      - region
+      - access-key-id
+      - secret-key
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The regional endpoint, chosen with the region.
+        enum:
+          - https://ebs.us-east-1.amazonaws.com
+          - https://ebs.us-east-2.amazonaws.com
+          - https://ebs.us-west-1.amazonaws.com
+          - https://ebs.us-west-2.amazonaws.com
+          - https://ebs.ca-central-1.amazonaws.com
+          - https://ebs.eu-north-1.amazonaws.com
+          - https://ebs.eu-west-1.amazonaws.com
+          - https://ebs.eu-west-2.amazonaws.com
+          - https://ebs.eu-west-3.amazonaws.com
+          - https://ebs.eu-central-1.amazonaws.com
+          - https://ebs.eu-south-1.amazonaws.com
+          - https://ebs.af-south-1.amazonaws.com
+          - https://ebs.ap-northeast-1.amazonaws.com
+          - https://ebs.ap-northeast-2.amazonaws.com
+          - https://ebs.ap-northeast-3.amazonaws.com
+          - https://ebs.ap-southeast-1.amazonaws.com
+          - https://ebs.ap-southeast-2.amazonaws.com
+          - https://ebs.ap-east-1.amazonaws.com
+          - https://ebs.ap-south-1.amazonaws.com
+          - https://ebs.sa-east-1.amazonaws.com
+          - https://ebs.me-south-1.amazonaws.com
+        x-scope: edge
+        x-sealed: false
+        x-source: user
+      region:
+        type: string
+        title: AWS region
+        description: The region the calls go to and are signed for. It must match the base URL.
+        enum:
+          - us-east-1
+          - us-east-2
+          - us-west-1
+          - us-west-2
+          - ca-central-1
+          - eu-north-1
+          - eu-west-1
+          - eu-west-2
+          - eu-west-3
+          - eu-central-1
+          - eu-south-1
+          - af-south-1
+          - ap-northeast-1
+          - ap-northeast-2
+          - ap-northeast-3
+          - ap-southeast-1
+          - ap-southeast-2
+          - ap-east-1
+          - ap-south-1
+          - sa-east-1
+          - me-south-1
+        pattern: ^[a-z0-9-]{1,63}$
+        x-sealed: false
+        x-scope: edge
+        x-source: user
+      access-key-id:
+        type: string
+        title: Access key ID
+        description: The access key ID of the IAM user. Sealed, because it names the account and the user.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 1
+      secret-key:
+        type: string
+        title: Secret access key
+        description: The secret access key of the IAM user. Sealed. The edge signs with it and never sends it.
+        x-sealed: true
+        x-scope: edge
+        x-source: user
+        x-order: 2
+  filters:
+    - type: aws-sigv4
+      service: ebs
+      region: ${ref.region}
+      access-key-id: ${ref.access-key-id}
+      secret-key: ${ref.secret-key}
+  docs: https://docs.aws.amazon.com/ebs/latest/APIReference/Welcome.html
+  x-categories:
+    - storage
+  x-maturity: alpha
+  scopes:
+    - id: snapshots.write
+      title: Write snapshots
+      description: Start snapshots, write blocks into them and complete them.
+      operations:
+        - POST /snapshots
+        - PUT /snapshots/{snapshotId}/blocks/{blockIndex}
+        - POST /snapshots/completion/{snapshotId}
+    - id: snapshots.read
+      title: Read snapshots
+      description: List the blocks and changed blocks of snapshots, and read block data.
+      operations:
+        - GET /snapshots/{snapshotId}/blocks
+        - GET /snapshots/{secondSnapshotId}/changedblocks
+        - GET /snapshots/{snapshotId}/blocks/{blockIndex}
+  operations:
+    - id: POST /snapshots
+      title: Start a snapshot
+      read-only: false
+      description: Starts a new snapshot that you then fill with blocks.
+      input-schema:
+        type: object
+        properties:
+          VolumeSize:
+            type: integer
+            description: Size of the volume in GiB.
+          ParentSnapshotId:
+            type: string
+            description: Parent snapshot for an incremental snapshot.
+          Description:
+            type: string
+            description: Description of the snapshot.
+          Timeout:
+            type: integer
+            description: Minutes the snapshot may stay pending.
+          Encrypted:
+            type: boolean
+            description: Whether to encrypt the snapshot.
+        required:
+          - VolumeSize
+    - id: PUT /snapshots/{snapshotId}/blocks/{blockIndex}
+      title: Put a snapshot block
+      read-only: false
+      description: Writes one block of data into a pending snapshot.
+      input-schema:
+        type: object
+        properties:
+          snapshotId:
+            type: string
+            description: The snapshot ID.
+          blockIndex:
+            type: integer
+            description: Index of the block.
+          body:
+            type: string
+            description: The block data.
+        required:
+          - snapshotId
+          - blockIndex
+    - id: POST /snapshots/completion/{snapshotId}
+      title: Complete a snapshot
+      read-only: false
+      description: Seals a pending snapshot so no more blocks can be written.
+      input-schema:
+        type: object
+        properties:
+          snapshotId:
+            type: string
+            description: The snapshot ID.
+        required:
+          - snapshotId
+    - id: GET /snapshots/{snapshotId}/blocks
+      title: List snapshot blocks
+      read-only: true
+      description: Lists the blocks of a snapshot that hold data.
+      input-schema:
+        type: object
+        properties:
+          snapshotId:
+            type: string
+            description: The snapshot ID.
+          startingBlockIndex:
+            type: integer
+            description: Block index to start from.
+          maxResults:
+            type: integer
+            description: Maximum number of results.
+          pageToken:
+            type: string
+            description: Token from a previous page.
+        required:
+          - snapshotId
+    - id: GET /snapshots/{secondSnapshotId}/changedblocks
+      title: List changed blocks
+      read-only: true
+      description: Lists the blocks that differ between two snapshots of one volume.
+      input-schema:
+        type: object
+        properties:
+          secondSnapshotId:
+            type: string
+            description: The later snapshot ID.
+          firstSnapshotId:
+            type: string
+            description: The earlier snapshot ID.
+          startingBlockIndex:
+            type: integer
+            description: Block index to start from.
+          maxResults:
+            type: integer
+            description: Maximum number of results.
+          pageToken:
+            type: string
+            description: Token from a previous page.
+        required:
+          - secondSnapshotId
+    - id: GET /snapshots/{snapshotId}/blocks/{blockIndex}
+      title: Get a snapshot block
+      read-only: true
+      description: Returns the data of one block of a snapshot.
+      input-schema:
+        type: object
+        properties:
+          snapshotId:
+            type: string
+            description: The snapshot ID.
+          blockIndex:
+            type: integer
+            description: Index of the block.
+          blockToken:
+            type: string
+            description: Token of the block, from the block listing.
+        required:
+          - snapshotId
+          - blockIndex
+          - blockToken
