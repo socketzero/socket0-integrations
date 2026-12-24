@@ -1,0 +1,578 @@
+vendor:
+  name: cobot
+  description: 'Cobot. Category: crm.'
+
+provider:
+  name: cobot
+  auth-type: oauth2
+  description: |
+    The Cobot coworking API, authenticated with an OAuth 2.0 access token from the authorization-code flow.
+    Each space has its own host. Alpha: written from the vendor's public docs, not yet checked against the live API.
+
+version:
+  config-schema:
+    type: object
+    additionalProperties: false
+    required:
+      - base-url
+    properties:
+      base-url:
+        type: string
+        title: API base URL
+        description: The address of your own Cobot space, for example `https://your-space.cobot.me/api`. Only that domain is accepted.
+        pattern: ^https://[a-z0-9-]+\.cobot\.me/api$
+        x-scope: edge
+        x-sealed: false
+        x-source: user
+        x-order: 0
+      access-token:
+        type: string
+        title: Access token
+        description: Written by the authorization flow, never typed. The relay presents it on every call.
+        x-sealed: true
+        x-scope: edge
+        x-source: oauth
+      refresh-token:
+        type: string
+        title: Refresh token
+        description: 'Broker scope: never compiled into a bundle. Used only to renew the access token.'
+        x-sealed: true
+        x-scope: broker
+        x-source: oauth
+      expires-at:
+        type: integer
+        title: Access token expiry
+        description: 'UNIX seconds. Not secret: the relay reads it to decide when to renew.'
+        x-sealed: false
+        x-scope: edge
+        x-source: oauth
+  filters:
+    - type: set
+      in: header
+      name: authorization
+      value: Bearer ${ref.access-token}
+  authorization-url: https://www.cobot.me/oauth/authorize
+  token-url: https://www.cobot.me/oauth/access_token
+  token-auth-method: client_secret_post
+  default-scopes:
+    - read
+    - read_memberships
+    - read_bookings
+    - read_invoices
+    - read_resources
+    - read_check_ins
+  docs: https://dev.cobot.me/api-docs
+  x-categories:
+    - crm
+  x-maturity: alpha
+  scopes:
+    - id: bookings.read
+      title: Read bookings
+      description: Read-only operations on bookings.
+      operations:
+        - GET /bookings
+        - GET /resources/{resource_id}/bookings
+        - GET /bookings/{booking_id}
+    - id: bookings.write
+      title: Change bookings
+      description: Create, change and delete operations on bookings.
+      operations:
+        - POST /resources/{resource_id}/bookings
+        - PUT /bookings/{booking_id}
+    - id: invoices.read
+      title: Read invoices
+      description: Read-only operations on invoices.
+      operations:
+        - GET /invoices
+        - GET /invoices/{id}
+        - GET /invoices/open
+        - GET /invoices/search
+    - id: invoices.write
+      title: Change invoices
+      description: Create, change and delete operations on invoices.
+      operations:
+        - POST /invoices
+        - PUT /invoices/{id}
+        - POST /invoices/{id}/items
+        - PUT /invoices/{id}/items/{item_id}
+        - DELETE /invoices/{id}/items/{item_id}
+        - POST /invoices/{id}/write_off
+        - DELETE /invoices/{id}/write_off
+    - id: resources.read
+      title: Read resources
+      description: Read-only operations on resources.
+      operations:
+        - GET /resources
+        - GET /resources/{id}
+    - id: resources.write
+      title: Change resources
+      description: Create, change and delete operations on resources.
+      operations:
+        - POST /resources
+        - PUT /resources/{id}
+        - DELETE /resources/{id}
+    - id: plans.read
+      title: Read plans
+      description: Read-only operations on plans.
+      operations:
+        - GET /plans
+        - GET /plans/{plan_id}
+    - id: check-ins.read
+      title: Read check-ins
+      description: Read-only operations on check-ins.
+      operations:
+        - GET /work_sessions
+        - GET /check_ins
+    - id: access-control.read
+      title: Access control read
+      description: Read users, members, roles and permissions.
+      operations:
+        - GET /memberships
+        - GET /memberships/{membership_id}
+        - GET /membership
+        - GET /memberships/{membership_id}/bookings
+        - GET /membership/bookings/upcoming
+        - GET /membership/bookings/recent
+        - GET /memberships/{membership_id}/invoices
+        - GET /memberships/{membership_id}/check_ins
+    - id: access-control.write
+      title: Access control write
+      description: Change users, members, roles, permissions or invitations. Changes who can act in the account. Grant with care.
+      operations:
+        - POST /memberships
+        - PUT /memberships/{membership_id}
+        - POST /memberships/{membership_id}/confirmation
+        - POST /memberships/{id}/cancellation
+        - DELETE /memberships/{id}/cancellation
+        - DELETE /memberships/{id}
+  operations:
+    - id: GET /memberships
+      title: List memberships
+      read-only: true
+      description: List the members of the space, optionally as of a date or including former members.
+      input-schema:
+        type: object
+        properties:
+          as_of:
+            type: string
+          all:
+            type: string
+          ids:
+            type: string
+          attributes:
+            type: string
+    - id: GET /memberships/{membership_id}
+      title: Get a membership
+      read-only: true
+      description: Get the details of one membership as a space admin.
+      input-schema:
+        type: object
+        properties:
+          membership_id:
+            type: string
+        required:
+          - membership_id
+    - id: GET /membership
+      title: Get own membership
+      read-only: true
+      description: Get the membership of the signed-in user.
+    - id: POST /memberships
+      title: Create a membership
+      read-only: false
+      description: Create a membership as a space admin.
+    - id: PUT /memberships/{membership_id}
+      title: Update a membership
+      read-only: false
+      description: Change a membership as a space admin.
+      input-schema:
+        type: object
+        properties:
+          membership_id:
+            type: string
+        required:
+          - membership_id
+    - id: POST /memberships/{membership_id}/confirmation
+      title: Confirm a membership
+      read-only: false
+      description: Confirm a pending membership.
+      input-schema:
+        type: object
+        properties:
+          membership_id:
+            type: string
+        required:
+          - membership_id
+    - id: POST /memberships/{id}/cancellation
+      title: Cancel a membership
+      read-only: false
+      description: Cancel a membership as a space admin.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: DELETE /memberships/{id}/cancellation
+      title: Undo a cancellation
+      read-only: false
+      description: Undo the cancellation of a membership.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: DELETE /memberships/{id}
+      title: Delete a membership
+      read-only: false
+      description: Delete a membership.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: GET /bookings
+      title: List bookings
+      read-only: true
+      description: List bookings of the space within a date range.
+      input-schema:
+        type: object
+        properties:
+          from:
+            type: string
+          to:
+            type: string
+          limit:
+            type: string
+        required:
+          - from
+          - to
+    - id: GET /resources/{resource_id}/bookings
+      title: List bookings of a resource
+      read-only: true
+      description: List bookings of one resource within a date range.
+      input-schema:
+        type: object
+        properties:
+          resource_id:
+            type: string
+          from:
+            type: string
+          to:
+            type: string
+        required:
+          - resource_id
+          - from
+          - to
+    - id: GET /memberships/{membership_id}/bookings
+      title: List bookings of a member
+      read-only: true
+      description: List bookings of one member within a date range.
+      input-schema:
+        type: object
+        properties:
+          membership_id:
+            type: string
+          from:
+            type: string
+          to:
+            type: string
+        required:
+          - membership_id
+          - from
+          - to
+    - id: GET /membership/bookings/upcoming
+      title: List own upcoming bookings
+      read-only: true
+      description: List upcoming bookings of the signed-in user.
+    - id: GET /membership/bookings/recent
+      title: List own recent bookings
+      read-only: true
+      description: List recent bookings of the signed-in user.
+    - id: GET /bookings/{booking_id}
+      title: Get a booking
+      read-only: true
+      description: Get one booking.
+      input-schema:
+        type: object
+        properties:
+          booking_id:
+            type: string
+        required:
+          - booking_id
+    - id: POST /resources/{resource_id}/bookings
+      title: Create a booking
+      read-only: false
+      description: Book a resource.
+      input-schema:
+        type: object
+        properties:
+          resource_id:
+            type: string
+        required:
+          - resource_id
+    - id: PUT /bookings/{booking_id}
+      title: Update a booking
+      read-only: false
+      description: Change a booking.
+      input-schema:
+        type: object
+        properties:
+          booking_id:
+            type: string
+        required:
+          - booking_id
+    - id: GET /invoices
+      title: List invoices
+      read-only: true
+      description: List invoices, optionally within a date range or by id list.
+      input-schema:
+        type: object
+        properties:
+          from:
+            type: string
+          to:
+            type: string
+          ids:
+            type: string
+    - id: GET /invoices/{id}
+      title: Get an invoice
+      read-only: true
+      description: Get one invoice.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+          fill_in_item_tax_rate:
+            type: string
+        required:
+          - id
+    - id: GET /invoices/open
+      title: List open invoices
+      read-only: true
+      description: List invoices that are still open.
+    - id: GET /invoices/search
+      title: Search invoices
+      read-only: true
+      description: Search invoices with paging, sorting and payment filters.
+      input-schema:
+        type: object
+        properties:
+          query:
+            type: string
+          page:
+            type: string
+          per_page:
+            type: string
+          paid_status:
+            type: string
+          sent_status:
+            type: string
+          sort_by:
+            type: string
+          sort_direction:
+            type: string
+        required:
+          - query
+    - id: GET /memberships/{membership_id}/invoices
+      title: List invoices of a member
+      read-only: true
+      description: List the invoices of one membership.
+      input-schema:
+        type: object
+        properties:
+          membership_id:
+            type: string
+          from:
+            type: string
+          to:
+            type: string
+        required:
+          - membership_id
+    - id: POST /invoices
+      title: Create an invoice
+      read-only: false
+      description: Create an invoice.
+    - id: PUT /invoices/{id}
+      title: Update an invoice
+      read-only: false
+      description: Change an invoice.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: POST /invoices/{id}/items
+      title: Add an invoice item
+      read-only: false
+      description: Add an item to an invoice.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: PUT /invoices/{id}/items/{item_id}
+      title: Update an invoice item
+      read-only: false
+      description: Change an item of an invoice.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+          item_id:
+            type: string
+        required:
+          - id
+          - item_id
+    - id: DELETE /invoices/{id}/items/{item_id}
+      title: Delete an invoice item
+      read-only: false
+      description: Remove an item from an invoice.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+          item_id:
+            type: string
+        required:
+          - id
+          - item_id
+    - id: POST /invoices/{id}/write_off
+      title: Write off an invoice
+      read-only: false
+      description: Mark an invoice as written off.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: DELETE /invoices/{id}/write_off
+      title: Undo an invoice write-off
+      read-only: false
+      description: Remove the write-off from an invoice.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: GET /resources
+      title: List resources
+      read-only: true
+      description: List the bookable resources of the space.
+      input-schema:
+        type: object
+        properties:
+          ids:
+            type: string
+          photo_size:
+            type: string
+    - id: GET /resources/{id}
+      title: Get a resource
+      read-only: true
+      description: Get one bookable resource.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: POST /resources
+      title: Create a resource
+      read-only: false
+      description: Create a bookable resource.
+    - id: PUT /resources/{id}
+      title: Update a resource
+      read-only: false
+      description: Change a bookable resource.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: DELETE /resources/{id}
+      title: Delete a resource
+      read-only: false
+      description: Delete a bookable resource.
+      input-schema:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+    - id: GET /plans
+      title: List plans
+      read-only: true
+      description: List the membership plans of the space.
+      input-schema:
+        type: object
+        properties:
+          photo_size:
+            type: string
+          include_team_plans:
+            type: string
+    - id: GET /plans/{plan_id}
+      title: Get a plan
+      read-only: true
+      description: Get one membership plan.
+      input-schema:
+        type: object
+        properties:
+          plan_id:
+            type: string
+        required:
+          - plan_id
+    - id: GET /work_sessions
+      title: List work sessions
+      read-only: true
+      description: List work sessions of the space within a date range.
+      input-schema:
+        type: object
+        properties:
+          from:
+            type: string
+          to:
+            type: string
+        required:
+          - from
+          - to
+    - id: GET /check_ins
+      title: List check-ins
+      read-only: true
+      description: List check-ins.
+    - id: GET /memberships/{membership_id}/check_ins
+      title: List check-ins of a member
+      read-only: true
+      description: List the check-ins of one member within a date range.
+      input-schema:
+        type: object
+        properties:
+          membership_id:
+            type: string
+          from:
+            type: string
+          to:
+            type: string
+        required:
+          - membership_id
+          - from
+          - to
+  x-operations-source: https://dev.cobot.me/api-docs
