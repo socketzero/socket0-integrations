@@ -13,7 +13,7 @@ schema/manifest.schema.yaml
 | Part | Answers |
 |------|---------|
 | `vendor` | Whose API is this? Several providers may share one vendor. |
-| `provider` | Which door into that API: its name, `auth-type` (`api-key`, `basic`, `oauth2`, `oauth2-client-credentials`) and what the credential is. |
+| `provider` | Which door into that API: its name, `auth-type` (`api-key`, `basic`, `oauth2`, `oauth2-client-credentials`, `aws-sigv4`) and what the credential is. |
 | `version.config-schema` | What a connection stores. `base-url` is fixed here (`const` or `enum`): it is the only place a sealed secret may be sent. |
 | `version.scopes` | Named groups of operations that a key or a connection can be limited to. |
 | `version.operations` | Every operation, with a `title`, a `description` for AI clients, optional `documentation` for people and its `input-schema`. |
@@ -33,6 +33,13 @@ These are checked on every pull request, and a pull request that fails cannot me
 - **The base address is fixed.** A plain `https` address under `const` or `enum`. A provider with one host per
   tenant uses `pattern` instead: the tenant may pick a subdomain label (`[a-z0-9-]+`), but the domain and the
   path stay fixed, for example `^https://[a-z0-9-]+\.example\.com/api$`.
+- **An `aws-sigv4` provider signs at the edge.** It has one `aws-sigv4` filter, and its `service` is fixed text.
+  Its `access-key-id` and its `secret-key` each point to a different sealed field (`x-scope: edge`,
+  `x-source: user`, required). A global service has a `const` base address and a fixed region, for example
+  `us-east-1`. A regional service has an `enum` of regional hosts and a `region` field with an `enum` of region
+  codes, and the tenant selects the two. Each host is in `.amazonaws.com` or `.api.aws`. China and GovCloud
+  are not permitted. No other filter writes a name of the signer: `x-amz-date`, `X-Amz-Signature` and the other
+  names of `adr/0055` D7. No other filter sends the secret key.
 
 ## Check locally
 
