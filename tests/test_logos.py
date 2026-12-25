@@ -8,9 +8,9 @@ from importers.logos.vendor_site import fixed_part, owner_site, vendor_site
 from manifest_tools.logo_problems import logo_problems
 
 
-def png(size, fmt="PNG"):
+def png(size, fmt="PNG", colour=(200, 0, 0, 255)):
     out = io.BytesIO()
-    Image.new("RGBA", size, (200, 0, 0, 255)).save(out, format=fmt)
+    Image.new("RGBA", size, colour).save(out, format=fmt)
     return out.getvalue()
 
 
@@ -70,3 +70,11 @@ def test_owner_site_of_a_hosting_suffix_is_the_bought_domain():
 def test_vendor_site_of_a_host_that_is_a_hosting_suffix_is_its_owner():
     manifest = {"version": {"config-schema": {"properties": {"base-url": {"enum": ["https://s3.us-east-1.amazonaws.com"]}}}}}
     assert vendor_site(manifest) == "https://amazonaws.com/"
+
+
+def test_a_white_or_transparent_icon_is_refused_and_the_check_flags_it(tmp_path):
+    assert logo_png(png((64, 64), colour=(255, 255, 255, 255))) is None
+    assert logo_png(png((64, 64), colour=(0, 0, 0, 0))) is None
+    path = tmp_path / "logo.png"
+    path.write_bytes(png((64, 64), colour=(255, 255, 255, 0)))
+    assert logo_problems(path)[0].startswith("logo.png shows on less than 2%")
