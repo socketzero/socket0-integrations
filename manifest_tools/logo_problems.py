@@ -3,6 +3,8 @@
 import struct
 from pathlib import Path
 
+from manifest_tools.logo_visibility import MIN_SHARE, shows_on_white
+
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 SIZE = 64
 MAX_BYTES = 32_000
@@ -17,4 +19,6 @@ def logo_problems(path: Path) -> list[str]:
     width, height = struct.unpack(">II", data[16:24])
     if (width, height) != (SIZE, SIZE):
         return [f"logo.png is {width}x{height}, expected {SIZE}x{SIZE}"]
+    if not shows_on_white(data):
+        return [f"logo.png shows on less than {MIN_SHARE:.0%} of a white tile: the site draws logos on white"]
     return []
