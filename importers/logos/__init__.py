@@ -1,1 +1,1 @@
-"""Fetches each integration's logo from the vendor's own website: python -m importers.logos [names...]."""
+"""Fetches each integration's logo from simple-icons, the vendor's own website or favicon services: python -m importers.logos."""
