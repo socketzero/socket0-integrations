@@ -5,7 +5,8 @@ integrations/<name>/logo.png as a 64x64 PNG:
 
 1. simple-icons, when --simple-icons names an unpacked npm package (`npm pack simple-icons`): the brand glyph on a
    tile in the brand colour, taken only when the name and the domain both fit (see importers.logos.simple_icons);
-2. the vendor's website (the registrable domain of its API address): the best icon it links, SVG left out;
+2. the vendor's website (the registrable domain of its API address, then the domain that owns it, so amazonaws.com
+   for an AWS regional host): the best icon it links, SVG left out;
 3. public favicon services for that domain.
 
 An integration with no usable icon gets no file; the site then draws a monogram.
@@ -26,7 +27,7 @@ from importers.logos.glyph_tile import glyph_tile
 from importers.logos.icon_image import logo_png
 from importers.logos.icon_links import icon_links
 from importers.logos.simple_icons import SimpleIcons
-from importers.logos.vendor_site import vendor_site
+from importers.logos.vendor_site import owner_site, vendor_site
 from manifest_tools.manifest_files import manifest_files
 
 
@@ -40,13 +41,18 @@ def first_png(urls: list[str]) -> bytes | None:
 
 
 def site_logo(site: str) -> tuple[bytes, str] | None:
-    """(logo, source) from the vendor's site, else from the favicon services."""
-    page = fetch(site)
-    png = first_png(icon_links(page[0], page[1].decode("utf-8", "replace")) if page else icon_links(site, ""))
-    if png:
-        return png, "vendor site"
-    png = first_png(favicon_service_urls(urlsplit(site).hostname))
-    return (png, "favicon service") if png else None
+    """(logo, source) from the vendor's site, then its owner domain's site, else from the favicon services."""
+    sites = [s for s in (site, owner_site(site)) if s]
+    for each in sites:
+        page = fetch(each)
+        png = first_png(icon_links(page[0], page[1].decode("utf-8", "replace")) if page else icon_links(each, ""))
+        if png:
+            return png, "vendor site"
+    for each in sites:
+        png = first_png(favicon_service_urls(urlsplit(each).hostname))
+        if png:
+            return png, "favicon service"
+    return None
 
 
 def main() -> int:
