@@ -4,7 +4,7 @@ from PIL import Image
 
 from importers.logos.icon_image import logo_png
 from importers.logos.icon_links import icon_links
-from importers.logos.vendor_site import fixed_part, vendor_site
+from importers.logos.vendor_site import fixed_part, owner_site, vendor_site
 from manifest_tools.logo_problems import logo_problems
 
 
@@ -59,3 +59,14 @@ def test_fetch_refuses_non_public_or_plain_http_addresses():
                 "http://example.com/", "https://localhost/favicon.ico", "https://example.com:99999/", "https://[bad/"):
         assert not public_https(url), url
         assert fetch(url) is None
+
+
+def test_owner_site_of_a_hosting_suffix_is_the_bought_domain():
+    assert owner_site("https://amplify.us-east-1.amazonaws.com/") == "https://amazonaws.com/"
+    assert owner_site("https://abuseipdb.com/") is None
+    assert owner_site("https://www.googleapis.com/") == "https://google.com/"
+
+
+def test_vendor_site_of_a_host_that_is_a_hosting_suffix_is_its_owner():
+    manifest = {"version": {"config-schema": {"properties": {"base-url": {"enum": ["https://s3.us-east-1.amazonaws.com"]}}}}}
+    assert vendor_site(manifest) == "https://amazonaws.com/"
