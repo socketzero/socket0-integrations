@@ -5,6 +5,8 @@ page. The tile carries the brand colour and the glyph is white, or near black wh
 the path data of the icon is used; the SVG is written here, so nothing else from the file is drawn.
 """
 
+import re
+
 import resvg_py
 
 SIZE = 64
@@ -16,6 +18,8 @@ def luminance(hex_colour: str) -> float:
 
 
 def glyph_tile(path: str, hex_colour: str) -> bytes:
+    if not re.fullmatch(r"[0-9A-Fa-f]{6}", hex_colour) or not re.fullmatch(r"[0-9A-Za-z .,\-+]+", path):
+        raise ValueError("glyph_tile takes six hex digits and plain path data")
     glyph = "#111827" if luminance(hex_colour) > 0.6 else "#ffffff"
     svg = (
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{SIZE}" height="{SIZE}" viewBox="0 0 64 64">'

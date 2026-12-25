@@ -56,3 +56,11 @@ def test_glyph_tile_is_a_valid_logo_with_contrast(tmp_path):
 def test_favicon_services_are_https_for_the_domain():
     urls = favicon_service_urls("airbrake.io")
     assert all(u.startswith("https://") and "airbrake.io" in u for u in urls)
+
+
+def test_a_malformed_entry_or_colour_is_refused(tmp_path):
+    import pytest
+    icons = package(tmp_path, [{"title": "Evil", "slug": "evil", "hex": '0"/><script/>', "source": "https://evil.com"}])
+    assert icons.brand(["evil"], "https://evil.com/") is None
+    with pytest.raises(ValueError):
+        glyph_tile(SQUARE, 'fff"/><x')

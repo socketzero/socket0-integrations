@@ -45,6 +45,13 @@ def svg_path(svg: str) -> str | None:
     return m.group(1) if m and re.fullmatch(r"[0-9A-Za-z .,\-+]+", m.group(1)) else None
 
 
+def well_formed(entry: dict) -> bool:
+    """True when the slug can name a file in icons/ and the colour is six hex digits: both go into a path or an SVG."""
+    return bool(re.fullmatch(r"[a-z0-9_]+", str(entry.get("slug")))) and bool(
+        re.fullmatch(r"[0-9A-Fa-f]{6}", str(entry.get("hex")))
+    )
+
+
 class SimpleIcons:
     def __init__(self, package: Path) -> None:
         self.icons = package / "icons"
@@ -61,7 +68,7 @@ class SimpleIcons:
         label = domain.split(".")[0]
         for name in names:
             for entry in self.by_name.get(key(name), []):
-                if (entry["slug"], domain) in NOT_THE_SAME_BRAND:
+                if (entry["slug"], domain) in NOT_THE_SAME_BRAND or not well_formed(entry):
                     continue
                 if domain in brand_domains(entry) or entry["slug"] == label:
                     path = svg_path((self.icons / f"{entry['slug']}.svg").read_text(encoding="utf-8"))
